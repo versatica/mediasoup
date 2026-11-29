@@ -139,7 +139,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto* previousBuffer = GetBuffer();
+			const auto* const previousBuffer = GetBuffer();
 
 			// Invoke the parent method to copy the whole buffer.
 			Serializable::Serialize(buffer, bufferLength);
@@ -288,7 +288,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto* previousBuffer = GetBuffer();
+			const auto* const previousBuffer = GetBuffer();
 
 			SetBuffer(const_cast<uint8_t*>(buffer));
 
@@ -375,9 +375,9 @@ namespace RTC
 			// fact, we rely on `parameter->GetLength()` while parsing the buffer so
 			// we want to provide each `Parameter::ParseStrict()` call with a 4-bytes
 			// padded buffer length.
-			// NOTE: We must cast to size_t, otherwise a length field value of 65533
+			// NOTE: We must cast to `size_t`, otherwise a length field value of 65533
 			// or more would generate a padded length of 0 bytes.
-			const auto* end = GetBuffer() + Utils::Byte::PadTo4Bytes(size_t{ GetLengthField() });
+			const auto* const end = GetBuffer() + Utils::Byte::PadTo4Bytes(size_t{ GetLengthField() });
 
 			while (ptr < end)
 			{
@@ -584,9 +584,9 @@ namespace RTC
 			// In fact, we rely on `errorCause->GetLength()` while parsing the buffer
 			// so we want to provide each `ErrorCause::ParseStrict()` call with a
 			// 4-bytes padded buffer length.
-			// NOTE: We must cast to size_t, otherwise a length field value of 65533
+			// NOTE: We must cast to `size_t`, otherwise a length field value of 65533
 			// or more would generate a padded length of 0 bytes.
-			const auto* end = GetBuffer() + Utils::Byte::PadTo4Bytes(size_t{ GetLengthField() });
+			const auto* const end = GetBuffer() + Utils::Byte::PadTo4Bytes(size_t{ GetLengthField() });
 
 			while (ptr < end)
 			{

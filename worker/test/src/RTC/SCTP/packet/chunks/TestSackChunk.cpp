@@ -6,7 +6,7 @@
 #include <cstring> // std::memset()
 #include <vector>
 
-SCENARIO("SCTP Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
+SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 {
 	sctpCommon::ResetBuffers();
 

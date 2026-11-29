@@ -20,7 +20,7 @@ SCENARIO("SCTP Heartbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk
 			// Type:5 (HEARTBEAT-ACK), Flags:0b00000000, Length: 22
 			// NOTE: Chunk length field must exclude padding of the last parameter.
 			0x05, 0b00000000, 0x00, 0x16,
-			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 11
+			// Parameter 1: Type:1 (HEARTBEAT-INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,

@@ -6,7 +6,7 @@
 #include "MediaSoupErrors.hpp"
 #include <mutex>
 
-/* Static variables. */
+/* Static. */
 
 static std::mutex GlobalSyncMutex;
 static size_t GlobalInstances{ 0 };

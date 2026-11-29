@@ -150,9 +150,9 @@ namespace RTC
 				std::optional<uint32_t> reqSeqNbr;
 				// The sender's (that's us) last assigned TSN, from the retransmission
 				// queue.
-				uint32_t senderLastAssignedTsn;
+				const uint32_t senderLastAssignedTsn;
 				// The streams that are to be reset in this request.
-				std::vector<uint16_t> streamIds;
+				const std::vector<uint16_t> streamIds;
 				// If the request is deferred (received "In Progress"), the next timeout
 				// should not be treated as a timeout.
 				bool isDeferred{ false };

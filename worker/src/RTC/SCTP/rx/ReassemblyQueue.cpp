@@ -57,15 +57,15 @@ namespace RTC
 			// and must buffer chunks until it's exited.
 			if (
 			  this->deferredResetStreams.has_value() &&
-			  unwrappedTsn > this->deferredResetStreams->senderLastAssignedTsn &&
-			  (this->deferredResetStreams->streamIds.empty() ||
-				 this->deferredResetStreams->streamIds.contains(data.GetStreamId())))
+			  unwrappedTsn > this->deferredResetStreams.value().senderLastAssignedTsn &&
+			  (this->deferredResetStreams.value().streamIds.empty() ||
+				 this->deferredResetStreams.value().streamIds.contains(data.GetStreamId())))
 			{
 				MS_DEBUG_DEV(
 				  "deferring chunk [tsn:%" PRIu32 ", streamId:%" PRIu16 "] until tsn %" PRIu32,
 				  tsn,
 				  data.GetStreamId(),
-				  this->deferredResetStreams->senderLastAssignedTsn.Wrap());
+				  this->deferredResetStreams.value().senderLastAssignedTsn.Wrap());
 
 				// https://tools.ietf.org/html/rfc6525#section-5.2.2
 				//
@@ -83,7 +83,7 @@ namespace RTC
 				// resulting lambda is not copyable and `std::function` will reject it.
 				const auto sharedData = std::make_shared<UserData>(std::move(data));
 
-				this->deferredResetStreams->deferredActions.emplace_back(
+				this->deferredResetStreams.value().deferredActions.emplace_back(
 				  [this, tsn, sharedData]() mutable -> void
 				  {
 					  this->queuedBytes -= sharedData->GetPayloadLength();
@@ -92,7 +92,7 @@ namespace RTC
 				  });
 
 				// TODO: SCTP: Once we upgrade to C++23, replace the above with:
-				// this->deferredResetStreams->deferredActions.emplace_back(
+				// this->deferredResetStreams.value().deferredActions.emplace_back(
 				//   [this, tsn, data = std::move(data)]() mutable
 				//   {
 				// 	  this->queuedBytes -= data.GetPayloadLength();
@@ -142,7 +142,7 @@ namespace RTC
 
 			const Types::UnwrappedTsn tsn = this->tsnUnwrapper.Unwrap(newCumulativeTsn);
 
-			if (this->deferredResetStreams.has_value() && tsn > this->deferredResetStreams->senderLastAssignedTsn)
+			if (this->deferredResetStreams.has_value() && tsn > this->deferredResetStreams.value().senderLastAssignedTsn)
 			{
 				MS_DEBUG_DEV("forward TSN to %" PRIu32 ", deferring", tsn.Wrap());
 
@@ -152,7 +152,7 @@ namespace RTC
 				// this optional was already checked above and nothing could unset it
 				// in between.
 				// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-				this->deferredResetStreams->deferredActions.emplace_back(
+				this->deferredResetStreams.value().deferredActions.emplace_back(
 				  [this,
 					 newCumulativeTsn,
 					 skippedStreams2 = std::vector<AnyForwardTsnChunk::SkippedStream>(
@@ -204,13 +204,13 @@ namespace RTC
 			{
 				MS_DEBUG_DEV(
 				  "leaving deferred reset processing, feeding back %zu actions",
-				  this->deferredResetStreams->deferredActions.size());
+				  this->deferredResetStreams.value().deferredActions.size());
 
 				// https://tools.ietf.org/html/rfc6525#section-5.2.2
 				//
 				// "Any queued TSNs (queued at step E2) MUST now be released and
 				// processed normally."
-				const auto deferredActions = std::move(this->deferredResetStreams->deferredActions);
+				const auto deferredActions = std::move(this->deferredResetStreams.value().deferredActions);
 
 				this->deferredResetStreams = std::nullopt;
 

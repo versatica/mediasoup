@@ -142,7 +142,7 @@ namespace RTC
 			RTC::TransportTuple* AddTuple(RTC::TransportTuple* tuple);
 
 			/**
-			 * If the given tuple exists returns its stored address, `nullptr` otherwise.
+			 * If the given tuple exists, returns its stored address, `nullptr` otherwise.
 			 */
 			RTC::TransportTuple* GetStoredTuple(const RTC::TransportTuple* tuple) const;
 

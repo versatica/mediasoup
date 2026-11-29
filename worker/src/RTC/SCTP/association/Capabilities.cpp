@@ -19,11 +19,11 @@ namespace RTC
 
 			Capabilities capabilities{};
 
-			const auto* remoteSupportedExtensionsParameter =
+			const auto* const remoteSupportedExtensionsParameter =
 			  remoteChunk->GetFirstParameterOfType<SupportedExtensionsParameter>();
-			const auto* remoteForwardTsnSupportedParameter =
+			const auto* const remoteForwardTsnSupportedParameter =
 			  remoteChunk->GetFirstParameterOfType<ForwardTsnSupportedParameter>();
-			const auto* remoteZeroChecksumAcceptableParameter =
+			const auto* const remoteZeroChecksumAcceptableParameter =
 			  remoteChunk->GetFirstParameterOfType<ZeroChecksumAcceptableParameter>();
 
 			// Streams announced by the remote endpoint in its INIT or INIT-ACK chunk.

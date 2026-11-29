@@ -100,7 +100,7 @@ namespace RTC
 				return queuedBytes - TryToAssembleMessagesFastpath(ssn, tsn, std::move(data));
 			}
 
-			const auto [it, inserted] = this->chunksBySsn[ssn].emplace(tsn, std::move(data));
+			const bool inserted = this->chunksBySsn[ssn].emplace(tsn, std::move(data)).second;
 
 			if (!inserted)
 			{
@@ -124,9 +124,11 @@ namespace RTC
 			  size_t{ 0 },
 			  [](size_t acc1, const std::pair<const Types::UnwrappedSsn, ChunkMap>& i1) -> size_t
 			  {
+				  const auto& chunks = i1.second;
+
 				  return acc1 + std::accumulate(
-				                  i1.second.begin(),
-				                  i1.second.end(),
+				                  chunks.begin(),
+				                  chunks.end(),
 				                  size_t{ 0 },
 				                  [](size_t acc2, const ChunkMap::value_type& i2) -> size_t
 				                  {
@@ -229,7 +231,7 @@ namespace RTC
 			{
 				const size_t queuedBytes = data.GetPayloadLength();
 
-				const auto [it, inserted] = this->chunksBySsn[ssn].emplace(tsn, std::move(data));
+				const bool inserted = this->chunksBySsn[ssn].emplace(tsn, std::move(data)).second;
 
 				// Not actually assembled, but deduplicated meaning queued size doesn't
 				// include this message.
@@ -400,14 +402,14 @@ namespace RTC
 
 			if (data.IsUnordered())
 			{
-				const auto [it, inserted] = this->unorderedStreams.try_emplace(data.GetStreamId(), this);
+				const auto it = this->unorderedStreams.try_emplace(data.GetStreamId(), this).first;
 
 				auto& stream = it->second;
 
 				return stream.AddData(tsn, std::move(data));
 			}
 
-			const auto [it, inserted] = this->orderedStreams.try_emplace(data.GetStreamId(), this);
+			const auto it = this->orderedStreams.try_emplace(data.GetStreamId(), this).first;
 
 			auto& stream = it->second;
 
@@ -431,7 +433,7 @@ namespace RTC
 
 			for (const auto& skippedStream : skippedStreams)
 			{
-				const auto [it, inserted] = this->orderedStreams.try_emplace(skippedStream.streamId, this);
+				const auto it = this->orderedStreams.try_emplace(skippedStream.streamId, this).first;
 
 				auto& stream = it->second;
 

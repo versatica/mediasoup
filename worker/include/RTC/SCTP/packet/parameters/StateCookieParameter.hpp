@@ -101,8 +101,8 @@ namespace RTC
 			 * Write a locally generated `StateCookie` in place within the cookie
 			 * field.
 			 *
-			 * This method is more performant than `SetCookie()` since it doesn't
-			 * require neither the allocation of a `StateCookie` class instance nor a
+			 * This method is more performant than `SetCookie()` since it
+			 * requires neither the allocation of a `StateCookie` class instance nor a
 			 * copy of its buffer to the `StateCookieParameter`.
 			 */
 			void WriteStateCookieInPlace(

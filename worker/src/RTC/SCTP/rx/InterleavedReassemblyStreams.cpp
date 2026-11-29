@@ -46,8 +46,8 @@ namespace RTC
 			}
 
 			// Slow path.
-			const auto [unused, inserted] =
-			  this->chunksByMid[mid].emplace(fsn, std::make_pair(tsn, std::move(data)));
+			const bool inserted =
+			  this->chunksByMid[mid].emplace(fsn, std::make_pair(tsn, std::move(data))).second;
 
 			if (!inserted)
 			{
@@ -316,7 +316,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto [it, inserted] = this->streams.try_emplace(streamId, streamId, this);
+			const auto it = this->streams.try_emplace(streamId, streamId, this).first;
 
 			auto& stream = it->second;
 

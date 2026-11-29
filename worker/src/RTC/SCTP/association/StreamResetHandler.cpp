@@ -4,6 +4,7 @@
 #include "RTC/SCTP/association/StreamResetHandler.hpp"
 #include "Logger.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
+#include <string>
 
 namespace RTC
 {

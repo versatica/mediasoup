@@ -257,10 +257,7 @@ namespace RTC
 					return this->schedulerStream->GetPriority();
 				}
 
-				void SetPriority(uint16_t priority)
-				{
-					this->schedulerStream->SetPriority(priority);
-				}
+				void SetPriority(uint16_t priority);
 
 			private:
 				void HandleMessageExpired(OutgoingStream::Item& item);

@@ -7,7 +7,7 @@
 #include <cstring> // std::memset()
 #include <vector>
 
-SCENARIO("SCTP Forward Cumulative TSN Chunk (192)", "[serializable][sctp][chunk]")
+SCENARIO("Forward Cumulative TSN Chunk (192)", "[serializable][sctp][chunk]")
 {
 	sctpCommon::ResetBuffers();
 

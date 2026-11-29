@@ -20,7 +20,7 @@ SCENARIO("SCTP Heartbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 			// Type:4 (HEARTBEAT-REQUEST), Flags:0b00000000, Length: 22
 			// NOTE: Length field must exclude the padding of the last parameter.
 			0x04, 0b00000000, 0x00, 0x16,
-			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 11
+			// Parameter 1: Type:1 (HEARTBEAT-INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -244,7 +244,7 @@ SCENARIO("SCTP Heartbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 			// NOTE: Length field must exclude the padding of the last parameter so
 			// length field should be 22 rather than 24. But anyway it's ok.
 			0x04, 0b00000000, 0x00, 0x18,
-			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 11
+			// Parameter 1: Type:1 (HEARTBEAT-INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -549,7 +549,7 @@ SCENARIO("SCTP Heartbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		{
 			// Type:4 (HEARTBEAT-REQUEST), Flags:0b00000000, Length: 65533
 			0x04, 0b00000000, 0xFF, 0xFD,
-			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 65529
+			// Parameter 1: Type:1 (HEARTBEAT-INFO), Length: 65529
 			0x00, 0x01, 0xFF, 0xF9
 		};
 		// clang-format on

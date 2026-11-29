@@ -77,7 +77,7 @@ namespace RTC
 
 			std::string_view GetUpperLayerAbortReason() const
 			{
-				const auto* value = GetVariableLengthValue();
+				const auto* const value = GetVariableLengthValue();
 
 				if (!value)
 				{

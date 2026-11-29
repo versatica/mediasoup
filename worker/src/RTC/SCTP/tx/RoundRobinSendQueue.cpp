@@ -376,6 +376,13 @@ namespace RTC
 			return this->items.front().mid.has_value();
 		}
 
+		void RoundRobinSendQueue::OutgoingStream::SetPriority(uint16_t priority)
+		{
+			MS_TRACE();
+
+			this->schedulerStream->SetPriority(priority);
+		}
+
 		void RoundRobinSendQueue::OutgoingStream::HandleMessageExpired(
 		  RoundRobinSendQueue::OutgoingStream::Item& item)
 		{

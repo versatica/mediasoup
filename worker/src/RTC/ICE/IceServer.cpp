@@ -801,7 +801,7 @@ namespace RTC
 			// Don't allow more than `MaxTuples`.
 			if (this->tuples.size() > MaxTuples)
 			{
-				MS_WARN_TAG(ice, "too many tuples, removing the oldest non selected one");
+				MS_WARN_TAG(ice, "too many tuples, removing the oldest non-selected one");
 
 				// Find the oldest tuple which is neither the added one nor the selected
 				// one (if any), and remove it.
