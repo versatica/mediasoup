@@ -77,9 +77,9 @@ SCENARIO("Cookie Preservative Parameter (9)", "[serializable][sctp][parameter]")
 	{
 		// Wrong type.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
-			// Type:9 (IPV6-ADDRESS), Length: 8
+			// Type:6 (IPV6-ADDRESS), Length: 8
 			0x00, 0x06, 0x00, 0x08,
 			// Suggested Cookie Life-Span Increment: 4278194466
 			0xFF, 0x00, 0x11, 0x22
@@ -90,7 +90,7 @@ SCENARIO("Cookie Preservative Parameter (9)", "[serializable][sctp][parameter]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Type:9 (COOKIE-PRESERVATIVE), Length: 7
 			0x00, 0x09, 0x00, 0x07,
@@ -103,7 +103,7 @@ SCENARIO("Cookie Preservative Parameter (9)", "[serializable][sctp][parameter]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer3[] =
+		alignas(4) const uint8_t buffer3[] =
 		{
 			// Type:9 (COOKIE-PRESERVATIVE), Length: 9
 			0x00, 0x09, 0x00, 0x09,
@@ -118,7 +118,7 @@ SCENARIO("Cookie Preservative Parameter (9)", "[serializable][sctp][parameter]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer4[] =
+		alignas(4) const uint8_t buffer4[] =
 		{
 			// Type:9 (COOKIE-PRESERVATIVE), Length: 8
 			0x00, 0x09, 0x00, 0x08,

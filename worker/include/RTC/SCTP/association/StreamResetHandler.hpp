@@ -31,7 +31,7 @@ namespace RTC
 		 * wants to close its streams.
 		 *
 		 * Resetting streams is an asynchronous operation where the client will
-		 * request a request a stream to be reset, but then it might not be
+		 * request a stream to be reset, but then it might not be
 		 * performed exactly at this point. First, the sender might need to discard
 		 * all messages that have been enqueued for this stream, or it may select to
 		 * wait until all have been sent. At least, it must wait for the currently
@@ -60,7 +60,7 @@ namespace RTC
 			{
 				VALID,
 				RETRANSMISSION,
-				BAD_SEQUENCE_NUMBER,
+				BAD_SEQUENCE_NUMBER
 			};
 
 			/**
@@ -73,9 +73,7 @@ namespace RTC
 			{
 			public:
 				CurrentRequest(uint32_t senderLastAssignedTsn, std::vector<uint16_t> streamIds)
-				  : reqSeqNbr(std::nullopt),
-				    senderLastAssignedTsn(senderLastAssignedTsn),
-				    streamIds(std::move(streamIds))
+				  : senderLastAssignedTsn(senderLastAssignedTsn), streamIds(std::move(streamIds))
 				{
 				}
 
@@ -96,7 +94,7 @@ namespace RTC
 				 */
 				uint32_t GetSenderLastAssignedTsn() const
 				{
-					return senderLastAssignedTsn;
+					return this->senderLastAssignedTsn;
 				}
 
 				/**
@@ -109,7 +107,7 @@ namespace RTC
 
 				/**
 				 * If this request has been sent yet. If not, then it's either because
-				 * it has only been prepared and not yet sent, or because the received
+				 * it has only been prepared and not yet sent, or because the receiver
 				 * couldn't apply the request, and then the exact same request will be
 				 * retried, but with a new sequence number.
 				 */
@@ -137,10 +135,7 @@ namespace RTC
 					this->reqSeqNbr = newReqSeqNbr;
 				}
 
-				void SetDeferred(bool isDeferred)
-				{
-					this->isDeferred = isDeferred;
-				}
+				void SetDeferred(bool isDeferred);
 
 				bool IsDeferred() const
 				{
@@ -152,12 +147,12 @@ namespace RTC
 				// request has been prepared, but has not yet been sent. This is
 				// typically used when the peer responded "in progress" and the same
 				// request (but a different request number) must be sent again.
-				std::optional<uint32_t> reqSeqNbr{ 0 };
+				std::optional<uint32_t> reqSeqNbr;
 				// The sender's (that's us) last assigned TSN, from the retransmission
 				// queue.
-				uint32_t senderLastAssignedTsn{ 0 };
+				const uint32_t senderLastAssignedTsn;
 				// The streams that are to be reset in this request.
-				std::vector<uint16_t> streamIds;
+				const std::vector<uint16_t> streamIds;
 				// If the request is deferred (received "In Progress"), the next timeout
 				// should not be treated as a timeout.
 				bool isDeferred{ false };
@@ -207,7 +202,7 @@ namespace RTC
 			void ResetStreams(std::span<const uint16_t> outgoingStreamIds);
 
 			/**
-			 * Whether a Reset Streams request should be send. Will return `false` if
+			 * Whether a Reset Streams request should be sent. Will return `false` if
 			 * there is no need to create a request (no streams to reset) or if there
 			 * already is an ongoing stream reset request that hasn't completed yet.
 			 */
@@ -217,7 +212,7 @@ namespace RTC
 			 * Adds a Reset Streams request to the given packet. Will start the
 			 * reconfig timer.
 			 *
-			 * @return `false` if the request does not fit in the packet, in which case
+			 * @returns `false` if the request does not fit in the packet, in which case
 			 *   nothing is done and the request remains to be sent. If it would not
 			 *   fit even in an empty packet, the reset of those streams is cancelled
 			 *   instead and the listener is told that it failed.
@@ -229,7 +224,7 @@ namespace RTC
 			[[nodiscard]] bool AddStreamResetRequest(Packet* packet);
 
 			/**
-			 * Called when handling and incoming RE-CONFIG chunk. Processes a stream
+			 * Called when handling an incoming RE-CONFIG chunk. Processes a stream
 			 * reconfiguration chunk and may send a RE-CONFIG back to the peer with
 			 * either 1 or 2 responses.
 			 */
@@ -241,17 +236,17 @@ namespace RTC
 			 * has reached the sender's last assigned TSN, the deferred stream reset is
 			 * performed and deferred reset processing ends.
 			 *
-			 * Returns `true` if deferred reset processing ended, in which case the
-			 * chunks queued while it lasted have been released and there may be
-			 * messages to deliver.
+			 * @returns `true` if deferred reset processing ended, in which case the
+			 *   chunks queued while it lasted have been released and there may be
+			 *   messages to deliver.
 			 */
-			bool MayLeaveDeferredReset();
+			[[nodiscard]] bool MayLeaveDeferredReset();
 
 		private:
 			/**
 			 * Called to validate a received RE-CONFIG chunk.
 			 */
-			bool ValidateReceivedReConfigChunk(const ReConfigChunk* receivedReConfigChunk);
+			bool ValidateReceivedReConfigChunk(const ReConfigChunk* receivedReConfigChunk) const;
 
 			/**
 			 * Adds the actual RE-CONFIG chunk to the given packet. A request (which
@@ -262,7 +257,7 @@ namespace RTC
 			/**
 			 * Called to validate the `reqSeqNbr`, that it's the next in sequence.
 			 */
-			ReqSeqNbrValidationResult ValidateReqSeqNbr(UnwrappedReConfigRequestSn reqSeqNbr);
+			ReqSeqNbrValidationResult ValidateReqSeqNbr(UnwrappedReConfigRequestSn reqSeqNbr) const;
 
 			/**
 			 * Called when this association receives an outgoing stream reset request.

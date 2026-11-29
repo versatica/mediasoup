@@ -1,5 +1,6 @@
 #include "fuzzer/include/RTC/ICE/FuzzerStunPacket.hpp"
 #include "RTC/ICE/StunPacket.hpp"
+#include <uv.h>
 #include <string_view>
 
 void FuzzerRtcIceStunPacket::Fuzz(const uint8_t* data, size_t len)
@@ -34,10 +35,10 @@ void FuzzerRtcIceStunPacket::Fuzz(const uint8_t* data, size_t len)
 	packet->GetIceControlled();
 	packet->GetNomination();
 	packet->GetSoftware();
-	packet->GetXorMappedAddress(std::addressof(xorMappedAddressStorage));
+	static_cast<void>(packet->GetXorMappedAddress(std::addressof(xorMappedAddressStorage)));
 	packet->GetErrorCode(errorReasonPhrase);
-	packet->CheckAuthentication("1234:1234", "aksjd");
-	packet->CheckAuthentication("foo");
+	static_cast<void>(packet->CheckAuthentication("1234:1234", "aksjd"));
+	static_cast<void>(packet->CheckAuthentication("foo"));
 
 	try
 	{

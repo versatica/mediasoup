@@ -42,12 +42,12 @@ namespace RTC
 
 		class ReConfigChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a ReConfigChunk.
+			 * Parse a `ReConfigChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -55,7 +55,7 @@ namespace RTC
 			static ReConfigChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ReConfigChunk.
+			 * Create a `ReConfigChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -63,7 +63,7 @@ namespace RTC
 			static ReConfigChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a ReConfigChunk carrying the given parameters.
+			 * Length (in bytes) of a `ReConfigChunk` carrying the given parameters.
 			 *
 			 * @param parametersLength - Sum of what `ComputeLengthFor()` of each
 			 *   parameter the chunk will carry returns.
@@ -72,7 +72,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a ReConfigChunk.
+			 * Parse a `ReConfigChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -82,7 +82,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ReConfigChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -103,7 +103,7 @@ namespace RTC
 				return false;
 			}
 
-		private:
+		protected:
 			ReConfigChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

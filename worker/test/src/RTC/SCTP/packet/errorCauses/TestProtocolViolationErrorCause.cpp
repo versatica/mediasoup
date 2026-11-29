@@ -4,6 +4,7 @@
 #include "test/include/RTC/SCTP/sctpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memset()
+#include <string>
 
 SCENARIO("Protocol Violation Error Cause (13)", "[serializable][sctp][errorcause]")
 {
@@ -125,7 +126,7 @@ SCENARIO("Protocol Violation Error Cause (13)", "[serializable][sctp][errorcause
 	{
 		// Wrong code.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:999 (UNKNOWN), Length: 8
 			0x03, 0xE7, 0x00, 0x08,
@@ -138,7 +139,7 @@ SCENARIO("Protocol Violation Error Cause (13)", "[serializable][sctp][errorcause
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:13 (PROTOCOL-VIOLATION), Length: 7
 			0x00, 0x0D, 0x00, 0x07,

@@ -77,9 +77,9 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 
 	SECTION("large unordered chunk all permutations")
 	{
-		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
-
 		const std::span<const uint8_t> payload(LongPayload);
+
+		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
 
 		do
 		{
@@ -162,26 +162,23 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 
 	SECTION("many small ordered messages")
 	{
-		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
-
 		const std::span<const uint8_t> payload(LongPayload);
+
+		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
 
 		do
 		{
 			RTC::SCTP::ReassemblyQueue reassemblyQueue(BufferLength, /*useMessageInterleaving*/ false);
 
-			for (size_t i{ 0 }; i < tsns.size(); ++i)
+			for (const uint32_t tsn : tsns)
 			{
-				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-				const auto span = payload.subspan((tsns[i] - 10) * 4, 4);
+				const auto span = payload.subspan((tsn - 10) * 4, 4);
 				const bool isBeginning{ true };
 				const bool isEnd{ true };
-				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-				const auto ssn = static_cast<uint16_t>(tsns[i] - 10);
+				const auto ssn = static_cast<uint16_t>(tsn - 10);
 
 				reassemblyQueue.AddData(
-				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-				  tsns[i],
+				  tsn,
 				  RTC::SCTP::UserData(
 				    /*streamId*/ 1,
 				    /*ssn*/ ssn,
@@ -305,7 +302,7 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		REQUIRE(reassemblyQueue.HasMessages() == true);
 	}
 
-	SECTION("Fforward-TSN remove ordered")
+	SECTION("Forward-TSN remove ordered")
 	{
 		RTC::SCTP::ReassemblyQueue reassemblyQueue(BufferLength, /*useMessageInterleaving*/ false);
 
@@ -491,12 +488,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 
 	SECTION("unordered interleaved messages all permutations")
 	{
-		std::vector<size_t> idxs = { 0, 1, 2, 3, 4, 5 };
-
 		const std::vector<uint32_t> tsns      = { 10, 11, 12, 13, 14, 15 };
 		const std::vector<uint16_t> streamIds = { 1, 2, 1, 1, 2, 2 };
 		const std::vector<uint32_t> fsns      = { 0, 0, 1, 2, 1, 2 };
 		const std::span<const uint8_t> payload(SixBytePayload);
+
+		std::vector<size_t> idxs = { 0, 1, 2, 3, 4, 5 };
 
 		do
 		{
@@ -612,7 +609,7 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 
 		REQUIRE(reassemblyQueue.GetQueuedBytes() > 0);
 
-		// When deferred Forward-TSN are processed, GetQueuedBytes() should return
+		// When deferred Forward-TSN are processed, `GetQueuedBytes()` should return
 		// to the earlier value.
 		reassemblyQueue.ResetStreamsAndLeaveDeferredReset(std::vector<uint16_t>{ /*streamId*/ 1 });
 

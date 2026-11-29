@@ -125,8 +125,8 @@ SCENARIO("State Cookie Parameter (7)", "[serializable][sctp][parameter]")
 		REQUIRE(parameter->HasCookie() == false);
 		REQUIRE(parameter->GetCookieLength() == 0);
 
-		// 1 bytes + 3 bytes of padding. Note that first (and unique byte) is
-		// sctpCommon::DataBuffer + 1 which is initialized to 0x0A.
+		// 1 byte + 3 bytes of padding. Note that the first (and only) byte is
+		// `sctpCommon::DataBuffer` + 10, which is initialized to 0x0A.
 		parameter->SetCookie(sctpCommon::DataBuffer + 10, 1);
 
 		REQUIRE(parameter->HasCookie() == true);
@@ -176,7 +176,7 @@ SCENARIO("State Cookie Parameter (7)", "[serializable][sctp][parameter]")
 
 		/* Modify it. */
 
-		// Create a StateCookie.
+		// Remote capabilities to store in the `StateCookie`.
 		const RTC::SCTP::Capabilities remoteCapabilities = {
 			.maxOutboundStreams  = 62000,
 			.maxInboundStreams   = 55555,
@@ -187,7 +187,7 @@ SCENARIO("State Cookie Parameter (7)", "[serializable][sctp][parameter]")
 			  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE
 		};
 
-		// Build the StateCookie in place within the StateCookieParameter.
+		// Build the `StateCookie` in place within the `StateCookieParameter`.
 		parameter->WriteStateCookieInPlace(
 		  /*localVerificationTag*/ 6660666,
 		  /*remoteVerificationTag*/ 9990999,

@@ -67,7 +67,7 @@ namespace RTC
 
 		class IDataChunk : public AnyDataChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -75,7 +75,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a IDataChunk.
+			 * Parse an `IDataChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -83,7 +83,7 @@ namespace RTC
 			static IDataChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a IDataChunk.
+			 * Create an `IDataChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -91,14 +91,14 @@ namespace RTC
 			static IDataChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a IDataChunk carrying a user data payload of the
-			 * given length, padding included.
+			 * Length (in bytes) of an `IDataChunk` carrying a user data payload of
+			 * the given length, padding included.
 			 */
 			static size_t ComputeLengthFor(size_t userDataPayloadLength);
 
 		private:
 			/**
-			 * Parse a IDataChunk.
+			 * Parse an `IDataChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -108,7 +108,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			IDataChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -166,7 +166,7 @@ namespace RTC
 
 			uint16_t GetStreamId() const final
 			{
-				return Utils::Byte::Get2Bytes(const_cast<uint8_t*>(GetBuffer()), 8);
+				return Utils::Byte::Get2Bytes(GetBuffer(), 8);
 			}
 
 			void SetStreamId(uint16_t value);
@@ -182,7 +182,7 @@ namespace RTC
 
 			uint32_t GetMessageId() const final
 			{
-				return Utils::Byte::Get4Bytes(const_cast<uint8_t*>(GetBuffer()), 12);
+				return Utils::Byte::Get4Bytes(GetBuffer(), 12);
 			}
 
 			void SetMessageId(uint32_t value);
@@ -257,21 +257,20 @@ namespace RTC
 
 				std::vector<uint8_t> payload(userData, userData + userDataLen);
 
-				return UserData(
-				  GetStreamId(),
-				  GetStreamSequenceNumber(),
-				  GetMessageId(),
-				  GetFragmentSequenceNumber(),
-				  GetPayloadProtocolId(),
-				  std::move(payload),
-				  GetB(),
-				  GetE(),
-				  GetU());
+				return { GetStreamId(),
+				         GetStreamSequenceNumber(),
+				         GetMessageId(),
+				         GetFragmentSequenceNumber(),
+				         GetPayloadProtocolId(),
+				         std::move(payload),
+				         GetB(),
+				         GetE(),
+				         GetU() };
 			}
 
 			void SetUserData(UserData userData);
 
-		private:
+		protected:
 			IDataChunk* SoftClone(const uint8_t* buffer) const final;
 
 			/**
@@ -283,6 +282,7 @@ namespace RTC
 				return IDataChunk::IDataChunkHeaderLength;
 			}
 
+		private:
 			void SetReserved();
 		};
 	} // namespace SCTP

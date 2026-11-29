@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "RTC/SCTP/packet/Packet.hpp"
 #include "RTC/SCTP/packet/UserData.hpp"
 #include "RTC/SCTP/packet/chunks/DataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/ForwardTsnChunk.hpp"
@@ -15,6 +16,9 @@
 SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 {
 	sctpCommon::ResetBuffers();
+
+	constexpr int64_t NowUs{ 42 };
+	constexpr uint32_t OutgoingMessageId{ 17 };
 
 	class DiscardFromSendQueueTester
 	{
@@ -72,9 +76,6 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		bool returnValue{ false };
 	};
 
-	constexpr int64_t NowUs{ 42 };
-	constexpr uint32_t OutgoingMessageId{ 17 };
-
 	RTC::SCTP::Types::UnwrappedTsn::Unwrapper unwrapper;
 	DiscardFromSendQueueTester discardFromSendQueueTester;
 
@@ -117,8 +118,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		REQUIRE(
 		  buffer.GetChunkStatesForTesting() ==
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
-		    { 9, RTC::SCTP::OutstandingData::State::ACKED },
-		});
+		    { 9, RTC::SCTP::OutstandingData::State::ACKED }
+    });
 		REQUIRE(buffer.ShouldSendForwardTsn() == false);
 	}
 
@@ -142,8 +143,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		  buffer.GetChunkStatesForTesting() ==
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
-		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		});
+		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT }
+    });
 	}
 
 	SECTION("acks single chunk")
@@ -170,8 +171,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		REQUIRE(
 		  buffer.GetChunkStatesForTesting() ==
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
-		    { 10, RTC::SCTP::OutstandingData::State::ACKED },
-		});
+		    { 10, RTC::SCTP::OutstandingData::State::ACKED }
+    });
 	}
 
 	SECTION("acks previous chunk doesn't update")
@@ -192,8 +193,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		  buffer.GetChunkStatesForTesting() ==
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
-		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		});
+		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT }
+    });
 	}
 
 	SECTION("acks and nacks with gap-ack-blocks")
@@ -229,8 +230,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED  },
 		    { 10, RTC::SCTP::OutstandingData::State::NACKED },
-		    { 11, RTC::SCTP::OutstandingData::State::ACKED  },
-		});
+		    { 11, RTC::SCTP::OutstandingData::State::ACKED  }
+    });
 	}
 
 	SECTION("nacks three times with same TSN doesn't retransmit")
@@ -259,8 +260,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED  },
 		    { 10, RTC::SCTP::OutstandingData::State::NACKED },
-		    { 11, RTC::SCTP::OutstandingData::State::ACKED  },
-		});
+		    { 11, RTC::SCTP::OutstandingData::State::ACKED  }
+    });
 	}
 
 	SECTION("nacks three times results in retransmission")
@@ -323,8 +324,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
 		    { 11, RTC::SCTP::OutstandingData::State::ACKED               },
 		    { 12, RTC::SCTP::OutstandingData::State::ACKED               },
-		    { 13, RTC::SCTP::OutstandingData::State::ACKED               },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::ACKED               }
+    });
 
 		std::vector<std::pair<uint32_t, RTC::SCTP::UserData>> expectedChunksToBeFastRetransmitted;
 
@@ -413,8 +414,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 	}
 
 	SECTION("nacks three times results in abandoning with placeholder")
@@ -497,8 +498,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 14, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 14, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 	}
 
 	SECTION("expires chunk before it is inserted")
@@ -549,8 +550,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 	}
 
 	SECTION("can generate Forward-TSN")
@@ -589,17 +590,16 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 		REQUIRE(buffer.ShouldSendForwardTsn() == true);
 
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
-		const auto* forwardTsnChunk = buffer.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 12);
 	}
 
@@ -664,8 +664,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 14, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
 		    { 15, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
 		    { 16, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		    { 17, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		});
+		    { 17, RTC::SCTP::OutstandingData::State::IN_FLIGHT }
+    });
 
 		buffer.HandleSack(
 		  NowUs,
@@ -684,12 +684,14 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 14, RTC::SCTP::OutstandingData::State::ACKED  },
 		    { 15, RTC::SCTP::OutstandingData::State::ACKED  },
 		    { 16, RTC::SCTP::OutstandingData::State::NACKED },
-		    { 17, RTC::SCTP::OutstandingData::State::ACKED  },
-		});
+		    { 17, RTC::SCTP::OutstandingData::State::ACKED  }
+    });
 	}
 
 	SECTION("OutstandingData::MeasureRttUs()")
 	{
+		constexpr int64_t DurationUs{ 123 };
+
 		buffer.Insert(
 		  OutgoingMessageId, RTC::SCTP::UserData(1, 0, 0, 0, 53, { 0x00 }, true, true, false), NowUs);
 
@@ -698,8 +700,6 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 
 		buffer.Insert(
 		  OutgoingMessageId, RTC::SCTP::UserData(1, 0, 0, 0, 53, { 0x00 }, true, true, false), NowUs + 2);
-
-		constexpr int64_t DurationUs{ 123 };
 
 		const auto duration = buffer.MeasureRttUs(NowUs + DurationUs, unwrapper.Unwrap(11));
 
@@ -760,7 +760,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 
 		REQUIRE(buffer.HasDataToBeRetransmitted() == true);
 
-		// Don't retransmit yet. S simulate congestion window blocking it.
+		// Don't retransmit yet. Simulate congestion window blocking it.
 		// It still gets more SACKs indicating packet loss.
 		REQUIRE(
 		  buffer
@@ -978,7 +978,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		REQUIRE(retransmitTsn == 10);
 	}
 
-	SECTION("lifecyle returns acked items in ack-info")
+	SECTION("lifecycle returns acked items in ack-info")
 	{
 		buffer.Insert(
 		  1,
@@ -1017,7 +1017,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		REQUIRE(ackInfo2.ackedLifecycleIds == expectedAckedLifecycleIds);
 	}
 
-	SECTION("lifecyle returns abandoned nacked three times")
+	SECTION("lifecycle returns abandoned nacked three times")
 	{
 		buffer.Insert(
 		  OutgoingMessageId,
@@ -1091,7 +1091,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
-		const auto* forwardTsnChunk = buffer.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 13);
@@ -1102,7 +1102,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		REQUIRE(ackInfo4.abandonedLifecycleIds == std::vector<uint64_t>{ 42 });
 	}
 
-	SECTION("lifecyle returns abandoned after T3 RTX timer expired")
+	SECTION("lifecycle returns abandoned after T3 RTX timer expired")
 	{
 		buffer.Insert(
 		  OutgoingMessageId,
@@ -1137,8 +1137,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
 		    { 11, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
 		    { 12, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		    { 13, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::IN_FLIGHT }
+    });
 
 		const auto ackInfo1 = buffer.HandleSack(
 		  NowUs,
@@ -1158,8 +1158,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::NACKED },
 		    { 11, RTC::SCTP::OutstandingData::State::ACKED  },
 		    { 12, RTC::SCTP::OutstandingData::State::ACKED  },
-		    { 13, RTC::SCTP::OutstandingData::State::ACKED  },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::ACKED  }
+    });
 
 		discardFromSendQueueTester.Prepare(/*returnValue*/ false);
 
@@ -1177,17 +1177,16 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 		REQUIRE(buffer.ShouldSendForwardTsn() == true);
 
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
-		const auto* forwardTsnChunk = buffer.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 13);
 
 		const auto ackInfo2 = buffer.HandleSack(NowUs, unwrapper.Unwrap(13), {}, false);
@@ -1274,8 +1273,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED           },
 		    { 14, RTC::SCTP::OutstandingData::State::ABANDONED           },
 		    { 15, RTC::SCTP::OutstandingData::State::ABANDONED           },
-		    { 16, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
-		});
+		    { 16, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED }
+    });
 		REQUIRE(buffer.ShouldSendForwardTsn() == true);
 
 		std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
@@ -1284,12 +1283,11 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		const auto* forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 12);
 		REQUIRE(
 		  forwardTsnChunk->GetSkippedStreams() == std::vector<RTC::SCTP::ForwardTsnChunk::SkippedStream>{
-		                                            { 1, 44 },
-		});
+		                                            { 1, 44 }
+    });
 
 		// Ack 12, allowing a FORWARD-TSN that spans to TSN=14 to be created.
 		buffer.HandleSack(NowUs, unwrapper.Unwrap(12), {}, false);
@@ -1302,12 +1300,11 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 14);
 		REQUIRE(
 		  forwardTsnChunk->GetSkippedStreams() == std::vector<RTC::SCTP::ForwardTsnChunk::SkippedStream>{
-		                                            { 2, 46 },
-		});
+		                                            { 2, 46 }
+    });
 
 		// Ack 13, allowing a FORWARD-TSN that spans to TSN=14 to be created.
 		buffer.HandleSack(NowUs, unwrapper.Unwrap(13), {}, false);
@@ -1320,12 +1317,11 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 14);
 		REQUIRE(
 		  forwardTsnChunk->GetSkippedStreams() == std::vector<RTC::SCTP::ForwardTsnChunk::SkippedStream>{
-		                                            { 2, 46 },
-		});
+		                                            { 2, 46 }
+    });
 
 		// Ack 14, allowing a FORWARD-TSN that spans to TSN=15 to be created.
 		buffer.HandleSack(NowUs, unwrapper.Unwrap(14), {}, false);
@@ -1338,12 +1334,11 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 15);
 		REQUIRE(
 		  forwardTsnChunk->GetSkippedStreams() == std::vector<RTC::SCTP::ForwardTsnChunk::SkippedStream>{
-		                                            { 3, 47 },
-		});
+		                                            { 3, 47 }
+    });
 
 		buffer.HandleSack(NowUs, unwrapper.Unwrap(15), {}, false);
 
@@ -1391,21 +1386,21 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 		REQUIRE(buffer.ShouldSendForwardTsn() == true);
 
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
-		const auto* forwardTsnChunk = buffer.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 13);
 		REQUIRE(
 		  forwardTsnChunk->GetSkippedStreams() == std::vector<RTC::SCTP::ForwardTsnChunk::SkippedStream>{
-		                                            { 1, 1 },
-		});
+		                                            { 1, 1 }
+    });
 	}
 
 	SECTION("generates I-Forward-TSN with the last skipped MID when MID wraps around")
@@ -1454,21 +1449,21 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 		REQUIRE(interleavingBuffer.ShouldSendForwardTsn() == true);
 
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
-		const auto* iForwardTsnChunk = interleavingBuffer.AddIForwardTsn(packet.get());
+		const auto* const iForwardTsnChunk = interleavingBuffer.AddIForwardTsn(packet.get());
 
 		REQUIRE(iForwardTsnChunk);
 		REQUIRE(iForwardTsnChunk->GetNewCumulativeTsn() == 13);
 		REQUIRE(
 		  iForwardTsnChunk->GetSkippedStreams() == std::vector<RTC::SCTP::IForwardTsnChunk::SkippedStream>{
-		                                             { /*unordered*/ false, 1, /*mid*/ 1 },
-		});
+		                                             { /*unordered*/ false, 1, /*mid*/ 1 }
+    });
 	}
 
 	SECTION("treats unacked payload bytes different from packet bytes")
@@ -1521,7 +1516,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		  /*isInFastRecovery*/ false);
 
 		// SACK 2: Cumulative Ack advances to 11. Same gap blocks (12, 14, 16).
-		// Endpoint is now in Fast Recovery (is_in_fast_recovery = true). Because the
+		// Endpoint is now in Fast Recovery (`isInFastRecovery` is true). Because the
 		// Cumulative TSN Ack Point advanced from 10 to 11, 13 and 15 should get their
 		// 2nd miss indication.
 		buffer.HandleSack(
@@ -1554,8 +1549,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 13, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
 		    { 14, RTC::SCTP::OutstandingData::State::ACKED               },
 		    { 15, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
-		    { 16, RTC::SCTP::OutstandingData::State::ACKED               },
-		});
+		    { 16, RTC::SCTP::OutstandingData::State::ACKED               }
+    });
 	}
 
 	SECTION("nack between ack blocks does not access out of bounds")
@@ -1568,7 +1563,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 
 		// Inject a malformed SACK where the GapAckBlock exceeds the number of
 		// outstanding items, potentially triggering an OOB read/write.
-		std::vector<RTC::SCTP::SackChunk::GapAckBlock> malformedBlocks = {
+		const std::vector<RTC::SCTP::SackChunk::GapAckBlock> malformedBlocks = {
 			{ 1, 40000 }
 		};
 
@@ -1579,7 +1574,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 
 	SECTION("handles SACKs with out of bounds TSNs")
 	{
-		// Send chunks with TSNs 10, 11, 12, 13, 14, 15, 16
+		// Send chunks with TSNs 10, 11, 12, 13, 14, 15 and 16.
 		for (uint32_t i{ 0 }; i < 7; ++i)
 		{
 			buffer.Insert(
@@ -1600,7 +1595,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		REQUIRE(buffer.GetUnackedItems() == 3);
 
 		// The gap between block1-end (12) and block2-start (1011) causes
-		// NackBetweenAckBlocks to loop TSN 13..1010, but only TSN 13..16 are valid.
+		// `OutstandingData::NackBetweenAckBlocks()` to loop TSN 13..1010, but only TSN 13..16 are valid.
 		buffer.HandleSack(
 		  NowUs,
 		  unwrapper.Unwrap(11),
@@ -1610,7 +1605,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		},
 		  /*isInFastRecovery*/ true);
 
-		// Packet 11 has been acknowledged.
+		// TSN 11 has been acknowledged.
 		REQUIRE(buffer.GetUnackedItems() == 2);
 	}
 
@@ -1639,7 +1634,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 
 		buffer.NackAll(NowUs);
 
-		// ExpireOutstandingChunks() stops at the first non-expired chunk (TSN 10).
+		// `ExpireOutstandingChunks()` stops at the first non-expired chunk (TSN 10).
 		buffer.ExpireOutstandingChunks(ExpiresAtUs);
 
 		REQUIRE(
@@ -1648,8 +1643,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED               },
 		    { 10, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
 		    { 11, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
-		    { 12, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
-		});
+		    { 12, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED }
+    });
 
 		// When extracting chunks for retransmission, TSN 11 and 12 are expired and
 		// abandoned instead of being retransmitted.
@@ -1669,8 +1664,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
 		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 		REQUIRE(buffer.ShouldSendForwardTsn() == false);
 
 		// Once TSN 10 is acknowledged, FORWARD-TSN can be sent for TSN 11 and 12.
@@ -1681,7 +1676,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
-		const auto* forwardTsnChunk = buffer.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = buffer.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 12);
@@ -1725,8 +1720,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED               },
 		    { 10, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED           },
-		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED           },
-		});
+		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED           }
+    });
 	}
 
 	SECTION("expires chunk when nacked three times")
@@ -1794,8 +1789,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED           },
 		    { 12, RTC::SCTP::OutstandingData::State::ACKED               },
 		    { 13, RTC::SCTP::OutstandingData::State::ACKED               },
-		    { 14, RTC::SCTP::OutstandingData::State::ACKED               },
-		});
+		    { 14, RTC::SCTP::OutstandingData::State::ACKED               }
+    });
 		REQUIRE(
 		  getTsns(buffer.GetChunksToBeFastRetransmitted(ExpiresAtUs, 1000)) ==
 		  std::vector<uint32_t>{ 10 });
@@ -1841,8 +1836,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		  std::vector<std::pair<uint32_t /*tsn*/, RTC::SCTP::OutstandingData::State>>{
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 11, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
-		});
+		    { 11, RTC::SCTP::OutstandingData::State::IN_FLIGHT }
+    });
 	}
 
 	SECTION("does not expire chunk before expiry timestamp")
@@ -1956,8 +1951,8 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
 		    { 12, RTC::SCTP::OutstandingData::State::ACKED     },
 		    { 13, RTC::SCTP::OutstandingData::State::ACKED     },
-		    { 14, RTC::SCTP::OutstandingData::State::ACKED     },
-		});
+		    { 14, RTC::SCTP::OutstandingData::State::ACKED     }
+    });
 	}
 
 	SECTION("expires chunk before retransmitting with placeholder")
@@ -1997,7 +1992,7 @@ SCENARIO("SCTP OutstandingData", "[sctp][outstandingdata]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     },
 		    { 10, RTC::SCTP::OutstandingData::State::IN_FLIGHT },
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED },
-		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED },
-		});
+		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }
+    });
 	}
 }

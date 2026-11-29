@@ -32,12 +32,12 @@ namespace RTC
 
 		class OperationErrorChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a OperationErrorChunk.
+			 * Parse an `OperationErrorChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -45,7 +45,7 @@ namespace RTC
 			static OperationErrorChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a OperationErrorChunk.
+			 * Create an `OperationErrorChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -53,7 +53,7 @@ namespace RTC
 			static OperationErrorChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a OperationErrorChunk carrying the given error
+			 * Length (in bytes) of an `OperationErrorChunk` carrying the given error
 			 * causes.
 			 *
 			 * @param errorCausesLength - Sum of what `ComputeLengthFor()` of each error
@@ -63,7 +63,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a OperationErrorChunk.
+			 * Parse an `OperationErrorChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -73,7 +73,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			OperationErrorChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -94,7 +94,7 @@ namespace RTC
 				return true;
 			}
 
-		private:
+		protected:
 			OperationErrorChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

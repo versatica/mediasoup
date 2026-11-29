@@ -16,7 +16,7 @@ SCENARIO("Supported Address Types Parameter (12)", "[serializable][sctp][paramet
 		{
 			// Type:12 (SUPPORTED-ADDRESS-TYPES), Length: 10
 			0x00, 0x0C, 0x00, 0x0A,
-			// Address type 1: 0x1001, Address Type 2: 0x2002
+			// Address type 1: 0x1001, address type 2: 0x2002
 			0x10, 0x01, 0x20, 0x02,
 			// Address type 3: 0x3003, 2 bytes of padding
 			0x30, 0x03, 0x00, 0x00,
@@ -88,11 +88,11 @@ SCENARIO("Supported Address Types Parameter (12)", "[serializable][sctp][paramet
 	{
 		// Wrong length field (not even).
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:12 (SUPPORTED-ADDRESS-TYPES), Length: 7
 			0x00, 0x0C, 0x00, 0x07,
-			// Address type 1: 0x1001, Address Type 2: 0x2002
+			// Address type 1: 0x1001, address type 2: 0x2002
 			0x10, 0x01, 0x20, 0x02
 		};
 		// clang-format on

@@ -45,7 +45,7 @@ namespace RTC
 			enum class CongestionAlgorithmPhase : uint8_t
 			{
 				SLOW_START,
-				CONGESTION_AVOIDANCE,
+				CONGESTION_AVOIDANCE
 			};
 
 		public:
@@ -55,7 +55,7 @@ namespace RTC
 			 * poll data from `sendQueue`. When SACKs are received, it will estimate
 			 * the RTT and call `listener->OnRetransmissionQueueNewRttUs()`. When an
 			 * outstanding chunk has been acked, it will call
-			 * `listener->OnRetransmissionQueueClearRetransmissionCounter() and will
+			 * `listener->OnRetransmissionQueueClearRetransmissionCounter()` and will
 			 * also use `t3RtxTimer`, which is the SCTP retransmission timer to manage
 			 * retransmissions.
 			 */
@@ -142,10 +142,7 @@ namespace RTC
 			/**
 			 * Overrides the current congestion window size.
 			 */
-			void SetCwnd(size_t cwnd)
-			{
-				this->cwnd = cwnd;
-			}
+			void SetCwnd(size_t cwnd);
 
 			/**
 			 * Returns the current receiver window size.
@@ -304,7 +301,7 @@ namespace RTC
 			}
 
 		private:
-			Listener* listener;
+			Listener* const listener;
 			AssociationListenerInterface& associationListener;
 			const SctpOptions sctpOptions;
 			// If the peer supports RFC3758 "SCTP Partial Reliability Extension".

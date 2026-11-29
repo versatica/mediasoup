@@ -44,9 +44,9 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 		      std::addressof(this->shared),
 		      std::addressof(this->tcbContext))
 		{
-			// Simulate that the SCTP assiciation is connected.
+			// Simulate that the SCTP association is connected.
 			this->tcbContext.SetAssociationEstablished(true);
-		};
+		}
 
 	public:
 		/**
@@ -79,7 +79,7 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		test.AdvanceNowMs(test.sctpOptions.heartbeatIntervalMs);
 
-		auto* heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
+		auto* const heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
 
 		REQUIRE(heartbeatIntervalTimer);
 		REQUIRE(heartbeatIntervalTimer->EvaluateHasExpired() == true);
@@ -87,18 +87,18 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
-		std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
+		const std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
 			sentBuffer.data(), sentBuffer.size()) };
 
 		REQUIRE(sentPacket);
 		REQUIRE(sentPacket->GetChunksCount() == 1);
 
-		const auto* sentHeartbeatRequestChunk =
+		const auto* const sentHeartbeatRequestChunk =
 		  sentPacket->GetFirstChunkOfType<RTC::SCTP::HeartbeatRequestChunk>();
 
 		REQUIRE(sentHeartbeatRequestChunk);
 
-		const auto* sentHeartbeatInfoParameter =
+		const auto* const sentHeartbeatInfoParameter =
 		  sentHeartbeatRequestChunk->GetFirstParameterOfType<RTC::SCTP::HeartbeatInfoParameter>();
 
 		REQUIRE(sentHeartbeatInfoParameter);
@@ -109,11 +109,11 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 	{
 		TestHeartbeatHandler test(HeartbeatIntervalMs);
 
-		std::unique_ptr<RTC::SCTP::HeartbeatRequestChunk> receivedHeartbeatRequestChunk{
+		const std::unique_ptr<RTC::SCTP::HeartbeatRequestChunk> receivedHeartbeatRequestChunk{
 			RTC::SCTP::HeartbeatRequestChunk::Factory(sctpCommon::FactoryBuffer, test.sctpOptions.mtu)
 		};
 
-		auto* receivedHeartbeatInfoParameter =
+		auto* const receivedHeartbeatInfoParameter =
 		  receivedHeartbeatRequestChunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		receivedHeartbeatInfoParameter->SetInfo(sctpCommon::DataBuffer, 10);
@@ -123,18 +123,18 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
-		std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
+		const std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
 			sentBuffer.data(), sentBuffer.size()) };
 
 		REQUIRE(sentPacket);
 		REQUIRE(sentPacket->GetChunksCount() == 1);
 
-		const auto* sentHeartbeatAckChunk =
+		const auto* const sentHeartbeatAckChunk =
 		  sentPacket->GetFirstChunkOfType<RTC::SCTP::HeartbeatAckChunk>();
 
 		REQUIRE(sentHeartbeatAckChunk);
 
-		const auto* sentHeartbeatInfoParameter =
+		const auto* const sentHeartbeatInfoParameter =
 		  sentHeartbeatAckChunk->GetFirstParameterOfType<RTC::SCTP::HeartbeatInfoParameter>();
 
 		REQUIRE(sentHeartbeatInfoParameter);
@@ -195,7 +195,7 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		test.AdvanceNowMs(test.sctpOptions.heartbeatIntervalMs);
 
-		auto* heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
+		auto* const heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
 
 		REQUIRE(heartbeatIntervalTimer);
 		REQUIRE(heartbeatIntervalTimer->EvaluateHasExpired() == true);
@@ -203,28 +203,28 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
-		std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
+		const std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
 			sentBuffer.data(), sentBuffer.size()) };
 
 		REQUIRE(sentPacket);
 		REQUIRE(sentPacket->GetChunksCount() == 1);
 
-		const auto* sentHeartbeatRequestChunk =
+		const auto* const sentHeartbeatRequestChunk =
 		  sentPacket->GetFirstChunkOfType<RTC::SCTP::HeartbeatRequestChunk>();
 
 		REQUIRE(sentHeartbeatRequestChunk);
 
-		const auto* sentHeartbeatInfoParameter =
+		const auto* const sentHeartbeatInfoParameter =
 		  sentHeartbeatRequestChunk->GetFirstParameterOfType<RTC::SCTP::HeartbeatInfoParameter>();
 
 		REQUIRE(sentHeartbeatInfoParameter);
 		REQUIRE(sentHeartbeatInfoParameter->HasInfo());
 
-		std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> receivedHeartbeatAckChunk{
+		const std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> receivedHeartbeatAckChunk{
 			RTC::SCTP::HeartbeatAckChunk::Factory(sctpCommon::FactoryBuffer, test.sctpOptions.mtu)
 		};
 
-		auto* receivedHeartbeatInfoParameter =
+		auto* const receivedHeartbeatInfoParameter =
 		  receivedHeartbeatAckChunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		receivedHeartbeatInfoParameter->SetInfo(
@@ -243,13 +243,13 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 		REQUIRE_VERIFICATION_RESULT(test.tcbContext.VerifyExpectations());
 	}
 
-	SECTION("doesn't observe RTT on invalid hearbeats receipt")
+	SECTION("doesn't observe RTT on invalid heartbeats receipt")
 	{
 		TestHeartbeatHandler test(HeartbeatIntervalMs);
 
 		test.AdvanceNowMs(test.sctpOptions.heartbeatIntervalMs);
 
-		auto* heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
+		auto* const heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
 
 		REQUIRE(heartbeatIntervalTimer);
 		REQUIRE(heartbeatIntervalTimer->EvaluateHasExpired() == true);
@@ -257,28 +257,28 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
-		std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
+		const std::unique_ptr<RTC::SCTP::Packet> sentPacket{ RTC::SCTP::Packet::Parse(
 			sentBuffer.data(), sentBuffer.size()) };
 
 		REQUIRE(sentPacket);
 		REQUIRE(sentPacket->GetChunksCount() == 1);
 
-		const auto* sentHeartbeatRequestChunk =
+		const auto* const sentHeartbeatRequestChunk =
 		  sentPacket->GetFirstChunkOfType<RTC::SCTP::HeartbeatRequestChunk>();
 
 		REQUIRE(sentHeartbeatRequestChunk);
 
-		const auto* sentHeartbeatInfoParameter =
+		const auto* const sentHeartbeatInfoParameter =
 		  sentHeartbeatRequestChunk->GetFirstParameterOfType<RTC::SCTP::HeartbeatInfoParameter>();
 
 		REQUIRE(sentHeartbeatInfoParameter);
 		REQUIRE(sentHeartbeatInfoParameter->HasInfo());
 
-		std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> receivedHeartbeatAckChunk{
+		const std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> receivedHeartbeatAckChunk{
 			RTC::SCTP::HeartbeatAckChunk::Factory(sctpCommon::FactoryBuffer, test.sctpOptions.mtu)
 		};
 
-		auto* receivedHeartbeatInfoParameter =
+		auto* const receivedHeartbeatInfoParameter =
 		  receivedHeartbeatAckChunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		receivedHeartbeatInfoParameter->SetInfo(
@@ -309,7 +309,7 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		test.AdvanceNowMs(test.sctpOptions.heartbeatIntervalMs);
 
-		auto* heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
+		auto* const heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
 
 		REQUIRE(heartbeatIntervalTimer);
 		REQUIRE(heartbeatIntervalTimer->EvaluateHasExpired() == true);
@@ -321,7 +321,7 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		test.AdvanceNowMs(rtoMs);
 
-		auto* heartbeatTimeoutTimer = test.shared.GetBackoffTimer("sctp-heartbeat-timeout");
+		auto* const heartbeatTimeoutTimer = test.shared.GetBackoffTimer("sctp-heartbeat-timeout");
 
 		REQUIRE(heartbeatTimeoutTimer);
 		REQUIRE(heartbeatTimeoutTimer->EvaluateHasExpired() == true);
@@ -334,7 +334,7 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 
 		test.AdvanceNowMs(HeartbeatIntervalMs);
 
-		auto* heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
+		auto* const heartbeatIntervalTimer = test.shared.GetBackoffTimer("sctp-heartbeat-interval");
 
 		REQUIRE(heartbeatIntervalTimer);
 		REQUIRE(heartbeatIntervalTimer->EvaluateHasExpired() == false);

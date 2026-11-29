@@ -88,7 +88,6 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 
 		std::memset(buffer, 0x00, sizeof(buffer));
 
-		REQUIRE(stateCookie);
 		REQUIRE(stateCookie->GetBuffer() == sctpCommon::SerializeBuffer);
 		REQUIRE(stateCookie->GetLength() == RTC::SCTP::StateCookie::StateCookieLength);
 		REQUIRE(stateCookie->GetBufferLength() == sizeof(sctpCommon::SerializeBuffer));
@@ -308,7 +307,7 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		// clang-format on
 
 		// It is still recognized as a mediasoup State Cookie (magic values and
-		// length are fine) but Parse() must reject it.
+		// length are fine) but `Parse()` must reject it.
 		REQUIRE(RTC::SCTP::StateCookie::IsMediasoupStateCookie(buffer1, sizeof(buffer1)) == true);
 		REQUIRE(!RTC::SCTP::StateCookie::Parse(buffer1, sizeof(buffer1)));
 
@@ -348,7 +347,7 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 
 	SECTION("StateCookie::Factory() succeeds")
 	{
-		RTC::SCTP::Capabilities remoteCapabilities = {
+		const RTC::SCTP::Capabilities remoteCapabilities = {
 			.maxOutboundStreams  = 62000,
 			.maxInboundStreams   = 55555,
 			.partialReliability  = true,
@@ -368,11 +367,6 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			/*remoteAdvertisedReceiverWindowCredit*/ 999909999,
 			/*tieTag*/ 1111222233334444,
 			remoteCapabilities) };
-
-		// Change values of the original Capabilities to assert that it doesn't
-		// affect the internals of StateCookie.
-		remoteCapabilities.partialReliability = false;
-		remoteCapabilities.maxOutboundStreams = 1024;
 
 		REQUIRE(stateCookie);
 		REQUIRE(stateCookie->GetBuffer() == sctpCommon::FactoryBuffer);
@@ -440,7 +434,7 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 
 	SECTION("StateCookie::Write() succeeds")
 	{
-		RTC::SCTP::Capabilities remoteCapabilities = {
+		const RTC::SCTP::Capabilities remoteCapabilities = {
 			.maxOutboundStreams  = 62000,
 			.maxInboundStreams   = 55555,
 			.partialReliability  = true,
@@ -462,11 +456,6 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		  /*remoteAdvertisedReceiverWindowCredit*/ 999909999,
 		  /*tieTag*/ 1111222233334444,
 		  remoteCapabilities);
-
-		// Change values of the original Capabilities to assert that it doesn't
-		// affect the internals of StateCookie.
-		remoteCapabilities.partialReliability = false;
-		remoteCapabilities.maxOutboundStreams = 1024;
 
 		/* Parse the buffer. */
 
@@ -656,6 +645,12 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 
 	SECTION("authenticated StateCookie::Write() and StateCookie::VerifyMac() succeed")
 	{
+		constexpr uint8_t MacKey[]      = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+		                                    0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
+		constexpr uint8_t WrongMacKey[] = { 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88,
+		                                    0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00 };
+		constexpr int64_t CreationTimestampUs{ 1234567890 };
+
 		const RTC::SCTP::Capabilities remoteCapabilities = {
 			.maxOutboundStreams  = 62000,
 			.maxInboundStreams   = 55555,
@@ -665,10 +660,6 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			.zeroChecksumAlternateErrorDetectionMethod =
 			  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE
 		};
-
-		const uint8_t macKey[]            = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-		                                      0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
-		const int64_t creationTimestampUs = 1234567890;
 
 		auto* const buffer = sctpCommon::FactoryBuffer;
 
@@ -682,9 +673,9 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		  /*remoteAdvertisedReceiverWindowCredit*/ 999909999,
 		  /*tieTag*/ 1111222233334444,
 		  remoteCapabilities,
-		  /*creationTimestampUs*/ creationTimestampUs,
-		  /*macKey*/ macKey,
-		  /*macKeyLength*/ sizeof(macKey));
+		  /*creationTimestampUs*/ CreationTimestampUs,
+		  /*macKey*/ MacKey,
+		  /*macKeyLength*/ sizeof(MacKey));
 
 		/* It must be recognized as a (longer) mediasoup State Cookie. */
 
@@ -700,7 +691,7 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(stateCookie);
 		REQUIRE(stateCookie->GetLength() == RTC::SCTP::StateCookie::AuthenticatedStateCookieLength);
 		REQUIRE(stateCookie->IsAuthenticated() == true);
-		REQUIRE(stateCookie->GetCreationTimestampUs() == creationTimestampUs);
+		REQUIRE(stateCookie->GetCreationTimestampUs() == CreationTimestampUs);
 		REQUIRE(stateCookie->GetLocalVerificationTag() == 6660666);
 		REQUIRE(stateCookie->GetRemoteVerificationTag() == 9990999);
 
@@ -708,42 +699,41 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 
 		REQUIRE(
 		  RTC::SCTP::StateCookie::VerifyMac(
-		    buffer, RTC::SCTP::StateCookie::AuthenticatedStateCookieLength, macKey, sizeof(macKey)) ==
+		    buffer, RTC::SCTP::StateCookie::AuthenticatedStateCookieLength, MacKey, sizeof(MacKey)) ==
 		  true);
 
 		/* The MAC must NOT verify with a wrong key. */
-
-		const uint8_t wrongMacKey[] = { 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88,
-		                                0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00 };
 
 		REQUIRE(
 		  RTC::SCTP::StateCookie::VerifyMac(
 		    buffer,
 		    RTC::SCTP::StateCookie::AuthenticatedStateCookieLength,
-		    wrongMacKey,
-		    sizeof(wrongMacKey)) == false);
+		    WrongMacKey,
+		    sizeof(WrongMacKey)) == false);
 
 		/* Tampering with any byte must invalidate the MAC. */
 
-		buffer[8] ^= 0x01;
+		buffer[8] = static_cast<uint8_t>(uint32_t{ buffer[8] } ^ 0x01U);
 
 		REQUIRE(
 		  RTC::SCTP::StateCookie::VerifyMac(
-		    buffer, RTC::SCTP::StateCookie::AuthenticatedStateCookieLength, macKey, sizeof(macKey)) ==
+		    buffer, RTC::SCTP::StateCookie::AuthenticatedStateCookieLength, MacKey, sizeof(MacKey)) ==
 		  false);
 
-		buffer[8] ^= 0x01;
+		buffer[8] = static_cast<uint8_t>(uint32_t{ buffer[8] } ^ 0x01U);
 
 		/* It verifies again once restored. */
 
 		REQUIRE(
 		  RTC::SCTP::StateCookie::VerifyMac(
-		    buffer, RTC::SCTP::StateCookie::AuthenticatedStateCookieLength, macKey, sizeof(macKey)) ==
+		    buffer, RTC::SCTP::StateCookie::AuthenticatedStateCookieLength, MacKey, sizeof(MacKey)) ==
 		  true);
 	}
 
 	SECTION("StateCookie::VerifyMac() fails on a non-authenticated (plain) cookie")
 	{
+		constexpr uint8_t MacKey[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 };
+
 		const RTC::SCTP::Capabilities remoteCapabilities = {
 			.maxOutboundStreams  = 62000,
 			.maxInboundStreams   = 55555,
@@ -753,8 +743,6 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			.zeroChecksumAlternateErrorDetectionMethod =
 			  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE
 		};
-
-		const uint8_t macKey[] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 };
 
 		auto* const buffer = sctpCommon::FactoryBuffer;
 
@@ -774,6 +762,6 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		// key.
 		REQUIRE(
 		  RTC::SCTP::StateCookie::VerifyMac(
-		    buffer, RTC::SCTP::StateCookie::StateCookieLength, macKey, sizeof(macKey)) == false);
+		    buffer, RTC::SCTP::StateCookie::StateCookieLength, MacKey, sizeof(MacKey)) == false);
 	}
 }

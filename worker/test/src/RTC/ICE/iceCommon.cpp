@@ -1,5 +1,4 @@
 #include "test/include/RTC/ICE/iceCommon.hpp" // in worker/test/include/
-#include "test/include/testHelpers.hpp"
 
 namespace iceCommon
 {

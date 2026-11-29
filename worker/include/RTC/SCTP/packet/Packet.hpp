@@ -53,6 +53,9 @@ namespace RTC
 		class Packet : public Serializable
 		{
 		public:
+			static constexpr size_t CommonHeaderLength{ 12 };
+
+		public:
 			using ChunksIterator = std::vector<Chunk*>::const_iterator;
 
 		public:
@@ -71,8 +74,6 @@ namespace RTC
 			};
 
 		public:
-			static constexpr size_t CommonHeaderLength{ 12 };
-
 			/**
 			 * Whether given buffer could be a valid SCTP packet.
 			 *
@@ -93,10 +94,6 @@ namespace RTC
 
 			/**
 			 * Create an SCTP packet.
-			 *
-			 * @remarks
-			 * - If `transactionId` is not given then a random Transaction ID is
-			 *   generated.
 			 */
 			static Packet* Factory(uint8_t* buffer, size_t bufferLength);
 
@@ -154,7 +151,7 @@ namespace RTC
 
 			bool HasChunks() const
 			{
-				return this->chunks.size() > 0;
+				return !this->chunks.empty();
 			}
 
 			size_t GetChunksCount() const
@@ -179,6 +176,7 @@ namespace RTC
 					return nullptr;
 				}
 
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				return this->chunks[idx];
 			}
 
@@ -261,13 +259,14 @@ namespace RTC
 
 				// The new chunk will be added after other chunks in the packet, this is,
 				// at the end of the packet, whose length we know it's padded to 4 bytes,
-				// and each parameter total length is also multiple of 4 bytes.
-				auto* ptr = const_cast<uint8_t*>(GetBuffer()) + GetLength();
+				// and each chunk total length is also multiple of 4 bytes.
+				auto* const ptr = const_cast<uint8_t*>(GetBuffer()) + GetLength();
+
 				// The remaining length in the buffer is the potential buffer length
 				// of the chunk.
 				const size_t chunkMaxBufferLength = GetBufferLength() - (ptr - GetBuffer());
 
-				auto* chunk = T::Factory(ptr, chunkMaxBufferLength);
+				auto* const chunk = T::Factory(ptr, chunkMaxBufferLength);
 
 				// NOTE: Do not fix/update the chunk buffer length since the caller
 				// probably wants to modify the chunk.

@@ -45,7 +45,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new IPv4AddressParameter(buffer, bufferLength);
+			auto* const parameter = new IPv4AddressParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::IPV4_ADDRESS,
@@ -54,7 +54,7 @@ namespace RTC
 			// Must also initialize the IPv4 field to zero.
 			parameter->ResetIPv4Address();
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -74,7 +74,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter = new IPv4AddressParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter = new IPv4AddressParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
 		}
@@ -112,7 +112,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new IPv4AddressParameter(buffer, bufferLength);
+			auto* const clonedParameter = new IPv4AddressParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -130,7 +130,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter = new IPv4AddressParameter(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedParameter =
+			  new IPv4AddressParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);
 

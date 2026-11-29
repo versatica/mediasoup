@@ -27,7 +27,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 			0x12, 0x34, 0x00, 0x00,
 			// Error Cause 2: Code:4 (OUT-OF-RESOURCE), Length: 4
 			0x00, 0x04, 0x00, 0x04,
-			// Error Cause 3: Type:49159 (UNKNOWN), Length: 5
+			// Error Cause 3: Code:49159 (UNKNOWN), Length: 5
 			0xC0, 0x07, 0x00, 0x05,
 			// Unknown data: 0xAB, 3 bytes of padding
 			0xAB, 0x00, 0x00, 0x00,
@@ -66,7 +66,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		  /*bufferLength*/ 8,
 		  /*length*/ 8,
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::INVALID_STREAM_IDENTIFIER,
-		  /*unknownType*/ false);
+		  /*unknownCode*/ false);
 
 		REQUIRE(errorCause1->GetStreamIdentifier() == 0x1234);
 
@@ -137,7 +137,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		  /*bufferLength*/ 8,
 		  /*length*/ 8,
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::INVALID_STREAM_IDENTIFIER,
-		  /*unknownType*/ false);
+		  /*unknownCode*/ false);
 
 		REQUIRE(errorCause1->GetStreamIdentifier() == 0x1234);
 
@@ -206,7 +206,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		  /*bufferLength*/ 8,
 		  /*length*/ 8,
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::INVALID_STREAM_IDENTIFIER,
-		  /*unknownType*/ false);
+		  /*unknownCode*/ false);
 
 		REQUIRE(errorCause1->GetStreamIdentifier() == 0x1234);
 
@@ -268,7 +268,8 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 
 		/* Modify it by adding error causes. */
 
-		auto* errorCause1 = chunk->BuildErrorCauseInPlace<RTC::SCTP::UnrecognizedChunkTypeErrorCause>();
+		auto* const errorCause1 =
+		  chunk->BuildErrorCauseInPlace<RTC::SCTP::UnrecognizedChunkTypeErrorCause>();
 
 		// Unrecognized chunk length is 5 so 3 bytes of padding will be added.
 		errorCause1->SetUnrecognizedChunk(sctpCommon::DataBuffer, 5);
@@ -277,10 +278,11 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		REQUIRE(
 		  chunk->GetFirstErrorCauseOfCode<RTC::SCTP::UnrecognizedChunkTypeErrorCause>() == errorCause1);
 
-		// // Let's add another UnrecognizedChunkTypeErrorCause.
-		auto* errorCause2 = chunk->BuildErrorCauseInPlace<RTC::SCTP::UnrecognizedChunkTypeErrorCause>();
+		// Let's add another `UnrecognizedChunkTypeErrorCause`.
+		auto* const errorCause2 =
+		  chunk->BuildErrorCauseInPlace<RTC::SCTP::UnrecognizedChunkTypeErrorCause>();
 
-		// Unrecognized chunk is 2 so 2 bytes of padding will be added.
+		// Unrecognized chunk length is 2 so 2 bytes of padding will be added.
 		errorCause2->SetUnrecognizedChunk(sctpCommon::DataBuffer, 2);
 		errorCause2->Consolidate();
 
@@ -302,7 +304,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ true,
 		  /*errorCausesCount*/ 2);
 
-		const auto* addedErrorCause1 =
+		const auto* const addedErrorCause1 =
 		  static_cast<const RTC::SCTP::UnrecognizedChunkTypeErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
@@ -324,7 +326,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		REQUIRE(addedErrorCause1->GetUnrecognizedChunk()[5] == 0x00);
 		REQUIRE(addedErrorCause1->GetUnrecognizedChunk()[6] == 0x00);
 
-		const auto* addedErrorCause2 =
+		const auto* const addedErrorCause2 =
 		  static_cast<const RTC::SCTP::UnrecognizedChunkTypeErrorCause*>(chunk->GetErrorCauseAt(1));
 
 		CHECK_SCTP_ERROR_CAUSE(
@@ -361,7 +363,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ true,
 		  /*errorCausesCount*/ 2);
 
-		const auto* parsedErrorCause1 =
+		const auto* const parsedErrorCause1 =
 		  static_cast<const RTC::SCTP::UnrecognizedChunkTypeErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		REQUIRE(
@@ -387,7 +389,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		REQUIRE(parsedErrorCause1->GetUnrecognizedChunk()[5] == 0x00);
 		REQUIRE(parsedErrorCause1->GetUnrecognizedChunk()[6] == 0x00);
 
-		const auto* parsedErrorCause2 =
+		const auto* const parsedErrorCause2 =
 		  static_cast<const RTC::SCTP::UnrecognizedChunkTypeErrorCause*>(chunk->GetErrorCauseAt(1));
 
 		CHECK_SCTP_ERROR_CAUSE(
@@ -435,9 +437,9 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		// clang-format off
 		const uint8_t header[] =
 		{
-			// Type:9 (OPERATION_ERROR), Flags:0b00000000, Length: 65533
+			// Type:9 (OPERATION-ERROR), Flags:0b00000000, Length: 65533
 			0x09, 0b00000000, 0xFF, 0xFD,
-			// Error Cause 1: Code:6 (UNRECOGNIZED_CHUNK_TYPE), Length: 65529
+			// Error Cause 1: Code:6 (UNRECOGNIZED-CHUNK-TYPE), Length: 65529
 			0x00, 0x06, 0xFF, 0xF9
 		};
 		// clang-format on
@@ -452,7 +454,7 @@ SCENARIO("SCTP Operation Error Chunk (9)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetLength() == 65536);
 		REQUIRE(chunk->GetErrorCausesCount() == 1);
 
-		const auto* errorCause1 =
+		const auto* const errorCause1 =
 		  static_cast<const RTC::SCTP::UnrecognizedChunkTypeErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		REQUIRE(errorCause1->GetCode() == RTC::SCTP::ErrorCause::ErrorCauseCode::UNRECOGNIZED_CHUNK_TYPE);

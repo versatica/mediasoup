@@ -16,7 +16,7 @@ SCENARIO("Restart of an Association with New Addresses Error Cause (11)", "[seri
 		{
 			// Code:11 (RESTART-OF-AN-ASSOCIATION-WITH-NEW-ADDRESSES), Length: 11
 			0x00, 0x0B, 0x00, 0x0B,
-			// New Address TLVs: 0x1234567890AB
+			// New Address TLVs: 0x1234567890ABCD
 			0x12, 0x34, 0x56, 0x78,
 			// 1 byte of padding.
 			0x90, 0xAB, 0xCD, 0x00,
@@ -107,11 +107,11 @@ SCENARIO("Restart of an Association with New Addresses Error Cause (11)", "[seri
 	{
 		// Wrong code.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:999 (UNKNOWN), Length: 8
 			0x03, 0xE7, 0x00, 0x08,
-			//  NewAddressTlvs: 0x12345678
+			// New Address TLVs: 0x12345678
 			0x12, 0x34, 0x56, 0x78
 		};
 		// clang-format on
@@ -121,11 +121,11 @@ SCENARIO("Restart of an Association with New Addresses Error Cause (11)", "[seri
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:11 (RESTART-OF-AN-ASSOCIATION-WITH-NEW-ADDRESSES), Length: 7
 			0x00, 0x0B, 0x00, 0x07,
-			//  NewAddressTlvs: 0x123456 (missing padding byte)
+			// New Address TLVs: 0x123456 (missing padding byte)
 			0x12, 0x34, 0x56
 		};
 		// clang-format on

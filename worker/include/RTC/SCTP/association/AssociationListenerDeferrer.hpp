@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRED_HPP
-#define MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRED_HPP
+#ifndef MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRER_HPP
+#define MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRER_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/public/AssociationListenerInterface.hpp"
@@ -57,7 +57,7 @@ namespace RTC
 			void TriggerDeferredCallbacks();
 
 		public:
-			/* Pure virtual methods inherited from RTC::STCP::AssociationListenerInterface. */
+			/* Pure virtual methods inherited from RTC::SCTP::AssociationListenerInterface. */
 			bool OnAssociationSendData(const uint8_t* data, size_t len) override;
 
 			void OnAssociationConnecting() override;

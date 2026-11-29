@@ -46,7 +46,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new IncomingSsnResetRequestParameter(buffer, bufferLength);
+			auto* const parameter = new IncomingSsnResetRequestParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::INCOMING_SSN_RESET_REQUEST,
@@ -55,7 +55,7 @@ namespace RTC
 			// Must also initialize extra fields in the header.
 			parameter->SetReconfigurationRequestSequenceNumber(0);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -83,11 +83,11 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter =
+			auto* const parameter =
 			  new IncomingSsnResetRequestParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			parameter->SetLength(parameterLength + padding);
 
 			return parameter;
@@ -131,7 +131,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new IncomingSsnResetRequestParameter(buffer, bufferLength);
+			auto* const clonedParameter = new IncomingSsnResetRequestParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -150,6 +150,7 @@ namespace RTC
 			MS_TRACE();
 
 			const uint16_t numberOfStreams = GetNumberOfStreams();
+
 			std::vector<uint16_t> streamIds;
 
 			streamIds.reserve(numberOfStreams);
@@ -181,7 +182,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new IncomingSsnResetRequestParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

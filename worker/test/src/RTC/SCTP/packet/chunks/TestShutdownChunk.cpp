@@ -14,9 +14,9 @@ SCENARIO("SCTP Shutdown Association Chunk (7)", "[serializable][sctp][chunk]")
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type:7 (SHUTDOWN), Flags:0x00000000, Length: 8
+			// Type:7 (SHUTDOWN), Flags:0b00000000, Length: 8
 			0x07, 0b00000000, 0x00, 0x08,
-			// Cumulative TSN Ack: 0x11223344,
+			// Cumulative TSN Ack: 0x11223344
 			0x11, 0x22, 0x33, 0x44,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,

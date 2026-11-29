@@ -8,6 +8,8 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Instance methods. */
+
 		Message::Message(uint16_t streamId, uint32_t ppid, std::vector<uint8_t> payload)
 		  : streamId(streamId), ppid(ppid), payload(std::move(payload))
 		{
@@ -35,6 +37,13 @@ namespace RTC
 			MS_TRACE();
 
 			this->streamId = streamId;
+		}
+
+		void Message::SetPayload(std::vector<uint8_t> payload)
+		{
+			MS_TRACE();
+
+			this->payload = std::move(payload);
 		}
 
 		void Message::RemovePayloadFront(size_t len)

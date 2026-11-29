@@ -46,7 +46,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new AddIncomingStreamsRequestParameter(buffer, bufferLength);
+			auto* const parameter = new AddIncomingStreamsRequestParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::ADD_INCOMING_STREAMS_REQUEST,
@@ -57,7 +57,7 @@ namespace RTC
 			parameter->SetNumberOfNewStreams(0);
 			parameter->SetReserved();
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -77,7 +77,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter =
+			auto* const parameter =
 			  new AddIncomingStreamsRequestParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
@@ -118,7 +118,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new AddIncomingStreamsRequestParameter(buffer, bufferLength);
+			auto* const clonedParameter = new AddIncomingStreamsRequestParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -144,7 +144,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new AddIncomingStreamsRequestParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

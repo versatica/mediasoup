@@ -174,8 +174,6 @@ namespace RTC
 
 			/**
 			 * Sets a limit for the `OnAssociationStreamBufferedAmountLow()` event.
-			 * @param streamId [description]
-			 * @param bytes    [description]
 			 */
 			virtual void SetStreamBufferedAmountLowThreshold(uint16_t streamId, size_t bytes) = 0;
 		};

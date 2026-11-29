@@ -22,12 +22,12 @@ namespace RTC
 
 		class ForwardTsnSupportedParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a ForwardTsnSupportedParameter.
+			 * Parse a `ForwardTsnSupportedParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -35,7 +35,7 @@ namespace RTC
 			static ForwardTsnSupportedParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ForwardTsnSupportedParameter.
+			 * Create a `ForwardTsnSupportedParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -44,7 +44,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a ForwardTsnSupportedParameter.
+			 * Parse a `ForwardTsnSupportedParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -54,7 +54,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ForwardTsnSupportedParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -65,7 +65,7 @@ namespace RTC
 
 			ForwardTsnSupportedParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-		private:
+		protected:
 			ForwardTsnSupportedParameter* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

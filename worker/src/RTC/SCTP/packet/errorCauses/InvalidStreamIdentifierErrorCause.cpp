@@ -4,7 +4,6 @@
 #include "RTC/SCTP/packet/errorCauses/InvalidStreamIdentifierErrorCause.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <string>
 
 namespace RTC
 {
@@ -47,7 +46,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new InvalidStreamIdentifierErrorCause(buffer, bufferLength);
+			auto* const errorCause = new InvalidStreamIdentifierErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::INVALID_STREAM_IDENTIFIER,
@@ -57,7 +56,7 @@ namespace RTC
 			errorCause->SetStreamIdentifier(0);
 			errorCause->SetReserved();
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
 		}
@@ -77,7 +76,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* errorCause =
+			auto* const errorCause =
 			  new InvalidStreamIdentifierErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return errorCause;
@@ -114,7 +113,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new InvalidStreamIdentifierErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause = new InvalidStreamIdentifierErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -133,7 +132,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new InvalidStreamIdentifierErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);
@@ -141,7 +140,7 @@ namespace RTC
 			return softClonedErrorCause;
 		}
 
-		const std::string InvalidStreamIdentifierErrorCause::ContentToString() const
+		std::string InvalidStreamIdentifierErrorCause::ContentToString() const
 		{
 			MS_TRACE();
 

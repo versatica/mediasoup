@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_ABORT_ASSOCIATION_ERROR_CHUNK_HPP
-#define MS_RTC_SCTP_ABORT_ASSOCIATION_ERROR_CHUNK_HPP
+#ifndef MS_RTC_SCTP_ABORT_ASSOCIATION_CHUNK_HPP
+#define MS_RTC_SCTP_ABORT_ASSOCIATION_CHUNK_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
@@ -35,12 +35,12 @@ namespace RTC
 
 		class AbortAssociationChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a AbortAssociationChunk.
+			 * Parse an `AbortAssociationChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -48,7 +48,7 @@ namespace RTC
 			static AbortAssociationChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a AbortAssociationChunk.
+			 * Create an `AbortAssociationChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -57,7 +57,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a AbortAssociationChunk.
+			 * Parse an `AbortAssociationChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -67,7 +67,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			AbortAssociationChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -95,7 +95,7 @@ namespace RTC
 				return true;
 			}
 
-		private:
+		protected:
 			AbortAssociationChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

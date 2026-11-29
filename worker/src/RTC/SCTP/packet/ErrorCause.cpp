@@ -9,6 +9,11 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownErrorCauseCode{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -37,13 +42,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			static const std::string Unknown("UNKNOWN");
-
 			const auto it = ErrorCause::ErrorCauseCode2String.find(causeCode);
 
 			if (it == ErrorCause::ErrorCauseCode2String.end())
 			{
-				return Unknown;
+				return UnknownErrorCauseCode;
 			}
 
 			const std::string& causeCodeString = it->second;
@@ -82,14 +85,6 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		void ErrorCause::SoftCloneInto(ErrorCause* errorCause) const
-		{
-			MS_TRACE();
-
-			// Need to manually set Serializable length.
-			errorCause->SetLength(GetLength());
-		}
-
 		void ErrorCause::DumpCommon(int indentation) const
 		{
 			MS_TRACE();
@@ -108,6 +103,14 @@ namespace RTC
 			MS_TRACE();
 
 			SetBuffer(const_cast<uint8_t*>(buffer));
+		}
+
+		void ErrorCause::SoftCloneInto(ErrorCause* errorCause) const
+		{
+			MS_TRACE();
+
+			// Need to manually set `Serializable` length.
+			errorCause->SetLength(GetLength());
 		}
 
 		void ErrorCause::InitializeHeader(ErrorCauseCode causeCode, uint16_t length)

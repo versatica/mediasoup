@@ -10,7 +10,7 @@ namespace RTC
 	namespace SCTP
 	{
 		/**
-		 * Base class for DataChunk and IDataChunk.
+		 * Base class for `DataChunk` and `IDataChunk`.
 		 */
 
 		class AnyDataChunk : public Chunk
@@ -20,8 +20,8 @@ namespace RTC
 			 * Length (in bytes) of the chunk carrying a user data payload of the
 			 * given length, padding included.
 			 *
-			 * @param useMessageInterleaving - Whether the chunk is a IDataChunk (true)
-			 *   or a DataChunk (false).
+			 * @param useMessageInterleaving - Whether the chunk is an `IDataChunk`
+			 *   (true) or a `DataChunk` (false).
 			 */
 			static size_t ComputeLengthFor(bool useMessageInterleaving, size_t userDataPayloadLength);
 

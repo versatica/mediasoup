@@ -103,6 +103,79 @@ namespace RTC
 			 */
 			class OutgoingStream : public StreamScheduler::StreamProducer
 			{
+			private:
+				/**
+				 * Streams are paused before they can be reset. To reset a stream, the
+				 * socket sends an outgoing stream reset command with the TSN of the last
+				 * fragment of the last message, so that receivers and senders can agree
+				 * on when it stopped. And if the send queue is in the middle of sending
+				 * a message, and without fragments not yet sent and without TSNs
+				 * allocated to them, it will keep sending data until that message has
+				 * ended.
+				 */
+				enum class PauseState : uint8_t
+				{
+					/**
+					 * The stream is not paused, and not scheduled to be reset.
+					 */
+					NOT_PAUSED,
+
+					/**
+					 * The stream has requested to be reset/paused but is still producing
+					 * fragments of a message that hasn't ended yet. When it does, it will
+					 * transition to the `PAUSED` state.
+					 */
+					PENDING,
+
+					/**
+					 * The stream is fully paused and can be reset.
+					 */
+					PAUSED,
+
+					/**
+					 * The stream has been added to an outgoing stream reset request and a
+					 * response from the peer hasn't been received yet.
+					 */
+					RESETTING
+				};
+
+				/**
+				 * An enqueued message and metadata.
+				 */
+				struct Item
+				{
+					Item(uint32_t outgoingMessageId, Message msg, MessageAttributes attributes)
+					  : outgoingMessageId(outgoingMessageId),
+					    message(std::move(msg)),
+					    attributes(attributes),
+					    remainingLength(this->message.GetPayloadLength())
+					{
+					}
+
+					uint32_t outgoingMessageId;
+					Message message;
+					MessageAttributes attributes;
+
+					/**
+					 * The remaining payload (offset and length) to be sent, when it has
+					 * been fragmented.
+					 */
+					size_t remainingOffset{ 0 };
+					size_t remainingLength;
+
+					/**
+					 * If set, an allocated message ID and SSN. Will be allocated when the
+					 * first fragment is sent.
+					 */
+					std::optional<uint32_t> mid;
+					std::optional<uint16_t> ssn;
+
+					/**
+					 * The current Fragment Sequence Number, incremented for each fragment.
+					 */
+					uint32_t currentFsn{ 0 };
+				};
+
 			public:
 				OutgoingStream(
 				  RoundRobinSendQueue* parent,
@@ -134,16 +207,16 @@ namespace RTC
 
 				const ThresholdWatcher& GetBufferedAmount() const
 				{
-					return bufferedAmountThresholdWatcher;
+					return this->bufferedAmountThresholdWatcher;
 				}
 
 				ThresholdWatcher& GetBufferedAmount()
 				{
-					return bufferedAmountThresholdWatcher;
+					return this->bufferedAmountThresholdWatcher;
 				}
 
 				/**
-				 * Discards a partially sent message, see `SendQueue::Discard()`.
+				 * Discards a partially sent message, see `SendQueueInterface::Discard()`.
 				 */
 				bool Discard(uint32_t outgoingMessageId);
 
@@ -184,73 +257,9 @@ namespace RTC
 					return this->schedulerStream->GetPriority();
 				}
 
-				void SetPriority(uint16_t priority)
-				{
-					this->schedulerStream->SetPriority(priority);
-				}
+				void SetPriority(uint16_t priority);
 
 			private:
-				/**
-				 * Streams are paused before they can be reset. To reset a stream, the
-				 * socket sends an outgoing stream reset command with the TSN of the last
-				 * fragment of the last message, so that receivers and senders can agree
-				 * on when it stopped. And if the send queue is in the middle of sending
-				 * a message, and without fragments not yet sent and without TSNs
-				 * allocated to them, it will keep sending data until that message has
-				 * ended.
-				 */
-				enum class PauseState : uint8_t
-				{
-					/**
-					 * The stream is not paused, and not scheduled to be reset.
-					 */
-					NOT_PAUSED,
-
-					/**
-					 * The stream has requested to be reset/paused but is still producing
-					 * fragments of a message that hasn't ended yet. When it does, it will
-					 * transition to the `PAUSED` state.
-					 */
-					PENDING,
-
-					/**
-					 * The stream is fully paused and can be reset.
-					 */
-					PAUSED,
-
-					/**
-					 * The stream has been added to an outgoing stream reset request and a
-					 * response from the peer hasn't been received yet.
-					 */
-					RESETTING,
-				};
-
-				// An enqueued message and metadata.
-				struct Item
-				{
-					Item(uint32_t outgoingMessageId, Message msg, MessageAttributes attributes)
-					  : outgoingMessageId(outgoingMessageId),
-					    message(std::move(msg)),
-					    attributes(attributes),
-					    remainingLength(message.GetPayloadLength())
-					{
-					}
-
-					uint32_t outgoingMessageId;
-					Message message;
-					MessageAttributes attributes;
-					// The remaining payload (offset and length) to be sent, when it has
-					// been fragmented.
-					size_t remainingOffset{ 0 };
-					size_t remainingLength;
-					// If set, an allocated message ID and SSN. Will be allocated when the
-					// first fragment is sent.
-					std::optional<uint32_t> mid;
-					std::optional<uint16_t> ssn;
-					// The current Fragment Sequence Number, incremented for each fragment.
-					uint32_t currentFsn{ 0 };
-				};
-
 				void HandleMessageExpired(OutgoingStream::Item& item);
 
 				void AssertIsConsistent() const;
@@ -260,7 +269,7 @@ namespace RTC
 				const std::unique_ptr<StreamScheduler::Stream> schedulerStream;
 				// The current amount of buffered data.
 				ThresholdWatcher bufferedAmountThresholdWatcher;
-				PauseState pauseState = PauseState::NOT_PAUSED;
+				PauseState pauseState{ PauseState::NOT_PAUSED };
 				// MIDs are different for unordered and ordered messages sent on a
 				// stream.
 				uint32_t nextUnorderedMid{ 0 };

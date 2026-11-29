@@ -2,7 +2,6 @@
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "RTC/SCTP/tx/RetransmissionErrorCounter.hpp"
 #include <catch2/catch_test_macros.hpp>
-#include <optional>
 
 SCENARIO("SCTP RetransmissionErrorCounter", "[sctp][retransmissionerrorcounter]")
 {

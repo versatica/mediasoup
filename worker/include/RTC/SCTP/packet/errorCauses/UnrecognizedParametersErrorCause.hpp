@@ -25,12 +25,12 @@ namespace RTC
 
 		class UnrecognizedParametersErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UnrecognizedParametersErrorCause.
+			 * Parse an `UnrecognizedParametersErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -38,7 +38,7 @@ namespace RTC
 			static UnrecognizedParametersErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a UnrecognizedParametersErrorCause.
+			 * Create an `UnrecognizedParametersErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -47,7 +47,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a UnrecognizedParametersErrorCause.
+			 * Parse an `UnrecognizedParametersErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -57,7 +57,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			UnrecognizedParametersErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -68,7 +68,7 @@ namespace RTC
 
 			UnrecognizedParametersErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasUnrecognizedParameters() const final
+			bool HasUnrecognizedParameters() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -85,7 +85,7 @@ namespace RTC
 
 			void SetUnrecognizedParameters(const uint8_t* parameters, uint16_t parametersLength);
 
-		private:
+		protected:
 			UnrecognizedParametersErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

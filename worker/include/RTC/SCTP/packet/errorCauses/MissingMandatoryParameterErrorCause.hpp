@@ -5,6 +5,7 @@
 #include "RTC/SCTP/packet/ErrorCause.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "Utils.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -31,7 +32,7 @@ namespace RTC
 
 		class MissingMandatoryParameterErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -39,7 +40,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a MissingMandatoryParameterErrorCause.
+			 * Parse a `MissingMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -47,7 +48,7 @@ namespace RTC
 			static MissingMandatoryParameterErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a MissingMandatoryParameterErrorCause.
+			 * Create a `MissingMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -56,7 +57,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a MissingMandatoryParameterErrorCause.
+			 * Parse a `MissingMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -66,7 +67,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			MissingMandatoryParameterErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -90,7 +91,7 @@ namespace RTC
 
 			void AddMissingParameterType(Parameter::ParameterType parameterType);
 
-		private:
+		protected:
 			MissingMandatoryParameterErrorCause* SoftClone(const uint8_t* buffer) const final;
 
 			/**
@@ -103,7 +104,8 @@ namespace RTC
 				return MissingMandatoryParameterErrorCause::MissingMandatoryParameterErrorCauseHeaderLength;
 			}
 
-			virtual const std::string ContentToString() const override final;
+		private:
+			std::string ContentToString() const final;
 
 			void SetNumberOfMissingParameters(uint32_t value);
 		};

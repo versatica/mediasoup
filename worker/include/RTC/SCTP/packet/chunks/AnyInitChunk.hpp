@@ -3,14 +3,13 @@
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
-#include "Utils.hpp"
 
 namespace RTC
 {
 	namespace SCTP
 	{
 		/**
-		 * Base class for InitChunk and InitAckChunk.
+		 * Base class for `InitChunk` and `InitAckChunk`.
 		 */
 
 		class AnyInitChunk : public Chunk

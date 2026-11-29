@@ -50,7 +50,7 @@ namespace RTC
 
 			// The interval timer must always be running as long as the association
 			// is up (so when the TCB is created, which is the one that creates the
-			// HeartbeatHandler.
+			// `HeartbeatHandler`).
 			RestartTimer();
 		}
 
@@ -69,7 +69,7 @@ namespace RTC
 				return;
 			}
 
-			if (intervalDurationShouldIncludeRtt)
+			if (this->intervalDurationShouldIncludeRtt)
 			{
 				// NOTE: The timer takes milliseconds, so the RTO is truncated here.
 				this->intervalTimer->SetBaseTimeoutMs(
@@ -123,10 +123,10 @@ namespace RTC
 				return;
 			}
 
-			auto* heartbeatAckChunk = packet->BuildChunkInPlace<HeartbeatAckChunk>();
+			auto* const heartbeatAckChunk = packet->BuildChunkInPlace<HeartbeatAckChunk>();
 
-			// Here we have to extract all parameters from receivedHeartbeatRequestChunk
-			// and add them into heartbeatAckChunk.
+			// Here we have to extract all parameters from
+			// `receivedHeartbeatRequestChunk` and add them into `heartbeatAckChunk`.
 			for (auto it = receivedHeartbeatRequestChunk->ParametersBegin();
 			     it != receivedHeartbeatRequestChunk->ParametersEnd();
 			     ++it)
@@ -242,15 +242,15 @@ namespace RTC
 
 			alignas(8) uint8_t info[HeartbeatInfoLength];
 
-			// NOTE: This is read back in HandleReceivedHeartbeatAckChunk() when the
+			// NOTE: This is read back in `HandleReceivedHeartbeatAckChunk()` when the
 			// peer echoes it, so both sides of it must use the same unit.
 			const int64_t nowUs = this->shared->GetTimeUs();
 
 			Utils::Byte::Set8Bytes(info, 0, static_cast<uint64_t>(nowUs));
 
-			auto packet                 = this->tcbContext->CreatePacket();
-			auto* heartbeatRequestChunk = packet->BuildChunkInPlace<HeartbeatRequestChunk>();
-			auto* heartbeatInfoParameter =
+			const auto packet                 = this->tcbContext->CreatePacket();
+			auto* const heartbeatRequestChunk = packet->BuildChunkInPlace<HeartbeatRequestChunk>();
+			auto* const heartbeatInfoParameter =
 			  heartbeatRequestChunk->BuildParameterInPlace<HeartbeatInfoParameter>();
 
 			heartbeatInfoParameter->SetInfo(info, HeartbeatInfoLength);
@@ -284,7 +284,7 @@ namespace RTC
 			// the interval timer expires.
 			MS_ASSERT(!this->timeoutTimer->IsRunning(), "timeout timer shouldn't be running");
 
-			if (!this->tcbContext->IncrementTxErrorCounter("hearbeat timeout"))
+			if (!this->tcbContext->IncrementTxErrorCounter("heartbeat timeout"))
 			{
 				// `IncrementTxErrorCounter()` has closed (and destroyed) the TCB (and
 				// hence this HeartbeatHandler and its timers). Signal the firing timer to

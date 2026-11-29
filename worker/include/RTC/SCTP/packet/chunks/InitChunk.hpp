@@ -64,7 +64,7 @@ namespace RTC
 
 		class InitChunk : public AnyInitChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -72,7 +72,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a InitChunk.
+			 * Parse an `InitChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -80,7 +80,7 @@ namespace RTC
 			static InitChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a InitChunk.
+			 * Create an `InitChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -89,7 +89,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a InitChunk.
+			 * Parse an `InitChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -99,7 +99,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			InitChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -155,7 +155,7 @@ namespace RTC
 
 			void SetInitialTsn(uint32_t value);
 
-		private:
+		protected:
 			InitChunk* SoftClone(const uint8_t* buffer) const final;
 
 			/**

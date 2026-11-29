@@ -27,12 +27,12 @@ namespace RTC
 
 		class SupportedAddressTypesParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a SupportedAddressTypesParameter.
+			 * Parse a `SupportedAddressTypesParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -40,7 +40,7 @@ namespace RTC
 			static SupportedAddressTypesParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a SupportedAddressTypesParameter.
+			 * Create a `SupportedAddressTypesParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -49,7 +49,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a SupportedAddressTypesParameter.
+			 * Parse a `SupportedAddressTypesParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -59,7 +59,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			SupportedAddressTypesParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -82,7 +82,7 @@ namespace RTC
 
 			void AddAddressType(uint16_t addressType);
 
-		private:
+		protected:
 			SupportedAddressTypesParameter* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

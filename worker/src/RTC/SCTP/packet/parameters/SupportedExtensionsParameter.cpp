@@ -45,12 +45,12 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new SupportedExtensionsParameter(buffer, bufferLength);
+			auto* const parameter = new SupportedExtensionsParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::SUPPORTED_EXTENSIONS, Parameter::ParameterHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -60,10 +60,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* parameter = new SupportedExtensionsParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter =
+			  new SupportedExtensionsParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			parameter->SetLength(parameterLength + padding);
 
 			return parameter;
@@ -108,7 +109,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new SupportedExtensionsParameter(buffer, bufferLength);
+			auto* const clonedParameter = new SupportedExtensionsParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -119,14 +120,14 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// We must save previous count since SetVariableLengthValueLength() will
-			// make GetNumberOfChunkTypes() return a different value.
+			// We must save previous count since `SetVariableLengthValueLength()` will
+			// make `GetNumberOfChunkTypes()` return a different value.
 			const auto previousNumberOfChunkTypes = GetNumberOfChunkTypes();
 
 			// NOTE: This may throw.
 			SetVariableLengthValueLength(GetVariableLengthValueLength() + 1);
 
-			// Add the new missing mandatory parameter type.
+			// Add the new chunk type.
 			Utils::Byte::Set1Byte(
 			  GetVariableLengthValuePointer(), previousNumberOfChunkTypes, static_cast<uint8_t>(chunkType));
 		}
@@ -135,7 +136,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new SupportedExtensionsParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

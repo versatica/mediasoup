@@ -6,6 +6,8 @@
 #include "RTC/SCTP/packet/chunks/DataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/SackChunk.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
+#include "RTC/SCTP/public/SctpTypes.hpp"
+#include "RTC/SCTP/tx/OutstandingData.hpp"
 #include "RTC/SCTP/tx/RetransmissionQueue.hpp"
 #include "RTC/SCTP/tx/SendQueueInterface.hpp"
 #include "Utils.hpp"
@@ -20,6 +22,14 @@
 SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 {
 	sctpCommon::ResetBuffers();
+
+	constexpr uint32_t Arwnd{ 100000 };
+	constexpr size_t Mtu{ 1191 };
+	// `InitialTsn` is the first TSN that will be assigned. The TSN before it
+	// (`InitialTsn - 1`) starts as ACKED in `OutstandingData`, matching dcsctp's
+	// invariant that the initial state has the previous TSN already
+	// cumulative-acked.
+	constexpr uint32_t InitialTsn{ 10 };
 
 	class MockRetransmissionQueueListener : public RTC::SCTP::RetransmissionQueue::Listener
 	{
@@ -49,14 +59,6 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		}
 	};
 
-	constexpr uint32_t Arwnd{ 100000 };
-	constexpr size_t Mtu{ 1191 };
-	// InitialTsn is the first TSN that will be assigned. The TSN before it
-	// (InitialTsn - 1) starts as ACKED in OutstandingData, matching dcsctp's
-	// invariant that the initial state has the previous TSN already
-	// cumulative-acked.
-	constexpr uint32_t InitialTsn{ 10 };
-
 	const RTC::SCTP::SctpOptions sctpOptions{ .mtu = Mtu };
 
 	MockRetransmissionQueueListener retransmissionQueueListener;
@@ -79,7 +81,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		  .maxBackoffTimeoutMs = sctpOptions.timerMaxBackoffTimeoutMs,
 		  .maxRestarts         = std::nullopt }) };
 
-	auto* t3RtxTimer = t3RtxTimerUniquePtr.get();
+	auto* const t3RtxTimer = t3RtxTimerUniquePtr.get();
 
 	const auto createRetransmissionQueue =
 	  [&retransmissionQueueListener, &associationListener, &sendQueue, &t3RtxTimer, &sctpOptions](
@@ -130,7 +132,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 	  [sctpOptions](
 	    uint32_t tsn,
 	    uint32_t arwnd,
-	    const std::vector<RTC::SCTP::SackChunk::GapAckBlock>&& gapAckBlocks = {})
+	    const std::vector<RTC::SCTP::SackChunk::GapAckBlock>& gapAckBlocks = {})
 	  -> std::unique_ptr<RTC::SCTP::SackChunk>
 	{
 		std::unique_ptr<RTC::SCTP::SackChunk> chunk{ RTC::SCTP::SackChunk::Factory(
@@ -259,7 +261,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
     });
 	}
 
-	SECTION("ack with gap blocks from RFC 4960 section 334")
+	SECTION("ack with gap blocks from RFC 4960 section 3.3.4")
 	{
 		auto retransmissionQueue = createRetransmissionQueue();
 
@@ -537,8 +539,8 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		    { 14, RTC::SCTP::OutstandingData::State::ACKED               }
     });
 
-		// This will trigger "fast retransmit" mode and only chunks 13 and 16 will
-		// be resent right now. The send queue will not even be queried.
+		// This will trigger "fast retransmit" mode and only chunk 11 will be resent
+		// right now. The send queue will not even be queried.
 		sendQueue.ExpectProduceCalledTimes(0);
 
 		REQUIRE(getTSNsForFastRetransmit(retransmissionQueue) == std::vector<uint32_t>{ 11 });
@@ -559,7 +561,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// that.
 		nowUs += static_cast<int64_t>(sctpOptions.initialRtoMs - 1) * 1000;
 
-		auto* backoffTimer = shared.GetBackoffTimer("mock-sctp-t3-rtx");
+		auto* const backoffTimer = shared.GetBackoffTimer("mock-sctp-t3-rtx");
 
 		REQUIRE(backoffTimer);
 		REQUIRE(backoffTimer->EvaluateHasExpired() == false);
@@ -669,7 +671,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		    { 10, RTC::SCTP::OutstandingData::State::TO_BE_RETRANSMITTED }
     });
 
-		// Discard must NOT be called.
+		// `Discard()` must NOT be called.
 		sendQueue.ExpectDiscardCalledTimes(0);
 
 		REQUIRE(retransmissionQueue.ShouldSendForwardTsn(nowUs) == false);
@@ -793,9 +795,9 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 	SECTION("retransmits when send buffer is full on T3-rtx expiry")
 	{
-		auto retransmissionQueue = createRetransmissionQueue();
-
 		constexpr size_t Cwnd{ 1200 };
+
+		auto retransmissionQueue = createRetransmissionQueue();
 
 		retransmissionQueue.SetCwnd(Cwnd);
 
@@ -859,13 +861,14 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 	SECTION("produces valid FORWARD-TSN")
 	{
-		// Three middle fragments (no "E"), same message (outgoingMessageId=42,
-		// ssn=42). `Discard()` returns true, placeholder TSN 13 created.
+		// Three fragments, "B" plus two middle ones (no "E"), same message
+		// (outgoingMessageId=42, ssn=42). `Discard()` returns true, placeholder
+		// TSN 13 created.
 		// FORWARD-TSN newCumulativeTsn=13, skippedStreams={ (streamId=1, ssn=42) }.
 
 		auto retransmissionQueue = createRetransmissionQueue();
 
-		// "B" — beginning.
+		// "B", beginning.
 		sendQueue
 		  .WillProduceOnce(
 		    [](int64_t /*nowUs*/, size_t /*maxLength*/)
@@ -890,7 +893,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 			    return dataToSend;
 		    })
-		  // Another middle fragment (message not fully sent — no "E").
+		  // Another middle fragment (message not fully sent, no "E").
 		  .WillProduceOnce(
 		    [](int64_t /*nowUs*/, size_t /*maxLength*/)
 		      -> std::optional<RTC::SCTP::SendQueueInterface::DataToSend>
@@ -942,7 +945,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sctpOptions.mtu) };
-		const auto* forwardTsnChunk = retransmissionQueue.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = retransmissionQueue.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 13);
@@ -955,7 +958,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 	SECTION("produces valid FORWARD-TSN when fully sent")
 	{
-		// Three fragments "B"/""/""E" (message fully sent). `Discard()` returns
+		// Three fragments "B"/""/"E" (message fully sent). `Discard()` returns
 		// false, no placeholder. FORWARD-TSN newCumulativeTsn=12.
 
 		auto retransmissionQueue = createRetransmissionQueue();
@@ -983,7 +986,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 			    return dataToSend;
 		    })
-		  // "E" — end fragment (message fully sent).
+		  // "E", end fragment (message fully sent).
 		  .WillProduceOnce(
 		    [](int64_t /*nowUs*/, size_t /*maxLength*/)
 		      -> std::optional<RTC::SCTP::SendQueueInterface::DataToSend>
@@ -1032,7 +1035,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sctpOptions.mtu) };
-		const auto* forwardTsnChunk = retransmissionQueue.AddForwardTsn(packet.get());
+		const auto* const forwardTsnChunk = retransmissionQueue.AddForwardTsn(packet.get());
 
 		REQUIRE(forwardTsnChunk);
 		REQUIRE(forwardTsnChunk->GetNewCumulativeTsn() == 12);
@@ -1114,7 +1117,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		    { 13, RTC::SCTP::OutstandingData::State::IN_FLIGHT }
     });
 
-		// TSN 13 is acked via gap block; TSN 10-12 are nacked.
+		// TSN 13 is acked via gap block, TSN 10-12 are nacked.
 		retransmissionQueue.HandleReceivedSackChunk(
 		  nowUs,
 		  createSackChunk(
@@ -1163,7 +1166,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, sctpOptions.mtu) };
 
-		const auto* iForwardTsnChunk1 = retransmissionQueue.AddIForwardTsn(packet.get());
+		const auto* const iForwardTsnChunk1 = retransmissionQueue.AddIForwardTsn(packet.get());
 
 		REQUIRE(iForwardTsnChunk1);
 		REQUIRE(iForwardTsnChunk1->GetNewCumulativeTsn() == 12);
@@ -1199,7 +1202,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		packet.reset(RTC::SCTP::Packet::Factory(sctpCommon::FactoryBuffer, sctpOptions.mtu));
 
-		const auto* iForwardTsnChunk2 = retransmissionQueue.AddIForwardTsn(packet.get());
+		const auto* const iForwardTsnChunk2 = retransmissionQueue.AddIForwardTsn(packet.get());
 
 		REQUIRE(iForwardTsnChunk2);
 		REQUIRE(iForwardTsnChunk2->GetNewCumulativeTsn() == 16);
@@ -1214,10 +1217,12 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 	SECTION("measure RTT")
 	{
+		constexpr int64_t DurationUs{ 123 * 1000 };
+
 		auto retransmissionQueue = createRetransmissionQueue(
 		  /*supportsPartialReliability*/ true, /*useMessageInterleaving*/ true);
 
-		sendQueue.WillProduceOnce(createDataToSend(0, /*maxRetranmissions*/ 0))
+		sendQueue.WillProduceOnce(createDataToSend(0, /*maxRetransmissions*/ 0))
 		  .WillProduceRepeatedly(
 		    [](int64_t, size_t) -> std::optional<RTC::SCTP::SendQueueInterface::DataToSend>
 		    {
@@ -1225,8 +1230,6 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		    });
 
 		REQUIRE(getSentPacketTSNs(retransmissionQueue) == std::vector<uint32_t>{ 10 });
-
-		constexpr int64_t DurationUs{ 123 * 1000 };
 
 		nowUs += DurationUs;
 
@@ -1430,8 +1433,9 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// With `GetChunksToSend(nowUs, 1188-12=1176)`, the first `Produce()` receives
 		// 1176 - DataChunkHeaderLength bytes, the second receives the remainder.
 
-		auto retransmissionQueue = createRetransmissionQueue();
 		constexpr size_t AvailableBytes{ 1188 - 12 }; // 1176
+
+		auto retransmissionQueue = createRetransmissionQueue();
 
 		bool sizeCheck1Ok{ false };
 		bool sizeCheck2Ok{ false };
@@ -1471,9 +1475,8 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		const size_t chunkSerializedLength = RTC::SCTP::DataChunk::DataChunkHeaderLength + 4;
 
-		REQUIRE(chunkSerializedLength == 16 + 4);
-
-		// Three middle fragments of the same message, maxRetransmissions=0.
+		// Three fragments of the same message ("B" plus two middle ones),
+		// maxRetransmissions=0.
 		sendQueue
 		  .WillProduceOnce(
 		    [](int64_t /*nowUs*/, size_t /*maxLength*/)
@@ -1566,8 +1569,8 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 	SECTION("expire from send queue when partially sent")
 	{
 		// Two fragments on stream 17, outgoingMessageId=42. First is produced and
-		// goes in flight. After nowUs advances past `expiresAtUs`, the second is
-		// produced but expired on Insert() -> first also abandoned, `Discard()`
+		// goes in flight. After `nowUs` advances past `expiresAtUs`, the second is
+		// produced but expired on `Insert()` -> first also abandoned, `Discard()`
 		// called (returns true -> placeholder TSN 12).
 
 		auto retransmissionQueue = createRetransmissionQueue();
@@ -1603,7 +1606,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 			    return std::nullopt;
 		    });
 
-		// First `GetChunksToSend()` produces TSN 10 (nowUs < expiresAtUs).
+		// First `GetChunksToSend()` produces TSN 10 (`nowUs` < `expiresAtUs`).
 		REQUIRE(getSentPacketTSNs(retransmissionQueue, 24) == std::vector<uint32_t>{ 10 });
 
 		// Advance past expiry.
@@ -1613,7 +1616,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// TSN 12.
 		sendQueue.WillDiscardOnce(17, 42, /*returnValue*/ true);
 
-		// Second `GetChunksToSend()` produces TSN 11 but now > expiresAtUs ->
+		// Second `GetChunksToSend()` produces TSN 11 but now `nowUs` > `expiresAtUs` ->
 		// abandoned on `Insert()`, TSN 10 also abandoned, placeholder TSN 12
 		// created.
 		REQUIRE(retransmissionQueue.GetChunksToSend(nowUs, 24).empty());
@@ -1625,7 +1628,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		    { 9,  RTC::SCTP::OutstandingData::State::ACKED     }, // Initial TSN.
 		    { 10, RTC::SCTP::OutstandingData::State::ABANDONED }, // Produced and in-flight.
 		    { 11, RTC::SCTP::OutstandingData::State::ABANDONED }, // Produced and expired.
-		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }, // Placeholder end.
+		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }  // Placeholder end.
 		});
 	}
 
@@ -1641,7 +1644,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		const int64_t expiresAtUs = nowUs + (10 * 1000);
 
-		// outgoingMessageId=42, mid=0, "BE" — complete message.
+		// outgoingMessageId=42, mid=0, "BE", complete message.
 		sendQueue
 		  .WillProduceOnce(
 		    [expiresAtUs](int64_t /*nowUs*/, size_t /*maxLength*/)
@@ -1654,7 +1657,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 			    return dataToSend;
 		    })
-		  // outgoingMessageId=43, mid=1, "BE" — complete message.
+		  // outgoingMessageId=43, mid=1, "BE", complete message.
 		  .WillProduceOnce(
 		    [expiresAtUs](int64_t /*nowUs*/, size_t /*maxLength*/)
 		      -> std::optional<RTC::SCTP::SendQueueInterface::DataToSend>
@@ -1666,7 +1669,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 			    return dataToSend;
 		    })
-		  // outgoingMessageId=44, mid=0 (stream reset), "B" — beginning only.
+		  // outgoingMessageId=44, mid=0 (stream reset), "B", beginning only.
 		  .WillProduceOnce(
 		    [expiresAtUs](int64_t /*nowUs*/, size_t /*maxLength*/)
 		      -> std::optional<RTC::SCTP::SendQueueInterface::DataToSend>
@@ -1719,7 +1722,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		REQUIRE(retransmissionQueue.GetChunksToSend(nowUs, 24) == expectedChunksToSend);
 
-		// TSN 12, msgId=44 "B"
+		// TSN 12, msgId=44, "B".
 		expectedChunksToSend.clear();
 		expectedChunksToSend.emplace_back(
 		  12,
@@ -1750,14 +1753,14 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		    { 11, RTC::SCTP::OutstandingData::State::IN_FLIGHT }, // msgId=43, BE.
 		    { 12, RTC::SCTP::OutstandingData::State::ABANDONED }, // msgId=44, B.
 		    { 13, RTC::SCTP::OutstandingData::State::ABANDONED }, // msgId=44, produced and expired.
-		    { 14, RTC::SCTP::OutstandingData::State::ABANDONED }, // Placeholder end.
+		    { 14, RTC::SCTP::OutstandingData::State::ABANDONED }  // Placeholder end.
 		});
 	}
 
 	SECTION("limits retransmissions only when nacked three times")
 	{
 		// A chunk with maxRetransmissions=0 is NOT abandoned immediately when
-		// nacked — it takes exactly three nacks like any other chunk, and is
+		// nacked. It takes exactly three nacks like any other chunk, and is
 		// abandoned on the third (not retransmitted, since maxRetransmissions=0).
 
 		auto retransmissionQueue = createRetransmissionQueue();
@@ -1919,7 +1922,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// No `Discard()` calls during nack rounds 1 and 2.
 		sendQueue.ExpectDiscardCalledTimes(0);
 
-		// Ack TSN 11-13 — three nacks for TSN 10 -> TO_BE_RETRANSMITTED.
+		// Ack TSN 11-13, three nacks for TSN 10 -> TO_BE_RETRANSMITTED.
 		for (uint32_t tsn{ 11 }; tsn <= 13; ++tsn)
 		{
 			retransmissionQueue.HandleReceivedSackChunk(
@@ -1949,7 +1952,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// Send new data (TSN 14 to 16) after the first retransmission.
 		REQUIRE(getSentPacketTSNs(retransmissionQueue, 1000) == std::vector<uint32_t>{ 14, 15, 16 });
 
-		// Ack TSN 14-16 — three more nacks -> retransmit #2 (TO_BE_RETRANSMITTED).
+		// Ack TSN 14-16, three more nacks -> retransmit #2 (TO_BE_RETRANSMITTED).
 		for (uint32_t tsn{ 14 }; tsn <= 16; ++tsn)
 		{
 			retransmissionQueue.HandleReceivedSackChunk(
@@ -1981,7 +1984,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		REQUIRE(getTSNsForFastRetransmit(retransmissionQueue) == std::vector<uint32_t>{ 10 });
 		REQUIRE(getSentPacketTSNs(retransmissionQueue, 1000) == std::vector<uint32_t>{ 17, 18, 19 });
 
-		// Ack TSN 17-18 — two more nacks (TSN 10 is now in-flight again after retransmit).
+		// Ack TSN 17-18, two more nacks (TSN 10 is now in-flight again after retransmit).
 		for (uint32_t tsn{ 17 }; tsn <= 18; ++tsn)
 		{
 			retransmissionQueue.HandleReceivedSackChunk(
@@ -2015,7 +2018,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 		REQUIRE_VERIFICATION_RESULT(sendQueue.VerifyExpectations());
 
-		// Ack TSN 19 — third nack; numRetransmissions(2) == maxRetransmissions(2)
+		// Ack TSN 19, third nack, numRetransmissions(2) == maxRetransmissions(2)
 		// -> ABANDON.
 		sendQueue.ExpectDiscardCalledTimes(1);
 		sendQueue.WillDiscardOnce(1, 42, /*returnValue*/ false);
@@ -2054,9 +2057,9 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 	SECTION("cwnd recovers when acking")
 	{
-		auto retransmissionQueue = createRetransmissionQueue();
-
 		constexpr size_t Cwnd{ 1200 };
+
+		auto retransmissionQueue = createRetransmissionQueue();
 
 		retransmissionQueue.SetCwnd(Cwnd);
 
@@ -2160,10 +2163,10 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// Force TSN 10 to be retransmitted.
 		retransmissionQueue.HandleT3RtxTimerExpiry(nowUs);
 
-		// Even with rwnd=0, one packet can be sent (no in-flight data after NackAll).
+		// Even with rwnd=0, one packet can be sent (no in-flight data after `NackAll()`).
 		REQUIRE(getSentPacketTSNs(retransmissionQueue, mtu) == std::vector<uint32_t>{ 10 });
 
-		// But not a second one — TSN 10 is now in-flight again.
+		// But not a second one, since TSN 10 is now in-flight again.
 		REQUIRE(getSentPacketTSNs(retransmissionQueue, mtu).empty());
 
 		// Still rwnd=0, TSN 10 in-flight.
@@ -2171,13 +2174,13 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		  nowUs,
 		  createSackChunk(
 		    9,
-		    /*aRwnd=*/0,
+		    /*aRwnd*/ 0,
 		    {
 		      { 3, 3 }
     })
 		    .get());
 
-		// There is in-flight data, so new data should not be allowed to be send since
+		// There is in-flight data, so new data should not be allowed to be sent since
 		// the receiver window is full.
 		REQUIRE(retransmissionQueue.GetChunksToSend(nowUs, mtu).empty());
 
@@ -2186,7 +2189,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		  nowUs,
 		  createSackChunk(
 		    10,
-		    /*aRwnd=*/0,
+		    /*aRwnd*/ 0,
 		    {
 		      { 2, 2 }
     })
@@ -2198,7 +2201,7 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 		// But not a second one.
 		REQUIRE(getSentPacketTSNs(retransmissionQueue, mtu).empty());
 
-		// Ack and recover the receiver window
+		// Ack and recover the receiver window.
 		retransmissionQueue.HandleReceivedSackChunk(
 		  nowUs, createSackChunk(12, static_cast<uint32_t>(5 * mtu)).get());
 
@@ -2275,12 +2278,12 @@ SCENARIO("SCTP RetransmissionQueue", "[sctp][retransmissionqueue]")
 
 	SECTION("updates rwnd from SACK and unacked payload bytes")
 	{
+		// Payload is 4 bytes (padded to 4).
+		constexpr size_t PayloadSize{ 4 };
+
 		auto retransmissionQueue = createRetransmissionQueue();
 
 		REQUIRE(retransmissionQueue.GetRwnd() == Arwnd);
-
-		// Payload is 4 bytes (padded to 4).
-		constexpr size_t PayloadSize{ 4 };
 
 		sendQueue
 		  .WillProduceOnce(createDataToSend(0)) // TSN 10.

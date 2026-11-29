@@ -23,12 +23,12 @@ namespace RTC
 
 		class CookieReceivedWhileShuttingDownErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a CookieReceivedWhileShuttingDownErrorCause.
+			 * Parse a `CookieReceivedWhileShuttingDownErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -36,7 +36,7 @@ namespace RTC
 			static CookieReceivedWhileShuttingDownErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a CookieReceivedWhileShuttingDownErrorCause.
+			 * Create a `CookieReceivedWhileShuttingDownErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -45,7 +45,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a CookieReceivedWhileShuttingDownErrorCause.
+			 * Parse a `CookieReceivedWhileShuttingDownErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -55,7 +55,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			CookieReceivedWhileShuttingDownErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -66,7 +66,7 @@ namespace RTC
 
 			CookieReceivedWhileShuttingDownErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-		private:
+		protected:
 			CookieReceivedWhileShuttingDownErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

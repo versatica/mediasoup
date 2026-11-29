@@ -12,6 +12,11 @@ namespace RTC
 {
 	namespace RTCP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownItemType{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -35,13 +40,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			static const std::string Unknown("UNKNOWN");
-
 			const auto it = SdesPacket::ItemType2String.find(itemType);
 
 			if (it == SdesPacket::ItemType2String.end())
 			{
-				return Unknown;
+				return UnknownItemType;
 			}
 
 			const std::string& itemTypeString = it->second;

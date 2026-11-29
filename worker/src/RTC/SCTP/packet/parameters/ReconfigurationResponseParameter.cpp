@@ -9,6 +9,11 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownResult{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -62,7 +67,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new ReconfigurationResponseParameter(buffer, bufferLength);
+			auto* const parameter = new ReconfigurationResponseParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::RECONFIGURATION_RESPONSE,
@@ -72,7 +77,7 @@ namespace RTC
 			parameter->SetReconfigurationResponseSequenceNumber(0);
 			parameter->SetResult(static_cast<Result>(0));
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -82,13 +87,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			static const std::string Unknown("UNKNOWN");
-
 			const auto it = ReconfigurationResponseParameter::Result2String.find(result);
 
 			if (it == ReconfigurationResponseParameter::Result2String.end())
 			{
-				return Unknown;
+				return UnknownResult;
 			}
 
 			const std::string& resultString = it->second;
@@ -116,11 +119,11 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter =
+			auto* const parameter =
 			  new ReconfigurationResponseParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			parameter->SetLength(parameterLength + padding);
 
 			return parameter;
@@ -170,7 +173,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new ReconfigurationResponseParameter(buffer, bufferLength);
+			auto* const clonedParameter = new ReconfigurationResponseParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -212,7 +215,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new ReconfigurationResponseParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

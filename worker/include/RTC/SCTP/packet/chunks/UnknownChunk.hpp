@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_DATA_UNKNOWN_HPP
-#define MS_RTC_SCTP_DATA_UNKNOWN_HPP
+#ifndef MS_RTC_SCTP_UNKNOWN_CHUNK_HPP
+#define MS_RTC_SCTP_UNKNOWN_CHUNK_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
@@ -24,12 +24,12 @@ namespace RTC
 
 		class UnknownChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a UnknownChunk.
+			 * Parse an `UnknownChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -38,7 +38,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a UnknownChunk.
+			 * Parse an `UnknownChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -48,7 +48,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()` and `ParseStrict()` static methods.
 			 */
 			UnknownChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -89,7 +89,7 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-		private:
+		protected:
 			UnknownChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

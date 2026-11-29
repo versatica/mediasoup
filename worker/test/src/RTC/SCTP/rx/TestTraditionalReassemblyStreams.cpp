@@ -296,7 +296,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		      /*isEnd*/ false,
 		      /*isUnordered*/ false)) == 1);
 
-		// ssn=0 middle fragment (not added, consumed to advance the generator).
+		// ssn=0 middle fragment (lost, never added).
 		// RTC::SCTP::UserData(1, 0, 0, 0, 53, { 0x02, 0x03, 0x04 }, false, false, false)
 
 		REQUIRE(
@@ -349,7 +349,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		      /*isEnd*/ false,
 		      /*isUnordered*/ false)) == 1);
 
-		// ssn=0 middle fragment (not added, consumed to advance the generator).
+		// ssn=0 middle fragment (lost, never added).
 		// RTC::SCTP::UserData(1, 0, 0, 0, 53, { 0x02, 0x03, 0x04 }, false, false, false)
 
 		REQUIRE(
@@ -390,9 +390,8 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		RTC::SCTP::TraditionalReassemblyStreams traditionalReassemblyStreams(tester.MakeCallback());
 
 		// Not received: ssn=0, sid=1, tsn=1 (BE, single-chunk message).
-		// Consumed here only to advance the ssn counter conceptually.
 
-		// Deleted via FORWARD-tsn: sid=1, ssn=0.
+		// Deleted via FORWARD-TSN: sid=1, ssn=0.
 		REQUIRE(
 		  traditionalReassemblyStreams.HandleForwardTsn(
 		    getTsn(1),
@@ -540,7 +539,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 
 		auto& lastMessages2 = tester.GetLastMessages();
 
-		// Notice that here we got message ssn=2 before last message ssn=3.
+		// Notice that here we got message ssn=1 before last message ssn=2.
 		REQUIRE(lastMessages2.size() == 2);
 
 		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)

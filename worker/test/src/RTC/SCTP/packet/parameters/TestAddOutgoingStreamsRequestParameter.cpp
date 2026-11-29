@@ -18,7 +18,7 @@ SCENARIO("Add Outgoing Streams Request Parameter (17)", "[serializable][sctp][pa
 			0x00, 0x11, 0x00, 0x0C,
 			// Re-configuration Request Sequence Number: 666777888
 			0x27, 0xBE, 0x39, 0x20,
-			// Number of new streams: 1024
+			// Number of new streams: 1024, Reserved: 0
 			0x04, 0x00, 0x00, 0x00,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,

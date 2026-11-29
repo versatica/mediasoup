@@ -6,10 +6,12 @@
 #include "MediaSoupErrors.hpp"
 #include <mutex>
 
-/* Static variables. */
+/* Static. */
 
 static std::mutex GlobalSyncMutex;
 static size_t GlobalInstances{ 0 };
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+static const std::string UnknownLibSrtpError{ "unknown libsrtp error" };
 
 // NOTE: This map must always be in sync with the srtp_err_status_t in srtp.h
 // in libsrtp library:
@@ -97,13 +99,11 @@ const std::string& DepLibSRTP::GetErrorString(srtp_err_status_t code)
 {
 	MS_TRACE();
 
-	static const std::string UnknownError("unknown libsrtp error");
-
 	const auto it = DepLibSRTP::ErrorCode2String.find(code);
 
 	if (it == DepLibSRTP::ErrorCode2String.end())
 	{
-		return UnknownError;
+		return UnknownLibSrtpError;
 	}
 
 	const auto& errorString = it->second;

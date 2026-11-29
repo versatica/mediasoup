@@ -5,8 +5,6 @@
 #include "Utils/UnwrappedSequenceNumber.hpp"
 #include "handles/BackoffTimerHandleInterface.hpp"
 #include "RTC/SCTP/packet/Packet.hpp"
-#include "RTC/SCTP/packet/UserData.hpp"
-#include "RTC/SCTP/packet/chunks/SackChunk.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include <set>
 #include <string_view>
@@ -18,7 +16,7 @@ namespace RTC
 	{
 		/**
 		 * Keeps track of received DATA and I-DATA chunks and handles all logic for
-		 * when_to create SACKs and also how_to generate them.
+		 * when to create SACKs and also how to generate them.
 		 *
 		 * It only uses TSNs to track delivery and doesn't need to be aware of
 		 * streams.
@@ -78,41 +76,8 @@ namespace RTC
 				/**
 				 * Send a SACK immediately after handling this packet.
 				 */
-				IMMEDIATE,
+				IMMEDIATE
 			};
-
-		private:
-			static constexpr std::string_view AckStateToString(AckState ackState)
-			{
-				// NOTE: We cannot use MS_TRACE() here because clang in Linux will
-				// complain about "read of non-constexpr variable 'configuration' is not
-				// allowed in a constant expression".
-
-				switch (ackState)
-				{
-					case AckState::IDLE:
-					{
-						return "IDLE";
-					}
-
-					case AckState::BECOMING_DELAYED:
-					{
-						return "BECOMING_DELAYED";
-					}
-
-					case AckState::DELAYED:
-					{
-						return "DELAYED";
-					}
-
-					case AckState::IMMEDIATE:
-					{
-						return "IMMEDIATE";
-					}
-
-						NO_DEFAULT();
-				}
-			}
 
 		private:
 			/**
@@ -180,6 +145,39 @@ namespace RTC
 				// A sorted vector of non-overlapping and non-adjacent blocks.
 				std::vector<TsnRange> blocks;
 			};
+
+		private:
+			static constexpr std::string_view AckStateToString(AckState ackState)
+			{
+				// NOTE: We cannot use MS_TRACE() here because clang in Linux will
+				// complain about "read of non-constexpr variable 'configuration' is not
+				// allowed in a constant expression".
+
+				switch (ackState)
+				{
+					case AckState::IDLE:
+					{
+						return "IDLE";
+					}
+
+					case AckState::BECOMING_DELAYED:
+					{
+						return "BECOMING_DELAYED";
+					}
+
+					case AckState::DELAYED:
+					{
+						return "DELAYED";
+					}
+
+					case AckState::IMMEDIATE:
+					{
+						return "IMMEDIATE";
+					}
+
+						NO_DEFAULT();
+				}
+			}
 
 		public:
 			DataTracker(BackoffTimerHandleInterface* delayedAckTimer, uint32_t remoteInitialTsn);
@@ -259,8 +257,8 @@ namespace RTC
 			 * Adds a SACK chunk with selective ack to the given packet.
 			 *
 			 * @remarks
-			 * - It will clear `this->duplicates`, so every SACK chunk that is
-			 *   consumed must be sent.
+			 * - It will clear `duplicateTsns`, so every SACK chunk that is consumed
+			 *   must be sent.
 			 */
 			void AddSackSelectiveAck(Packet* packet, size_t aRwnd);
 
@@ -270,8 +268,8 @@ namespace RTC
 			void UpdateAckState(AckState newAckState, std::string_view reason);
 
 		private:
-			// If a packet has ever been seen.
 			BackoffTimerHandleInterface* const delayedAckTimer;
+			// If a packet has ever been seen.
 			bool packetSeen{ false };
 			AckState ackState{ AckState::IDLE };
 			Types::UnwrappedTsn::Unwrapper tsnUnwrapper;

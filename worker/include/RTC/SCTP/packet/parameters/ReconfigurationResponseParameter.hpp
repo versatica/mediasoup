@@ -34,8 +34,12 @@ namespace RTC
 
 		class ReconfigurationResponseParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
+
+		public:
+			static constexpr size_t ReconfigurationResponseParameterHeaderLength{ 12 };
+			static constexpr size_t ReconfigurationResponseParameterHeaderLengthWithOptionalFields{ 20 };
 
 		public:
 			// NOLINTNEXTLINE(performance-enum-size)
@@ -47,16 +51,12 @@ namespace RTC
 				ERROR_WRONG_SSN                   = 0x00000003,
 				ERROR_REQUEST_ALREADY_IN_PROGRESS = 0x00000004,
 				ERROR_BAD_SEQUENCE_NUMBER         = 0x00000005,
-				IN_PROGRESS                       = 0x00000006,
+				IN_PROGRESS                       = 0x00000006
 			};
 
 		public:
-			static constexpr size_t ReconfigurationResponseParameterHeaderLength{ 12 };
-			static constexpr size_t ReconfigurationResponseParameterHeaderLengthWithOptionalFields{ 20 };
-
-		public:
 			/**
-			 * Parse a ReconfigurationResponseParameter.
+			 * Parse a `ReconfigurationResponseParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -64,7 +64,7 @@ namespace RTC
 			static ReconfigurationResponseParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ReconfigurationResponseParameter.
+			 * Create a `ReconfigurationResponseParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -75,7 +75,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a ReconfigurationResponseParameter.
+			 * Parse a `ReconfigurationResponseParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -88,7 +88,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ReconfigurationResponseParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -168,7 +168,7 @@ namespace RTC
 
 			void SetNextTsns(uint32_t senderNextTsn, uint32_t receiverNextTsn);
 
-		private:
+		protected:
 			ReconfigurationResponseParameter* SoftClone(const uint8_t* buffer) const final;
 
 			/**

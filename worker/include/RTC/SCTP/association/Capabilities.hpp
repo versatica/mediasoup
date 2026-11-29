@@ -17,7 +17,7 @@ namespace RTC
 		struct Capabilities
 		{
 			/**
-			 * Create a Capabilities struct holding the capabilities announced by
+			 * Create a `Capabilities` struct holding the capabilities announced by
 			 * the remote endpoint. No local option is applied here.
 			 *
 			 * @remarks

@@ -14,7 +14,7 @@ SCENARIO("SCTP Unknown Chunk", "[serializable][sctp][chunk]")
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type:0xEE (UNKNOWN), Flags: 0b1100, Length: 7
+			// Type:0xEE (UNKNOWN), Flags:0b10001100, Length: 7
 			0xEE, 0b10001100, 0x00, 0x07,
 			// Unknown value: 0xAABBCC, 1 byte of padding
 			0xAA, 0xBB, 0xCC, 0x00,
@@ -27,7 +27,7 @@ SCENARIO("SCTP Unknown Chunk", "[serializable][sctp][chunk]")
 			buffer, sizeof(buffer)) };
 
 		// NOTE: Chunk type is 0xEE (0b11101110) so first 2 bits are 11, meaning
-		// that the action to take if we receive this chunk type is SKIP_AND_REPORT.
+		// that the action to take if we receive this chunk type is `SKIP_AND_REPORT`.
 
 		CHECK_SCTP_CHUNK(
 		  /*chunk*/ chunk.get(),

@@ -5,7 +5,6 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include <sstream> // std::ostringstream
-#include <string>
 
 namespace RTC
 {
@@ -48,7 +47,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new MissingMandatoryParameterErrorCause(buffer, bufferLength);
+			auto* const errorCause = new MissingMandatoryParameterErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::MISSING_MANDATORY_PARAMETER,
@@ -57,7 +56,7 @@ namespace RTC
 			// Initialize extra fields.
 			errorCause->SetNumberOfMissingParameters(0);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
 		}
@@ -77,10 +76,11 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* errorCause =
+			auto* const errorCause =
 			  new MissingMandatoryParameterErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// In this chunk we must validate that some fields have correct values.
+			// In this error cause we must validate that some fields have correct
+			// values.
 			//
 			// NOTE: Must cast result to uint64_t to avoid integer overflow.
 			// See https://github.com/versatica/mediasoup/security/advisories/GHSA-p9cq-fqxc-987w
@@ -92,11 +92,12 @@ namespace RTC
 				MS_WARN_TAG(sctp, "wrong values in Number of Missing parameters field");
 
 				delete errorCause;
+
 				return nullptr;
 			}
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			errorCause->SetLength(causeLength + padding);
 
 			return errorCause;
@@ -145,7 +146,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new MissingMandatoryParameterErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause = new MissingMandatoryParameterErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -175,7 +176,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new MissingMandatoryParameterErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);
@@ -183,7 +184,7 @@ namespace RTC
 			return softClonedErrorCause;
 		}
 
-		const std::string MissingMandatoryParameterErrorCause::ContentToString() const
+		std::string MissingMandatoryParameterErrorCause::ContentToString() const
 		{
 			MS_TRACE();
 

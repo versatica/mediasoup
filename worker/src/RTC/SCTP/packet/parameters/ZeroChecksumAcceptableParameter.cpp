@@ -9,6 +9,11 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownAlternateErrorDetectionMethod{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -58,7 +63,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new ZeroChecksumAcceptableParameter(buffer, bufferLength);
+			auto* const parameter = new ZeroChecksumAcceptableParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::ZERO_CHECKSUM_ACCEPTABLE,
@@ -67,9 +72,27 @@ namespace RTC
 			// Initialize Alternate Error Detection Method (EDMID) to zero (none).
 			parameter->SetAlternateErrorDetectionMethod(AlternateErrorDetectionMethod::NONE);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
+		}
+
+		const std::string& ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
+		  AlternateErrorDetectionMethod alternateErrorDetectionMethod)
+		{
+			MS_TRACE();
+
+			const auto it = ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String.find(
+			  alternateErrorDetectionMethod);
+
+			if (it == ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String.end())
+			{
+				return UnknownAlternateErrorDetectionMethod;
+			}
+
+			const std::string& alternateErrorDetectionMethodString = it->second;
+
+			return alternateErrorDetectionMethodString;
 		}
 
 		ZeroChecksumAcceptableParameter* ZeroChecksumAcceptableParameter::ParseStrict(
@@ -87,30 +110,10 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter =
+			auto* const parameter =
 			  new ZeroChecksumAcceptableParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
-		}
-
-		const std::string& ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
-		  AlternateErrorDetectionMethod alternateErrorDetectionMethod)
-		{
-			MS_TRACE();
-
-			static const std::string Unknown("UNKNOWN");
-
-			const auto it = ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String.find(
-			  alternateErrorDetectionMethod);
-
-			if (it == ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String.end())
-			{
-				return Unknown;
-			}
-
-			const std::string& alternateErrorDetectionMethodString = it->second;
-
-			return alternateErrorDetectionMethodString;
 		}
 
 		/* Instance methods. */
@@ -149,7 +152,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new ZeroChecksumAcceptableParameter(buffer, bufferLength);
+			auto* const clonedParameter = new ZeroChecksumAcceptableParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -169,7 +172,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new ZeroChecksumAcceptableParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

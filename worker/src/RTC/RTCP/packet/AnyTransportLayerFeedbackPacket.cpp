@@ -8,6 +8,11 @@ namespace RTC
 {
 	namespace RTCP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownMessageType{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -25,13 +30,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			static const std::string Unknown("UNKNOWN");
-
 			const auto it = AnyTransportLayerFeedbackPacket::MessageType2String.find(messageType);
 
 			if (it == AnyTransportLayerFeedbackPacket::MessageType2String.end())
 			{
-				return Unknown;
+				return UnknownMessageType;
 			}
 
 			const std::string& messageTypeString = it->second;

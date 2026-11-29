@@ -1,7 +1,6 @@
 #include "common.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
-#include "RTC/SCTP/packet/Parameter.hpp"
 #include "RTC/SCTP/packet/UserData.hpp"
 #include "RTC/SCTP/packet/chunks/AnyDataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/DataChunk.hpp"
@@ -21,7 +20,7 @@ SCENARIO("SCTP Payload Data Chunk (0)", "[serializable][sctp][chunk]")
 		{
 			// Type:0 (DATA), I:1, U:0, B:1, E:1, Length: 19
 			0x00, 0b00001011, 0x00, 0x13,
-			// TSN: 0x11223344,
+			// TSN: 0x11223344
 			0x11, 0x22, 0x33, 0x44,
 			// Stream Identifier S: 0xFF00, Stream Sequence Number n: 0x6677
 			0xFF, 0x00, 0x66, 0x77,
@@ -72,7 +71,7 @@ SCENARIO("SCTP Payload Data Chunk (0)", "[serializable][sctp][chunk]")
 
 		auto userData = chunk->MakeUserData();
 
-		std::vector<uint8_t> expectedPayload = { 0xAB, 0xCD, 0xEF };
+		const std::vector<uint8_t> expectedPayload = { 0xAB, 0xCD, 0xEF };
 
 		REQUIRE(userData.GetStreamId() == 0xFF00);
 		REQUIRE(userData.GetStreamSequenceNumber() == 0x6677);
@@ -329,7 +328,7 @@ SCENARIO("SCTP Payload Data Chunk (0)", "[serializable][sctp][chunk]")
 		REQUIRE(std::move(userData).ReleasePayload() == expectedPayload);
 	}
 
-	SECTION("DataChunk::SetUserDataPayload() throws if userDataLength is too big")
+	SECTION("DataChunk::SetUserDataPayload() throws if userDataPayloadLength is too big")
 	{
 		const std::unique_ptr<RTC::SCTP::DataChunk> chunk{ RTC::SCTP::DataChunk::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
@@ -434,7 +433,7 @@ SCENARIO("SCTP Payload Data Chunk (0)", "[serializable][sctp][chunk]")
 
 		auto gotUserData = chunk->MakeUserData();
 
-		std::vector<uint8_t> expectedPayload = { 1, 2, 3, 4 };
+		const std::vector<uint8_t> expectedPayload = { 1, 2, 3, 4 };
 
 		REQUIRE(gotUserData.GetStreamId() == 123);
 		REQUIRE(gotUserData.GetStreamSequenceNumber() == 4444);

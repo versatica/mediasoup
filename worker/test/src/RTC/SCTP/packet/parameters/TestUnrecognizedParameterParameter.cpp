@@ -5,7 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memset()
 
-SCENARIO("Unrecognized Parameter Parameter (7)", "[serializable][sctp][parameter]")
+SCENARIO("Unrecognized Parameter Parameter (8)", "[serializable][sctp][parameter]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -123,8 +123,8 @@ SCENARIO("Unrecognized Parameter Parameter (7)", "[serializable][sctp][parameter
 		REQUIRE(parameter->HasUnrecognizedParameter() == false);
 		REQUIRE(parameter->GetUnrecognizedParameterLength() == 0);
 
-		// 1 bytes + 3 bytes of padding. Note that first (and unique byte) is
-		// sctpCommon::DataBuffer + 1 which is initialized to 0x0A.
+		// 1 byte + 3 bytes of padding. Note that the first (and only) byte is
+		// `sctpCommon::DataBuffer` + 10, which is initialized to 0x0A.
 		parameter->SetUnrecognizedParameter(sctpCommon::DataBuffer + 10, 1);
 
 		/* Parse itself and compare. */

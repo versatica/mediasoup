@@ -37,8 +37,8 @@ namespace RTC
 			virtual bool IsAssociationEstablished() const = 0;
 
 			/**
-			 * The value of the Initiate Tag field the peer put in its INIT or
-			 * INIT-ACK chunk.
+			 * The value of the Initial TSN field we put in our INIT or INIT-ACK
+			 * chunk.
 			 */
 			virtual uint32_t GetLocalInitialTsn() const = 0;
 

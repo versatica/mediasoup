@@ -43,12 +43,12 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new HeartbeatRequestChunk(buffer, bufferLength);
+			auto* const chunk = new HeartbeatRequestChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::HEARTBEAT_REQUEST, 0, Chunk::ChunkHeaderLength);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum HeartbeatRequestChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `HeartbeatRequestChunk` length.
 
 			return chunk;
 		}
@@ -58,7 +58,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* chunk = new HeartbeatRequestChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new HeartbeatRequestChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
 			// Parse parameters.
 			if (!chunk->ParseParameters())
@@ -66,11 +66,12 @@ namespace RTC
 				MS_WARN_DEV("failed to parse parameters");
 
 				delete chunk;
+
 				return nullptr;
 			}
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -105,7 +106,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new HeartbeatRequestChunk(buffer, bufferLength);
+			auto* const clonedChunk = new HeartbeatRequestChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -117,7 +118,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new HeartbeatRequestChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk =
+			  new HeartbeatRequestChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

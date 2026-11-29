@@ -18,7 +18,7 @@ SCENARIO("I-Forward Cumulative TSN Chunk (194)", "[serializable][sctp][chunk]")
 		{
 			// Type:194 (I-FORWARD-TSN), Flags: 0b00000000, Length: 32
 			0xC2, 0b00000000, 0x00, 0x20,
-			// New Cumulative TSN: 287454020,
+			// New Cumulative TSN: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Stream 1: 4097, U: 1
 			0x10, 0x01, 0x00, 0x01,
@@ -130,11 +130,11 @@ SCENARIO("I-Forward Cumulative TSN Chunk (194)", "[serializable][sctp][chunk]")
 	{
 		// Length field is not multiple of 8.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:194 (I-FORWARD-TSN), Flags: 0b00000000, Length: 20 (should be 24)
 			0xC2, 0b00000000, 0x00, 0x14,
-			// New Cumulative TSN: 287454020,
+			// New Cumulative TSN: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Stream 1: 4097, U: 1
 			0x10, 0x01, 0x00, 0x01,

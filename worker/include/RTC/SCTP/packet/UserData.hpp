@@ -27,13 +27,13 @@ namespace RTC
 			  bool isUnordered);
 
 			/**
-			 * Move constructor. No need to do anything special since std::vector
+			 * Move constructor. No need to do anything special since `std::vector`
 			 * already implements move.
 			 */
 			UserData(UserData&& other) = default;
 
 			/**
-			 * Move assignment. No need to do anything special since std::vector
+			 * Move assignment. No need to do anything special since `std::vector`
 			 * already implements move.
 			 */
 			UserData& operator=(UserData&& other) = default;
@@ -111,12 +111,12 @@ namespace RTC
 
 			/**
 			 * Useful to extract the payload and its ownership when destructing the
-			 * UserData.
+			 * `UserData`.
 			 *
 			 * @remarks
-			 * - && at the end means that it can only be called from a rvalue.
+			 * - `&&` at the end means that it can only be called from a rvalue.
 			 *
-			 * @usage
+			 * @example
 			 * ```c++
 			 * const auto payload = std::move(userData).ReleasePayload();
 			 * ```
@@ -129,16 +129,8 @@ namespace RTC
 
 			UserData Clone() const
 			{
-				return UserData(
-				  this->streamId,
-				  this->ssn,
-				  this->mid,
-				  this->fsn,
-				  this->ppid,
-				  this->payload,
-				  this->isBeginning,
-				  this->isEnd,
-				  this->isUnordered);
+				return { this->streamId, this->ssn,         this->mid,   this->fsn,        this->ppid,
+				         this->payload,  this->isBeginning, this->isEnd, this->isUnordered };
 			}
 
 			bool IsBeginning() const

@@ -21,6 +21,7 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 		// - transaction id: 0x4A31775941764E5470644B33
 		// - username: "78tal5pc6dkyv1rpg56vuay5je13cewm:s3Jg"
 		// - priority: 1853693695
+		// - network cost: network id 3, cost 10
 		// - ice controlling: 15897499370457501716
 		// - use candidate: yes
 		// - message integrity: f39a23b3a6054e75b39df2177100182da76834f8
@@ -514,13 +515,13 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 		// Byte length: 8.
 		const uint64_t iceControlling = 15697499370457501716U;
 
-		// Byte length of USE_CANDIDATE: 0.
+		// Byte length of USE-CANDIDATE: 0.
 		// NOTE: `AddNomination()` adds the "NOMINATION" attribute with both the old
 		// and the new value, so it will insert 2 attributes instead of one.
 		// Byte length: 4 x 2.
 		const uint32_t nomination = 12345678;
 
-		// Byte length: 18 (2 byte of padding needed).
+		// Byte length: 18 (2 bytes of padding needed).
 		const std::string software = "mediasoup x.y.z :)";
 
 		// Byte length: 4 + 23 (1 byte of padding needed).
@@ -1052,7 +1053,7 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 
 		/* Protect the STUN packet (without password). */
 
-		// Protect() without password only adds FINGERPRINT attribute.
+		// `Protect()` without password only adds the FINGERPRINT attribute.
 		errorResponse->Protect();
 
 		CHECK_STUN_PACKET(/*packet*/ errorResponse.get(),
@@ -1260,7 +1261,7 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 
 	SECTION("adding an attribute does not write beyond the end of the STUN packet")
 	{
-		// Room for the fixed header and a USERNAME attribute with a 5 bytes value
+		// Room for the fixed header and a USERNAME attribute with a 5-byte value
 		// (4 + 5 + 3 bytes of padding), plus 4 extra bytes that the STUN packet
 		// must never touch.
 		uint8_t buffer[RTC::ICE::StunPacket::FixedHeaderLength + 12 + 4];

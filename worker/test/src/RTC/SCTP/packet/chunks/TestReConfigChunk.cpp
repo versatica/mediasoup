@@ -30,7 +30,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 			0x55, 0x66, 0x77, 0x88,
 			// Sender's Last Assigned TSN: 0xAABBCCDD
 			0xAA, 0xBB, 0xCC, 0xDD,
-			// Stream 1: 0x5001, stream 2: 0x5002
+			// Stream 1: 0x5001, Stream 2: 0x5002
 			0x50, 0x01, 0x50, 0x02,
 			// Stream 3: 0x5003, 2 bytes of padding
 			0x50, 0x03, 0x00, 0x00,
@@ -232,7 +232,8 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 
 		/* Modify it by adding parameters. */
 
-		auto* parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
+		auto* const parameter1 =
+		  chunk->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		// Parameter will have 20 bytes length.
 		parameter1->SetReconfigurationResponseSequenceNumber(11112222);
@@ -254,7 +255,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* addedParameter1 =
+		const auto* const addedParameter1 =
 		  static_cast<const RTC::SCTP::ReconfigurationResponseParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
@@ -292,7 +293,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* parsedParameter1 =
+		const auto* const parsedParameter1 =
 		  static_cast<const RTC::SCTP::ReconfigurationResponseParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(

@@ -43,7 +43,7 @@ namespace RTC
 
 			public:
 				Stream(FullStreamId fullStreamId, InterleavedReassemblyStreams* parent, uint32_t nextMid = 0)
-				  : fullStreamId(fullStreamId), parent(*parent), nextMid(midUnwrapper.Unwrap(nextMid))
+				  : fullStreamId(fullStreamId), parent(*parent), nextMid(this->midUnwrapper.Unwrap(nextMid))
 				{
 				}
 

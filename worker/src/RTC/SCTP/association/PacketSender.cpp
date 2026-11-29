@@ -8,6 +8,8 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Instance methods. */
+
 		PacketSender::PacketSender(Listener* listener, AssociationListenerInterface& associationListener)
 		  : listener(listener), associationListener(associationListener)
 		{
@@ -23,7 +25,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (packet->GetChunksCount() == 0)
+			if (!packet->HasChunks())
 			{
 				return false;
 			}
@@ -33,7 +35,7 @@ namespace RTC
 				packet->WriteCRC32cChecksum();
 			}
 
-			MS_ASSERT(!packet->NeedsConsolidation(), "cannot send a SCTP packet that needs consolidation");
+			MS_ASSERT(!packet->NeedsConsolidation(), "cannot send an SCTP packet that needs consolidation");
 
 			const bool sent =
 			  this->associationListener.OnAssociationSendData(packet->GetBuffer(), packet->GetLength());

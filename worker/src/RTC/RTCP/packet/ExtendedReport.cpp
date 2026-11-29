@@ -10,6 +10,11 @@ namespace RTC
 {
 	namespace RTCP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownBlockType{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -27,13 +32,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			static const std::string Unknown("UNKNOWN");
-
 			const auto it = ExtendedReport::BlockType2String.find(blockType);
 
 			if (it == ExtendedReport::BlockType2String.end())
 			{
-				return Unknown;
+				return UnknownBlockType;
 			}
 
 			const std::string& blockTypeString = it->second;

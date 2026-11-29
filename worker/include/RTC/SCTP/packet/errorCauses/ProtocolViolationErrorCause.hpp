@@ -3,6 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -25,12 +26,12 @@ namespace RTC
 
 		class ProtocolViolationErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a ProtocolViolationErrorCause.
+			 * Parse a `ProtocolViolationErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -38,7 +39,7 @@ namespace RTC
 			static ProtocolViolationErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ProtocolViolationErrorCause.
+			 * Create a `ProtocolViolationErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -47,7 +48,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a ProtocolViolationErrorCause.
+			 * Parse a `ProtocolViolationErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -57,7 +58,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ProtocolViolationErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -68,7 +69,7 @@ namespace RTC
 
 			ProtocolViolationErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasAdditionalInformation() const final
+			bool HasAdditionalInformation() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -87,10 +88,11 @@ namespace RTC
 
 			void SetAdditionalInformation(const std::string& info);
 
-		private:
+		protected:
 			ProtocolViolationErrorCause* SoftClone(const uint8_t* buffer) const final;
 
-			virtual const std::string ContentToString() const override final;
+		private:
+			std::string ContentToString() const final;
 		};
 	} // namespace SCTP
 } // namespace RTC

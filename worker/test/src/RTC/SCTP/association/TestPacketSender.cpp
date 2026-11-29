@@ -12,7 +12,7 @@ SCENARIO("SCTP PacketSender", "[sctp][packetsender]")
 	constexpr uint32_t VerificationTag{ 123 };
 
 	/**
-	 * A PacketSender::Listener that records the last `OnPacketSenderPacketSent()`
+	 * A `PacketSender::Listener` that records the last `OnPacketSenderPacketSent()`
 	 * call.
 	 */
 	class MockPacketSenderListener : public RTC::SCTP::PacketSender::Listener
@@ -42,7 +42,7 @@ SCENARIO("SCTP PacketSender", "[sctp][packetsender]")
 
 		packet->SetVerificationTag(VerificationTag);
 
-		const auto* cookieAckChunk = packet->BuildChunkInPlace<RTC::SCTP::CookieAckChunk>();
+		const auto* const cookieAckChunk = packet->BuildChunkInPlace<RTC::SCTP::CookieAckChunk>();
 
 		cookieAckChunk->Consolidate();
 

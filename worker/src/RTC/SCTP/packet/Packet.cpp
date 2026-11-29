@@ -49,7 +49,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
 
 			// Pointer that initially points to the given data buffer and is later
 			// incremented to point to other parts of the packet.
@@ -75,6 +75,7 @@ namespace RTC
 					MS_WARN_TAG(sctp, "not an SCTP chunk");
 
 					delete packet;
+
 					return nullptr;
 				}
 
@@ -220,6 +221,7 @@ namespace RTC
 				if (!chunk)
 				{
 					delete packet;
+
 					return nullptr;
 				}
 
@@ -240,6 +242,7 @@ namespace RTC
 				  bufferLength);
 
 				delete packet;
+
 				return nullptr;
 			}
 
@@ -262,7 +265,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("no space for common header");
 			}
 
-			auto* packet = new Packet(buffer, bufferLength);
+			auto* const packet = new Packet(buffer, bufferLength);
 
 			// Must initialize extra fields in the header.
 			packet->SetSourcePort(0);
@@ -270,7 +273,7 @@ namespace RTC
 			packet->SetVerificationTag(0);
 			packet->SetChecksum(0);
 
-			// No need to invoke SetLength() since constructor invoked it with
+			// No need to invoke `SetLength()` since constructor invoked it with
 			// minimum packet length.
 
 			return packet;
@@ -328,7 +331,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto* previousBuffer = GetBuffer();
+			const auto* const previousBuffer = GetBuffer();
 
 			// Invoke the parent method to copy the whole buffer.
 			Serializable::Serialize(buffer, bufferLength);
@@ -345,7 +348,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedPacket = new Packet(buffer, bufferLength);
+			auto* const clonedPacket = new Packet(buffer, bufferLength);
 
 			Serializable::CloneInto(clonedPacket);
 
@@ -354,7 +357,7 @@ namespace RTC
 			{
 				const size_t offset = chunk->GetBuffer() - GetBuffer();
 
-				auto* softClonedChunk = chunk->SoftClone(buffer + offset);
+				auto* const softClonedChunk = chunk->SoftClone(buffer + offset);
 
 				clonedPacket->chunks.push_back(softClonedChunk);
 			}

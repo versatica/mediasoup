@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/chunks/AnyForwardTsnChunk.hpp"
 #include "Utils.hpp"
+#include <vector>
 
 namespace RTC
 {
@@ -53,7 +54,7 @@ namespace RTC
 
 		class IForwardTsnChunk : public AnyForwardTsnChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -61,7 +62,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a IForwardTsnChunk.
+			 * Parse an `IForwardTsnChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -69,7 +70,7 @@ namespace RTC
 			static IForwardTsnChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a IForwardTsnChunk.
+			 * Create an `IForwardTsnChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -77,14 +78,14 @@ namespace RTC
 			static IForwardTsnChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a IForwardTsnChunk with the given number of
+			 * Length (in bytes) of an `IForwardTsnChunk` with the given number of
 			 * skipped streams.
 			 */
 			static size_t ComputeLengthFor(size_t numSkippedStreams);
 
 		private:
 			/**
-			 * Parse a IForwardTsnChunk.
+			 * Parse an `IForwardTsnChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -94,7 +95,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			IForwardTsnChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -131,7 +132,7 @@ namespace RTC
 
 			void AddSkippedStream(const AnyForwardTsnChunk::SkippedStream& skippedStream);
 
-		private:
+		protected:
 			IForwardTsnChunk* SoftClone(const uint8_t* buffer) const final;
 
 			/**
@@ -143,6 +144,7 @@ namespace RTC
 				return IForwardTsnChunk::IForwardTsnChunkHeaderLength;
 			}
 
+		private:
 			uint16_t GetSkippedStreamIdAt(uint16_t idx) const
 			{
 				return Utils::Byte::Get2Bytes(GetVariableLengthValuePointer(), (idx * 8));
@@ -150,7 +152,8 @@ namespace RTC
 
 			bool GetUFlagAt(uint16_t idx) const
 			{
-				return (Utils::Byte::Get1Byte(GetVariableLengthValuePointer(), (idx * 8) + 3) & 0x01) != 0;
+				return (uint32_t{ Utils::Byte::Get1Byte(GetVariableLengthValuePointer(), (idx * 8) + 3) } &
+				        0x01) != 0;
 			}
 
 			uint32_t GetMessageIdentifierAt(uint16_t idx) const

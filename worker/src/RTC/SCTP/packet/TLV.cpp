@@ -118,7 +118,7 @@ namespace RTC
 
 			try
 			{
-				// Let's call SetLength() on parent with the new computed length.
+				// Let's call `SetLength()` on parent with the new computed length.
 				// NOTE: If there is no space in the buffer for it, it will throw.
 				SetLength(newPaddedLength);
 

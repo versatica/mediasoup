@@ -37,7 +37,7 @@ namespace RTC
 
 		class OutgoingSsnResetRequestParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -45,7 +45,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a OutgoingSsnResetRequestParameter.
+			 * Parse an `OutgoingSsnResetRequestParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -53,7 +53,7 @@ namespace RTC
 			static OutgoingSsnResetRequestParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a OutgoingSsnResetRequestParameter.
+			 * Create an `OutgoingSsnResetRequestParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -61,14 +61,14 @@ namespace RTC
 			static OutgoingSsnResetRequestParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a OutgoingSsnResetRequestParameter with the given
-			 * number of stream identifiers, padding included.
+			 * Length (in bytes) of an `OutgoingSsnResetRequestParameter` with the
+			 * given number of stream identifiers, padding included.
 			 */
 			static size_t ComputeLengthFor(size_t numStreamIds);
 
 		private:
 			/**
-			 * Parse a OutgoingSsnResetRequestParameter.
+			 * Parse an `OutgoingSsnResetRequestParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -78,7 +78,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			OutgoingSsnResetRequestParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -114,7 +114,7 @@ namespace RTC
 
 			void AddStreamId(uint16_t streamId);
 
-		private:
+		protected:
 			OutgoingSsnResetRequestParameter* SoftClone(const uint8_t* buffer) const final;
 
 			/**
@@ -126,6 +126,7 @@ namespace RTC
 				return OutgoingSsnResetRequestParameter::OutgoingSsnResetRequestParameterHeaderLength;
 			}
 
+		private:
 			uint16_t GetNumberOfStreams() const
 			{
 				return GetVariableLengthValueLength() / 2;

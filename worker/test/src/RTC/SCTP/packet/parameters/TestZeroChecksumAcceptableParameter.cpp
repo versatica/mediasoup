@@ -16,7 +16,7 @@ SCENARIO("Zero Checksum Acceptable Parameter (32769)", "[serializable][sctp][par
 		{
 			// Type:32769 (ZERO-CHECKSUM-ACCEPTABLE), Length: 8
 			0x80, 0x01, 0x00, 0x08,
-			// Alternate Error Detection Method (EDMID) : 0x00000001
+			// Alternate Error Detection Method (EDMID): 0x00000001
 			0x00, 0x00, 0x00, 0x01,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,
@@ -87,7 +87,7 @@ SCENARIO("Zero Checksum Acceptable Parameter (32769)", "[serializable][sctp][par
 		{
 			// Type:32769 (ZERO-CHECKSUM-ACCEPTABLE), Length: 8
 			0x80, 0x01, 0x00, 0x08,
-			// Alternate Error Detection Method (EDMID) : 0xFFFFFFFE
+			// Alternate Error Detection Method (EDMID): 0xFFFFFFFE
 			0xFF, 0xFF, 0xFF, 0xFE
 		};
 		// clang-format on

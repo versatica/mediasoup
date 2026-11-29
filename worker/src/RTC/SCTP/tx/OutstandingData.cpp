@@ -3,12 +3,14 @@
 
 #include "RTC/SCTP/tx/OutstandingData.hpp"
 #include "Logger.hpp"
-#include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/chunks/AnyDataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/AnyForwardTsnChunk.hpp"
 #include "RTC/SCTP/packet/chunks/DataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/IDataChunk.hpp"
 #include <map>
+#ifdef MS_TEST
+#include "MediaSoupErrors.hpp"
+#endif
 
 namespace RTC
 {
@@ -19,7 +21,7 @@ namespace RTC
 		// The number of times a packet must be NACKed before it's retransmitted.
 		//
 		// @see https://datatracker.ietf.org/doc/html/rfc9260#section-7.2.4
-		constexpr uint8_t NumberOfNacksForRetransmission{ 3 };
+		static constexpr uint8_t NumberOfNacksForRetransmission{ 3 };
 
 		/* Instance methods. */
 
@@ -220,7 +222,7 @@ namespace RTC
 
 			for (const Types::UnwrappedTsn tsnToExpire : tsnsToExpire)
 			{
-				// The item is retrieved by TSN, as AbandonAllFor() may have modified
+				// The item is retrieved by TSN, as `AbandonAllFor()` may have modified
 				// `this->outstandingData` and invalidated iterators from the first
 				// loop.
 				const Item& item = GetItem(tsnToExpire);
@@ -295,7 +297,8 @@ namespace RTC
 
 			Types::UnwrappedTsn tsn = this->lastCumulativeTsnAck;
 
-			// A two-pass algorithm is needed, as NackItem will invalidate iterators.
+			// A two-pass algorithm is needed, as `NackItem()` will invalidate
+			// iterators.
 			std::vector<Types::UnwrappedTsn> tsnsToNack;
 
 			for (const Item& item : this->outstandingData)
@@ -364,7 +367,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* forwardTsnChunk = packet->BuildChunkInPlace<ForwardTsnChunk>();
+			auto* const forwardTsnChunk = packet->BuildChunkInPlace<ForwardTsnChunk>();
 
 			forwardTsnChunk->SetNewCumulativeTsn(newCumulativeAck.Wrap());
 
@@ -421,7 +424,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* iForwardTsnChunk = packet->BuildChunkInPlace<IForwardTsnChunk>();
+			auto* const iForwardTsnChunk = packet->BuildChunkInPlace<IForwardTsnChunk>();
 
 			iForwardTsnChunk->SetNewCumulativeTsn(newCumulativeAck.Wrap());
 
@@ -546,7 +549,7 @@ namespace RTC
 
 			MS_ASSERT(
 			  tsn > this->lastCumulativeTsnAck, "tsn must be higher than this->lastCumulativeTsnAck");
-			MS_ASSERT(tsn < GetNextTsn(), "tsn must be higher than GetNextTsn()");
+			MS_ASSERT(tsn < GetNextTsn(), "tsn must be lower than GetNextTsn()");
 
 			const size_t index = Types::UnwrappedTsn::Difference(tsn, this->lastCumulativeTsnAck) - 1;
 
@@ -565,7 +568,7 @@ namespace RTC
 
 			MS_ASSERT(
 			  tsn > this->lastCumulativeTsnAck, "tsn must be higher than this->lastCumulativeTsnAck");
-			MS_ASSERT(tsn < GetNextTsn(), "tsn must be higher than GetNextTsn()");
+			MS_ASSERT(tsn < GetNextTsn(), "tsn must be lower than GetNextTsn()");
 
 			const size_t index = Types::UnwrappedTsn::Difference(tsn, this->lastCumulativeTsnAck) - 1;
 
@@ -674,7 +677,7 @@ namespace RTC
 				// the Cumulative TSN Ack Point, the miss indications are incremented
 				// for all TSNs reported missing in the SACK."
 				maxTsnToNack = Types::UnwrappedTsn::AddTo(
-				  cumulativeTsnAck, gapAckBlocks.empty() ? 0 : gapAckBlocks.rbegin()->end);
+				  cumulativeTsnAck, gapAckBlocks.empty() ? 0 : gapAckBlocks.back().end);
 			}
 
 			Types::UnwrappedTsn prevBlockLastAcked = cumulativeTsnAck;
@@ -840,7 +843,7 @@ namespace RTC
 				// (abandoned) message and start sending a new message, as the receiver will
 				// then see a new message before the end of the previous one was seen (or
 				// skipped over). So create a new fragment, representing the end, that the
-				// received will never see as it is abandoned immediately and used as cum
+				// receiver will never see as it is abandoned immediately and used as cum
 				// TSN in the sent FORWARD-TSN.
 				UserData messageEnd(
 				  item.GetData().GetStreamId(),

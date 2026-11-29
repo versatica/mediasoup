@@ -3,15 +3,21 @@
 
 #include "RTC/SCTP/association/StreamResetHandler.hpp"
 #include "Logger.hpp"
-#include "RTC/SCTP/packet/Chunk.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
-#include "RTC/SCTP/packet/parameters/ReconfigurationResponseParameter.hpp"
+#include <string>
 
 namespace RTC
 {
 	namespace SCTP
 	{
 		/* Instance methods. */
+
+		void StreamResetHandler::CurrentRequest::SetDeferred(bool isDeferred)
+		{
+			MS_TRACE();
+
+			this->isDeferred = isDeferred;
+		}
 
 		StreamResetHandler::StreamResetHandler(
 		  AssociationListenerDeferrer& associationListenerDeferrer,
@@ -139,8 +145,8 @@ namespace RTC
 				return;
 			}
 
-			auto packet         = this->tcbContext->CreatePacket();
-			auto* reConfigChunk = packet->BuildChunkInPlace<ReConfigChunk>();
+			const auto packet         = this->tcbContext->CreatePacket();
+			auto* const reConfigChunk = packet->BuildChunkInPlace<ReConfigChunk>();
 
 			for (auto it = receivedReConfigChunk->ParametersBegin();
 			     it != receivedReConfigChunk->ParametersEnd();
@@ -195,6 +201,8 @@ namespace RTC
 				return false;
 			}
 
+			const auto& deferredIncomingRequestValue = this->deferredIncomingRequest.value();
+
 			// https://tools.ietf.org/html/rfc6525#section-5.2.2
 			//
 			// "In this mode, any data arriving with a TSN larger than the Sender's
@@ -206,14 +214,14 @@ namespace RTC
 			// reaches the sender's last assigned TSN. Otherwise the queued data would
 			// be held (and accounted for) until the peer decides to retransmit its
 			// request, which it may never do.
-			if (this->dataTracker->IsLaterThanCumulativeAckedTsn(this->deferredIncomingRequest->senderLastAssignedTsn))
+			if (this->dataTracker->IsLaterThanCumulativeAckedTsn(deferredIncomingRequestValue.senderLastAssignedTsn))
 			{
 				return false;
 			}
 
 			MS_DEBUG_DEV(
 			  "leaving deferred reset processing, sender last assigned tsn %" PRIu32 " reached",
-			  this->deferredIncomingRequest->senderLastAssignedTsn);
+			  deferredIncomingRequestValue.senderLastAssignedTsn);
 
 			// Remember the request being performed here. The peer was told "in
 			// progress" and will retry it with a new request sequence number, and that
@@ -243,7 +251,7 @@ namespace RTC
 			return true;
 		}
 
-		bool StreamResetHandler::ValidateReceivedReConfigChunk(const ReConfigChunk* receivedReConfigChunk)
+		bool StreamResetHandler::ValidateReceivedReConfigChunk(const ReConfigChunk* receivedReConfigChunk) const
 		{
 			MS_TRACE();
 
@@ -281,8 +289,6 @@ namespace RTC
 				  (firstParameter->GetType() == Parameter::ParameterType::OUTGOING_SSN_RESET_REQUEST &&
 					 secondParameter->GetType() == Parameter::ParameterType::RECONFIGURATION_RESPONSE) ||
 				  (firstParameter->GetType() == Parameter::ParameterType::RECONFIGURATION_RESPONSE &&
-					 secondParameter->GetType() == Parameter::ParameterType::RECONFIGURATION_RESPONSE) ||
-				  (firstParameter->GetType() == Parameter::ParameterType::RECONFIGURATION_RESPONSE &&
 					 secondParameter->GetType() == Parameter::ParameterType::RECONFIGURATION_RESPONSE))
 				{
 					return true;
@@ -305,24 +311,26 @@ namespace RTC
 			// `reqSeqNbr` will be used.
 			MS_ASSERT(this->currentRequest.has_value(), "currentRequest optional must have value");
 
-			if (!this->currentRequest->HasBeenSent())
+			auto& currentRequestValue = this->currentRequest.value();
+
+			if (!currentRequestValue.HasBeenSent())
 			{
-				this->currentRequest->PrepareToSend(this->nextOutgoingReqSeqNbr);
+				currentRequestValue.PrepareToSend(this->nextOutgoingReqSeqNbr);
 				this->nextOutgoingReqSeqNbr = this->nextOutgoingReqSeqNbr + 1;
 			}
 
-			auto* reConfigChunk = packet->BuildChunkInPlace<ReConfigChunk>();
-			auto* outgoingSsnResetRequestParameter =
+			auto* const reConfigChunk = packet->BuildChunkInPlace<ReConfigChunk>();
+			auto* const outgoingSsnResetRequestParameter =
 			  reConfigChunk->BuildParameterInPlace<OutgoingSsnResetRequestParameter>();
 
 			outgoingSsnResetRequestParameter->SetReconfigurationRequestSequenceNumber(
-			  this->currentRequest->GetReqSeqNbr());
+			  currentRequestValue.GetReqSeqNbr());
 			outgoingSsnResetRequestParameter->SetReconfigurationResponseSequenceNumber(
-			  this->currentRequest->GetReqSeqNbr());
+			  currentRequestValue.GetReqSeqNbr());
 			outgoingSsnResetRequestParameter->SetSenderLastAssignedTsn(
-			  this->currentRequest->GetSenderLastAssignedTsn());
+			  currentRequestValue.GetSenderLastAssignedTsn());
 
-			for (const auto& streamId : this->currentRequest->GetStreamIds())
+			for (const auto streamId : currentRequestValue.GetStreamIds())
 			{
 				outgoingSsnResetRequestParameter->AddStreamId(streamId);
 			}
@@ -332,7 +340,7 @@ namespace RTC
 		}
 
 		StreamResetHandler::ReqSeqNbrValidationResult StreamResetHandler::ValidateReqSeqNbr(
-		  StreamResetHandler::UnwrappedReConfigRequestSn reqSeqNbr)
+		  StreamResetHandler::UnwrappedReConfigRequestSn reqSeqNbr) const
 		{
 			MS_TRACE();
 
@@ -365,7 +373,7 @@ namespace RTC
 
 			if (validationResult == ReqSeqNbrValidationResult::BAD_SEQUENCE_NUMBER)
 			{
-				auto* reconfigurationResponseParameter =
+				auto* const reconfigurationResponseParameter =
 				  reConfigChunk->BuildParameterInPlace<ReconfigurationResponseParameter>();
 
 				reconfigurationResponseParameter->SetReconfigurationResponseSequenceNumber(
@@ -389,7 +397,7 @@ namespace RTC
 				// deferred reset processing.
 				this->performedDeferredRequest = std::nullopt;
 
-				auto* reconfigurationResponseParameter =
+				auto* const reconfigurationResponseParameter =
 				  reConfigChunk->BuildParameterInPlace<ReconfigurationResponseParameter>();
 
 				reconfigurationResponseParameter->SetReconfigurationResponseSequenceNumber(
@@ -414,9 +422,9 @@ namespace RTC
 			// received, so just reply the final result.
 			const bool alreadyPerformed =
 			  this->performedDeferredRequest.has_value() &&
-			  this->performedDeferredRequest->senderLastAssignedTsn ==
+			  this->performedDeferredRequest.value().senderLastAssignedTsn ==
 			    receivedOutgoingSsnResetRequestParameter->GetSenderLastAssignedTsn() &&
-			  this->performedDeferredRequest->streamIds ==
+			  this->performedDeferredRequest.value().streamIds ==
 			    receivedOutgoingSsnResetRequestParameter->GetStreamIds();
 
 			this->performedDeferredRequest = std::nullopt;
@@ -449,7 +457,7 @@ namespace RTC
 				// as the cumulative ack TSN reaches the sender's last assigned TSN,
 				// without depending on the peer retransmitting its request.
 				//
-				// NOTE: Just like ReassemblyQueue::EnterDeferredReset() does, a new
+				// NOTE: Just like `ReassemblyQueue::EnterDeferredReset()` does, a new
 				// request is ignored while already in deferred reset processing.
 				if (!this->deferredIncomingRequest.has_value())
 				{
@@ -488,13 +496,12 @@ namespace RTC
 
 				this->lastProcessedReqResult = ReconfigurationResponseParameter::Result::SUCCESS_PERFORMED;
 
-				MS_DEBUG_DEV("reset outgoing performed");
 				MS_DEBUG_DEV(
 				  "reset outgoing performed, sender last assigned tsn %" PRIu32 " reached",
 				  receivedOutgoingSsnResetRequestParameter->GetSenderLastAssignedTsn());
 			}
 
-			auto* reconfigurationResponseParameter =
+			auto* const reconfigurationResponseParameter =
 			  reConfigChunk->BuildParameterInPlace<ReconfigurationResponseParameter>();
 
 			reconfigurationResponseParameter->SetReconfigurationResponseSequenceNumber(
@@ -516,7 +523,7 @@ namespace RTC
 
 			if (validationResult == ReqSeqNbrValidationResult::VALID || validationResult == ReqSeqNbrValidationResult::RETRANSMISSION)
 			{
-				auto* reconfigurationResponseParameter =
+				auto* const reconfigurationResponseParameter =
 				  reConfigChunk->BuildParameterInPlace<ReconfigurationResponseParameter>();
 
 				reconfigurationResponseParameter->SetReconfigurationResponseSequenceNumber(
@@ -532,7 +539,7 @@ namespace RTC
 			}
 			else
 			{
-				auto* reconfigurationResponseParameter =
+				auto* const reconfigurationResponseParameter =
 				  reConfigChunk->BuildParameterInPlace<ReconfigurationResponseParameter>();
 
 				reconfigurationResponseParameter->SetReconfigurationResponseSequenceNumber(
@@ -546,7 +553,6 @@ namespace RTC
 
 		void StreamResetHandler::HandleReceivedReconfigurationResponseParameter(
 		  const ReconfigurationResponseParameter* receivedReconfigurationResponseParameter)
-
 		{
 			MS_TRACE();
 
@@ -566,22 +572,24 @@ namespace RTC
 			}
 
 			if (
-			  this->currentRequest.has_value() && this->currentRequest->HasBeenSent() &&
+			  this->currentRequest.has_value() && this->currentRequest.value().HasBeenSent() &&
 			  receivedReconfigurationResponseParameter->GetReconfigurationResponseSequenceNumber() ==
-			    this->currentRequest->GetReqSeqNbr())
+			    this->currentRequest.value().GetReqSeqNbr())
 			{
+				auto& currentRequestValue = this->currentRequest.value();
+
 				this->reConfigTimer->Stop();
 
 				switch (receivedReconfigurationResponseParameter->GetResult())
 				{
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO:
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::SUCCESS_PERFORMED:
+					case ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO:
+					case ReconfigurationResponseParameter::Result::SUCCESS_PERFORMED:
 					{
 						MS_DEBUG_DEV(
-						  "reset stream success [reqSeqNbr:%" PRIu32 "]", this->currentRequest->GetReqSeqNbr());
+						  "reset stream success [reqSeqNbr:%" PRIu32 "]", currentRequestValue.GetReqSeqNbr());
 
 						this->associationListenerDeferrer.OnAssociationStreamsResetPerformed(
-						  this->currentRequest->GetStreamIds());
+						  currentRequestValue.GetStreamIds());
 
 						this->currentRequest = std::nullopt;
 
@@ -590,14 +598,14 @@ namespace RTC
 						break;
 					}
 
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::IN_PROGRESS:
+					case ReconfigurationResponseParameter::Result::IN_PROGRESS:
 					{
 						MS_DEBUG_DEV(
 						  "reset stream still pending [reqSeqNbr:%" PRIu32 "]",
-						  this->currentRequest->GetReqSeqNbr());
+						  currentRequestValue.GetReqSeqNbr());
 
 						// Force this request to be sent again, but with the same `reqSeqNbr`.
-						this->currentRequest->SetDeferred(true);
+						currentRequestValue.SetDeferred(true);
 
 						// NOTE: The timer takes milliseconds, so the RTO is truncated here.
 						this->reConfigTimer->SetBaseTimeoutMs(this->tcbContext->GetCurrentRtoUs() / 1000);
@@ -606,22 +614,22 @@ namespace RTC
 						break;
 					}
 
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::ERROR_REQUEST_ALREADY_IN_PROGRESS:
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::DENIED:
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::ERROR_WRONG_SSN:
-					case RTC::SCTP::ReconfigurationResponseParameter::Result::ERROR_BAD_SEQUENCE_NUMBER:
+					case ReconfigurationResponseParameter::Result::ERROR_REQUEST_ALREADY_IN_PROGRESS:
+					case ReconfigurationResponseParameter::Result::DENIED:
+					case ReconfigurationResponseParameter::Result::ERROR_WRONG_SSN:
+					case ReconfigurationResponseParameter::Result::ERROR_BAD_SEQUENCE_NUMBER:
 					{
 						MS_WARN_TAG(
 						  sctp,
 						  "reset stream error [reqSeqNbr:%" PRIu32 ", result:%" PRIu32 " (%s)]",
-						  this->currentRequest->GetReqSeqNbr(),
+						  currentRequestValue.GetReqSeqNbr(),
 						  static_cast<uint32_t>(receivedReconfigurationResponseParameter->GetResult()),
 						  ReconfigurationResponseParameter::ResultToString(
 						    receivedReconfigurationResponseParameter->GetResult())
 						    .c_str());
 
 						this->associationListenerDeferrer.OnAssociationStreamsResetFailed(
-						  this->currentRequest->GetStreamIds(),
+						  currentRequestValue.GetStreamIds(),
 						  ReconfigurationResponseParameter::ResultToString(
 						    receivedReconfigurationResponseParameter->GetResult()));
 
@@ -646,27 +654,27 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->reConfigTimer->GetLabel().c_str(),
 			  this->reConfigTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			// This is a top-level timer entry point (invoked by libuv outside any other
 			// SCTP API call), so it must establish the deferrer scope itself, just like
-			// Association does in its own timer handlers.
+			// `Association` does in its own timer handlers.
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
-			if (this->currentRequest && this->currentRequest->HasBeenSent())
+			if (this->currentRequest.has_value() && this->currentRequest.value().HasBeenSent())
 			{
 				// The request was deferred (received "In Progress"). This is not a
 				// timeout, but just time to retry.
-				if (this->currentRequest->IsDeferred())
+				if (this->currentRequest.value().IsDeferred())
 				{
-					this->currentRequest->SetDeferred(false);
+					this->currentRequest.value().SetDeferred(false);
 				}
 				// There is an outstanding request, which timed out while waiting for a
 				// response.
 				else if (!this->tcbContext->IncrementTxErrorCounter("RECONFIG timeout"))
 				{
 					// `IncrementTxErrorCounter()` has closed (and destroyed) the TCB (and
-					// hence this StreamResetHandler and its timer). Signal the firing timer
+					// hence this `StreamResetHandler` and its timer). Signal the firing timer
 					// to stop and don't touch any member afterwards.
 					stop = true;
 

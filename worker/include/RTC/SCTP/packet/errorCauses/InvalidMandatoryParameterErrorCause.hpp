@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_OUT_OF_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
-#define MS_RTC_SCTP_OUT_OF_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
+#ifndef MS_RTC_SCTP_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
+#define MS_RTC_SCTP_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
@@ -23,12 +23,12 @@ namespace RTC
 
 		class InvalidMandatoryParameterErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a InvalidMandatoryParameterErrorCause.
+			 * Parse an `InvalidMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -36,7 +36,7 @@ namespace RTC
 			static InvalidMandatoryParameterErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a InvalidMandatoryParameterErrorCause.
+			 * Create an `InvalidMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -45,7 +45,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a InvalidMandatoryParameterErrorCause.
+			 * Parse an `InvalidMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -55,7 +55,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			InvalidMandatoryParameterErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -66,7 +66,7 @@ namespace RTC
 
 			InvalidMandatoryParameterErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-		private:
+		protected:
 			InvalidMandatoryParameterErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP
