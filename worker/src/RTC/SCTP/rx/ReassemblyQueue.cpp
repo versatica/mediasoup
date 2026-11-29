@@ -5,18 +5,22 @@
 #include "Logger.hpp"
 #include "RTC/SCTP/rx/InterleavedReassemblyStreams.hpp"
 #include "RTC/SCTP/rx/TraditionalReassemblyStreams.hpp"
+#if MS_LOG_DEV_LEVEL == 3
 #include <string>
+#endif
 
 namespace RTC
 {
 	namespace SCTP
 	{
+		/* Instance methods. */
+
 		ReassemblyQueue::ReassemblyQueue(size_t maxLengthBytes, bool useMessageInterleaving)
 		  : maxLengthBytes(maxLengthBytes),
 		    watermarkBytes(
 		      static_cast<size_t>(this->maxLengthBytes * ReassemblyQueue::HighWatermarkLimit)),
 		    reassemblyStreams(CreateReassemblyStreams(
-		      [this](std::span<const Types::UnwrappedTsn> tsns, Message message)
+		      [this](std::span<const Types::UnwrappedTsn> tsns, Message message) -> void
 		      {
 			      AddReassembledMessage(tsns, std::move(message));
 		      },
@@ -58,7 +62,7 @@ namespace RTC
 				 this->deferredResetStreams->streamIds.contains(data.GetStreamId())))
 			{
 				MS_DEBUG_DEV(
-				  "deferrink chunk [tsn:%" PRIu32 ", streamId:%" PRIu16 "] until tsn %" PRIu32,
+				  "deferring chunk [tsn:%" PRIu32 ", streamId:%" PRIu16 "] until tsn %" PRIu32,
 				  tsn,
 				  data.GetStreamId(),
 				  this->deferredResetStreams->senderLastAssignedTsn.Wrap());
@@ -152,7 +156,7 @@ namespace RTC
 				  [this,
 					 newCumulativeTsn,
 					 skippedStreams2 = std::vector<AnyForwardTsnChunk::SkippedStream>(
-				     skippedStreams.begin(), skippedStreams.end())]
+				     skippedStreams.begin(), skippedStreams.end())]() -> void
 				  {
 					  this->queuedBytes -= ForwardTsnCost(skippedStreams2.size());
 
@@ -282,7 +286,7 @@ namespace RTC
 			}
 
 			MS_DEBUG_DEV(
-			  "resetting streams [ppid:%" PRIu32 ", payloadLength:%zu, tsns:%s]",
+			  "reassembled message [ppid:%" PRIu32 ", payloadLength:%zu, tsns:%s]",
 			  message.GetPayloadProtocolId(),
 			  message.GetPayloadLength(),
 			  tsnList.c_str());
@@ -296,10 +300,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// Allow this->queuedBytes to be larger than this->maxLengthBytes, as it's
-			// not actively enforced in this class. But in case it wraps around
-			// (becomes negative, but as it's unsigned, that would wrap to very big),
-			// this would trigger.
+			// Allow `queuedBytes` to be larger than `maxLengthBytes`, as it's not
+			// actively enforced in this class. But in case it wraps around (becomes
+			// negative, but as it's unsigned, that would wrap to very big), this
+			// would trigger.
 			MS_ASSERT(
 			  this->queuedBytes <= 2 * this->maxLengthBytes,
 			  "this->queuedBytes > 2 * this->maxLengthBytes");

@@ -17,7 +17,7 @@ namespace RTC
 		struct NegotiatedCapabilities
 		{
 			/**
-			 * Create a NegotiatedCapabilities struct by negotiating the capabilities
+			 * Create a `NegotiatedCapabilities` struct by negotiating the capabilities
 			 * announced by the remote endpoint against our local options. Intended
 			 * to be used during the SCTP association handshake flow.
 			 */

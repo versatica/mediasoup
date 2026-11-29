@@ -58,7 +58,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 
 	SECTION("sub-millisecond RTT is observed")
 	{
-		// A RTT below a millisecond is a normal measurement over a LAN or over
+		// An RTT below a millisecond is a normal measurement over a LAN or over
 		// loopback, and it must take part in the RTO computation.
 		RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
@@ -108,7 +108,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 		for (uint32_t i{ 0 }; i < 1000; ++i)
 		{
 			rto.ObserveRttUs((MaxRttMs - 1) * 1000);
-			// Adding jitter, which would make it RTO be well above RTT.
+			// Adding jitter, which would make the RTO be well above the RTT.
 			rto.ObserveRttUs((MaxRttMs - 100) * 1000);
 		}
 
@@ -218,7 +218,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 	{
 		// In simulations, it's quite common to have a very stable RTT, and having
 		// an RTO at the same value will cause issues as expiry timers will be
-		// scheduled to be expire exactly when a packet is supposed to arrive. The
+		// scheduled to expire exactly when a packet is supposed to arrive. The
 		// RTO must be larger than the RTT. In non-simulated environments, this is
 		// a non-issue as any jitter will increase the RTO.
 

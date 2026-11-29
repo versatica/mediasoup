@@ -15,7 +15,7 @@ SCENARIO("Heartbeat Info Parameter (1)", "[serializable][sctp][parameter]")
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type:1 (HEARBEAT_INFO), Length: 11
+			// Type:1 (HEARTBEAT_INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -113,9 +113,9 @@ SCENARIO("Heartbeat Info Parameter (1)", "[serializable][sctp][parameter]")
 	{
 		// Wrong type.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
-			// Type:6 (IPV6-ADDRESS), Length: 8
+			// Type:6 (IPV6-ADDRESS), Length: 11
 			0x00, 0x06, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -128,9 +128,9 @@ SCENARIO("Heartbeat Info Parameter (1)", "[serializable][sctp][parameter]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
-			// Type:1 (HEARBEAT_INFO), Length: 3
+			// Type:1 (HEARTBEAT_INFO), Length: 3
 			0x00, 0x01, 0x00, 0x03,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -143,9 +143,9 @@ SCENARIO("Heartbeat Info Parameter (1)", "[serializable][sctp][parameter]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer4[] =
+		alignas(4) const uint8_t buffer3[] =
 		{
-			// Type:1 (HEARBEAT_INFO), Length: 11
+			// Type:1 (HEARTBEAT_INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -154,7 +154,7 @@ SCENARIO("Heartbeat Info Parameter (1)", "[serializable][sctp][parameter]")
 		};
 		// clang-format on
 
-		REQUIRE(!RTC::SCTP::HeartbeatInfoParameter::Parse(buffer4, sizeof(buffer4)));
+		REQUIRE(!RTC::SCTP::HeartbeatInfoParameter::Parse(buffer3, sizeof(buffer3)));
 	}
 
 	SECTION("HeartbeatInfoParameter::Factory() succeeds")

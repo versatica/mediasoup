@@ -30,12 +30,12 @@ namespace RTC
 
 		class CookieEchoChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a CookieEchoChunk.
+			 * Parse a `CookieEchoChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -43,7 +43,7 @@ namespace RTC
 			static CookieEchoChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a CookieEchoChunk.
+			 * Create a `CookieEchoChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -51,14 +51,14 @@ namespace RTC
 			static CookieEchoChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a CookieEchoChunk carrying a cookie of the given
-			 * length, padding included.
+			 * Length (in bytes) of a `CookieEchoChunk` carrying a cookie of the
+			 * given length, padding included.
 			 */
 			static size_t ComputeLengthFor(size_t cookieLength);
 
 		private:
 			/**
-			 * Parse a CookieEchoChunk.
+			 * Parse a `CookieEchoChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -68,7 +68,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			CookieEchoChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -116,7 +116,7 @@ namespace RTC
 			 */
 			void SetCookie(const uint8_t* cookie, size_t cookieLength);
 
-		private:
+		protected:
 			CookieEchoChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

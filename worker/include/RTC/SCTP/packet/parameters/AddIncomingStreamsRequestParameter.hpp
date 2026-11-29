@@ -28,7 +28,7 @@ namespace RTC
 
 		class AddIncomingStreamsRequestParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -36,7 +36,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a AddIncomingStreamsRequestParameter.
+			 * Parse an `AddIncomingStreamsRequestParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -44,7 +44,7 @@ namespace RTC
 			static AddIncomingStreamsRequestParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a AddIncomingStreamsRequestParameter.
+			 * Create an `AddIncomingStreamsRequestParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -53,7 +53,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a AddIncomingStreamsRequestParameter.
+			 * Parse an `AddIncomingStreamsRequestParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -63,7 +63,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			AddIncomingStreamsRequestParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -88,7 +88,7 @@ namespace RTC
 
 			void SetNumberOfNewStreams(uint16_t value);
 
-		private:
+		protected:
 			AddIncomingStreamsRequestParameter* SoftClone(const uint8_t* buffer) const final;
 
 			/**
@@ -101,6 +101,7 @@ namespace RTC
 				return AddIncomingStreamsRequestParameter::AddIncomingStreamsRequestParameterHeaderLength;
 			}
 
+		private:
 			void SetReserved();
 		};
 	} // namespace SCTP

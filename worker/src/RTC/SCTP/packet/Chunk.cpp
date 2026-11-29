@@ -41,6 +41,11 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Static. */
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		static const std::string UnknownChunkType{ "UNKNOWN" };
+
 		/* Class variables. */
 
 		// clang-format off
@@ -73,13 +78,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			static const std::string Unknown("UNKNOWN");
-
 			const auto it = Chunk::ChunkType2String.find(chunkType);
 
 			if (it == Chunk::ChunkType2String.end())
 			{
-				return Unknown;
+				return UnknownChunkType;
 			}
 
 			const std::string& chunkTypeString = it->second;
@@ -117,7 +120,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// NOTE: Here we cannot check CanHaveParameters() or CanHaveErrorCauses()
+			// NOTE: Here we cannot check `CanHaveParameters()` or `CanHaveErrorCauses()`
 			// because this is the destructor of chunk so the subclass has been
 			// already destroyed (its destructor runs first).
 
@@ -321,7 +324,7 @@ namespace RTC
 				{
 					const size_t offset = parameter->GetBuffer() - GetBuffer();
 
-					auto* softClonedParameter = parameter->SoftClone(chunk->GetBuffer() + offset);
+					auto* const softClonedParameter = parameter->SoftClone(chunk->GetBuffer() + offset);
 
 					chunk->parameters.push_back(softClonedParameter);
 				}
@@ -334,13 +337,13 @@ namespace RTC
 				{
 					const size_t offset = errorCause->GetBuffer() - GetBuffer();
 
-					auto* softClonedErrorCause = errorCause->SoftClone(chunk->GetBuffer() + offset);
+					auto* const softClonedErrorCause = errorCause->SoftClone(chunk->GetBuffer() + offset);
 
 					chunk->errorCauses.push_back(softClonedErrorCause);
 				}
 			}
 
-			// Need to manually set Serializable length.
+			// Need to manually set `Serializable` length.
 			chunk->SetLength(GetLength());
 		}
 
@@ -360,8 +363,8 @@ namespace RTC
 			AssertCanHaveParameters();
 
 			// Here we assume that the chunk buffer has been validated and
-			// GetLength() returns the fixed minimum length of the specific chunk
-			// subclass, so GetBuffer() + GetLength() points to the beginning of the
+			// `GetLength()` returns the fixed minimum length of the specific chunk
+			// subclass, so `GetBuffer() + GetLength()` points to the beginning of the
 			// potential parameters. And of course we assume that a chunk cannot have
 			// both parameters and error causes.
 			const auto* ptr = GetBuffer() + GetLength();
@@ -369,8 +372,8 @@ namespace RTC
 			// Here we assume that the chunk has been validated so length field is
 			// reliable. We want to be ready for length field to include or not the
 			// possible padding of the last parameter (as per RFC recommendation). In
-			// fact, we rely on parameter->GetLength() while parsing the buffer so we
-			// want to provide each Parameter::ParseStrict() call with a 4-bytes
+			// fact, we rely on `parameter->GetLength()` while parsing the buffer so
+			// we want to provide each `Parameter::ParseStrict()` call with a 4-bytes
 			// padded buffer length.
 			// NOTE: We must cast to size_t, otherwise a length field value of 65533
 			// or more would generate a padded length of 0 bytes.
@@ -568,18 +571,18 @@ namespace RTC
 
 			AssertCanHaveErrorCauses();
 
-			// Here we assume that the chunk buffer has been validated and GetLength()
-			// returns the fixed minimum length of the specific chunk subclass, so
-			// GetBuffer() + GetLength() points to the beginning of the potential
-			// error causes. And of course we assume that a chunk cannot have both
-			// parameters and error causes.
+			// Here we assume that the chunk buffer has been validated and
+			// `GetLength()` returns the fixed minimum length of the specific chunk
+			// subclass, so `GetBuffer() + GetLength()` points to the beginning of the
+			// potential error causes. And of course we assume that a chunk cannot
+			// have both parameters and error causes.
 			const auto* ptr = GetBuffer() + GetLength();
 
 			// Here we assume that the chunk has been validated so length field is
 			// reliable. We want to be ready for length field to include or not the
-			// possible padding of the last error cause (as per RFCrecommendation).
-			// In fact, we rely on errorCause->GetLength() while parsing the buffer
-			// so we want to provide each ErrorCause::ParseStrict() call with a
+			// possible padding of the last error cause (as per RFC recommendation).
+			// In fact, we rely on `errorCause->GetLength()` while parsing the buffer
+			// so we want to provide each `ErrorCause::ParseStrict()` call with a
 			// 4-bytes padded buffer length.
 			// NOTE: We must cast to size_t, otherwise a length field value of 65533
 			// or more would generate a padded length of 0 bytes.

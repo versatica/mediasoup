@@ -121,10 +121,10 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("add simple ordered message returns correct size")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -138,16 +138,16 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		      /*isUnordered*/ false)) == 1);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(2), RTC::SCTP::UserData(1, 0, 0, 1, 53, { 0x02, 0x03, 0x04 }, false, false, false)) ==
 		  3);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 0, 2, 53, { 0x05, 0x06 }, false, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(4), RTC::SCTP::UserData(1, 0, 0, 3, 53, { 0x07 }, false, true, false)) == -6);
 
 		REQUIRE(tester.GetCallCount(1));
@@ -157,10 +157,10 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("add more complex ordered message returns correct size")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -177,32 +177,32 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		RTC::SCTP::UserData lateData(1, 0, 0, 1, 53, { 0x02, 0x03, 0x04 }, false, false, false);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 0, 2, 53, { 0x05, 0x06 }, false, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(4), RTC::SCTP::UserData(1, 0, 0, 3, 53, { 0x07 }, false, true, false)) == 1);
 
 		// Second message: mid=1, single fragment.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(5), RTC::SCTP::UserData(1, 0, 1, 0, 53, { 0x01 }, true, true, false)) == 1);
 
 		// Third message: mid=2, two fragments.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(6), RTC::SCTP::UserData(1, 0, 2, 0, 53, { 0x05, 0x06 }, true, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(7), RTC::SCTP::UserData(1, 0, 2, 1, 53, { 0x07 }, false, true, false)) == 1);
 
 		// Adding the late chunk completes mid=0, which triggers delivery of
 		// mid=1 and mid=2 as well.
 		// NOTE: clang-tidy doesn't understand that this is fine.
 		// NOLINTNEXTLINE(clang-analyzer-cplusplus.Move, bugprone-use-after-move, hicpp-invalid-access-moved)
-		REQUIRE(interleavedreassemblystreams.AddData(getTsn(2), std::move(lateData)) == -8);
+		REQUIRE(interleavedReassemblyStreams.AddData(getTsn(2), std::move(lateData)) == -8);
 
 		REQUIRE(tester.GetCallCount(3));
 		REQUIRE(tester.GetLastTsns() == std::vector<uint32_t>{ 6, 7 });
@@ -211,10 +211,10 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("delete unordered message returns correct size")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -228,16 +228,16 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		      /*isUnordered*/ true)) == 1);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(2), RTC::SCTP::UserData(1, 0, 0, 1, 53, { 0x02, 0x03, 0x04 }, false, false, true)) ==
 		  3);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 0, 2, 53, { 0x05, 0x06 }, false, false, true)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.HandleForwardTsn(
+		  interleavedReassemblyStreams.HandleForwardTsn(
 		    getTsn(3),
 		    std::vector<RTC::SCTP::AnyForwardTsnChunk::SkippedStream>{
 		      { /*unordered*/ true,
@@ -249,10 +249,10 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("delete simple ordered message returns correct size")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -266,16 +266,16 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		      /*isUnordered*/ false)) == 1);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(2), RTC::SCTP::UserData(1, 0, 0, 1, 53, { 0x02, 0x03, 0x04 }, false, false, false)) ==
 		  3);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 0, 2, 53, { 0x05, 0x06 }, false, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.HandleForwardTsn(
+		  interleavedReassemblyStreams.HandleForwardTsn(
 		    getTsn(3),
 		    std::vector<RTC::SCTP::AnyForwardTsnChunk::SkippedStream>{
 		      { /*unordered*/ false,
@@ -287,10 +287,10 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("delete many ordered messages returns correct size")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -307,30 +307,30 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		// RTC::SCTP::UserData(1, 0, 0, 1, 53, { 0x02, 0x03, 0x04 }, false, false, false)
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 0, 2, 53, { 0x05, 0x06 }, false, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(4), RTC::SCTP::UserData(1, 0, 0, 3, 53, { 0x07 }, false, true, false)) == 1);
 
 		// Second message: mid=1.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(5), RTC::SCTP::UserData(1, 0, 1, 0, 53, { 0x01 }, true, true, false)) == 1);
 
 		// Third message: mid=2.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(6), RTC::SCTP::UserData(1, 0, 2, 0, 53, { 0x05, 0x06 }, true, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(7), RTC::SCTP::UserData(1, 0, 2, 1, 53, { 0x07 }, false, true, false)) == 1);
 
 		// Expire all three messages (skip through mid=2 inclusive).
 		REQUIRE(
-		  interleavedreassemblystreams.HandleForwardTsn(
+		  interleavedReassemblyStreams.HandleForwardTsn(
 		    getTsn(8),
 		    std::vector<RTC::SCTP::AnyForwardTsnChunk::SkippedStream>{
 		      { /*unordered*/ false,
@@ -342,10 +342,10 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("delete ordered message delivers two returns correct size")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -362,31 +362,31 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		// RTC::SCTP::UserData(1, 0, 0, 1, 53, { 0x02, 0x03, 0x04 }, false, false, false)
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 0, 2, 53, { 0x05, 0x06 }, false, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(4), RTC::SCTP::UserData(1, 0, 0, 3, 53, { 0x07 }, false, true, false)) == 1);
 
 		// Second message: mid=1.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(5), RTC::SCTP::UserData(1, 0, 1, 0, 53, { 0x01 }, true, true, false)) == 1);
 
 		// Third message: mid=2.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(6), RTC::SCTP::UserData(1, 0, 2, 0, 53, { 0x05, 0x06 }, true, false, false)) == 2);
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(7), RTC::SCTP::UserData(1, 0, 2, 1, 53, { 0x07 }, false, true, false)) == 1);
 
 		// Expire the first message (mid=0). The following two (mid=1 and mid=2) are
 		// delivered.
 		REQUIRE(
-		  interleavedreassemblystreams.HandleForwardTsn(
+		  interleavedReassemblyStreams.HandleForwardTsn(
 		    getTsn(4),
 		    std::vector<RTC::SCTP::AnyForwardTsnChunk::SkippedStream>{
 		      { /*unordered*/ false,
@@ -398,12 +398,12 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("can delete first ordered message")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		// Not received: mid=0, sid=1, tsn=1 (BE, single-chunk message).
-		// Deleted via I-FORWARD-tsn: sid=1, mid=0.
+		// Deleted via I-FORWARD-TSN: sid=1, mid=0.
 		REQUIRE(
-		  interleavedreassemblystreams.HandleForwardTsn(
+		  interleavedReassemblyStreams.HandleForwardTsn(
 		    getTsn(1),
 		    std::vector<RTC::SCTP::AnyForwardTsnChunk::SkippedStream>{
 		      { /*unordered*/ false,
@@ -413,7 +413,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 
 		// Receive mid=1 (next after the skipped mid=0): should be delivered immediately.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(2),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -439,11 +439,11 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("can reassemble fast path unordered")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		// Each chunk is a complete single-fragment message (BE), delivered immediately.
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(1),
 		    RTC::SCTP::UserData(
 		      /*streamId*/ 1,
@@ -468,7 +468,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		tester.Reset();
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(3), RTC::SCTP::UserData(1, 0, 1, 0, 53, { 0x03 }, true, true, true)) == 0);
 
 		REQUIRE(tester.GetCallCount(1));
@@ -483,7 +483,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		tester.Reset();
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(2), RTC::SCTP::UserData(1, 0, 2, 0, 53, { 0x02 }, true, true, true)) == 0);
 
 		REQUIRE(tester.GetCallCount(1));
@@ -498,7 +498,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 		tester.Reset();
 
 		REQUIRE(
-		  interleavedreassemblystreams.AddData(
+		  interleavedReassemblyStreams.AddData(
 		    getTsn(4), RTC::SCTP::UserData(1, 0, 3, 0, 53, { 0x04 }, true, true, true)) == 0);
 
 		REQUIRE(tester.GetCallCount(1));
@@ -514,7 +514,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 	SECTION("can reassemble fast path ordered")
 	{
 		OnAssembledMessageTester tester;
-		RTC::SCTP::InterleavedReassemblyStreams interleavedreassemblystreams(tester.MakeCallback());
+		RTC::SCTP::InterleavedReassemblyStreams interleavedReassemblyStreams(tester.MakeCallback());
 
 		RTC::SCTP::UserData data1(1, 0, 0, 0, 53, { 0x01 }, true, true, false);
 		RTC::SCTP::UserData data2(1, 0, 1, 0, 53, { 0x02 }, true, true, false);
@@ -523,7 +523,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 
 		// tsn(1)/mid=0: delivered immediately (nextMid=0).
 		// NOLINTNEXTLINE(clang-analyzer-cplusplus.Move, bugprone-use-after-move, hicpp-invalid-access-moved)
-		REQUIRE(interleavedreassemblystreams.AddData(getTsn(1), std::move(data1)) == 0);
+		REQUIRE(interleavedReassemblyStreams.AddData(getTsn(1), std::move(data1)) == 0);
 
 		REQUIRE(tester.GetCallCount(1));
 		REQUIRE(tester.GetLastTsns() == std::vector<uint32_t>{ 1 });
@@ -538,13 +538,13 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 
 		// tsn(3)/mid=2: buffered (nextMid=1).
 		// NOLINTNEXTLINE(clang-analyzer-cplusplus.Move, bugprone-use-after-move, hicpp-invalid-access-moved)
-		REQUIRE(interleavedreassemblystreams.AddData(getTsn(3), std::move(data3)) == 1);
+		REQUIRE(interleavedReassemblyStreams.AddData(getTsn(3), std::move(data3)) == 1);
 
 		REQUIRE(tester.CheckCallbackNotCalled());
 
 		// tsn(2)/mid=1: completes mid=1, then mid=2 is also delivered.
 		// NOLINTNEXTLINE(clang-analyzer-cplusplus.Move, bugprone-use-after-move, hicpp-invalid-access-moved)
-		REQUIRE(interleavedreassemblystreams.AddData(getTsn(2), std::move(data2)) == -1);
+		REQUIRE(interleavedReassemblyStreams.AddData(getTsn(2), std::move(data2)) == -1);
 
 		REQUIRE(tester.GetCallCount(2));
 		REQUIRE(tester.GetLastTsns() == std::vector<uint32_t>{ 3 });
@@ -562,7 +562,7 @@ SCENARIO("SCTP InterleavedReassemblyStreams", "[sctp][interleavedreassemblystrea
 
 		// tsn(4)/mid=3: delivered immediately (nextMid=3).
 		// NOLINTNEXTLINE(clang-analyzer-cplusplus.Move, bugprone-use-after-move, hicpp-invalid-access-moved)
-		REQUIRE(interleavedreassemblystreams.AddData(getTsn(4), std::move(data4)) == 0);
+		REQUIRE(interleavedReassemblyStreams.AddData(getTsn(4), std::move(data4)) == 0);
 
 		REQUIRE(tester.GetCallCount(1));
 		REQUIRE(tester.GetLastTsns() == std::vector<uint32_t>{ 4 });

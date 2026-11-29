@@ -22,7 +22,7 @@ namespace sctpCommon
 {
 	// NOTE: We need to declare them here with `extern` and then define them in
 	// sctpCommon.cpp.
-	// NOTE: Random size buffers because anyway we use sizeof(XxxxBuffer).
+	// NOTE: Random size buffers because anyway we use `sizeof(XxxxBuffer)`.
 	// NOTE: The `alignas(4)` must match the one in the definitions in
 	// sctpCommon.cpp. Without it, the compiler may assume that these arrays have
 	// a larger alignment (on x86_64 an array of 16 bytes or more is assumed to be
@@ -88,7 +88,7 @@ namespace sctpCommon
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
 #define CHECK_SCTP_CHUNK(                                                                              \
   /*const RTC::SCTP::Chunk**/ chunk,                                                                   \
-  /*uint8_t**/ buffer,                                                                                 \
+  /*const uint8_t**/ buffer,                                                                           \
   /*size_t*/ bufferLength,                                                                             \
   /*size_t*/ length,                                                                                   \
   /*RTC::SCTP::Chunk::ChunkType*/ chunkType,                                                           \

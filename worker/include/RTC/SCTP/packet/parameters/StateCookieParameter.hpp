@@ -26,12 +26,12 @@ namespace RTC
 
 		class StateCookieParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a StateCookieParameter.
+			 * Parse a `StateCookieParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -39,7 +39,7 @@ namespace RTC
 			static StateCookieParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a StateCookieParameter.
+			 * Create a `StateCookieParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -48,7 +48,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a StateCookieParameter.
+			 * Parse a `StateCookieParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -58,7 +58,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			StateCookieParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -69,7 +69,7 @@ namespace RTC
 
 			StateCookieParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasCookie() const final
+			bool HasCookie() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -98,12 +98,12 @@ namespace RTC
 			void SetCookie(const uint8_t* cookie, size_t cookieLength);
 
 			/**
-			 * Write a locally generated StateCookie in place within the cookie
+			 * Write a locally generated `StateCookie` in place within the cookie
 			 * field.
 			 *
-			 * This method is more performant than SetCookie() since it doesn't
-			 * require neither the allocation of a StateCookie class instance nor a
-			 * copy of its buffer to the StateCookieParameter.
+			 * This method is more performant than `SetCookie()` since it doesn't
+			 * require neither the allocation of a `StateCookie` class instance nor a
+			 * copy of its buffer to the `StateCookieParameter`.
 			 */
 			void WriteStateCookieInPlace(
 			  uint32_t localVerificationTag,
@@ -117,7 +117,7 @@ namespace RTC
 			  const uint8_t* macKey       = nullptr,
 			  size_t macKeyLength         = 0);
 
-		private:
+		protected:
 			StateCookieParameter* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

@@ -8,7 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy(), std::memset()
 
-SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
+SCENARIO("SCTP Heartbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -20,7 +20,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 			// Type:4 (HEARTBEAT-REQUEST), Flags:0b00000000, Length: 22
 			// NOTE: Length field must exclude the padding of the last parameter.
 			0x04, 0b00000000, 0x00, 0x16,
-			// Parameter 1: Type:1 (HEARBEAT_INFO), Length: 11
+			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -244,7 +244,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 			// NOTE: Length field must exclude the padding of the last parameter so
 			// length field should be 22 rather than 24. But anyway it's ok.
 			0x04, 0b00000000, 0x00, 0x18,
-			// Parameter 1: Type:1 (HEARBEAT_INFO), Length: 11
+			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -406,15 +406,15 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 
 		/* Modify it by adding parameters. */
 
-		auto* parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
+		auto* const parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		// Info length is 5 so 3 bytes of padding will be added.
 		parameter1->SetInfo(sctpCommon::DataBuffer, 5);
 		parameter1->Consolidate();
 
-		// Let's add another HeartbeatInfoParameter (it doesn't make sense but
+		// Let's add another `HeartbeatInfoParameter` (it doesn't make sense but
 		// anyway).
-		auto* parameter2 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
+		auto* const parameter2 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		// Info length is 2 so 2 bytes of padding will be added.
 		parameter2->SetInfo(sctpCommon::DataBuffer, 2);
@@ -434,7 +434,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* addedParameter1 =
+		const auto* const addedParameter1 =
 		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
@@ -457,7 +457,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		REQUIRE(addedParameter1->GetInfo()[5] == 0x00);
 		REQUIRE(addedParameter1->GetInfo()[6] == 0x00);
 
-		const auto* addedParameter2 =
+		const auto* const addedParameter2 =
 		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
@@ -495,7 +495,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* parsedParameter1 =
+		const auto* const parsedParameter1 =
 		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
@@ -518,7 +518,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		REQUIRE(parsedParameter1->GetInfo()[5] == 0x00);
 		REQUIRE(parsedParameter1->GetInfo()[6] == 0x00);
 
-		const auto* parsedParameter2 =
+		const auto* const parsedParameter2 =
 		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
@@ -549,7 +549,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		{
 			// Type:4 (HEARTBEAT-REQUEST), Flags:0b00000000, Length: 65533
 			0x04, 0b00000000, 0xFF, 0xFD,
-			// Parameter 1: Type:1 (HEARBEAT_INFO), Length: 65529
+			// Parameter 1: Type:1 (HEARTBEAT_INFO), Length: 65529
 			0x00, 0x01, 0xFF, 0xF9
 		};
 		// clang-format on
@@ -564,7 +564,7 @@ SCENARIO("SCTP Hearbeat Request Chunk (4)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetLength() == 65536);
 		REQUIRE(chunk->GetParametersCount() == 1);
 
-		const auto* parameter1 =
+		const auto* const parameter1 =
 		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		REQUIRE(parameter1->GetType() == RTC::SCTP::Parameter::ParameterType::HEARTBEAT_INFO);

@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "RTC/SCTP/packet/chunks/InitChunk.hpp"
@@ -21,7 +22,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		{
 			// Type:1 (INIT), Flags: 0b00000000, Length: 56
 			0x01, 0b00000000, 0x00, 0x38,
-			// Initiate Tag: 287454020,
+			// Initiate Tag: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Advertised Receiver Window Credit: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -33,9 +34,9 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 			0x00, 0x05, 0x00, 0x08,
 			// IPv4 Address: "2.3.4.5"
 			0x02, 0x03, 0x04, 0x05,
-			// Type:6 (IPV6-ADDRESS), Length: 20
+			// Parameter 2: Type:6 (IPV6-ADDRESS), Length: 20
 			0x00, 0x06, 0x00, 0x14,
-			// Parameter 2: IPv6 Address: "2001:0db8:85a3:0000:0000:8a2e:0370:7334"
+			// IPv6 Address: "2001:0db8:85a3:0000:0000:8a2e:0370:7334"
 			0x20, 0x01, 0x0D, 0xB8,
 			0x85, 0xA3, 0x00, 0x00,
 			0x00, 0x00, 0x8A, 0x2E,
@@ -298,24 +299,24 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		chunk->SetNumberOfInboundStreams(5678);
 		chunk->SetInitialTsn(3333333330);
 
-		auto* parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::IPv4AddressParameter>();
+		auto* const parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::IPv4AddressParameter>();
 
 		// 11.22.33.44 IPv4 in network order.
-		uint8_t ipBuffer1[] = { 0x0B, 0x16, 0x21, 0x2C };
+		const uint8_t ipBuffer1[] = { 0x0B, 0x16, 0x21, 0x2C };
 
 		parameter1->SetIPv4Address(ipBuffer1);
 		parameter1->Consolidate();
 
-		auto* parameter2 = chunk->BuildParameterInPlace<RTC::SCTP::IPv6AddressParameter>();
+		auto* const parameter2 = chunk->BuildParameterInPlace<RTC::SCTP::IPv6AddressParameter>();
 
 		// 2345:0425:2CA1:0000:0000:0567:5673:23b5 IPv6 in network order.
-		uint8_t ipBuffer2[] = { 0x23, 0x45, 0x04, 0x25, 0x2C, 0xA1, 0x00, 0x00,
-		                        0x00, 0x00, 0x05, 0x67, 0x56, 0x73, 0x23, 0xB5 };
+		const uint8_t ipBuffer2[] = { 0x23, 0x45, 0x04, 0x25, 0x2C, 0xA1, 0x00, 0x00,
+		                              0x00, 0x00, 0x05, 0x67, 0x56, 0x73, 0x23, 0xB5 };
 
 		parameter2->SetIPv6Address(ipBuffer2);
 		parameter2->Consolidate();
 
-		auto* parameter3 = chunk->BuildParameterInPlace<RTC::SCTP::CookiePreservativeParameter>();
+		auto* const parameter3 = chunk->BuildParameterInPlace<RTC::SCTP::CookiePreservativeParameter>();
 
 		parameter3->SetLifeSpanIncrement(876543210);
 		parameter3->Consolidate();
@@ -340,7 +341,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetNumberOfInboundStreams() == 5678);
 		REQUIRE(chunk->GetInitialTsn() == 3333333330);
 
-		const auto* addedParameter1 =
+		const auto* const addedParameter1 =
 		  static_cast<const RTC::SCTP::IPv4AddressParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
@@ -357,7 +358,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		REQUIRE(addedParameter1->GetIPv4Address()[2] == 0x21);
 		REQUIRE(addedParameter1->GetIPv4Address()[3] == 0x2C);
 
-		const auto* addedParameter2 =
+		const auto* const addedParameter2 =
 		  static_cast<const RTC::SCTP::IPv6AddressParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
@@ -375,7 +376,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		REQUIRE(addedParameter2->GetIPv6Address()[3] == 0x25);
 		REQUIRE(addedParameter2->GetIPv6Address()[15] == 0xB5);
 
-		const auto* addedParameter3 =
+		const auto* const addedParameter3 =
 		  static_cast<const RTC::SCTP::CookiePreservativeParameter*>(chunk->GetParameterAt(2));
 
 		CHECK_SCTP_PARAMETER(
@@ -413,7 +414,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetNumberOfInboundStreams() == 5678);
 		REQUIRE(chunk->GetInitialTsn() == 3333333330);
 
-		const auto* parsedParameter1 =
+		const auto* const parsedParameter1 =
 		  static_cast<const RTC::SCTP::IPv4AddressParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
@@ -430,7 +431,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		REQUIRE(parsedParameter1->GetIPv4Address()[2] == 0x21);
 		REQUIRE(parsedParameter1->GetIPv4Address()[3] == 0x2C);
 
-		const auto* parsedParameter2 =
+		const auto* const parsedParameter2 =
 		  static_cast<const RTC::SCTP::IPv6AddressParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
@@ -448,7 +449,7 @@ SCENARIO("SCTP Init Chunk (1)", "[serializable][sctp][chunk]")
 		REQUIRE(parsedParameter2->GetIPv6Address()[3] == 0x25);
 		REQUIRE(parsedParameter2->GetIPv6Address()[15] == 0xB5);
 
-		const auto* parsedParameter3 =
+		const auto* const parsedParameter3 =
 		  static_cast<const RTC::SCTP::CookiePreservativeParameter*>(chunk->GetParameterAt(2));
 
 		CHECK_SCTP_PARAMETER(

@@ -30,12 +30,12 @@ namespace RTC
 
 		class SupportedExtensionsParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a SupportedExtensionsParameter.
+			 * Parse a `SupportedExtensionsParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -43,7 +43,7 @@ namespace RTC
 			static SupportedExtensionsParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a SupportedExtensionsParameter.
+			 * Create a `SupportedExtensionsParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -52,7 +52,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a SupportedExtensionsParameter.
+			 * Parse a `SupportedExtensionsParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -62,7 +62,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			SupportedExtensionsParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -99,7 +99,7 @@ namespace RTC
 
 			void AddChunkType(Chunk::ChunkType chunkType);
 
-		private:
+		protected:
 			SupportedExtensionsParameter* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

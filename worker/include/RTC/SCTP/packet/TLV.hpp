@@ -37,7 +37,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Whether given buffer could be a a valid SCTP TLV.
+			 * Whether given buffer could be a valid SCTP TLV.
 			 */
 			static bool IsTLV(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t& itemLength, uint8_t& padding);
@@ -50,7 +50,7 @@ namespace RTC
 
 		protected:
 			/**
-			 * Subclasses must invoke this method within their Dump() method.
+			 * Subclasses must invoke this method within their `Dump()` method.
 			 */
 			virtual void DumpCommon(int indentation) const;
 
@@ -117,8 +117,8 @@ namespace RTC
 
 			/**
 			 * Set the variable-length value. It copies the given value into the
-			 * the variable-length value of the item and updates both the length of
-			 * the Serializable and the length field.
+			 * variable-length value of the item and updates both the length of the
+			 * `Serializable` and the length field.
 			 *
 			 * @throw MediaSoupTypeError - If given `valueLength` is higher than
 			 *   available length.
@@ -152,7 +152,7 @@ namespace RTC
 
 			/**
 			 * This method doesn't really add an item into the item (that must be done
-			 * by each subcass) but updates the length of the Serializable and the
+			 * by each subclass) but updates the length of the `Serializable` and the
 			 * value of the length field by incrementing it with the length of the
 			 * given item.
 			 */
@@ -160,7 +160,7 @@ namespace RTC
 
 			/**
 			 * Undo a previous call to `AddItem()` by restoring the length of the
-			 * Serializable and the value of the length field that it had before.
+			 * `Serializable` and the value of the length field that it had before.
 			 *
 			 * @param previousLength - Length before calling `AddItem()`.
 			 * @param previousLengthField - Value of the length field before calling

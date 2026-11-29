@@ -130,7 +130,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 			0x00, 0x00, 0x00, 0x05,
 			// Chunk 1: Type:0 (DATA), I:1, U:0, B:1, E:1, Length: 18
 			0x00, 0b00001011, 0x00, 0x12,
-			// TSN: 0x11223344,
+			// TSN: 0x11223344
 			0x11, 0x22, 0x33, 0x44,
 			// Stream Identifier S: 0xFF00, Stream Sequence Number n: 0x6677
 			0xFF, 0x00, 0x66, 0x77,
@@ -138,14 +138,14 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 			0x12, 0x34, 0x12, 0x34,
 			// User Data (2 bytes): 0xABCD, 2 bytes of padding
 			0xAB, 0xCD, 0x00, 0x00,
-			// Chunk 2: Type:0xEE (UNKNOWN), Flags: 0b00001100, Length: 7
+			// Chunk 2: Type:0xEE (UNKNOWN), Flags:0b00001100, Length: 7
 			0xEE, 0b00001100, 0x00, 0x07,
 			// Unknown data: 0xAABBCC, 1 byte of padding
 			0xAA, 0xBB, 0xCC, 0x00,
 			// Chunk 3: Type:5 (HEARTBEAT-ACK), Flags:0b00000000, Length: 10
 			// NOTE: Chunk length field must exclude padding of the last parameter.
 			0x05, 0b00000000, 0x00, 0x0A,
-			// Parameter 1: Type:1 (HEARBEAT_INFO), Length: 6
+			// Parameter 1: Type:1 (HEARTBEAT-INFO), Length: 6
 			0x00, 0x01, 0x00, 0x06,
 			// Heartbeat Information (2 bytes): 0x1122, 2 bytes of padding
 			0x11, 0x22, 0x00, 0x00
@@ -532,7 +532,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		packet->SetChecksum(0);
 
 		// Chunk 1: INIT, length: 20 bytes.
-		auto* chunk1 = packet->BuildChunkInPlace<RTC::SCTP::InitChunk>();
+		auto* const chunk1 = packet->BuildChunkInPlace<RTC::SCTP::InitChunk>();
 
 		chunk1->SetInitiateTag(87654321);
 		chunk1->SetAdvertisedReceiverWindowCredit(12345678);
@@ -542,10 +542,10 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 
 		// Parameter 1.1: IPV4-ADDRESS, length: 8 bytes.
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		auto* parameter1_1 = chunk1->BuildParameterInPlace<RTC::SCTP::IPv4AddressParameter>();
+		auto* const parameter1_1 = chunk1->BuildParameterInPlace<RTC::SCTP::IPv4AddressParameter>();
 
 		// 192.168.0.3 IPv4 in network order.
-		uint8_t ipBuffer[] = { 0xC0, 0xA8, 0x00, 0x03 };
+		const uint8_t ipBuffer[] = { 0xC0, 0xA8, 0x00, 0x03 };
 
 		parameter1_1->SetIPv4Address(ipBuffer);
 		parameter1_1->Consolidate();
@@ -554,7 +554,8 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 
 		// Parameter 1.2: COOKIE-PRESERVATIVE, length: 8 bytes.
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		auto* parameter1_2 = chunk1->BuildParameterInPlace<RTC::SCTP::CookiePreservativeParameter>();
+		auto* const parameter1_2 =
+		  chunk1->BuildParameterInPlace<RTC::SCTP::CookiePreservativeParameter>();
 
 		parameter1_2->SetLifeSpanIncrement(987654321);
 		parameter1_2->Consolidate();
@@ -570,11 +571,11 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		REQUIRE(packet->GetFirstChunkOfType<RTC::SCTP::InitChunk>() == chunk1);
 
 		// Chunk 2: HEARTBEAT-REQUEST, length: 4 bytes.
-		auto* chunk2 = packet->BuildChunkInPlace<RTC::SCTP::HeartbeatRequestChunk>();
+		auto* const chunk2 = packet->BuildChunkInPlace<RTC::SCTP::HeartbeatRequestChunk>();
 
 		// Parameter 2.1: HEARTBEAT-INFO, length: 4 bytes.
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		auto* parameter2_1 = chunk2->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
+		auto* const parameter2_1 = chunk2->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		// Parameter 2.1: Add 3 bytes of info + 1 byte of padding.
 		parameter2_1->SetInfo(sctpCommon::DataBuffer, 3);
@@ -644,21 +645,22 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 
 		std::memset(sctpCommon::SerializeBuffer, 0x00, sizeof(sctpCommon::SerializeBuffer));
 
-		const auto* obtainedChunk1 = static_cast<const RTC::SCTP::InitChunk*>(packet->GetChunkAt(0));
+		const auto* const obtainedChunk1 =
+		  static_cast<const RTC::SCTP::InitChunk*>(packet->GetChunkAt(0));
 
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		const auto* obtainedParameter1_1 =
+		const auto* const obtainedParameter1_1 =
 		  static_cast<const RTC::SCTP::IPv4AddressParameter*>(obtainedChunk1->GetParameterAt(0));
 
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		const auto* obtainedParameter1_2 =
+		const auto* const obtainedParameter1_2 =
 		  static_cast<const RTC::SCTP::CookiePreservativeParameter*>(obtainedChunk1->GetParameterAt(1));
 
-		const auto* obtainedChunk2 =
+		const auto* const obtainedChunk2 =
 		  static_cast<const RTC::SCTP::HeartbeatRequestChunk*>(packet->GetChunkAt(1));
 
 		// NOLINTNEXTLINE(readability-identifier-naming)
-		const auto* obtainedParameter2_1 =
+		const auto* const obtainedParameter2_1 =
 		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(obtainedChunk2->GetParameterAt(0));
 
 		CHECK_SCTP_PACKET(
@@ -771,7 +773,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		packet->AddChunk(chunk1.get());
 
 		REQUIRE(packet->GetFirstChunkOfType<RTC::SCTP::ShutdownCompleteChunk>() != nullptr);
-		// NOTE: The stored chunk is not the same than the given one since it's
+		// NOTE: The stored chunk is not the same as the given one since it's
 		// internally cloned.
 		REQUIRE(packet->GetFirstChunkOfType<RTC::SCTP::ShutdownCompleteChunk>() != chunk1.get());
 
@@ -792,7 +794,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		  /*hasValidCrc32cChecksum*/ false,
 		  /*chunksCount*/ 1);
 
-		const auto* obtainedChunk1 =
+		const auto* const obtainedChunk1 =
 		  static_cast<const RTC::SCTP::ShutdownCompleteChunk*>(packet->GetChunkAt(0));
 
 		REQUIRE(packet->GetFirstChunkOfType<RTC::SCTP::ShutdownCompleteChunk>() == obtainedChunk1);
@@ -922,7 +924,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		  /*chunksCount*/ 0);
 
 		// Chunk 1: DATA, length: 16 bytes.
-		auto* chunk1 = packet->BuildChunkInPlace<RTC::SCTP::DataChunk>();
+		auto* const chunk1 = packet->BuildChunkInPlace<RTC::SCTP::DataChunk>();
 
 		// Adding user data 10 bytes, must throw.
 		REQUIRE_THROWS_AS(chunk1->SetUserDataPayload(sctpCommon::DataBuffer, 10), MediaSoupError);
@@ -952,11 +954,11 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 
 		REQUIRE(packet->NeedsConsolidation() == false);
 
-		const auto* chunk1 = packet->BuildChunkInPlace<RTC::SCTP::InitChunk>();
+		const auto* const chunk1 = packet->BuildChunkInPlace<RTC::SCTP::InitChunk>();
 
 		REQUIRE(packet->NeedsConsolidation() == true);
 
-		// We didn't call chunk1->Consolidate() yet so this must throw.
+		// We didn't call `chunk1->Consolidate()` yet so this must throw.
 		REQUIRE_THROWS_AS(packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>(), MediaSoupError);
 
 		const std::unique_ptr<RTC::SCTP::ShutdownCompleteChunk> chunk2{
@@ -964,7 +966,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 			  sctpCommon::FactoryBuffer + 1000, sizeof(sctpCommon::FactoryBuffer) - 1000)
 		};
 
-		// We didn't call chunk1->Consolidate() yet so this must throw.
+		// We didn't call `chunk1->Consolidate()` yet so this must throw.
 		REQUIRE_THROWS_AS(packet->AddChunk(chunk2.get()), MediaSoupError);
 
 		chunk1->Consolidate();
@@ -972,7 +974,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		REQUIRE(packet->NeedsConsolidation() == false);
 
 		// This shouldn't throw now.
-		const auto* chunk3 = packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>();
+		const auto* const chunk3 = packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>();
 
 		REQUIRE(packet->NeedsConsolidation() == true);
 
@@ -996,21 +998,22 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		const std::unique_ptr<RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, 1000) };
 
-		const auto* chunk1 = packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>();
+		const auto* const chunk1 = packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>();
 
 		chunk1->Consolidate();
 
 		REQUIRE(packet->GetLength() == 16);
 		REQUIRE(packet->GetChunksCount() == 1);
 
-		auto* chunk2 = packet->BuildChunkInPlace<RTC::SCTP::InitChunk>();
+		auto* const chunk2 = packet->BuildChunkInPlace<RTC::SCTP::InitChunk>();
 
 		// The Packet length doesn't include the chunk being built in place.
 		REQUIRE(packet->GetLength() == 16);
 		REQUIRE(chunk2->GetLength() == 20);
 		REQUIRE(packet->NeedsConsolidation() == true);
 
-		const auto* parameter = chunk2->BuildParameterInPlace<RTC::SCTP::ForwardTsnSupportedParameter>();
+		const auto* const parameter =
+		  chunk2->BuildParameterInPlace<RTC::SCTP::ForwardTsnSupportedParameter>();
 
 		// The chunk has an ongoing parameter so it cannot be discarded.
 		REQUIRE_THROWS_AS(chunk2->Discard(), MediaSoupError);
@@ -1027,7 +1030,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		REQUIRE(packet->GetChunksCount() == 1);
 
 		// Another chunk is built in the same place.
-		const auto* chunk3 = packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>();
+		const auto* const chunk3 = packet->BuildChunkInPlace<RTC::SCTP::ShutdownCompleteChunk>();
 
 		REQUIRE(chunk3->GetBuffer() == packet->GetBuffer() + 16);
 
@@ -1037,7 +1040,7 @@ SCENARIO("SCTP Packet", "[serializable][sctp][packet]")
 		REQUIRE(packet->GetChunksCount() == 2);
 		REQUIRE(packet->GetChunkAt(1) == chunk3);
 
-		// Consolidate() or Discard() can only be called once.
+		// `Consolidate()` or `Discard()` can only be called once.
 		REQUIRE_THROWS_AS(chunk3->Consolidate(), MediaSoupError);
 		REQUIRE_THROWS_AS(chunk3->Discard(), MediaSoupError);
 	}

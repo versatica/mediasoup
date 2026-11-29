@@ -26,12 +26,12 @@ namespace RTC
 
 		class CookieAckChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a CookieAckChunk.
+			 * Parse a `CookieAckChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -39,7 +39,7 @@ namespace RTC
 			static CookieAckChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a CookieAckChunk.
+			 * Create a `CookieAckChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -48,7 +48,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a CookieAckChunk.
+			 * Parse a `CookieAckChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -58,7 +58,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			CookieAckChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -79,7 +79,7 @@ namespace RTC
 				return false;
 			}
 
-		private:
+		protected:
 			CookieAckChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

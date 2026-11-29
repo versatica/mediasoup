@@ -170,7 +170,7 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 
 		REQUIRE(q.GetTotalBufferedAmount() >= 1000);
 
-		auto dataToSendOne = q.Produce(NowUs, 1000);
+		const auto dataToSendOne = q.Produce(NowUs, 1000);
 
 		REQUIRE(dataToSendOne.has_value());
 
@@ -182,7 +182,7 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 
 		REQUIRE(q.GetTotalBufferedAmount() >= 1000);
 
-		auto dataToSendTwo = q.Produce(NowUs, 1000);
+		const auto dataToSendTwo = q.Produce(NowUs, 1000);
 
 		REQUIRE(dataToSendTwo.has_value());
 
@@ -195,7 +195,7 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		REQUIRE(q.GetTotalBufferedAmount() < 1000);
 		REQUIRE(!q.IsEmpty());
 
-		auto dataToSendThree = q.Produce(NowUs, 1000);
+		const auto dataToSendThree = q.Produce(NowUs, 1000);
 
 		REQUIRE(dataToSendThree.has_value());
 
@@ -1094,7 +1094,7 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		REQUIRE(q.GetStreamBufferedAmount(1) == 800);
 		REQUIRE(associationListener.CountOnStreamBufferedAmountLowCallsWithStreamId(1) == 0);
 
-		// It goes beyond 700 bytes, it should trigger the event.
+		// It reaches 700 bytes, so it should trigger the event.
 		const auto dataToSendThree = q.Produce(NowUs, OneFragmentPacketLength);
 
 		REQUIRE(associationListener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1));
@@ -1182,14 +1182,14 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 
 		q.AddMessage(NowUs, RTC::SCTP::Message(StreamId, Ppid, std::vector<uint8_t>(100)));
 
-		// Modifying the threshold, still under buffered_amount, should not trigger
-		// event.
+		// Modifying the threshold, still under the buffered amount, should not
+		// trigger the event.
 		q.SetStreamBufferedAmountLowThreshold(StreamId, 50);
 		q.SetStreamBufferedAmountLowThreshold(StreamId, 99);
 
 		REQUIRE(!associationListener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(StreamId));
 
-		// When the threshold reaches buffered_amount, it will trigger event.
+		// When the threshold reaches the buffered amount, it will trigger the event.
 		q.SetStreamBufferedAmountLowThreshold(StreamId, 100);
 
 		REQUIRE(associationListener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(StreamId));
@@ -1273,11 +1273,9 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		  DefaultStreamBufferedAmountLowThreshold,
 		  TotalBufferedAmountLowThreshold);
 
-		constexpr size_t OneFragmentPacketSize = OneFragmentPacketLength;
-
 		q.AddMessage(NowUs, RTC::SCTP::Message(5, Ppid, std::vector<uint8_t>(1)));
 
-		const auto dataToSendOne = q.Produce(NowUs, OneFragmentPacketSize);
+		const auto dataToSendOne = q.Produce(NowUs, OneFragmentPacketLength);
 
 		REQUIRE(dataToSendOne.has_value());
 
@@ -1288,9 +1286,10 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		REQUIRE(dataToSendOneValue.data.GetPayloadLength() == 1);
 
 		// Next, it should pick a different stream.
-		q.AddMessage(NowUs, RTC::SCTP::Message(1, Ppid, std::vector<uint8_t>(OneFragmentPacketSize * 2)));
+		q.AddMessage(
+		  NowUs, RTC::SCTP::Message(1, Ppid, std::vector<uint8_t>(OneFragmentPacketLength * 2)));
 
-		const auto dataToSendTwo = q.Produce(NowUs, OneFragmentPacketSize);
+		const auto dataToSendTwo = q.Produce(NowUs, OneFragmentPacketLength);
 
 		REQUIRE(dataToSendTwo.has_value());
 
@@ -1298,13 +1297,13 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		const auto& dataToSendTwoValue = dataToSendTwo.value();
 
 		REQUIRE(dataToSendTwoValue.data.GetStreamId() == 1);
-		REQUIRE(dataToSendTwoValue.data.GetPayloadLength() == OneFragmentPacketSize);
+		REQUIRE(dataToSendTwoValue.data.GetPayloadLength() == OneFragmentPacketLength);
 
-		// It should still stay on the Stream1 now, even if might be tempted to switch
-		// to this stream, as it's the stream following 5.
+		// It should still stay on stream 1 now, even if it might be tempted to
+		// switch to this stream, as it's the stream following 5.
 		q.AddMessage(NowUs, RTC::SCTP::Message(6, Ppid, std::vector<uint8_t>(1)));
 
-		const auto dataToSendThree = q.Produce(NowUs, OneFragmentPacketSize);
+		const auto dataToSendThree = q.Produce(NowUs, OneFragmentPacketLength);
 
 		REQUIRE(dataToSendThree.has_value());
 
@@ -1312,10 +1311,10 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		const auto& dataToSendThreeValue = dataToSendThree.value();
 
 		REQUIRE(dataToSendThreeValue.data.GetStreamId() == 1);
-		REQUIRE(dataToSendThreeValue.data.GetPayloadLength() == OneFragmentPacketSize);
+		REQUIRE(dataToSendThreeValue.data.GetPayloadLength() == OneFragmentPacketLength);
 
 		// After stream 1 message is complete, it should move to stream 6.
-		const auto dataToSendFour = q.Produce(NowUs, OneFragmentPacketSize);
+		const auto dataToSendFour = q.Produce(NowUs, OneFragmentPacketLength);
 
 		REQUIRE(dataToSendFour.has_value());
 
@@ -1325,7 +1324,7 @@ SCENARIO("SCTP RoundRobinSendQueue", "[sctp][roundrobinsendqueue]")
 		REQUIRE(dataToSendFourValue.data.GetStreamId() == 6);
 		REQUIRE(dataToSendFourValue.data.GetPayloadLength() == 1);
 
-		REQUIRE(q.Produce(NowUs, OneFragmentPacketSize).has_value() == false);
+		REQUIRE(q.Produce(NowUs, OneFragmentPacketLength).has_value() == false);
 	}
 
 	SECTION("streams have initial priority")

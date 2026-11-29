@@ -8,6 +8,8 @@ namespace RTC
 {
 	namespace SCTP
 	{
+		/* Instance methods. */
+
 		AssociationListenerDeferrer::ScopedDeferrer::ScopedDeferrer(
 		  AssociationListenerDeferrer& listenerDeferrer)
 		  : listenerDeferrer(listenerDeferrer)
@@ -87,7 +89,7 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData /*data*/, AssociationListenerInterface* listener)
+			  [](CallbackData /*data*/, AssociationListenerInterface* listener) -> void
 			  {
 				  listener->OnAssociationConnecting();
 			  },
@@ -101,7 +103,7 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData /*data*/, AssociationListenerInterface* listener)
+			  [](CallbackData /*data*/, AssociationListenerInterface* listener) -> void
 			  {
 				  listener->OnAssociationConnected();
 			  },
@@ -116,9 +118,10 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  const Error error = std::get<Error>(std::move(data));
+				  const Error& error = std::get<Error>(data);
+
 				  listener->OnAssociationFailed(error.errorKind, error.message);
 			  },
 			  Error{ .errorKind = errorKind, .message = std::string(errorMessage) });
@@ -132,9 +135,10 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  const Error error = std::get<Error>(std::move(data));
+				  const Error& error = std::get<Error>(data);
+
 				  listener->OnAssociationClosed(error.errorKind, error.message);
 			  },
 			  Error{ .errorKind = errorKind, .message = std::string(errorMessage) });
@@ -147,7 +151,7 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData /*data*/, AssociationListenerInterface* listener)
+			  [](CallbackData /*data*/, AssociationListenerInterface* listener) -> void
 			  {
 				  listener->OnAssociationRestarted();
 			  },
@@ -162,9 +166,10 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  const Error error = std::get<Error>(std::move(data));
+				  const Error& error = std::get<Error>(data);
+
 				  listener->OnAssociationError(error.errorKind, error.message);
 			  },
 			  Error{ .errorKind = errorKind, .message = std::string(errorMessage) });
@@ -177,7 +182,7 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
 				  listener->OnAssociationMessageReceived(std::get<Message>(std::move(data)));
 			  },
@@ -192,9 +197,10 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  StreamReset streamReset = std::get<StreamReset>(std::move(data));
+				  const StreamReset& streamReset = std::get<StreamReset>(data);
+
 				  listener->OnAssociationStreamsResetPerformed(streamReset.streamIds);
 			},
 			  StreamReset{ .streamIds = { outboundStreamIds.begin(), outboundStreamIds.end() } });
@@ -208,9 +214,10 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  StreamReset streamReset = std::get<StreamReset>(std::move(data));
+				  const StreamReset& streamReset = std::get<StreamReset>(data);
+
 				  listener->OnAssociationStreamsResetFailed(streamReset.streamIds, streamReset.errorMessage);
 			},
 			  StreamReset{ .streamIds    = { outboundStreamIds.begin(), outboundStreamIds.end() },
@@ -225,9 +232,10 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  StreamReset streamReset = std::get<StreamReset>(std::move(data));
+				  const StreamReset& streamReset = std::get<StreamReset>(data);
+
 				  listener->OnAssociationInboundStreamsReset(streamReset.streamIds);
 			},
 			  StreamReset{ .streamIds = { inboundStreamIds.begin(), inboundStreamIds.end() } });
@@ -236,14 +244,13 @@ namespace RTC
 		void AssociationListenerDeferrer::OnAssociationStreamBufferedAmountLow(uint16_t streamId)
 		{
 			MS_TRACE();
-			;
 
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData data, AssociationListenerInterface* listener)
+			  [](CallbackData data, AssociationListenerInterface* listener) -> void
 			  {
-				  listener->OnAssociationStreamBufferedAmountLow(std::get<uint16_t>(std::move(data)));
+				  listener->OnAssociationStreamBufferedAmountLow(std::get<uint16_t>(data));
 			  },
 			  streamId);
 		}
@@ -255,7 +262,7 @@ namespace RTC
 			MS_ASSERT(this->ready, "not ready");
 
 			this->deferredCallbacks.emplace_back(
-			  [](CallbackData /*data*/, AssociationListenerInterface* listener)
+			  [](CallbackData /*data*/, AssociationListenerInterface* listener) -> void
 			  {
 				  listener->OnAssociationTotalBufferedAmountLow();
 			  },
@@ -265,7 +272,6 @@ namespace RTC
 		bool AssociationListenerDeferrer::OnAssociationIsTransportReadyForSctp()
 		{
 			MS_TRACE();
-			;
 
 			// Will not be deferred but called directly.
 			return this->innerListener->OnAssociationIsTransportReadyForSctp();

@@ -18,7 +18,7 @@ void FuzzerRtcSctpStateCookie::Fuzz(const uint8_t* data, size_t len)
 	// write into it.
 	std::memcpy(dataBuffer, data, len);
 
-	// We need to force `data` to be a StateCookie since it's too hard that
+	// We need to force `data` to be a `StateCookie` since it's too hard that
 	// random data matches it.
 	if (len > RTC::SCTP::StateCookie::StateCookieLength)
 	{

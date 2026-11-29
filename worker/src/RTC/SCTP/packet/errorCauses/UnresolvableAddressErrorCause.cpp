@@ -45,12 +45,12 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new UnresolvableAddressErrorCause(buffer, bufferLength);
+			auto* const errorCause = new UnresolvableAddressErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::UNRESOLVABLE_ADDRESS, ErrorCause::ErrorCauseHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
 		}
@@ -60,11 +60,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* errorCause =
+			auto* const errorCause =
 			  new UnresolvableAddressErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			errorCause->SetLength(causeLength + padding);
 
 			return errorCause;
@@ -104,7 +104,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new UnresolvableAddressErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause = new UnresolvableAddressErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -123,7 +123,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new UnresolvableAddressErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);

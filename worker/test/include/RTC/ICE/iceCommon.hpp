@@ -18,7 +18,7 @@ namespace iceCommon
 {
 	// NOTE: We need to declare them here with `extern` and then define them in
 	// iceCommon.cpp.
-	// NOTE: Random size buffers because anyway we use sizeof(XxxxBuffer).
+	// NOTE: Random size buffers because anyway we use `sizeof(XxxxBuffer)`.
 	// NOTE: The `alignas(4)` must match the one in the definitions in
 	// iceCommon.cpp. Without it, the compiler may assume that these arrays have a
 	// larger alignment (on x86_64 an array of 16 bytes or more is assumed to be
@@ -120,7 +120,12 @@ namespace iceCommon
 		{                                                                                                    \
 			REQUIRE(packet->IsProtected());                                                                    \
 			REQUIRE_THROWS_AS(packet->Protect(), MediaSoupError);                                              \
+			REQUIRE_THROWS_AS(packet->Protect("isoiulkajdlkja"), MediaSoupError);                              \
 			REQUIRE_THROWS_AS(packet->AddUsername("foo"), MediaSoupError);                                     \
+		}                                                                                                    \
+		else                                                                                                 \
+		{                                                                                                    \
+			REQUIRE(!packet->IsProtected());                                                                   \
 		}                                                                                                    \
                                                                                                          \
 		REQUIRE(                                                                                             \
@@ -137,14 +142,6 @@ namespace iceCommon
 		  RTC::ICE::StunPacket::AuthenticationResult::OK);                                                   \
 		REQUIRE(                                                                                             \
 		  packet->CheckAuthentication("kasjdhaksjhd") != RTC::ICE::StunPacket::AuthenticationResult::OK);    \
-                                                                                                         \
-		if (                                                                                                 \
-		  packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::MESSAGE_INTEGRITY) ||                    \
-		  packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::FINGERPRINT))                            \
-		{                                                                                                    \
-			REQUIRE_THROWS_AS(packet->Protect("isoiulkajdlkja"), MediaSoupError);                              \
-			REQUIRE_THROWS_AS(packet->Protect(), MediaSoupError);                                              \
-		}                                                                                                    \
                                                                                                          \
 		REQUIRE_THROWS_AS(                                                                                   \
 		  const_cast<RTC::ICE::StunPacket*>(packet)->Serialize(iceCommon::ThrowBuffer, length - 1),          \

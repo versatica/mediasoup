@@ -6,8 +6,8 @@
 #include "test/include/RTC/SCTP/sctpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 
-// NOTE: Simplified since it's similar to InitChunk.
-SCENARIO("SCTP Init Acknowledgement (2)", "[serializable][sctp][chunk]")
+// NOTE: Simplified since it's similar to `InitChunk`.
+SCENARIO("SCTP Init Acknowledgement Chunk (2)", "[serializable][sctp][chunk]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -18,7 +18,7 @@ SCENARIO("SCTP Init Acknowledgement (2)", "[serializable][sctp][chunk]")
 		{
 			// Type:2 (INIT-ACK), Flags: 0b00000000, Length: 28
 			0x02, 0b00000000, 0x00, 0x1C,
-			// Initiate Tag: 287454020,
+			// Initiate Tag: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Advertised Receiver Window Credit: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -60,7 +60,7 @@ SCENARIO("SCTP Init Acknowledgement (2)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetNumberOfInboundStreams() == 22136);
 		REQUIRE(chunk->GetInitialTsn() == 2882339074);
 
-		const auto* parameter1 =
+		const auto* const parameter1 =
 		  static_cast<const RTC::SCTP::IPv4AddressParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
@@ -111,10 +111,10 @@ SCENARIO("SCTP Init Acknowledgement (2)", "[serializable][sctp][chunk]")
 		chunk->SetNumberOfInboundStreams(5678);
 		chunk->SetInitialTsn(3333333330);
 
-		auto* parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::IPv4AddressParameter>();
+		auto* const parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::IPv4AddressParameter>();
 
 		// 11.22.33.44 IPv4 in network order.
-		uint8_t ipBuffer1[] = { 0x0B, 0x16, 0x21, 0x2C };
+		const uint8_t ipBuffer1[] = { 0x0B, 0x16, 0x21, 0x2C };
 
 		parameter1->SetIPv4Address(ipBuffer1);
 		parameter1->Consolidate();
@@ -139,7 +139,7 @@ SCENARIO("SCTP Init Acknowledgement (2)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetNumberOfInboundStreams() == 5678);
 		REQUIRE(chunk->GetInitialTsn() == 3333333330);
 
-		const auto* addedParameter1 =
+		const auto* const addedParameter1 =
 		  static_cast<const RTC::SCTP::IPv4AddressParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(

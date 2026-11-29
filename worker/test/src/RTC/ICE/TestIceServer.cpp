@@ -516,7 +516,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(!timer->IsActive());
 	}
 
-	SECTION("too many tuples removes the oldest non selected one")
+	SECTION("too many tuples removes the oldest non-selected one")
 	{
 		std::vector<sockaddr_storage> remoteAddresses;
 		std::vector<RTC::TransportTuple> tuples;

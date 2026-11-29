@@ -6,7 +6,7 @@
 #include <cstring> // std::memset()
 #include <vector>
 
-SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
+SCENARIO("SCTP Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -17,7 +17,7 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 		{
 			// Type:3 (SACK), Flags: 0b00000000, Length: 36
 			0x03, 0b00000000, 0x00, 0x24,
-			// Cumulative TSN Ack: 287454020,
+			// Cumulative TSN Ack: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Advertised Receiver Window Credit: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -29,7 +29,7 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 			// Notice that this is wrong since it should be merged with the first
 			// Gap Ack Block.
 			0x07, 0xD0, 0x0B, 0xB7,
-			// Duplicate TSN 1: 287454020,
+			// Duplicate TSN 1: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Duplicate TSN 2: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -151,11 +151,11 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 		// Length field doesn't match Number of Gap Ack Blocks + Number of
 		// Duplicate TSNs.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:3 (SACK), Flags: 0b00000000, Length: 24 (should be 28)
 			0x03, 0b00000000, 0x00, 0x18,
-			// Cumulative TSN Ack: 287454020,
+			// Cumulative TSN Ack: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Advertised Receiver Window Credit: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -163,7 +163,7 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 			0x00, 0x01, 0x00, 0x02,
 			// Gap Ack Block 1: Start: 1000, End: 1999
 			0x03, 0xE8, 0x07, 0xCF,
-			// Duplicate TSN 1: 287454020,
+			// Duplicate TSN 1: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Duplicate TSN 2: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -178,11 +178,11 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 		// Length field doesn't match Number of Gap Ack Blocks + Number of
 		// Duplicate TSNs.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Type:3 (SACK), Flags: 0b00000000, Length: 32 (should be 28)
 			0x03, 0b00000000, 0x00, 0x20,
-			// Cumulative TSN Ack: 287454020,
+			// Cumulative TSN Ack: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Advertised Receiver Window Credit: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -190,7 +190,7 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 			0x00, 0x01, 0x00, 0x02,
 			// Gap Ack Block 1: Start: 1000, End: 1999
 			0x03, 0xE8, 0x07, 0xCF,
-			// Duplicate TSN 1: 287454020,
+			// Duplicate TSN 1: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Duplicate TSN 2: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -204,13 +204,13 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 
 		REQUIRE(!RTC::SCTP::SackChunk::Parse(buffer2, sizeof(buffer2)));
 
-		// Wrong length field (smaller than buffer).
+		// Wrong length field (larger than buffer).
 		// clang-format off
-		alignas(4) uint8_t buffer3[] =
+		alignas(4) const uint8_t buffer3[] =
 		{
 			// Type:3 (SACK), Flags: 0b00000000, Length: 24 (buffer is 20)
 			0x03, 0b00000000, 0x00, 0x18,
-			// Cumulative TSN Ack: 287454020,
+			// Cumulative TSN Ack: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Advertised Receiver Window Credit: 4278216311
 			0xFF, 0x00, 0x66, 0x77,
@@ -255,8 +255,8 @@ SCENARIO("Selective Acknowledgement Chunk (3)", "[serializable][sctp][chunk]")
 		chunk->SetAdvertisedReceiverWindowCredit(5678);
 		chunk->AddDuplicateTsn(10000000);
 		chunk->AddAckBlock(10000, 19999);
-		// Notice that here we are creating a semig-wrong SACK chunk since these
-		// two ranges shoyuld be merged into one.
+		// Notice that here we are creating a semi-wrong SACK chunk since these
+		// two ranges should be merged into one.
 		chunk->AddAckBlock(RTC::SCTP::SackChunk::GapAckBlock(20000, 20999));
 		chunk->AddDuplicateTsn(20000000);
 		chunk->AddAckBlock(60000, 60999);

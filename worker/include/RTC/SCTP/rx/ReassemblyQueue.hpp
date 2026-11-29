@@ -31,19 +31,19 @@ namespace RTC
 		 *
 		 * Partial reliability is handled when a FORWARD-TSN or I-FORWARD-TSN chunk
 		 * is received, and it will simply delete any chunks matching the parameters
-		 * in that chunk. This is mainly implemented in ReassemblyStreams classes.
+		 * in that chunk. This is mainly implemented in `ReassemblyStreams` classes.
 		 *
-		 * Resetting streams is handled when a RECONFIG chunks is received with an
+		 * Resetting streams is handled when a RECONFIG chunk is received with an
 		 * "Outgoing SSN Reset Request" parameter. That parameter will contain a list
 		 * of streams to reset, and a `senderLastAssignedTsn`. If this TSN is not yet
 		 * seen, the stream cannot be directly reset, and this class will respond
 		 * that the reset is "deferred". But if this TSN provided is known, the
-		 * stream can be immediately be reset.
+		 * stream can be reset immediately.
 		 *
-		 * The reassembly queue has a maximum size, as it would otherwise be an DoS
+		 * The reassembly queue has a maximum size, as it would otherwise be a DoS
 		 * attack vector where a peer could consume all memory of the other peer by
 		 * sending a lot of ordered chunks, but carefully withholding an early one.
-		 * It also has a watermark limit, which the caller can query is the number
+		 * It also has a watermark limit, which the caller can query if the number
 		 * of bytes is above that limit. This is used by the caller to be selective
 		 * in what to add to the reassembly queue, so that it's not exhausted. The
 		 * caller is expected to call `IsFull()` prior to adding data to the queue
@@ -112,7 +112,7 @@ namespace RTC
 
 			/**
 			 * Handles a FORWARD-TSN/I-FORWARD-TSN chunk, when the sender has indicated
-			 * that the received (this class) should forget about some chunks. This is
+			 * that the receiver (this class) should forget about some chunks. This is
 			 * used to implement partial reliability.
 			 */
 			void HandleForwardTsn(
@@ -189,7 +189,7 @@ namespace RTC
 			  bool useMessageInterleaving);
 
 			/**
-			 * Treat Forward-TSN message as payload. size is calculated based on wire
+			 * Treat Forward-TSN message as payload. Size is calculated based on wire
 			 * size rather than used memory size: 32bit for TSN + 16+16 bits for each
 			 * skipped stream entry.
 			 */
@@ -209,8 +209,8 @@ namespace RTC
 			// If present, "deferred reset processing" mode is active.
 			std::optional<DeferredResetStreams> deferredResetStreams;
 			// The number of "payload bytes" that are in this queue, in total.
-			size_t queuedBytes = 0;
-			// The actual implementation of ReassemblyStreams.
+			size_t queuedBytes{ 0 };
+			// The actual implementation of `ReassemblyStreamsInterface`.
 			std::unique_ptr<ReassemblyStreamsInterface> reassemblyStreams;
 		};
 	} // namespace SCTP

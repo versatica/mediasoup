@@ -3,7 +3,7 @@
 
 #include "common.hpp"
 #include "Utils/UnwrappedSequenceNumber.hpp"
-#include <limits>
+#include <limits> // std::numeric_limits
 #include <string_view>
 
 namespace RTC
@@ -88,7 +88,8 @@ namespace RTC
 			{
 				/**
 				 * Indicates that no error has occurred. This will never be the case when
-				 * `OnAssociationError()` or `OnAssociationFailed()` is called.
+				 * `AssociationListenerInterface::OnAssociationError()` or
+				 * `AssociationListenerInterface::OnAssociationFailed()` is called.
 				 */
 				SUCCESS,
 				/**
@@ -224,7 +225,7 @@ namespace RTC
 			}
 
 			/**
-			 * Return value of Association::ResetStreams().
+			 * Return value of `Association::ResetStreams()`.
 			 */
 			enum class ResetStreamsStatus : uint8_t
 			{
@@ -270,8 +271,8 @@ namespace RTC
 			}
 
 			/**
-			 * Return value of Association::SendMessage() and
-			 * Association::SendManyMessages().
+			 * Return value of `Association::SendMessage()` and
+			 * `Association::SendManyMessages()`.
 			 */
 			enum class SendMessageStatus : uint8_t
 			{
@@ -289,7 +290,7 @@ namespace RTC
 
 				/**
 				 * The message was rejected as the payload was larger than what has been
-				 * set as `SctpOptions.maxMessageSize`.
+				 * set as `SctpOptions::maxSendMessageSize`.
 				 */
 				ERROR_MESSAGE_TOO_LARGE,
 

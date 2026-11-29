@@ -26,12 +26,12 @@ namespace RTC
 
 		class ShutdownAckChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a ShutdownAckChunk.
+			 * Parse a `ShutdownAckChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -39,7 +39,7 @@ namespace RTC
 			static ShutdownAckChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ShutdownAckChunk.
+			 * Create a `ShutdownAckChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -48,7 +48,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a ShutdownAckChunk.
+			 * Parse a `ShutdownAckChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -58,7 +58,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ShutdownAckChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -79,7 +79,7 @@ namespace RTC
 				return false;
 			}
 
-		private:
+		protected:
 			ShutdownAckChunk* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

@@ -40,7 +40,6 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 
 		REQUIRE(parameter->HasUnknownValue() == true);
 		REQUIRE(parameter->GetUnknownValueLength() == 7);
-		REQUIRE(parameter->GetUnknownValue()[1] == 0x23);
 		REQUIRE(parameter->GetUnknownValue()[0] == 0x01);
 		REQUIRE(parameter->GetUnknownValue()[1] == 0x23);
 		REQUIRE(parameter->GetUnknownValue()[2] == 0x45);
@@ -112,7 +111,7 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 	{
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:49159 (UNKNOWN), Length: 3
 			0xC0, 0x07, 0x00, 0x03,
@@ -127,7 +126,7 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Type:49159 (UNKNOWN), Length: 11
 			0xC0, 0x07, 0x00, 0x0B,

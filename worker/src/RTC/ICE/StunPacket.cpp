@@ -74,6 +74,7 @@ namespace RTC
 			if (!packet->Validate(/*storeAttributes*/ true))
 			{
 				delete packet;
+
 				return nullptr;
 			}
 
@@ -132,7 +133,7 @@ namespace RTC
 				  packet->GetTransactionIdPointer(), StunPacket::TransactionIdLength);
 			}
 
-			// No need to invoke SetLength() since constructor invoked it with
+			// No need to invoke `SetLength()` since constructor invoked it with
 			// minimum STUN packet length.
 
 			return packet;
@@ -209,7 +210,7 @@ namespace RTC
 				// This prints the unknown method number. Example: TURN Allocate => 0x003.
 				MS_DUMP_CLEAN(
 				  indentation,
-				  "  method & class: %s with unknown method %#.3x",
+				  "  method and class: %s with unknown method %#.3x",
 				  klass.c_str(),
 				  static_cast<uint16_t>(this->method));
 			}
@@ -262,7 +263,7 @@ namespace RTC
 
 			if (HasAttribute(StunPacket::AttributeType::NOMINATION_OLD))
 			{
-				// NOTE: GetNomination() returns the NOMINATION value if both are present.
+				// NOTE: `GetNomination()` returns the NOMINATION value if both are present.
 				const auto* const attribute = GetAttribute(StunPacket::AttributeType::NOMINATION_OLD);
 
 				MS_DUMP_CLEAN(
@@ -462,8 +463,8 @@ namespace RTC
 
 			// XOR with the first 2 bytes of the Magic Cookie.
 			const auto port = static_cast<uint16_t>(
-			  Utils::Byte::Get2Bytes(attributeValue, 2) ^
-			  Utils::Byte::Get2Bytes(StunPacket::MagicCookie, 0));
+			  uint32_t{ Utils::Byte::Get2Bytes(attributeValue, 2) } ^
+			  uint32_t{ Utils::Byte::Get2Bytes(StunPacket::MagicCookie, 0) });
 
 			// IPv4.
 			if (family == 0x01)
@@ -492,7 +493,8 @@ namespace RTC
 
 				for (size_t i{ 0 }; i < sizeof(StunPacket::MagicCookie); ++i)
 				{
-					addrBytes[i] ^= StunPacket::MagicCookie[i];
+					addrBytes[i] =
+					  static_cast<uint8_t>(uint32_t{ addrBytes[i] } ^ uint32_t{ StunPacket::MagicCookie[i] });
 				}
 
 				addr4->sin_addr.s_addr = addr;
@@ -519,19 +521,21 @@ namespace RTC
 
 				const auto* const transactionId = GetTransactionId();
 
-				// XOR with first 4 bytes with each byte of the Magic Cookie.
+				// XOR the first 4 bytes with each byte of the Magic Cookie.
 				for (size_t i{ 0 }; i < sizeof(StunPacket::MagicCookie); ++i)
 				{
-					addr6->sin6_addr.s6_addr[i] =
-					  attributeValue[sizeof(StunPacket::MagicCookie) + i] ^ StunPacket::MagicCookie[i];
+					addr6->sin6_addr.s6_addr[i] = static_cast<uint8_t>(
+					  uint32_t{ attributeValue[sizeof(StunPacket::MagicCookie) + i] } ^
+					  uint32_t{ StunPacket::MagicCookie[i] });
 				}
 
-				// XOR remaining 12 bytes with each byte of the Transaction id.
+				// XOR remaining 12 bytes with each byte of the Transaction ID.
 				for (size_t i{ 0 }; i < StunPacket::TransactionIdLength; ++i)
 				{
-					addr6->sin6_addr.s6_addr[sizeof(StunPacket::MagicCookie) + i] =
-					  attributeValue[(sizeof(StunPacket::MagicCookie) + sizeof(StunPacket::MagicCookie)) + i] ^
-					  transactionId[i];
+					addr6->sin6_addr.s6_addr[sizeof(StunPacket::MagicCookie) + i] = static_cast<uint8_t>(
+					  uint32_t{
+					    attributeValue[(sizeof(StunPacket::MagicCookie) + sizeof(StunPacket::MagicCookie)) + i] } ^
+					  uint32_t{ transactionId[i] });
 				}
 
 				return true;
@@ -564,17 +568,23 @@ namespace RTC
 					  AttributeFactoryBuffer + 2,
 					  std::addressof(reinterpret_cast<const sockaddr_in*>(xorMappedAddress)->sin_port),
 					  2);
-					AttributeFactoryBuffer[2] ^= StunPacket::MagicCookie[0];
-					AttributeFactoryBuffer[3] ^= StunPacket::MagicCookie[1];
+					AttributeFactoryBuffer[2] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[2] } ^ uint32_t{ StunPacket::MagicCookie[0] });
+					AttributeFactoryBuffer[3] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[3] } ^ uint32_t{ StunPacket::MagicCookie[1] });
 					// Set address and XOR it.
 					std::memcpy(
 					  AttributeFactoryBuffer + 4,
 					  std::addressof(reinterpret_cast<const sockaddr_in*>(xorMappedAddress)->sin_addr.s_addr),
 					  4);
-					AttributeFactoryBuffer[4] ^= StunPacket::MagicCookie[0];
-					AttributeFactoryBuffer[5] ^= StunPacket::MagicCookie[1];
-					AttributeFactoryBuffer[6] ^= StunPacket::MagicCookie[2];
-					AttributeFactoryBuffer[7] ^= StunPacket::MagicCookie[3];
+					AttributeFactoryBuffer[4] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[4] } ^ uint32_t{ StunPacket::MagicCookie[0] });
+					AttributeFactoryBuffer[5] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[5] } ^ uint32_t{ StunPacket::MagicCookie[1] });
+					AttributeFactoryBuffer[6] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[6] } ^ uint32_t{ StunPacket::MagicCookie[2] });
+					AttributeFactoryBuffer[7] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[7] } ^ uint32_t{ StunPacket::MagicCookie[3] });
 
 					StoreNewAttribute(
 					  StunPacket::AttributeType::XOR_MAPPED_ADDRESS,
@@ -597,29 +607,29 @@ namespace RTC
 					  AttributeFactoryBuffer + 2,
 					  std::addressof(reinterpret_cast<const sockaddr_in6*>(xorMappedAddress)->sin6_port),
 					  2);
-					AttributeFactoryBuffer[2] ^= StunPacket::MagicCookie[0];
-					AttributeFactoryBuffer[3] ^= StunPacket::MagicCookie[1];
+					AttributeFactoryBuffer[2] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[2] } ^ uint32_t{ StunPacket::MagicCookie[0] });
+					AttributeFactoryBuffer[3] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[3] } ^ uint32_t{ StunPacket::MagicCookie[1] });
 					// Set address and XOR it.
 					std::memcpy(
 					  AttributeFactoryBuffer + 4,
 					  std::addressof(reinterpret_cast<const sockaddr_in6*>(xorMappedAddress)->sin6_addr.s6_addr),
 					  16);
-					AttributeFactoryBuffer[4] ^= StunPacket::MagicCookie[0];
-					AttributeFactoryBuffer[5] ^= StunPacket::MagicCookie[1];
-					AttributeFactoryBuffer[6] ^= StunPacket::MagicCookie[2];
-					AttributeFactoryBuffer[7] ^= StunPacket::MagicCookie[3];
-					AttributeFactoryBuffer[8] ^= transactionId[0];
-					AttributeFactoryBuffer[9] ^= transactionId[1];
-					AttributeFactoryBuffer[10] ^= transactionId[2];
-					AttributeFactoryBuffer[11] ^= transactionId[3];
-					AttributeFactoryBuffer[12] ^= transactionId[4];
-					AttributeFactoryBuffer[13] ^= transactionId[5];
-					AttributeFactoryBuffer[14] ^= transactionId[6];
-					AttributeFactoryBuffer[15] ^= transactionId[7];
-					AttributeFactoryBuffer[16] ^= transactionId[8];
-					AttributeFactoryBuffer[17] ^= transactionId[9];
-					AttributeFactoryBuffer[18] ^= transactionId[10];
-					AttributeFactoryBuffer[19] ^= transactionId[11];
+					AttributeFactoryBuffer[4] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[4] } ^ uint32_t{ StunPacket::MagicCookie[0] });
+					AttributeFactoryBuffer[5] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[5] } ^ uint32_t{ StunPacket::MagicCookie[1] });
+					AttributeFactoryBuffer[6] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[6] } ^ uint32_t{ StunPacket::MagicCookie[2] });
+					AttributeFactoryBuffer[7] = static_cast<uint8_t>(
+					  uint32_t{ AttributeFactoryBuffer[7] } ^ uint32_t{ StunPacket::MagicCookie[3] });
+
+					for (size_t i{ 0 }; i < StunPacket::TransactionIdLength; ++i)
+					{
+						AttributeFactoryBuffer[8 + i] = static_cast<uint8_t>(
+						  uint32_t{ AttributeFactoryBuffer[8 + i] } ^ uint32_t{ transactionId[i] });
+					}
 
 					StoreNewAttribute(
 					  StunPacket::AttributeType::XOR_MAPPED_ADDRESS,
@@ -675,7 +685,7 @@ namespace RTC
 				case StunPacket::Class::REQUEST:
 				case StunPacket::Class::INDICATION:
 				{
-					// usernameFragment1 must not be empty.
+					// `usernameFragment1` must not be empty.
 					if (usernameFragment1.empty())
 					{
 						MS_WARN_TAG(
@@ -752,36 +762,31 @@ namespace RTC
 			{
 				// Set the message length field by removing the length of the
 				// FINGERPRINT attribute (4 + 4).
-				// NOTE: We cannot use SetMessageLength() because CheckAuthentication()
-				// is marked as a `const` method.
+				// NOTE: We cannot use `SetMessageLength()` because
+				// `CheckAuthentication()` is marked as a `const` method.
 				Utils::Byte::Set2Bytes(fixedHeader, 2, static_cast<uint16_t>(GetAttributesLength() - 4 - 4));
 			}
 
 			// Calculate the HMAC-SHA1 of the message according to MESSAGE-INTEGRITY
-			// rules, this is, by checking the bytes from 0 to the beginning of the
+			// rules, that is, by checking the bytes from 0 to the beginning of the
 			// MESSAGE-INTEGRITY attribute.
 			const uint8_t* const computedMessageIntegrity = Utils::Crypto::GetHmacSha1(
 			  password.data(), password.length(), fixedHeader, (messageIntegrity - 4) - fixedHeader);
-
-			StunPacket::AuthenticationResult result;
 
 			// Compare the computed HMAC-SHA1 with the MESSAGE-INTEGRITY in the STUN
 			// packet.
 			//
 			// NOTE: Use `CRYPTO_memcmp()` to have constant time memory comparison.
 			// See https://github.com/versatica/mediasoup/security/advisories/GHSA-xvjj-6cm4-ppgq
-			if (CRYPTO_memcmp(messageIntegrity, computedMessageIntegrity, StunPacket::MessageIntegrityAttributeLength) == 0)
-			{
-				result = StunPacket::AuthenticationResult::OK;
-			}
-			else
-			{
-				result = StunPacket::AuthenticationResult::UNAUTHORIZED;
-			}
+			const auto result =
+			  CRYPTO_memcmp(
+			    messageIntegrity, computedMessageIntegrity, StunPacket::MessageIntegrityAttributeLength) == 0
+			    ? StunPacket::AuthenticationResult::OK
+			    : StunPacket::AuthenticationResult::UNAUTHORIZED;
 
 			// Restore the message length field.
-			// NOTE: We cannot use SetMessageLength() because CheckAuthentication()
-			// is marked as a `const` method.
+			// NOTE: We cannot use `SetMessageLength()` because
+			// `CheckAuthentication()` is marked as a `const` method.
 			if (hasFingerprint)
 			{
 				Utils::Byte::Set2Bytes(fixedHeader, 2, static_cast<uint16_t>(GetAttributesLength()));
@@ -804,7 +809,11 @@ namespace RTC
 			AssertNotProtected();
 
 			const auto currentLength = GetLength();
-			const size_t addedLength = 4 + StunPacket::MessageIntegrityAttributeLength + 4 + 4;
+
+			// MESSAGE-INTEGRITY is only added if a password was given, FINGERPRINT is
+			// always added.
+			const size_t addedLength =
+			  (password.empty() ? 0 : 4 + StunPacket::MessageIntegrityAttributeLength) + 4 + 4;
 
 			// We need to add attribute(s) so we must increase the length of the STUN
 			// packet.
@@ -817,7 +826,7 @@ namespace RTC
 			// Add MESSAGE-INTEGRITY attribute (only if password was given).
 			if (!password.empty())
 			{
-				// When must include the length of MESSAGE-INTEGRITY attribute in
+				// We must include the length of MESSAGE-INTEGRITY attribute in
 				// message length field of the STUN packet.
 				SetMessageLength(GetMessageLength() + 4 + StunPacket::MessageIntegrityAttributeLength);
 
@@ -834,7 +843,7 @@ namespace RTC
 
 			// Add FINGERPRINT attribute.
 
-			// When must include the length of FINGERPRINT attribute in
+			// We must include the length of FINGERPRINT attribute in
 			// message length field of the STUN packet.
 			SetMessageLength(GetMessageLength() + 4 + 4);
 
@@ -883,9 +892,25 @@ namespace RTC
 			auto* const errorResponse = Factory(
 			  buffer, bufferLength, StunPacket::Class::ERROR_RESPONSE, this->method, GetTransactionId());
 
-			errorResponse->AddErrorCode(errorCode, reasonPhrase);
+			try
+			{
+				errorResponse->AddErrorCode(errorCode, reasonPhrase);
+			}
+			catch (...)
+			{
+				delete errorResponse;
+
+				throw;
+			}
 
 			return errorResponse;
+		}
+
+		void StunPacket::SetMessageLength(uint16_t msgLength)
+		{
+			MS_TRACE();
+
+			Utils::Byte::Set2Bytes(GetFixedHeaderPointer(), 2, msgLength);
 		}
 
 		bool StunPacket::Validate(bool storeAttributes)
@@ -898,7 +923,7 @@ namespace RTC
 			const auto msgLength = GetMessageLength();
 
 			// Message length field must be total length minus header's 20 bytes, and
-			// must be multiple of 4 Bytes.
+			// must be a multiple of 4 bytes.
 			// NOTE: Message length is effectively the total length of the attributes
 			// (with all paddings).
 			if (static_cast<size_t>(msgLength) != GetAttributesLength() || !Utils::Byte::IsPaddedTo4Bytes(msgLength))
@@ -906,7 +931,7 @@ namespace RTC
 				MS_WARN_TAG(
 				  ice,
 				  "invalid STUN packet, message length field (%" PRIu16
-				  ") does not match given buffer length or it's not multiple of 4 bytes",
+				  ") does not match given buffer length or it's not a multiple of 4 bytes",
 				  msgLength);
 
 				return false;
@@ -954,7 +979,9 @@ namespace RTC
 			const uint8_t* ptr                   = attributesStart;
 
 			// Ensure there are at least 4 remaining bytes (attribute with 0 length).
-			while (ptr + 4 <= attributesEnd)
+			// NOTE: Compare remaining lengths instead of pointers, since computing a
+			// pointer beyond the end of the buffer is undefined behavior.
+			while (attributesEnd - ptr >= 4)
 			{
 				// NOTE: We cannot cast `ptr` to `StunPacket::Attribute*` here because
 				// `StunPacket::Attribute` requires 8-byte alignment (due to its `size_t`
@@ -969,7 +996,7 @@ namespace RTC
 				const auto attrOffset = static_cast<size_t>((ptr - attributesStart));
 
 				// Ensure the attribute length is not greater than the remaining length.
-				if (ptr + 4 + attrLen > attributesEnd)
+				if (attrLen > static_cast<size_t>(attributesEnd - ptr) - 4)
 				{
 					MS_WARN_TAG(
 					  ice,
@@ -1025,7 +1052,7 @@ namespace RTC
 					{
 						if (attrLen != 4)
 						{
-							MS_WARN_TAG(ice, "invalid STUN packet, attribute PRIORITY must be 4 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute PRIORITY must be 4 bytes long");
 
 							return false;
 						}
@@ -1042,8 +1069,7 @@ namespace RTC
 					{
 						if (attrLen != 8)
 						{
-							MS_WARN_TAG(
-							  ice, "invalid STUN packet, attribute ICE-CONTROLLING must be 8 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute ICE-CONTROLLING must be 8 bytes long");
 
 							return false;
 						}
@@ -1060,7 +1086,7 @@ namespace RTC
 					{
 						if (attrLen != 8)
 						{
-							MS_WARN_TAG(ice, "invalid STUN packet, attribute ICE-CONTROLLED must be 8 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute ICE-CONTROLLED must be 8 bytes long");
 
 							return false;
 						}
@@ -1077,7 +1103,7 @@ namespace RTC
 					{
 						if (attrLen != 0)
 						{
-							MS_WARN_TAG(ice, "invalid STUN packet, attribute USE-CANDIDATE must be 0 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute USE-CANDIDATE must be 0 bytes long");
 
 							return false;
 						}
@@ -1095,7 +1121,7 @@ namespace RTC
 					{
 						if (attrLen != 4)
 						{
-							MS_WARN_TAG(ice, "invalid STUN packet, attribute NOMINATION must be 4 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute NOMINATION must be 4 bytes long");
 
 							return false;
 						}
@@ -1114,7 +1140,7 @@ namespace RTC
 						{
 							MS_WARN_TAG(
 							  ice,
-							  "invalid STUN packet, attribute SOFTWARE must be at most %zu bytes length",
+							  "invalid STUN packet, attribute SOFTWARE must be at most %zu bytes long",
 							  StunPacket::SoftwareAttributeMaxLength);
 
 							return false;
@@ -1134,7 +1160,7 @@ namespace RTC
 						{
 							MS_WARN_TAG(
 							  ice,
-							  "invalid STUN packet, attribute XOR-MAPPED-ADDRESS must be %zu or %zu bytes length",
+							  "invalid STUN packet, attribute XOR-MAPPED-ADDRESS must be %zu or %zu bytes long",
 							  StunPacket::XorMappedAddressIPv4Length,
 							  StunPacket::XorMappedAddressIPv6Length);
 
@@ -1153,7 +1179,7 @@ namespace RTC
 					{
 						if (attrLen < 4)
 						{
-							MS_WARN_TAG(ice, "invalid STUN packet, attribute ERROR-CODE must be >= 4 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute ERROR-CODE must be >= 4 bytes long");
 
 							return false;
 						}
@@ -1172,7 +1198,7 @@ namespace RTC
 						{
 							MS_WARN_TAG(
 							  ice,
-							  "invalid STUN packet, attribute MESSAGE-INTEGRITY must be %zu bytes length",
+							  "invalid STUN packet, attribute MESSAGE-INTEGRITY must be %zu bytes long",
 							  StunPacket::MessageIntegrityAttributeLength);
 
 							return false;
@@ -1190,7 +1216,7 @@ namespace RTC
 					{
 						if (attrLen != 4)
 						{
-							MS_WARN_TAG(ice, "invalid STUN packet, attribute FINGERPRINT must be 4 bytes length");
+							MS_WARN_TAG(ice, "invalid STUN packet, attribute FINGERPRINT must be 4 bytes long");
 
 							return false;
 						}
@@ -1232,7 +1258,9 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (!this->attributes.try_emplace(type, type, len, offset).second)
+			const bool inserted = this->attributes.try_emplace(type, type, len, offset).second;
+
+			if (!inserted)
 			{
 				MS_WARN_TAG(
 				  ice,
@@ -1250,9 +1278,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			MS_ASSERT(
-			  (data && len) || (!data && !len),
-			  "data and len must either both have a value or both be empty/zero");
+			MS_ASSERT(data || len == 0, "data cannot be null if len is not zero");
 
 			if (this->attributes.contains(type))
 			{
@@ -1281,7 +1307,7 @@ namespace RTC
 			Utils::Byte::Set2Bytes(attrPtr, 0, static_cast<uint16_t>(type));
 			Utils::Byte::Set2Bytes(attrPtr, 2, len);
 
-			if (data)
+			if (len > 0)
 			{
 				std::memcpy(attrPtr + 4, data, len);
 				// Fill padding bytes with zeroes.

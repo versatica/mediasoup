@@ -20,11 +20,11 @@ namespace RTC
 			Capabilities capabilities{};
 
 			const auto* remoteSupportedExtensionsParameter =
-			  remoteChunk->template GetFirstParameterOfType<SupportedExtensionsParameter>();
+			  remoteChunk->GetFirstParameterOfType<SupportedExtensionsParameter>();
 			const auto* remoteForwardTsnSupportedParameter =
-			  remoteChunk->template GetFirstParameterOfType<ForwardTsnSupportedParameter>();
+			  remoteChunk->GetFirstParameterOfType<ForwardTsnSupportedParameter>();
 			const auto* remoteZeroChecksumAcceptableParameter =
-			  remoteChunk->template GetFirstParameterOfType<ZeroChecksumAcceptableParameter>();
+			  remoteChunk->GetFirstParameterOfType<ZeroChecksumAcceptableParameter>();
 
 			// Streams announced by the remote endpoint in its INIT or INIT-ACK chunk.
 			capabilities.maxOutboundStreams = remoteChunk->GetNumberOfOutboundStreams();
@@ -57,7 +57,7 @@ namespace RTC
 			    ? remoteZeroChecksumAcceptableParameter->GetAlternateErrorDetectionMethod()
 			    : ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE;
 
-			// NOTE: No need to std::move(). Copy elision (RVO) is used for free in GCC
+			// NOTE: No need to `std::move()`. Copy elision (RVO) is used for free in GCC
 			// and clang in C++17 or higher.
 			return capabilities;
 		}

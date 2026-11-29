@@ -45,7 +45,7 @@ namespace RTC
 		  bool isDataChannel,
 		  bool mayConnectOnReceivedSctpData)
 		  : sctpOptions(sctpOptions),
-		    // Our `listener` member is a `AssociationListenerDeferrer` which takes
+		    // Our `listener` member is an `AssociationListenerDeferrer` which takes
 		    // `listener` argument as constructor argument.
 		    associationListenerDeferrer(listener),
 		    shared(shared),
@@ -129,7 +129,7 @@ namespace RTC
 
 			if (metrics.has_value())
 			{
-				metrics->Dump(indentation + 1);
+				metrics.value().Dump(indentation + 1);
 			}
 
 			MS_DUMP_CLEAN(indentation, "</SCTP::Association>");
@@ -195,7 +195,7 @@ namespace RTC
 			MS_TRACE();
 
 			// Just run the SCTP stack if our state is 'new'.
-			// Notice that once MayConnect() is called (and the code below is executed),
+			// Notice that once `MayConnect()` is called (and the code below is executed),
 			// SCTP state will no longer be "NEW".
 			if (this->state != State::NEW)
 			{
@@ -320,13 +320,13 @@ namespace RTC
 
 			if (this->tcb)
 			{
-				auto packet                 = this->tcb->CreatePacket();
-				auto* abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
+				const auto packet                 = this->tcb->CreatePacket();
+				auto* const abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
 
 				// NOTE: Don't set bit T in the ABORT chunk since TCB knows the
 				// verification tag expected by the remote.
 
-				auto* userInitiatedAbortErrorCause =
+				auto* const userInitiatedAbortErrorCause =
 				  abortAssociationChunk->BuildErrorCauseInPlace<UserInitiatedAbortErrorCause>();
 
 				userInitiatedAbortErrorCause->SetUpperLayerAbortReason("Close() called");
@@ -376,7 +376,6 @@ namespace RTC
 				.usesMessageInterleaving      = this->privateMetrics.usesMessageInterleaving,
 				.usesReConfig                 = this->privateMetrics.usesReConfig,
 				.usesZeroChecksum             = this->privateMetrics.usesZeroChecksum
-
 			};
 
 			return metrics;
@@ -439,7 +438,7 @@ namespace RTC
 			// which may trigger buffered amount low and message lifecycle callbacks.
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
-			// NOTE: The caller (Transport) doesn't know whether the Transmission
+			// NOTE: The caller (`Transport`) doesn't know whether the Transmission
 			// Control Block (TCB) has been created or not as it depends on multiple
 			// factors. So do not generate any association error.
 			if (!this->tcb)
@@ -449,7 +448,7 @@ namespace RTC
 				return Types::ResetStreamsStatus::NOT_CONNECTED;
 			}
 
-			// NOTE: The caller (Transport) doesn't know whether RECONFIG has been
+			// NOTE: The caller (`Transport`) doesn't know whether RECONFIG has been
 			// negotiated with the remote SCTP peer, so do not generate any association
 			// error.
 			if (!this->tcb->GetNegotiatedCapabilities().reConfig)
@@ -543,7 +542,7 @@ namespace RTC
 
 // For debugging purposes.
 #if MS_LOG_DEV_LEVEL == 3
-			const std::unique_ptr<const RTC::SCTP::Packet> packet{ RTC::SCTP::Packet::Parse(data, len) };
+			const std::unique_ptr<const Packet> packet{ Packet::Parse(data, len) };
 
 			if (packet)
 			{
@@ -559,7 +558,7 @@ namespace RTC
 
 			this->privateMetrics.rxPacketsCount++;
 
-			// If we are received SCTP data from the remote peer it means that we may
+			// If we have received SCTP data from the remote peer it means that we may
 			// initiate the SCTP association (if not already connected).
 			//
 			// NOTE: This is disabled in tests that need a purely passive peer to
@@ -570,11 +569,11 @@ namespace RTC
 			}
 
 			// NOTE: It's important to create the deferrer here, otherwise it may
-			// happen that MayConnect() ends calling to Connect() so we end with two
-			// nested deferreds (and hence an assertion).
+			// happen that `MayConnect()` ends up calling `Connect()` so we end with
+			// two nested deferreds (and hence an assertion).
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
-			std::unique_ptr<Packet> receivedPacket{ Packet::Parse(data, len) };
+			const std::unique_ptr<Packet> receivedPacket{ Packet::Parse(data, len) };
 
 			if (!receivedPacket)
 			{
@@ -658,7 +657,7 @@ namespace RTC
 			}
 		}
 
-		void Association::InternalClose(Types::ErrorKind errorKind, const std::string_view& message)
+		void Association::InternalClose(Types::ErrorKind errorKind, std::string_view message)
 		{
 			MS_TRACE();
 
@@ -699,7 +698,7 @@ namespace RTC
 			}
 		}
 
-		void Association::SetState(State state, const std::string_view& message)
+		void Association::SetState(State state, std::string_view message)
 		{
 			MS_TRACE();
 
@@ -736,7 +735,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* supportedExtensionsParameter =
+			auto* const supportedExtensionsParameter =
 			  chunk->BuildParameterInPlace<SupportedExtensionsParameter>();
 
 			supportedExtensionsParameter->AddChunkType(Chunk::ChunkType::RE_CONFIG);
@@ -756,7 +755,7 @@ namespace RTC
 
 			if (this->sctpOptions.enablePartialReliability)
 			{
-				const auto* forwardTsnSupportedParameter =
+				const auto* const forwardTsnSupportedParameter =
 				  chunk->BuildParameterInPlace<ForwardTsnSupportedParameter>();
 
 				forwardTsnSupportedParameter->Consolidate();
@@ -766,7 +765,7 @@ namespace RTC
 			  this->sctpOptions.zeroChecksumAlternateErrorDetectionMethod !=
 			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE)
 			{
-				auto* zeroChecksumAcceptableParameter =
+				auto* const zeroChecksumAcceptableParameter =
 				  chunk->BuildParameterInPlace<ZeroChecksumAcceptableParameter>();
 
 				zeroChecksumAcceptableParameter->SetAlternateErrorDetectionMethod(
@@ -839,10 +838,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto packet = CreatePacket();
+			const auto packet = CreatePacket();
 
 			// Insert an INIT chunk in the packet.
-			auto* initChunk = packet->BuildChunkInPlace<InitChunk>();
+			auto* const initChunk = packet->BuildChunkInPlace<InitChunk>();
 
 			initChunk->SetInitiateTag(this->preTcb.localVerificationTag);
 			initChunk->SetAdvertisedReceiverWindowCredit(this->sctpOptions.maxReceiverWindowBufferSize);
@@ -868,8 +867,8 @@ namespace RTC
 
 			AssertHasTcb();
 
-			auto packet         = this->tcb->CreatePacket();
-			auto* shutdownChunk = packet->BuildChunkInPlace<ShutdownChunk>();
+			const auto packet         = this->tcb->CreatePacket();
+			auto* const shutdownChunk = packet->BuildChunkInPlace<ShutdownChunk>();
 
 			shutdownChunk->SetCumulativeTsnAck(this->tcb->GetDataTracker().GetLastCumulativeAckedTsn());
 			shutdownChunk->Consolidate();
@@ -883,8 +882,8 @@ namespace RTC
 
 			AssertHasTcb();
 
-			auto packet                  = this->tcb->CreatePacket();
-			const auto* shutdownAckChunk = packet->BuildChunkInPlace<ShutdownAckChunk>();
+			const auto packet                  = this->tcb->CreatePacket();
+			const auto* const shutdownAckChunk = packet->BuildChunkInPlace<ShutdownAckChunk>();
 
 			shutdownAckChunk->Consolidate();
 
@@ -1027,21 +1026,23 @@ namespace RTC
 
 			while (std::optional<Message> message = this->tcb->GetReassemblyQueue().GetNextMessage())
 			{
+				auto& messageValue = message.value();
+
 				this->privateMetrics.rxMessagesCount++;
 
-				if (message->GetPayloadLength() > this->sctpOptions.maxReceiveMessageSize)
+				if (messageValue.GetPayloadLength() > this->sctpOptions.maxReceiveMessageSize)
 				{
 					MS_WARN_2TAGS(
 					  sctp,
 					  message,
 					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu]",
-					  message->GetPayloadLength(),
+					  messageValue.GetPayloadLength(),
 					  this->sctpOptions.maxReceiveMessageSize);
 
 					continue;
 				}
 
-				this->associationListenerDeferrer.OnAssociationMessageReceived(*std::move(message));
+				this->associationListenerDeferrer.OnAssociationMessageReceived(std::move(messageValue));
 			}
 		}
 
@@ -1081,9 +1082,7 @@ namespace RTC
 			// "An endpoint SHOULD reject any new data request from its upper layer
 			// if it is in the SHUTDOWN-PENDING, SHUTDOWN-SENT, SHUTDOWN-RECEIVED, or
 			// SHUTDOWN-ACK-SENT state."
-			else if (
-			  this->state == State::SHUTDOWN_PENDING || this->state == State::SHUTDOWN_SENT ||
-			  this->state == State::SHUTDOWN_RECEIVED || this->state == State::SHUTDOWN_ACK_SENT)
+			else if (IsShuttingDown())
 			{
 				if (lifecycleId.has_value())
 				{
@@ -1178,10 +1177,10 @@ namespace RTC
 			// packet and take no further action."
 			if (receivedPacket->GetChunksCount() == 1 && receivedPacket->GetChunkAt(0)->GetType() == Chunk::ChunkType::ABORT)
 			{
-				const auto* abortAssociationChunk =
+				const auto* const abortAssociationChunk =
 				  static_cast<const AbortAssociationChunk*>(receivedPacket->GetChunkAt(0));
 
-				// We cannot verify the verification tag so assume it's okey.
+				// We cannot verify the verification tag so assume it's okay.
 				if (abortAssociationChunk->GetT() && !this->tcb)
 				{
 					return true;
@@ -1234,7 +1233,7 @@ namespace RTC
 
 			// https://datatracker.ietf.org/doc/html/rfc9260#section-5.2.4
 			//
-			// This is handled in HandleReceivedCookieEchoChunk().
+			// This is handled in `HandleReceivedCookieEchoChunk()`.
 			if (receivedPacket->GetChunksCount() >= 1 && receivedPacket->GetChunkAt(0)->GetType() == Chunk::ChunkType::COOKIE_ECHO)
 			{
 				return true;
@@ -1249,10 +1248,10 @@ namespace RTC
 			// and take no further action."
 			if (receivedPacket->GetChunksCount() == 1 && receivedPacket->GetChunkAt(0)->GetType() == Chunk::ChunkType::SHUTDOWN_COMPLETE)
 			{
-				const auto* shutdownCompleteChunk =
+				const auto* const shutdownCompleteChunk =
 				  static_cast<const ShutdownCompleteChunk*>(receivedPacket->GetChunkAt(0));
 
-				// We cannot verify the verification tag so assume it's okey.
+				// We cannot verify the verification tag so assume it's okay.
 				if (shutdownCompleteChunk->GetT() && !this->tcb)
 				{
 					return true;
@@ -1492,7 +1491,7 @@ namespace RTC
 			// the packet, SHOULD send a packet in response containing an ABORT chunk
 			// and using the Initiate Tag as the Verification Tag."
 			else if (
-			  receivedInitChunk->GetNumberOfOutboundStreams() == 0 or
+			  receivedInitChunk->GetNumberOfOutboundStreams() == 0 ||
 			  receivedInitChunk->GetNumberOfInboundStreams() == 0)
 			{
 				MS_WARN_TAG(
@@ -1604,10 +1603,10 @@ namespace RTC
 
 			/* Send a packet with an INIT-ACK chunk. */
 
-			auto packet = CreatePacketWithVerificationTag(receivedInitChunk->GetInitiateTag());
+			const auto packet = CreatePacketWithVerificationTag(receivedInitChunk->GetInitiateTag());
 
 			// Insert an INIT-ACK chunk in the packet.
-			auto* initAckChunk = packet->BuildChunkInPlace<InitAckChunk>();
+			auto* const initAckChunk = packet->BuildChunkInPlace<InitAckChunk>();
 
 			initAckChunk->SetInitiateTag(localVerificationTag);
 			initAckChunk->SetAdvertisedReceiverWindowCredit(this->sctpOptions.maxReceiverWindowBufferSize);
@@ -1616,7 +1615,7 @@ namespace RTC
 			initAckChunk->SetInitialTsn(localInitialTsn);
 
 			// Insert a StateCookieParameter in the INIT-ACK chunk.
-			auto* stateCookieParameter = initAckChunk->BuildParameterInPlace<StateCookieParameter>();
+			auto* const stateCookieParameter = initAckChunk->BuildParameterInPlace<StateCookieParameter>();
 
 			// The raw capabilities announced by the remote endpoint are stored in the
 			// cookie (not the negotiated ones). This way, when the COOKIE-ECHO is
@@ -1677,21 +1676,21 @@ namespace RTC
 				return;
 			}
 
-			const auto* stateCookieParameter =
+			const auto* const stateCookieParameter =
 			  receivedInitAckChunk->GetFirstParameterOfType<StateCookieParameter>();
 
 			if (!stateCookieParameter || !stateCookieParameter->GetCookie())
 			{
 				MS_WARN_TAG(sctp, "ignoring INIT-ACK chunk without StateCookieParameter or without cookie");
 
-				auto packet = CreatePacketWithVerificationTag(this->preTcb.localVerificationTag);
-				auto* abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
+				const auto packet = CreatePacketWithVerificationTag(this->preTcb.localVerificationTag);
+				auto* const abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
 
 				// NOTE: We are not setting the verification tag expected by the peer
 				// so T must be set to 1.
 				abortAssociationChunk->SetT(true);
 
-				auto* protocolViolationErrorCause =
+				auto* const protocolViolationErrorCause =
 				  abortAssociationChunk->BuildErrorCauseInPlace<ProtocolViolationErrorCause>();
 
 				protocolViolationErrorCause->SetAdditionalInformation(
@@ -1771,7 +1770,7 @@ namespace RTC
 
 			SetState(State::COOKIE_ECHOED, "INIT-ACK received");
 
-			// The association isn't fully established just yet. Store the stat
+			// The association isn't fully established just yet. Store the state
 			// cookie in the TCB.
 			std::vector<uint8_t> remoteStateCookie(
 			  stateCookieParameter->GetCookie(),
@@ -1807,7 +1806,7 @@ namespace RTC
 				return false;
 			}
 
-			std::unique_ptr<StateCookie> cookie{ StateCookie::Parse(
+			const std::unique_ptr<StateCookie> cookie{ StateCookie::Parse(
 				receivedCookieEchoChunk->GetCookie(), receivedCookieEchoChunk->GetCookieLength()) };
 
 			if (!cookie)
@@ -2128,8 +2127,9 @@ namespace RTC
 				case State::SHUTDOWN_SENT:
 				case State::SHUTDOWN_ACK_SENT:
 				{
-					auto packet                       = this->tcb->CreatePacket();
-					const auto* shutdownCompleteChunk = packet->BuildChunkInPlace<ShutdownCompleteChunk>();
+					const auto packet = this->tcb->CreatePacket();
+					const auto* const shutdownCompleteChunk =
+					  packet->BuildChunkInPlace<ShutdownCompleteChunk>();
 
 					// NOTE: Don't set bit T in the SHUTDOWN-COMPLETE chunk since TCB
 					// knows the verification tag expected by the remote.
@@ -2160,8 +2160,8 @@ namespace RTC
 				// Verification Tag is reflected."
 				default:
 				{
-					auto packet = CreatePacketWithVerificationTag(receivedPacket->GetVerificationTag());
-					auto* shutdownCompleteChunk = packet->BuildChunkInPlace<ShutdownCompleteChunk>();
+					const auto packet = CreatePacketWithVerificationTag(receivedPacket->GetVerificationTag());
+					auto* const shutdownCompleteChunk = packet->BuildChunkInPlace<ShutdownCompleteChunk>();
 
 					shutdownCompleteChunk->SetT(true);
 					shutdownCompleteChunk->Consolidate();
@@ -2222,7 +2222,7 @@ namespace RTC
 			{
 				MS_DEBUG_TAG(
 				  sctp,
-				  "received OPERATION-ERROR chunk on a association with no TCB, ignoring: %s",
+				  "received OPERATION-ERROR chunk on an association with no TCB, ignoring: %s",
 				  errorCausesStr.c_str());
 
 				return;
@@ -2267,7 +2267,7 @@ namespace RTC
 			{
 				MS_DEBUG_TAG(
 				  sctp,
-				  "received ABORT chunk on a association with no TCB, ignoring: %s",
+				  "received ABORT chunk on an association with no TCB, ignoring: %s",
 				  errorCausesStr.c_str());
 
 				return;
@@ -2370,17 +2370,17 @@ namespace RTC
 
 			if (!this->tcb->GetNegotiatedCapabilities().partialReliability)
 			{
-				auto packet                 = this->tcb->CreatePacket();
-				auto* abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
+				const auto packet                 = this->tcb->CreatePacket();
+				auto* const abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
 
 				// NOTE: Don't set bit T in the ABORT chunk since TCB knows the
 				// verification tag expected by the remote.
 
-				auto* protocolViolationErrorCause =
+				auto* const protocolViolationErrorCause =
 				  abortAssociationChunk->BuildErrorCauseInPlace<ProtocolViolationErrorCause>();
 
 				protocolViolationErrorCause->SetAdditionalInformation(
-				  "FORWARD-TSN or I_FORWARD-TSN chunk received but partial reliability is not negotiated");
+				  "FORWARD-TSN or I-FORWARD-TSN chunk received but partial reliability is not negotiated");
 
 				protocolViolationErrorCause->Consolidate();
 				abortAssociationChunk->Consolidate();
@@ -2438,9 +2438,9 @@ namespace RTC
 
 			if (receivedAnyDataChunk->GetUserDataPayloadLength() == 0)
 			{
-				auto packet               = this->tcb->CreatePacket();
-				auto* operationErrorChunk = packet->BuildChunkInPlace<OperationErrorChunk>();
-				auto* noUserDataErrorCause =
+				const auto packet               = this->tcb->CreatePacket();
+				auto* const operationErrorChunk = packet->BuildChunkInPlace<OperationErrorChunk>();
+				auto* const noUserDataErrorCause =
 				  operationErrorChunk->BuildErrorCauseInPlace<NoUserDataErrorCause>();
 
 				noUserDataErrorCause->SetTsn(tsn);
@@ -2474,20 +2474,20 @@ namespace RTC
 
 					return;
 				}
-				// If the reassembly queue is full and there's no messages waiting,
+				// If the reassembly queue is full and there are no messages waiting,
 				// there is nothing that can be done. The specification only allows
 				// dropping gap-ack-blocks, and that's not likely to help as the
 				// association has been trying to fill gaps since the watermark was
 				// reached.
 				else
 				{
-					auto packet                 = this->tcb->CreatePacket();
-					auto* abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
+					const auto packet                 = this->tcb->CreatePacket();
+					auto* const abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
 
 					// NOTE: Don't set bit T in the ABORT chunk since TCB knows the
 					// verification tag expected by the remote.
 
-					const auto* outOfResourceErrorCause =
+					const auto* const outOfResourceErrorCause =
 					  abortAssociationChunk->BuildErrorCauseInPlace<OutOfResourceErrorCause>();
 
 					outOfResourceErrorCause->Consolidate();
@@ -2527,9 +2527,9 @@ namespace RTC
 
 			if (this->tcb->GetDataTracker().Observe(tsn, immediateAck))
 			{
-				// NOTE: Here we are passing an UserData r-value created and returned by
-				// receivedAnyDataChunk->MakeUserData() so there is only one copy here.
-				// And ReassemblyQueue::AddData() will std::move() it internally.
+				// NOTE: Here we are passing a `UserData` r-value created and returned by
+				// `AnyDataChunk::MakeUserData()` so there is only one copy here. And
+				// `ReassemblyQueue::AddData()` will `std::move()` it internally.
 				this->tcb->GetReassemblyQueue().AddData(tsn, receivedAnyDataChunk->MakeUserData());
 
 				MayDeliverMessages();
@@ -2626,12 +2626,12 @@ namespace RTC
 					  this->maxPacketLength);
 				}
 				// If there is TCB (we need correct remote verification tag) send an
-				// OPERATION-ERROR chunk with a Unrecognized Chunk type error cause.
+				// OPERATION-ERROR chunk with an Unrecognized Chunk type error cause.
 				else if (this->tcb)
 				{
-					auto packet               = this->tcb->CreatePacket();
-					auto* operationErrorChunk = packet->BuildChunkInPlace<OperationErrorChunk>();
-					auto* unrecognizedChunkTypeErrorCause =
+					const auto packet               = this->tcb->CreatePacket();
+					auto* const operationErrorChunk = packet->BuildChunkInPlace<OperationErrorChunk>();
+					auto* const unrecognizedChunkTypeErrorCause =
 					  operationErrorChunk->BuildErrorCauseInPlace<UnrecognizedChunkTypeErrorCause>();
 
 					unrecognizedChunkTypeErrorCause->SetUnrecognizedChunk(
@@ -2702,9 +2702,9 @@ namespace RTC
 				// Respond with an ERROR chunk carrying a Stale Cookie error cause. The
 				// packet must use the verification tag the peer expects (the remote
 				// verification tag stored in the cookie we generated).
-				auto packet = CreatePacketWithVerificationTag(cookie->GetRemoteVerificationTag());
-				auto* operationErrorChunk = packet->BuildChunkInPlace<OperationErrorChunk>();
-				auto* staleCookieErrorCause =
+				const auto packet = CreatePacketWithVerificationTag(cookie->GetRemoteVerificationTag());
+				auto* const operationErrorChunk = packet->BuildChunkInPlace<OperationErrorChunk>();
+				auto* const staleCookieErrorCause =
 				  operationErrorChunk->BuildErrorCauseInPlace<StaleCookieErrorCause>();
 
 				// The Measure of Staleness is expressed in microseconds.
@@ -2738,7 +2738,7 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->t1InitTimer->GetLabel().c_str(),
 			  this->t1InitTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
@@ -2767,7 +2767,7 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->t1CookieTimer->GetLabel().c_str(),
 			  this->t1CookieTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
@@ -2796,7 +2796,7 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->t2ShutdownTimer->GetLabel().c_str(),
 			  this->t2ShutdownTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			AssertState(State::SHUTDOWN_SENT, State::SHUTDOWN_ACK_SENT);
 			AssertHasTcb();
@@ -2812,13 +2812,13 @@ namespace RTC
 			// thus the association enters the CLOSED state)."
 			if (!this->t2ShutdownTimer->IsRunning())
 			{
-				auto packet                 = this->tcb->CreatePacket();
-				auto* abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
+				const auto packet                 = this->tcb->CreatePacket();
+				auto* const abortAssociationChunk = packet->BuildChunkInPlace<AbortAssociationChunk>();
 
 				// NOTE: Don't set bit T in the ABORT chunk since TCB knows the
 				// verification tag expected by the remote.
 
-				auto* userInitiatedAbortErrorCause =
+				auto* const userInitiatedAbortErrorCause =
 				  abortAssociationChunk->BuildErrorCauseInPlace<UserInitiatedAbortErrorCause>();
 
 				userInitiatedAbortErrorCause->SetUpperLayerAbortReason(
@@ -2875,6 +2875,7 @@ namespace RTC
 			}
 
 			const auto currentStateStringView = Association::StateToString(this->state);
+
 			std::ostringstream expectedStatesOss;
 			bool firstExpectedState = true;
 
@@ -2904,6 +2905,7 @@ namespace RTC
 			if ((... || (this->state == unexpectedStates)))
 			{
 				const auto currentStateStringView = Association::StateToString(this->state);
+
 				std::ostringstream unexpectedStatesOss;
 				bool firstUnexpectedState = true;
 
@@ -2955,7 +2957,7 @@ namespace RTC
 
 			// NOTE: This assertion is present in dcsctp but we are removing it because
 			// it's dangerous. Depending on where `AssertIsConsistent()` is called from,
-			// it may legitimately happen that tere are SCTP full messages stored in
+			// it may legitimately happen that there are SCTP full messages stored in
 			// the reassembly queue. `ReassemblyQueue::HasMessages()` can legitimately
 			// return `true` during stream deferred reset processing, which is a valid
 			// state where the reassembly queue intentionally retains messages while
@@ -3019,7 +3021,7 @@ namespace RTC
 					MS_ASSERT(this->tcb, "internal state is COOKIE_ECHOED but there is no TCB");
 					MS_ASSERT(
 					  !this->t1InitTimer->IsRunning(),
-					  "internal state is COOKIE_ECHOED but T1 Init timer is not running");
+					  "internal state is COOKIE_ECHOED but T1 Init timer is running");
 					MS_ASSERT(
 					  this->t1CookieTimer->IsRunning(),
 					  "internal state is COOKIE_ECHOED but T1 cookie timer is not running");
@@ -3028,14 +3030,14 @@ namespace RTC
 					  "internal state is COOKIE_ECHOED but T2 Shutdown timer is running");
 					MS_ASSERT(
 					  this->tcb->HasRemoteStateCookie(),
-					  "internal state is COOKIE_ECHOED but TCB does't have remote state cookie");
+					  "internal state is COOKIE_ECHOED but TCB doesn't have remote state cookie");
 
 					break;
 				}
 
 				case State::ESTABLISHED:
 				{
-					MS_ASSERT(this->tcb, "internal state is ESTABLISHED but there is not TCB");
+					MS_ASSERT(this->tcb, "internal state is ESTABLISHED but there is no TCB");
 					MS_ASSERT(
 					  !this->t1InitTimer->IsRunning(),
 					  "internal state is ESTABLISHED but T1 Init timer is running");
@@ -3051,7 +3053,7 @@ namespace RTC
 
 				case State::SHUTDOWN_PENDING:
 				{
-					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_PENDING but there is not TCB");
+					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_PENDING but there is no TCB");
 					MS_ASSERT(
 					  !this->t1InitTimer->IsRunning(),
 					  "internal state is SHUTDOWN_PENDING but T1 Init timer is running");
@@ -3067,7 +3069,7 @@ namespace RTC
 
 				case State::SHUTDOWN_SENT:
 				{
-					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_SENT but there is not TCB");
+					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_SENT but there is no TCB");
 					MS_ASSERT(
 					  !this->t1InitTimer->IsRunning(),
 					  "internal state is SHUTDOWN_SENT but T1 Init timer is running");
@@ -3083,7 +3085,7 @@ namespace RTC
 
 				case State::SHUTDOWN_RECEIVED:
 				{
-					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_RECEIVED but there is not TCB");
+					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_RECEIVED but there is no TCB");
 					MS_ASSERT(
 					  !this->t1InitTimer->IsRunning(),
 					  "internal state is SHUTDOWN_RECEIVED but T1 Init timer is running");
@@ -3099,7 +3101,7 @@ namespace RTC
 
 				case State::SHUTDOWN_ACK_SENT:
 				{
-					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_ACK_SENT but there is not TCB");
+					MS_ASSERT(this->tcb, "internal state is SHUTDOWN_ACK_SENT but there is no TCB");
 					MS_ASSERT(
 					  !this->t1InitTimer->IsRunning(),
 					  "internal state is SHUTDOWN_ACK_SENT but T1 Init timer is running");

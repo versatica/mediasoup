@@ -23,7 +23,7 @@
 #include <span>
 #include <vector>
 
-SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
+SCENARIO("SCTP StreamResetHandler", "[sctp][streamresethandler]")
 {
 	// NOTE: These are `static` because the local class and the lambdas below use
 	// them without capturing them.
@@ -35,7 +35,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 	static constexpr std::array<uint8_t, 4> ShortPayload{ 1, 2, 3, 4 };
 
 	/**
-	 * A RTC::SCTP::StreamResetHandler under test, together with all the (real)
+	 * An `RTC::SCTP::StreamResetHandler` under test, together with all the (real)
 	 * components it depends on, its simulated clock and listener.
 	 */
 	class TestStreamResetHandler
@@ -109,7 +109,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		/**
 		 * Handles a received RE-CONFIG chunk within a deferrer scope, just like
-		 * association does before dispatching to the handler.
+		 * `RTC::SCTP::Association` does before dispatching to the handler.
 		 */
 		void HandleReceivedReConfigChunk(const RTC::SCTP::ReConfigChunk* receivedReConfigChunk)
 		{
@@ -134,7 +134,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		};
 
 		/**
-		 * A no-op RTC::SCTP::RetransmissionQueue listener.
+		 * A no-op `RTC::SCTP::RetransmissionQueue` listener.
 		 */
 		class RetransmissionQueueListener : public RTC::SCTP::RetransmissionQueue::Listener
 		{
@@ -155,9 +155,8 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		BackoffTimerListener backoffTimerListener;
 		RetransmissionQueueListener retransmissionQueueListener;
 		mocks::RTC::SCTP::MockAssociationListener associationListener;
-		RTC::SCTP::AssociationListenerDeferrer associationListenerDeferrer{
-			std::addressof(this->associationListener),
-		};
+		RTC::SCTP::AssociationListenerDeferrer associationListenerDeferrer{ std::addressof(
+			this->associationListener) };
 		mocks::MockShared shared;
 		mocks::RTC::SCTP::MockTransmissionControlBlockContext tcbContext;
 		const std::unique_ptr<BackoffTimerHandleInterface> delayedAckTimer;
@@ -193,10 +192,10 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const std::unique_ptr<RTC::SCTP::ReConfigChunk> reConfigChunk{ RTC::SCTP::ReConfigChunk::Factory(
 			buffer.data(), buffer.size()) };
 
-		// Two RTC::SCTP::OutgoingSsnResetRequestParameter in a RE-CONFIG is not valid.
+		// Two `RTC::SCTP::OutgoingSsnResetRequestParameter` in a RE-CONFIG is not valid.
 		for (const uint32_t reqSeqNbr : { 1, 2 })
 		{
-			auto* parameter =
+			auto* const parameter =
 			  reConfigChunk->BuildParameterInPlace<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 			parameter->SetReconfigurationRequestSequenceNumber(reqSeqNbr);
@@ -226,11 +225,11 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(test.streamResetHandler.AddStreamResetRequest(packet.get()) == true);
 
-		const auto* reConfigChunk = packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>();
+		const auto* const reConfigChunk = packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>();
 
 		REQUIRE(reConfigChunk);
 
-		const auto* parameter =
+		const auto* const parameter =
 		  reConfigChunk->GetFirstParameterOfType<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 		REQUIRE(parameter);
@@ -351,7 +350,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(test.streamResetHandler.AddStreamResetRequest(packet.get()) == true);
 
-		const auto* parameter =
+		const auto* const parameter =
 		  packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 		    ->GetFirstParameterOfType<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
@@ -373,11 +372,11 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(test.streamResetHandler.AddStreamResetRequest(packet.get()) == true);
 
-		const auto* reConfigChunk = packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>();
+		const auto* const reConfigChunk = packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>();
 
 		REQUIRE(reConfigChunk);
 
-		const auto* parameter =
+		const auto* const parameter =
 		  reConfigChunk->GetFirstParameterOfType<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 		REQUIRE(parameter);
@@ -401,7 +400,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(test.streamResetHandler.AddStreamResetRequest(packet.get()) == true);
 
-		const auto* parameter =
+		const auto* const parameter =
 		  packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 		    ->GetFirstParameterOfType<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
@@ -414,7 +413,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const std::unique_ptr<RTC::SCTP::ReConfigChunk> responseChunk{ RTC::SCTP::ReConfigChunk::Factory(
 			responseBuffer.data(), responseBuffer.size()) };
 
-		auto* response =
+		auto* const response =
 		  responseChunk->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		response->SetReconfigurationResponseSequenceNumber(reqSeqNbr);
@@ -438,7 +437,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(test.streamResetHandler.AddStreamResetRequest(packet.get()) == true);
 
-		const auto* parameter =
+		const auto* const parameter =
 		  packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 		    ->GetFirstParameterOfType<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
@@ -451,7 +450,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const std::unique_ptr<RTC::SCTP::ReConfigChunk> responseChunk{ RTC::SCTP::ReConfigChunk::Factory(
 			responseBuffer.data(), responseBuffer.size()) };
 
-		auto* response =
+		auto* const response =
 		  responseChunk->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		response->SetReconfigurationResponseSequenceNumber(reqSeqNbr);
@@ -476,7 +475,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(test.streamResetHandler.AddStreamResetRequest(packet.get()) == true);
 
-		const auto* parameter =
+		const auto* const parameter =
 		  packet->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 		    ->GetFirstParameterOfType<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
@@ -489,7 +488,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const std::unique_ptr<RTC::SCTP::ReConfigChunk> responseChunk1{ RTC::SCTP::ReConfigChunk::Factory(
 			responseBuffer1.data(), responseBuffer1.size()) };
 
-		auto* response1 =
+		auto* const response1 =
 		  responseChunk1->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		response1->SetReconfigurationResponseSequenceNumber(reqSeqNbr);
@@ -508,7 +507,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const std::unique_ptr<RTC::SCTP::ReConfigChunk> responseChunk2{ RTC::SCTP::ReConfigChunk::Factory(
 			responseBuffer2.data(), responseBuffer2.size()) };
 
-		auto* response2 =
+		auto* const response2 =
 		  responseChunk2->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		response2->SetReconfigurationResponseSequenceNumber(reqSeqNbr);
@@ -528,7 +527,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const std::unique_ptr<RTC::SCTP::ReConfigChunk> reConfigChunk{ RTC::SCTP::ReConfigChunk::Factory(
 			buffer.data(), buffer.size()) };
 
-		auto* parameter =
+		auto* const parameter =
 		  reConfigChunk->BuildParameterInPlace<RTC::SCTP::IncomingSsnResetRequestParameter>();
 
 		parameter->SetReconfigurationRequestSequenceNumber(RemoteInitialTsn);
@@ -538,7 +537,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		test.HandleReceivedReConfigChunk(reConfigChunk.get());
 
 		// A RE-CONFIG response is sent back.
-		const auto sentBuffer = test.associationListener.ConsumeFirstSentPacket();
+		const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
 		REQUIRE(!sentBuffer.empty());
 
@@ -547,8 +546,9 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 		REQUIRE(sentPacket);
 
-		const auto* response = sentPacket->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
-		                         ->GetFirstParameterOfType<RTC::SCTP::ReconfigurationResponseParameter>();
+		const auto* const response =
+		  sentPacket->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
+		    ->GetFirstParameterOfType<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		REQUIRE(response);
 		REQUIRE(
@@ -579,14 +579,14 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 				RTC::SCTP::ReConfigChunk::Factory(buffer.data(), buffer.size())
 			};
 
-			auto* parameter =
+			auto* const parameter =
 			  reConfigChunk->BuildParameterInPlace<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 			parameter->SetReconfigurationRequestSequenceNumber(reqSeqNbr);
 			parameter->SetReconfigurationResponseSequenceNumber(0);
 			parameter->SetSenderLastAssignedTsn(senderLastAssignedTsn);
 
-			// NOTE: No AddStreamId() call here, which is what means "all streams".
+			// NOTE: No `AddStreamId()` call here, which is what means "all streams".
 			parameter->Consolidate();
 
 			test.HandleReceivedReConfigChunk(reConfigChunk.get());
@@ -596,7 +596,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const auto consumeSentReConfigResponseResult =
 		  [&test]() -> RTC::SCTP::ReconfigurationResponseParameter::Result
 		{
-			const auto sentBuffer = test.associationListener.ConsumeFirstSentPacket();
+			const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
 			REQUIRE(!sentBuffer.empty());
 
@@ -605,7 +605,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 			REQUIRE(sentPacket);
 
-			const auto* response =
+			const auto* const response =
 			  sentPacket->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 			    ->GetFirstParameterOfType<RTC::SCTP::ReconfigurationResponseParameter>();
 
@@ -720,7 +720,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 				RTC::SCTP::ReConfigChunk::Factory(buffer.data(), buffer.size())
 			};
 
-			auto* parameter =
+			auto* const parameter =
 			  reConfigChunk->BuildParameterInPlace<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 			parameter->SetReconfigurationRequestSequenceNumber(reqSeqNbr);
@@ -741,7 +741,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const auto consumeSentReConfigResponseResult =
 		  [&test]() -> RTC::SCTP::ReconfigurationResponseParameter::Result
 		{
-			const auto sentBuffer = test.associationListener.ConsumeFirstSentPacket();
+			const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
 			REQUIRE(!sentBuffer.empty());
 
@@ -750,7 +750,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 			REQUIRE(sentPacket);
 
-			const auto* response =
+			const auto* const response =
 			  sentPacket->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 			    ->GetFirstParameterOfType<RTC::SCTP::ReconfigurationResponseParameter>();
 
@@ -856,7 +856,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 	// @see https://github.com/versatica/mediasoup/security/advisories/GHSA-rq7g-r9qr-rwpq
 	SECTION("deferred reset processing with no stream ids ends on the cumulative ack")
 	{
-		// Same as the section above that bounds received Forward-TSN chunks, but
+		// Same as the section below that bounds received Forward-TSN chunks, but
 		// with a request that lists no stream ids, so that leaving deferred reset
 		// processing on the cumulative ack condition is also covered for the "all
 		// streams" case.
@@ -874,14 +874,14 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 				RTC::SCTP::ReConfigChunk::Factory(buffer.data(), buffer.size())
 			};
 
-			auto* parameter =
+			auto* const parameter =
 			  reConfigChunk->BuildParameterInPlace<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 			parameter->SetReconfigurationRequestSequenceNumber(reqSeqNbr);
 			parameter->SetReconfigurationResponseSequenceNumber(0);
 			parameter->SetSenderLastAssignedTsn(senderLastAssignedTsn);
 
-			// NOTE: No AddStreamId() call here, which is what means "all streams".
+			// NOTE: No `AddStreamId()` call here, which is what means "all streams".
 			parameter->Consolidate();
 
 			test.HandleReceivedReConfigChunk(reConfigChunk.get());
@@ -977,7 +977,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 				RTC::SCTP::ReConfigChunk::Factory(buffer.data(), buffer.size())
 			};
 
-			auto* parameter =
+			auto* const parameter =
 			  reConfigChunk->BuildParameterInPlace<RTC::SCTP::OutgoingSsnResetRequestParameter>();
 
 			parameter->SetReconfigurationRequestSequenceNumber(reqSeqNbr);
@@ -993,7 +993,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		const auto consumeSentReConfigResponseResult =
 		  [&test]() -> RTC::SCTP::ReconfigurationResponseParameter::Result
 		{
-			const auto sentBuffer = test.associationListener.ConsumeFirstSentPacket();
+			const std::vector<uint8_t> sentBuffer = test.associationListener.ConsumeFirstSentPacket();
 
 			REQUIRE(!sentBuffer.empty());
 
@@ -1002,7 +1002,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 
 			REQUIRE(sentPacket);
 
-			const auto* response =
+			const auto* const response =
 			  sentPacket->GetFirstChunkOfType<RTC::SCTP::ReConfigChunk>()
 			    ->GetFirstParameterOfType<RTC::SCTP::ReconfigurationResponseParameter>();
 
@@ -1012,8 +1012,9 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		};
 
 		// Feeds a received packet carrying a single FORWARD-TSN chunk to the receive
-		// side, doing exactly what RTC::SCTP::Association::HandleReceivedAnyForwardTsnChunk()
-		// and then RTC::SCTP::Association::ReceiveSctpData() do.
+		// side, doing exactly what
+		// `RTC::SCTP::Association::HandleReceivedAnyForwardTsnChunk()` and then
+		// `RTC::SCTP::Association::ReceiveSctpData()` do.
 		const auto handleReceivedForwardTsn =
 		  [&test](
 		    uint32_t newCumulativeTsn,
@@ -1027,7 +1028,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 				test.reassemblyQueue.HandleForwardTsn(newCumulativeTsn, skippedStreams);
 			}
 
-			test.streamResetHandler.MayLeaveDeferredReset();
+			static_cast<void>(test.streamResetHandler.MayLeaveDeferredReset());
 		};
 
 		// The number of skipped streams that fit in a single MTU sized FORWARD-TSN
@@ -1057,7 +1058,7 @@ SCENARIO("SCTP RTC::SCTP::StreamResetHandler", "[sctp][streamresethandler]")
 		// The peer now sends FORWARD-TSN chunks with ever increasing new cumulative
 		// TSNs and never sends the follow-up reset request. Every such chunk is
 		// beyond the sender's last assigned TSN, so it takes the deferred branch of
-		// RTC::SCTP::ReassemblyQueue::HandleForwardTsn().
+		// `RTC::SCTP::ReassemblyQueue::HandleForwardTsn()`.
 		//
 		// The cumulative ack TSN reaches the sender's last assigned TSN with the
 		// very first of them, so deferred reset processing must end there and the

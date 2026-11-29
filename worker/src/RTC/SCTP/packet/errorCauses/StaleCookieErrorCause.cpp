@@ -4,7 +4,6 @@
 #include "RTC/SCTP/packet/errorCauses/StaleCookieErrorCause.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <string>
 
 namespace RTC
 {
@@ -44,7 +43,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new StaleCookieErrorCause(buffer, bufferLength);
+			auto* const errorCause = new StaleCookieErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::STALE_COOKIE,
@@ -53,7 +52,7 @@ namespace RTC
 			// Initialize value.
 			errorCause->SetMeasureOfStaleness(0);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
 		}
@@ -73,7 +72,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* errorCause = new StaleCookieErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const errorCause = new StaleCookieErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return errorCause;
 		}
@@ -107,7 +106,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new StaleCookieErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause = new StaleCookieErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -125,7 +124,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new StaleCookieErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);
@@ -133,7 +132,7 @@ namespace RTC
 			return softClonedErrorCause;
 		}
 
-		const std::string StaleCookieErrorCause::ContentToString() const
+		std::string StaleCookieErrorCause::ContentToString() const
 		{
 			MS_TRACE();
 

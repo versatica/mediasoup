@@ -5,7 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memset()
 
-SCENARIO("IPv4 Adress Parameter (5)", "[serializable][sctp][parameter]")
+SCENARIO("IPv4 Address Parameter (5)", "[serializable][sctp][parameter]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -88,7 +88,7 @@ SCENARIO("IPv4 Adress Parameter (5)", "[serializable][sctp][parameter]")
 	{
 		// Wrong type.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:6 (IPV6-ADDRESS), Length: 8
 			0x00, 0x06, 0x00, 0x08,
@@ -101,7 +101,7 @@ SCENARIO("IPv4 Adress Parameter (5)", "[serializable][sctp][parameter]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Type:5 (IPV4-ADDRESS), Length: 7
 			0x00, 0x05, 0x00, 0x07,
@@ -114,7 +114,7 @@ SCENARIO("IPv4 Adress Parameter (5)", "[serializable][sctp][parameter]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer3[] =
+		alignas(4) const uint8_t buffer3[] =
 		{
 			// Type:5 (IPV4-ADDRESS), Length: 9
 			0x00, 0x05, 0x00, 0x09,
@@ -129,7 +129,7 @@ SCENARIO("IPv4 Adress Parameter (5)", "[serializable][sctp][parameter]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer4[] =
+		alignas(4) const uint8_t buffer4[] =
 		{
 			// Type:5 (IPV4-ADDRESS), Length: 8
 			0x00, 0x05, 0x00, 0x08,
@@ -163,7 +163,7 @@ SCENARIO("IPv4 Adress Parameter (5)", "[serializable][sctp][parameter]")
 		/* Modify it. */
 
 		// 11.22.33.44 IPv4 in network order.
-		uint8_t ipBuffer[] = { 0x0B, 0x16, 0x21, 0x2C };
+		const uint8_t ipBuffer[] = { 0x0B, 0x16, 0x21, 0x2C };
 
 		parameter->SetIPv4Address(ipBuffer);
 

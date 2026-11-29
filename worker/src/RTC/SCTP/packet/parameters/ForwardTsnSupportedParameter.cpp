@@ -45,12 +45,12 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new ForwardTsnSupportedParameter(buffer, bufferLength);
+			auto* const parameter = new ForwardTsnSupportedParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::FORWARD_TSN_SUPPORTED, Parameter::ParameterHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -70,7 +70,8 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter = new ForwardTsnSupportedParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter =
+			  new ForwardTsnSupportedParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
 		}
@@ -104,7 +105,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new ForwardTsnSupportedParameter(buffer, bufferLength);
+			auto* const clonedParameter = new ForwardTsnSupportedParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -115,7 +116,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new ForwardTsnSupportedParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

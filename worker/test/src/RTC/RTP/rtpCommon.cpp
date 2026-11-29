@@ -1,5 +1,4 @@
 #include "test/include/RTC/RTP/rtpCommon.hpp" // in worker/test/include/
-#include "test/include/testHelpers.hpp"
 
 namespace rtpCommon
 {

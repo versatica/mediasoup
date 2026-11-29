@@ -20,7 +20,7 @@ SCENARIO("SCTP Capabilities", "[sctp][capabilities]")
 		remoteChunk->SetNumberOfOutboundStreams(4096);
 		remoteChunk->SetNumberOfInboundStreams(1024);
 
-		auto* remoteSupportedExtensionsParameter =
+		auto* const remoteSupportedExtensionsParameter =
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::SupportedExtensionsParameter>();
 
 		remoteSupportedExtensionsParameter->AddChunkType(RTC::SCTP::Chunk::ChunkType::FORWARD_TSN);
@@ -29,7 +29,7 @@ SCENARIO("SCTP Capabilities", "[sctp][capabilities]")
 		remoteSupportedExtensionsParameter->AddChunkType(RTC::SCTP::Chunk::ChunkType::I_FORWARD_TSN);
 		remoteSupportedExtensionsParameter->Consolidate();
 
-		auto* remoteZeroChecksumAcceptableParameter =
+		auto* const remoteZeroChecksumAcceptableParameter =
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::ZeroChecksumAcceptableParameter>();
 
 		remoteZeroChecksumAcceptableParameter->SetAlternateErrorDetectionMethod(
@@ -57,7 +57,7 @@ SCENARIO("SCTP Capabilities", "[sctp][capabilities]")
 		remoteChunk->SetNumberOfOutboundStreams(4000);
 		remoteChunk->SetNumberOfInboundStreams(3000);
 
-		auto* remoteSupportedExtensionsParameter =
+		auto* const remoteSupportedExtensionsParameter =
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::SupportedExtensionsParameter>();
 
 		// NOTE: Missing FORWARD-TSN, but remote announces support for it via
@@ -67,12 +67,12 @@ SCENARIO("SCTP Capabilities", "[sctp][capabilities]")
 		remoteSupportedExtensionsParameter->AddChunkType(RTC::SCTP::Chunk::ChunkType::I_DATA);
 		remoteSupportedExtensionsParameter->Consolidate();
 
-		const auto* remoteForwardTsnSupportedParameter =
+		const auto* const remoteForwardTsnSupportedParameter =
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::ForwardTsnSupportedParameter>();
 
 		remoteForwardTsnSupportedParameter->Consolidate();
 
-		auto* remoteZeroChecksumAcceptableParameter =
+		auto* const remoteZeroChecksumAcceptableParameter =
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::ZeroChecksumAcceptableParameter>();
 
 		remoteZeroChecksumAcceptableParameter->SetAlternateErrorDetectionMethod(

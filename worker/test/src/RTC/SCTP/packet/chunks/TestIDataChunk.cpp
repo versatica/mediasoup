@@ -1,6 +1,7 @@
 #include "common.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
+#include "RTC/SCTP/packet/UserData.hpp"
 #include "RTC/SCTP/packet/chunks/AnyDataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/IDataChunk.hpp"
 #include "test/include/RTC/SCTP/sctpCommon.hpp"
@@ -19,15 +20,15 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		{
 			// Type:64 (I-DATA), I:1, U:0, B:1, E:0, Length: 23
 			0x40, 0b00001010, 0x00, 0x17,
-			// TSN: 0x11223344,
+			// TSN: 0x11223344
 			0x11, 0x22, 0x33, 0x44,
-			// Stream Identifier: 5001
+			// Stream Identifier: 5001, Reserved: 0
 			0x13, 0x89, 0x00, 0x00,
 			// Message Identifier: 1234567890
 			0x49, 0x96, 0x02, 0xD2,
 			// Payload Protocol Identifier / Fragment Sequence Number: 99887766 (PPID)
 			0x05, 0xF4, 0x2A, 0x96,
-			// User Data (3 bytes): 0xABCDED, 1 byte of padding
+			// User Data (3 bytes): 0xABCDEF, 1 byte of padding
 			0xAB, 0xCD, 0xEF, 0x00,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD
@@ -71,7 +72,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 
 		auto userData = chunk->MakeUserData();
 
-		std::vector<uint8_t> expectedPayload = { 0xAB, 0xCD, 0xEF };
+		const std::vector<uint8_t> expectedPayload = { 0xAB, 0xCD, 0xEF };
 
 		REQUIRE(userData.GetStreamId() == 5001);
 		REQUIRE(userData.GetStreamSequenceNumber() == 0);
@@ -82,7 +83,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		// NOLINTNEXTLINE(bugprone-use-after-move, hicpp-invalid-access-moved)
 		REQUIRE(std::move(userData).ReleasePayload() == expectedPayload);
 
-		// Bit B is not set so cannot set FSN.
+		// Bit B is set so cannot set FSN.
 		REQUIRE_THROWS_AS(chunk->SetFragmentSequenceNumber(1234), MediaSoupError);
 
 		/* Serialize it. */
@@ -347,7 +348,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 
 	SECTION("IDataChunk::SetUserDataPayload() throws if userDataPayloadLength is too big")
 	{
-		std::unique_ptr<RTC::SCTP::IDataChunk> chunk{ RTC::SCTP::IDataChunk::Factory(
+		const std::unique_ptr<RTC::SCTP::IDataChunk> chunk{ RTC::SCTP::IDataChunk::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		CHECK_SCTP_CHUNK(
@@ -450,7 +451,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 
 		auto gotUserData = chunk->MakeUserData();
 
-		std::vector<uint8_t> expectedPayload = { 1, 2, 3, 4 };
+		const std::vector<uint8_t> expectedPayload = { 1, 2, 3, 4 };
 
 		REQUIRE(gotUserData.GetStreamId() == 123);
 		REQUIRE(gotUserData.GetStreamSequenceNumber() == 0);

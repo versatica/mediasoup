@@ -44,7 +44,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new CookiePreservativeParameter(buffer, bufferLength);
+			auto* const parameter = new CookiePreservativeParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::COOKIE_PRESERVATIVE,
@@ -53,7 +53,7 @@ namespace RTC
 			// Must also initialize the value.
 			parameter->SetLifeSpanIncrement(0);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -73,7 +73,8 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter = new CookiePreservativeParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter =
+			  new CookiePreservativeParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
 		}
@@ -109,7 +110,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new CookiePreservativeParameter(buffer, bufferLength);
+			auto* const clonedParameter = new CookiePreservativeParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -127,7 +128,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new CookiePreservativeParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

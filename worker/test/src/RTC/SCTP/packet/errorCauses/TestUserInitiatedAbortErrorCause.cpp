@@ -82,7 +82,7 @@ SCENARIO("User-Initiated Abort Error Cause (12)", "[serializable][sctp][errorcau
 	{
 		// Wrong code.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:999 (UNKNOWN), Length: 8
 			0x03, 0xE7, 0x00, 0x08,
@@ -95,7 +95,7 @@ SCENARIO("User-Initiated Abort Error Cause (12)", "[serializable][sctp][errorcau
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:12 (USER-INITIATED-ABORT), Length: 7
 			0x00, 0x0C, 0x00, 0x07,
@@ -140,7 +140,7 @@ SCENARIO("User-Initiated Abort Error Cause (12)", "[serializable][sctp][errorcau
 		REQUIRE(errorCause->HasUpperLayerAbortReason() == false);
 		REQUIRE(errorCause->GetUpperLayerAbortReason().empty());
 
-		// 6 bytes + 2 bytes of padding.
+		// 8 bytes, no padding.
 		errorCause->SetUpperLayerAbortReason("go go go");
 
 		CHECK_SCTP_ERROR_CAUSE(

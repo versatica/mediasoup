@@ -52,7 +52,7 @@ namespace RTC
 		 *   set to (16 + L) (indicating 16 + L bytes) where L MUST be greater than
 		 *   0.
 		 * - TSN (32 bits): This value represents the TSN for this DATA chunk. The
-		 *   valid range of TSN is from 0 to 4294967295 (232 - 1). TSN wraps back
+		 *   valid range of TSN is from 0 to 4294967295 (2^32 - 1). TSN wraps back
 		 *   to 0 after reaching 4294967295.
 		 * - Stream Identifier S (16 bits): Identifies the stream to which the
 		 *   following user data belongs.
@@ -70,7 +70,7 @@ namespace RTC
 
 		class DataChunk : public AnyDataChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -78,7 +78,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a DataChunk.
+			 * Parse a `DataChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the chunk.
@@ -86,7 +86,7 @@ namespace RTC
 			static DataChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a DataChunk.
+			 * Create a `DataChunk`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the chunk real length.
@@ -94,14 +94,14 @@ namespace RTC
 			static DataChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a DataChunk carrying a user data payload of the
+			 * Length (in bytes) of a `DataChunk` carrying a user data payload of the
 			 * given length, padding included.
 			 */
 			static size_t ComputeLengthFor(size_t userDataPayloadLength);
 
 		private:
 			/**
-			 * Parse a DataChunk.
+			 * Parse a `DataChunk`.
 			 *
 			 * @remarks
 			 * - To be used only by `Packet::Parse()`.
@@ -111,7 +111,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			DataChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -169,14 +169,14 @@ namespace RTC
 
 			uint16_t GetStreamId() const final
 			{
-				return Utils::Byte::Get2Bytes(const_cast<uint8_t*>(GetBuffer()), 8);
+				return Utils::Byte::Get2Bytes(GetBuffer(), 8);
 			}
 
 			void SetStreamId(uint16_t value);
 
 			uint16_t GetStreamSequenceNumber() const final
 			{
-				return Utils::Byte::Get2Bytes(const_cast<uint8_t*>(GetBuffer()), 10);
+				return Utils::Byte::Get2Bytes(GetBuffer(), 10);
 			}
 
 			void SetStreamSequenceNumber(uint16_t value);
@@ -242,21 +242,20 @@ namespace RTC
 
 				std::vector<uint8_t> payload(userData, userData + userDataLen);
 
-				return UserData(
-				  GetStreamId(),
-				  GetStreamSequenceNumber(),
-				  GetMessageId(),
-				  GetFragmentSequenceNumber(),
-				  GetPayloadProtocolId(),
-				  std::move(payload),
-				  GetB(),
-				  GetE(),
-				  GetU());
+				return { GetStreamId(),
+				         GetStreamSequenceNumber(),
+				         GetMessageId(),
+				         GetFragmentSequenceNumber(),
+				         GetPayloadProtocolId(),
+				         std::move(payload),
+				         GetB(),
+				         GetE(),
+				         GetU() };
 			}
 
 			void SetUserData(UserData userData);
 
-		private:
+		protected:
 			DataChunk* SoftClone(const uint8_t* buffer) const final;
 
 			/**

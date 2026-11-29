@@ -44,12 +44,12 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new StateCookieParameter(buffer, bufferLength);
+			auto* const parameter = new StateCookieParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::STATE_COOKIE, Parameter::ParameterHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -59,10 +59,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* parameter = new StateCookieParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter = new StateCookieParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			parameter->SetLength(parameterLength + padding);
 
 			return parameter;
@@ -101,7 +101,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new StateCookieParameter(buffer, bufferLength);
+			auto* const clonedParameter = new StateCookieParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -129,11 +129,12 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// The buffer in which the StateCookie will be written starts at the
-			// position of the cookie field in the StateCookieParameter.
-			auto* buffer = GetVariableLengthValuePointer();
+			// The buffer in which the `StateCookie` will be written starts at the
+			// position of the cookie field in the `StateCookieParameter`.
+			auto* const buffer = GetVariableLengthValuePointer();
+
 			// The available buffer length is the total buffer length of the
-			// StateCookieParameter minus its fixed header length (no matter there
+			// `StateCookieParameter` minus its fixed header length (no matter there
 			// was a cookie already in the parameter since we are overriding it
 			// anyway).
 			const size_t bufferLength = GetBufferLength() - Parameter::ParameterHeaderLength;
@@ -162,7 +163,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter = new StateCookieParameter(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedParameter =
+			  new StateCookieParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);
 

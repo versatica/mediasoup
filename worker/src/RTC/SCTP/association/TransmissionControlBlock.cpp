@@ -291,7 +291,7 @@ namespace RTC
 			{
 				if (this->negotiatedCapabilities.messageInterleaving)
 				{
-					auto* iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
+					auto* const iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
 
 					iDataChunk->SetTsn(tsn);
 					iDataChunk->SetUserData(std::move(data));
@@ -299,7 +299,7 @@ namespace RTC
 				}
 				else
 				{
-					auto* dataChunk = packet->BuildChunkInPlace<DataChunk>();
+					auto* const dataChunk = packet->BuildChunkInPlace<DataChunk>();
 
 					dataChunk->SetTsn(tsn);
 					dataChunk->SetUserData(std::move(data));
@@ -326,7 +326,7 @@ namespace RTC
 					{
 						MS_DEBUG_DEV("adding COOKIE-ACK chunk to the packet");
 
-						const auto* cookieAckChunk = packet->BuildChunkInPlace<CookieAckChunk>();
+						const auto* const cookieAckChunk = packet->BuildChunkInPlace<CookieAckChunk>();
 
 						cookieAckChunk->Consolidate();
 					}
@@ -341,13 +341,13 @@ namespace RTC
 						{
 							MS_THROW_ERROR(
 							  "packet must have no chunks [addCookieAckChunk:%s]",
-							  addCookieAckChunk ? "true" : "no");
+							  addCookieAckChunk ? "true" : "false");
 						}
 
-						auto* cookieEchoChunk = packet->BuildChunkInPlace<CookieEchoChunk>();
+						const auto& remoteStateCookieValue = this->remoteStateCookie.value();
+						auto* const cookieEchoChunk        = packet->BuildChunkInPlace<CookieEchoChunk>();
 
-						cookieEchoChunk->SetCookie(
-						  this->remoteStateCookie->data(), this->remoteStateCookie->size());
+						cookieEchoChunk->SetCookie(remoteStateCookieValue.data(), remoteStateCookieValue.size());
 						cookieEchoChunk->Consolidate();
 					}
 
@@ -359,8 +359,8 @@ namespace RTC
 					// chunk, as long as the size of the final SCTP packet does not exceed
 					// the current MTU."
 					//
-					// NOTE: The size is checked first, since ShouldSendAck() considers the
-					// pending ack sent. If it does not fit, the ack stays pending.
+					// NOTE: The size is checked first, since `DataTracker::ShouldSendAck()`
+					// considers the pending ack sent. If it does not fit, the ack stays pending.
 					if (
 					  this->dataTracker.GetSackSelectiveAckLength() <= packet->GetAvailableBufferLength() &&
 					  this->dataTracker.ShouldSendAck(/*alsoIfDelayed*/ true))
@@ -398,7 +398,7 @@ namespace RTC
 				{
 					if (this->negotiatedCapabilities.messageInterleaving)
 					{
-						auto* iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
+						auto* const iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
 
 						iDataChunk->SetTsn(tsn);
 						iDataChunk->SetI(immediateAck);
@@ -407,7 +407,7 @@ namespace RTC
 					}
 					else
 					{
-						auto* dataChunk = packet->BuildChunkInPlace<DataChunk>();
+						auto* const dataChunk = packet->BuildChunkInPlace<DataChunk>();
 
 						dataChunk->SetTsn(tsn);
 						dataChunk->SetI(immediateAck);
@@ -423,7 +423,7 @@ namespace RTC
 				// COOKIE ECHO chunk."
 				if (!this->packetSender.SendPacket(
 				      packet.get(),
-				      /*writeChecksum*/ !negotiatedCapabilities.zeroChecksum ||
+				      /*writeChecksum*/ !this->negotiatedCapabilities.zeroChecksum ||
 				        this->remoteStateCookie.has_value()))
 				{
 					break;
@@ -451,11 +451,11 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->t3RtxTimer->GetLabel().c_str(),
 			  this->t3RtxTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			// This is a top-level timer entry point (invoked by libuv outside any other
 			// SCTP API call), so it must establish the deferrer scope itself, just like
-			// Association does in its own timer handlers.
+			// `Association` does in its own timer handlers.
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
 			// In the COOKIE-ECHO state, let the T1-COOKIE timer trigger
@@ -500,16 +500,30 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->delayedAckTimer->GetLabel().c_str(),
 			  this->delayedAckTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			// This is a top-level timer entry point (invoked by libuv outside any other
 			// SCTP API call), so it must establish the deferrer scope itself, just like
-			// Association does in its own timer handlers.
+			// `Association` does in its own timer handlers.
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
 			this->dataTracker.HandleDelayedAckTimerExpiry();
 
 			MaySendSackChunk();
+		}
+
+		void TransmissionControlBlock::OnRetransmissionQueueNewRttUs(int64_t newRttUs)
+		{
+			MS_TRACE();
+
+			ObserveRttUs(newRttUs);
+		}
+
+		void TransmissionControlBlock::OnRetransmissionQueueClearRetransmissionCounter()
+		{
+			MS_TRACE();
+
+			this->txErrorCounter.Clear();
 		}
 
 		void TransmissionControlBlock::OnBackoffTimer(
@@ -525,20 +539,6 @@ namespace RTC
 			{
 				OnDelayedAckTimer(baseTimeoutMs, stop);
 			}
-		}
-
-		void TransmissionControlBlock::OnRetransmissionQueueNewRttUs(int64_t newRttUs)
-		{
-			MS_TRACE();
-
-			ObserveRttUs(newRttUs);
-		}
-
-		void TransmissionControlBlock::OnRetransmissionQueueClearRetransmissionCounter()
-		{
-			MS_TRACE();
-
-			this->txErrorCounter.Clear();
 		}
 	} // namespace SCTP
 } // namespace RTC

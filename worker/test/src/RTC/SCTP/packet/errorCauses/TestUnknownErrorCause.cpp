@@ -40,7 +40,6 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		REQUIRE(errorCause->HasUnknownValue() == true);
 		REQUIRE(errorCause->GetUnknownValueLength() == 7);
-		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[0] == 0x01);
 		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[2] == 0x45);
@@ -68,7 +67,6 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		REQUIRE(errorCause->HasUnknownValue() == true);
 		REQUIRE(errorCause->GetUnknownValueLength() == 7);
-		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[0] == 0x01);
 		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[2] == 0x45);
@@ -96,7 +94,6 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		REQUIRE(errorCause->HasUnknownValue() == true);
 		REQUIRE(errorCause->GetUnknownValueLength() == 7);
-		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[0] == 0x01);
 		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[2] == 0x45);
@@ -112,7 +109,7 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 	{
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:49159 (UNKNOWN), Length: 3
 			0xC0, 0x07, 0x00, 0x03,
@@ -127,7 +124,7 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:49159 (UNKNOWN), Length: 11
 			0xC0, 0x07, 0x00, 0x0B,

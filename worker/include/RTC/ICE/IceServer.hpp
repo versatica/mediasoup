@@ -24,7 +24,7 @@ namespace RTC
 				NEW = 1,
 				CONNECTED,
 				COMPLETED,
-				DISCONNECTED,
+				DISCONNECTED
 			};
 
 		public:
@@ -35,7 +35,7 @@ namespace RTC
 
 			public:
 				/**
-				 * These callbacks are guaranteed to be called before ProcessStunPacket()
+				 * These callbacks are guaranteed to be called before `ProcessStunPacket()`
 				 * returns, so the given pointers are still usable.
 				 */
 				virtual void OnIceServerSendStunPacket(
@@ -137,17 +137,17 @@ namespace RTC
 			  RTC::TransportTuple* tuple, bool hasUseCandidate, bool hasNomination, uint32_t nomination);
 
 			/**
-			 * Store the given tuple and return its stored address.
+			 * Stores the given tuple and returns its stored address.
 			 */
 			RTC::TransportTuple* AddTuple(RTC::TransportTuple* tuple);
 
 			/**
-			 * If the given tuple exists return its stored address, nullptr otherwise.
+			 * If the given tuple exists returns its stored address, `nullptr` otherwise.
 			 */
-			RTC::TransportTuple* HasTuple(const RTC::TransportTuple* tuple) const;
+			RTC::TransportTuple* GetStoredTuple(const RTC::TransportTuple* tuple) const;
 
 			/**
-			 * Set the given tuple as the selected tuple.
+			 * Sets the given tuple as the selected tuple.
 			 *
 			 * @remarks
 			 * - The given tuple MUST be already stored within the list.

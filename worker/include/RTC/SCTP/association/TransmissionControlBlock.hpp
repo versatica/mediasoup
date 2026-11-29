@@ -60,7 +60,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool IsAssociationEstablished() const override
 			{
@@ -92,7 +92,7 @@ namespace RTC
 			 * chunk.
 			 *
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			uint32_t GetLocalInitialTsn() const override
 			{
@@ -104,7 +104,7 @@ namespace RTC
 			 * INIT-ACK chunk.
 			 *
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			uint32_t GetRemoteInitialTsn() const override
 			{
@@ -112,8 +112,8 @@ namespace RTC
 			}
 
 			/**
-			 * The value of the Advertised Receiver Window Credit field we put in our
-			 * INIT or INIT-ACK chunk.
+			 * The value of the Advertised Receiver Window Credit field the peer put in
+			 * its INIT or INIT-ACK chunk.
 			 */
 			uint32_t GetRemoteAdvertisedReceiverWindowCredit() const
 			{
@@ -138,7 +138,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			void ObserveRttUs(int64_t rttUs) override;
 
@@ -149,7 +149,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			int64_t GetCurrentRtoUs() const override
 			{
@@ -163,7 +163,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			std::unique_ptr<Packet> CreatePacket() const override;
 
@@ -171,7 +171,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool SendPacket(Packet* packet) override;
 
@@ -235,7 +235,7 @@ namespace RTC
 			void MaySendFastRetransmit(int64_t nowUs);
 
 			/**
-			 * Create and fill packets with control and DATA/I-DATA chunks, and sends
+			 * Creates and fills packets with control and DATA/I-DATA chunks, and sends
 			 * them as much as can be allowed by the congestion control algorithm.
 			 *
 			 * @remarks
@@ -248,7 +248,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool IncrementTxErrorCounter(std::string_view reason) override
 			{
@@ -270,7 +270,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			void ClearTxErrorCounter() override
 			{
@@ -279,7 +279,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool HasTooManyTxErrors() const override
 			{
@@ -295,7 +295,6 @@ namespace RTC
 		public:
 			void OnRetransmissionQueueNewRttUs(int64_t newRttUs) override;
 			void OnRetransmissionQueueClearRetransmissionCounter() override;
-			;
 
 			/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
 		public:
@@ -303,7 +302,7 @@ namespace RTC
 			  BackoffTimerHandleInterface* backoffTimer, int64_t& baseTimeoutMs, bool& stop) override;
 
 		private:
-			TransmissionControlBlockContextInterface::Listener* listener;
+			TransmissionControlBlockContextInterface::Listener* const listener;
 			AssociationListenerDeferrer& associationListenerDeferrer;
 			const SctpOptions sctpOptions;
 			SharedInterface* const shared;
@@ -336,11 +335,12 @@ namespace RTC
 			// timestamp.
 			int64_t limitForwardTsnUntilUs{ 0 };
 			uint32_t lastSentForwardTsn{ this->localInitialTsn - 1 };
-			// Only valid when state is State::COOKIE_ECHOED. In this state, the
+			// Only valid when state is `State::COOKIE_ECHOED`. In this state, the
 			// association must wait for COOKIE-ACK to continue sending any packets (not
 			// including a COOKIE-ECHO). So if this state cookie is present, the
 			// `SendBufferedPackets()` method will always only send one packet, with
-			// a CookieEchoChunk containing this cookie as the first chunk in the packet.
+			// a `CookieEchoChunk` containing this cookie as the first chunk in the
+			// packet.
 			std::optional<std::vector<uint8_t>> remoteStateCookie;
 		};
 	} // namespace SCTP

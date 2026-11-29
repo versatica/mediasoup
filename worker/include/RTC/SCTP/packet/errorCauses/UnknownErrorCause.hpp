@@ -23,12 +23,12 @@ namespace RTC
 
 		class UnknownErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UnknownErrorCause.
+			 * Parse an `UnknownErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -37,7 +37,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a UnknownErrorCause.
+			 * Parse an `UnknownErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -47,7 +47,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()` and `ParseStrict()` static methods.
 			 */
 			UnknownErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -63,7 +63,7 @@ namespace RTC
 				return true;
 			}
 
-			virtual bool HasUnknownValue() const final
+			bool HasUnknownValue() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -78,7 +78,7 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-		private:
+		protected:
 			UnknownErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

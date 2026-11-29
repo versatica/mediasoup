@@ -25,12 +25,12 @@ namespace RTC
 
 		class HeartbeatInfoParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a HeartbeatInfoParameter.
+			 * Parse a `HeartbeatInfoParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -38,7 +38,7 @@ namespace RTC
 			static HeartbeatInfoParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a HeartbeatInfoParameter.
+			 * Create a `HeartbeatInfoParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -47,7 +47,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a HeartbeatInfoParameter.
+			 * Parse a `HeartbeatInfoParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -57,7 +57,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			HeartbeatInfoParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -68,7 +68,7 @@ namespace RTC
 
 			HeartbeatInfoParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasInfo() const final
+			bool HasInfo() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -85,7 +85,7 @@ namespace RTC
 
 			void SetInfo(const uint8_t* info, uint16_t infoLength);
 
-		private:
+		protected:
 			HeartbeatInfoParameter* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

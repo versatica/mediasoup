@@ -34,7 +34,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 			    std::vector<uint8_t>(payloadLength),
 			    /*isBeginning*/ true,
 			    /*isEnd*/ true,
-			    /*unoreded*/ true));
+			    /*isUnordered*/ true));
 		};
 	};
 
@@ -61,7 +61,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		}
 
 		/**
-		 * Whether any response pushed with PushProduce() or PushBytesToSend() has
+		 * Whether any response pushed with `PushProduce()` or `PushBytesToSend()` has
 		 * not been consumed yet, meaning that the scheduler called the producer
 		 * fewer times than the test expects.
 		 */
@@ -104,22 +104,22 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		TestStream(
 		  RTC::SCTP::StreamScheduler& scheduler, uint16_t streamId, uint16_t priority, size_t packetLength)
 		{
-			this->producer.PushBytesToSend(packetLength); // MayMakeActive().
+			this->producer.PushBytesToSend(packetLength); // `MayMakeActive()`.
 
-			// Equivalent to WillRepeatedly() in dcsctp.
+			// Equivalent to `WillRepeatedly()` in dcsctp.
 			for (uint32_t i{ 0 }; i < 100; ++i)
 			{
 				this->producer.PushProduce(CreateChunk(i, streamId, i, packetLength));
 				this->producer.PushBytesToSend(packetLength);
 			}
 
-			this->stream = scheduler.CreateStream(std::addressof(producer), streamId, priority);
+			this->stream = scheduler.CreateStream(std::addressof(this->producer), streamId, priority);
 			this->stream->MayMakeActive();
 		}
 
 		RTC::SCTP::StreamScheduler::Stream& GetStream()
 		{
-			return *stream;
+			return *this->stream;
 		}
 
 	private:
@@ -128,14 +128,14 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 	};
 
 	const auto checkDataToSendHasMid =
-	  [](std::optional<RTC::SCTP::SendQueueInterface::DataToSend> dataToSend, uint32_t mid) -> bool
+	  [](const std::optional<RTC::SCTP::SendQueueInterface::DataToSend>& dataToSend, uint32_t mid) -> bool
 	{
 		if (!dataToSend.has_value())
 		{
 			return false;
 		}
 
-		if (dataToSend->data.GetMessageId() != mid)
+		if (dataToSend.value().data.GetMessageId() != mid)
 		{
 			return false;
 		}
@@ -155,7 +155,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 
 			if (dataToSend.has_value())
 			{
-				++packetCounts[dataToSend->data.GetStreamId()];
+				++packetCounts[dataToSend.value().data.GetStreamId()];
 			}
 		}
 
@@ -175,7 +175,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 	{
 		RTC::SCTP::StreamScheduler scheduler(Mtu);
 		MockStreamProducer producer;
-		auto stream = scheduler.CreateStream(std::addressof(producer), 1, 2);
+		const auto stream = scheduler.CreateStream(std::addressof(producer), 1, 2);
 
 		REQUIRE(stream->GetStreamId() == 1);
 		REQUIRE(stream->GetPriority() == 2);
@@ -185,7 +185,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		REQUIRE(stream->GetPriority() == 0);
 	}
 
-	// A scheduler with a single stream produced packets from it.
+	// A scheduler with a single stream produces packets from it.
 	SECTION("can produce from a single stream")
 	{
 		RTC::SCTP::StreamScheduler scheduler(Mtu);
@@ -195,7 +195,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer.PushProduce(CreateChunk(0, 1, 0, PayloadLength));
 		producer.PushBytesToSend(0);
 
-		auto stream = scheduler.CreateStream(std::addressof(producer), 1, 2);
+		const auto stream = scheduler.CreateStream(std::addressof(producer), 1, 2);
 
 		stream->MayMakeActive();
 
@@ -217,7 +217,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushProduce(CreateChunk(2, 1, 102, PayloadLength));
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
 
 		stream1->MayMakeActive();
 
@@ -231,7 +231,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer2.PushProduce(CreateChunk(5, 2, 202, PayloadLength));
 		producer2.PushBytesToSend(0);
 
-		auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
+		const auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
 
 		stream2->MayMakeActive();
 
@@ -245,13 +245,13 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 	}
 
 	// Switches between two streams after every packet, but keeps producing from
-	// the same stream when a packet contains of multiple fragments.
+	// the same stream when a packet consists of multiple fragments.
 	SECTION("will round-robin only when finished producing chunk")
 	{
 		RTC::SCTP::StreamScheduler scheduler(Mtu);
 		MockStreamProducer producer1;
 
-		producer1.PushBytesToSend(PayloadLength); // MayMakeActive
+		producer1.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer1.PushProduce(CreateChunk(0, 1, 100, PayloadLength));
 		producer1.PushBytesToSend(PayloadLength);
 		// MID(101) fragmented in 3 chunks:
@@ -282,13 +282,13 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushProduce(CreateChunk(2, 1, 102, PayloadLength));
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
 
 		stream1->MayMakeActive();
 
 		MockStreamProducer producer2;
 
-		producer2.PushBytesToSend(PayloadLength); // MayMakeActive().
+		producer2.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer2.PushProduce(CreateChunk(3, 2, 200, PayloadLength));
 		producer2.PushBytesToSend(PayloadLength);
 		producer2.PushProduce(CreateChunk(4, 2, 201, PayloadLength));
@@ -296,13 +296,13 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer2.PushProduce(CreateChunk(5, 2, 202, PayloadLength));
 		producer2.PushBytesToSend(0);
 
-		auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
+		const auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
 
 		stream2->MayMakeActive();
 
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 100));
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 200));
-		// MID(101) is fully produced before giving up on stream2.
+		// MID(101) is fully produced before switching to stream2.
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 101));
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 101));
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 101));
@@ -318,7 +318,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		RTC::SCTP::StreamScheduler scheduler(Mtu);
 		MockStreamProducer producer1;
 
-		producer1.PushBytesToSend(PayloadLength); // MayMakeActive().
+		producer1.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer1.PushProduce(CreateChunk(0, 1, 100, PayloadLength));
 		producer1.PushBytesToSend(PayloadLength);
 		producer1.PushProduce(CreateChunk(1, 1, 101, PayloadLength));
@@ -353,7 +353,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushBytesToSend(PayloadLength); // When making active again.
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
 
 		stream1->MayMakeActive();
 
@@ -385,13 +385,13 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushBytesToSend(PayloadLength); // When making active again.
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
 
 		stream1->MayMakeActive();
 
 		MockStreamProducer producer2;
 
-		producer2.PushBytesToSend(PayloadLength); // MayMakeActive().
+		producer2.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer2.PushProduce(CreateChunk(3, 2, 200, PayloadLength));
 		producer2.PushBytesToSend(PayloadLength);
 		producer2.PushProduce(CreateChunk(4, 2, 201, PayloadLength));
@@ -399,7 +399,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer2.PushProduce(CreateChunk(5, 2, 202, PayloadLength));
 		producer2.PushBytesToSend(0);
 
-		auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
+		const auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
 
 		stream2->MayMakeActive();
 
@@ -412,6 +412,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 202));
 
 		stream1->MayMakeActive();
+
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 101));
 		REQUIRE(checkDataToSendHasMid(scheduler.Produce(NowUs, Mtu), 102));
 		REQUIRE(!scheduler.Produce(NowUs, Mtu).has_value());
@@ -455,7 +456,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		const auto counts2 = getPacketCounts(scheduler, 15);
 
 		REQUIRE(counts2.at(1) == 5);
-		// stream2 is inative, it is not in the map.
+		// stream2 is inactive, it is not in the map.
 		REQUIRE(!counts2.contains(2));
 		REQUIRE(counts2.at(3) == 5);
 		REQUIRE(counts2.at(4) == 5);
@@ -473,16 +474,16 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 	// Degrades to fair queuing with streams having identical priority.
 	SECTION("will do fair queuing with same priority")
 	{
+		constexpr size_t SmallPacket{ 30 };
+		constexpr size_t LargePacket{ 70 };
+
 		RTC::SCTP::StreamScheduler scheduler(Mtu);
 
 		scheduler.EnableMessageInterleaving(true);
 
-		constexpr size_t SmallPacket{ 30 };
-		constexpr size_t LargePacket{ 70 };
-
 		MockStreamProducer producer1;
 
-		producer1.PushBytesToSend(SmallPacket); // MayMakeActive().
+		producer1.PushBytesToSend(SmallPacket); // `MayMakeActive()`.
 		producer1.PushProduce(CreateChunk(0, 1, 100, SmallPacket));
 		producer1.PushBytesToSend(SmallPacket);
 		producer1.PushProduce(CreateChunk(1, 1, 101, SmallPacket));
@@ -490,13 +491,13 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushProduce(CreateChunk(2, 1, 102, SmallPacket));
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 2);
 
 		stream1->MayMakeActive();
 
 		MockStreamProducer producer2;
 
-		producer2.PushBytesToSend(LargePacket); // MayMakeActive().
+		producer2.PushBytesToSend(LargePacket); // `MayMakeActive()`.
 		producer2.PushProduce(CreateChunk(3, 2, 200, LargePacket));
 		producer2.PushBytesToSend(LargePacket);
 		producer2.PushProduce(CreateChunk(4, 2, 201, LargePacket));
@@ -504,7 +505,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer2.PushProduce(CreateChunk(5, 2, 202, LargePacket));
 		producer2.PushBytesToSend(0);
 
-		auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
+		const auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 2);
 
 		stream2->MayMakeActive();
 
@@ -527,7 +528,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		MockStreamProducer producer1;
 
 		// Priority 125 -> allowed to produce every 1000/125 ~= 80 time units.
-		producer1.PushBytesToSend(PayloadLength); // MayMakeActive().
+		producer1.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer1.PushProduce(CreateChunk(0, 1, 100, PayloadLength));
 		producer1.PushBytesToSend(PayloadLength);
 		producer1.PushProduce(CreateChunk(1, 1, 101, PayloadLength));
@@ -535,14 +536,14 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushProduce(CreateChunk(2, 1, 102, PayloadLength));
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 125);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 125);
 
 		stream1->MayMakeActive();
 
 		MockStreamProducer producer2;
 
 		// Priority 200 -> allowed to produce every 1000/200 ~= 50 time units.
-		producer2.PushBytesToSend(PayloadLength); // MayMakeActive().
+		producer2.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer2.PushProduce(CreateChunk(3, 2, 200, PayloadLength));
 		producer2.PushBytesToSend(PayloadLength);
 		producer2.PushProduce(CreateChunk(4, 2, 201, PayloadLength));
@@ -550,14 +551,14 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer2.PushProduce(CreateChunk(5, 2, 202, PayloadLength));
 		producer2.PushBytesToSend(0);
 
-		auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 200);
+		const auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 200);
 
 		stream2->MayMakeActive();
 
 		MockStreamProducer producer3;
 
 		// Priority 500 -> allowed to produce every 1000/500 ~= 20 time units.
-		producer3.PushBytesToSend(PayloadLength); // MayMakeActive().
+		producer3.PushBytesToSend(PayloadLength); // `MayMakeActive()`.
 		producer3.PushProduce(CreateChunk(6, 3, 300, PayloadLength));
 		producer3.PushBytesToSend(PayloadLength);
 		producer3.PushProduce(CreateChunk(7, 3, 301, PayloadLength));
@@ -565,7 +566,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer3.PushProduce(CreateChunk(8, 3, 302, PayloadLength));
 		producer3.PushBytesToSend(0);
 
-		auto stream3 = scheduler.CreateStream(std::addressof(producer3), 3, 500);
+		const auto stream3 = scheduler.CreateStream(std::addressof(producer3), 3, 500);
 
 		stream3->MayMakeActive();
 
@@ -585,18 +586,18 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 	// and sending different payload sizes.
 	SECTION("will do weighted fair queuing with different size and priority")
 	{
-		RTC::SCTP::StreamScheduler scheduler(Mtu);
-
-		scheduler.EnableMessageInterleaving(true);
-
 		constexpr size_t SmallPacket{ 20 };
 		constexpr size_t MediumPacket{ 50 };
 		constexpr size_t LargePacket{ 70 };
 
+		RTC::SCTP::StreamScheduler scheduler(Mtu);
+
+		scheduler.EnableMessageInterleaving(true);
+
 		MockStreamProducer producer1;
 
 		// Stream with priority = 125 -> inverse weight ~= 80.
-		producer1.PushBytesToSend(MediumPacket); // MayMakeActive(); vft ~ 0 + 50*80 = 4000
+		producer1.PushBytesToSend(MediumPacket); // `MayMakeActive()`, vft ~ 0 + 50*80 = 4000
 		producer1.PushProduce(CreateChunk(0, 1, 100, MediumPacket));
 		producer1.PushBytesToSend(SmallPacket); // vft ~ 4000 + 20*80 = 5600
 		producer1.PushProduce(CreateChunk(1, 1, 101, SmallPacket));
@@ -604,14 +605,14 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer1.PushProduce(CreateChunk(2, 1, 102, LargePacket));
 		producer1.PushBytesToSend(0);
 
-		auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 125);
+		const auto stream1 = scheduler.CreateStream(std::addressof(producer1), 1, 125);
 
 		stream1->MayMakeActive();
 
 		MockStreamProducer producer2;
 
 		// Stream with priority = 200 -> inverse weight ~= 50.
-		producer2.PushBytesToSend(MediumPacket); // MayMakeActive(); vft ~ 0 + 50*50 = 2500
+		producer2.PushBytesToSend(MediumPacket); // `MayMakeActive()`, vft ~ 0 + 50*50 = 2500
 		producer2.PushProduce(CreateChunk(3, 2, 200, MediumPacket));
 		producer2.PushBytesToSend(LargePacket); // vft ~ 2500 + 70*50 = 6000
 		producer2.PushProduce(CreateChunk(4, 2, 201, LargePacket));
@@ -619,14 +620,14 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer2.PushProduce(CreateChunk(5, 2, 202, SmallPacket));
 		producer2.PushBytesToSend(0);
 
-		auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 200);
+		const auto stream2 = scheduler.CreateStream(std::addressof(producer2), 2, 200);
 
 		stream2->MayMakeActive();
 
 		MockStreamProducer producer3;
 
-		// Stream with priority = 500 -> inverse weight ~= 20
-		producer3.PushBytesToSend(SmallPacket); // MayMakeActive; vft ~ 0 + 20*20 = 400
+		// Stream with priority = 500 -> inverse weight ~= 20.
+		producer3.PushBytesToSend(SmallPacket); // `MayMakeActive()`, vft ~ 0 + 20*20 = 400
 		producer3.PushProduce(CreateChunk(6, 3, 300, SmallPacket));
 		producer3.PushBytesToSend(MediumPacket); // vft ~ 400 + 50*20 = 1400
 		producer3.PushProduce(CreateChunk(7, 3, 301, MediumPacket));
@@ -634,7 +635,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 		producer3.PushProduce(CreateChunk(8, 3, 302, LargePacket));
 		producer3.PushBytesToSend(0);
 
-		auto stream3 = scheduler.CreateStream(std::addressof(producer3), 3, 500);
+		const auto stream3 = scheduler.CreateStream(std::addressof(producer3), 3, 500);
 
 		stream3->MayMakeActive();
 
@@ -692,10 +693,10 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 	//
 	// In this example,
 	// - stream1 has priority 100 and sends packets of size 8.
-	// -stream2 has priority 400 and sends packets of size 4.
+	// - stream2 has priority 400 and sends packets of size 4.
 	//
 	// With round robin, stream1 would get twice as many payload bytes on the wire
-	// as stream2, but with WFQ and a 4x priority increase, stream2 should 4x as
+	// as stream2, but with WFQ and a 4x priority increase, stream2 should get 4x as
 	// many payload bytes on the wire. That translates to stream2 getting 8x as
 	// many packets on the wire as they are half as large.
 	SECTION("will distribute from two streams fairly")
@@ -751,7 +752,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 
 		MockStreamProducer producer1;
 
-		producer1.PushBytesToSend(200); // MayMakeActive().
+		producer1.PushBytesToSend(200); // `MayMakeActive()`.
 		producer1.PushProduce(CreateChunk(0, 1, 0, 100));
 		producer1.PushBytesToSend(100);
 		producer1.PushProduce(CreateChunk(1, 1, 0, 100));
@@ -763,7 +764,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 
 		MockStreamProducer producer2;
 
-		producer2.PushBytesToSend(150); // MayMakeActive().
+		producer2.PushBytesToSend(150); // `MayMakeActive()`.
 		producer2.PushProduce(CreateChunk(2, 2, 1, 100));
 		producer2.PushBytesToSend(50);
 		producer2.PushProduce(CreateChunk(3, 2, 1, 50));
@@ -793,7 +794,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 
 		MockStreamProducer producer1;
 
-		producer1.PushBytesToSend(200); // MayMakeActive().
+		producer1.PushBytesToSend(200); // `MayMakeActive()`.
 		producer1.PushProduce(CreateChunk(0, 1, 0, 200));
 		producer1.PushBytesToSend(0);
 
@@ -803,7 +804,7 @@ SCENARIO("SCTP StreamScheduler", "[sctp][streamscheduler]")
 
 		MockStreamProducer producer2;
 
-		producer2.PushBytesToSend(150); // MayMakeActive().
+		producer2.PushBytesToSend(150); // `MayMakeActive()`.
 		producer2.PushProduce(CreateChunk(1, 2, 1, 150));
 		producer2.PushBytesToSend(0);
 

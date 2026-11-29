@@ -15,18 +15,19 @@ namespace RTC
 	{
 		class IceCandidate
 		{
+		private:
 			using Protocol = TransportTuple::Protocol;
 
 		public:
 			enum class CandidateType : uint8_t
 			{
-				HOST = 1,
+				HOST = 1
 			};
 
 		public:
 			enum class TcpCandidateType : uint8_t
 			{
-				PASSIVE = 1,
+				PASSIVE = 1
 			};
 
 		public:

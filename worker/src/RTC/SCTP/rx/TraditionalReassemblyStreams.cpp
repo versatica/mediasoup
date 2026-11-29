@@ -3,96 +3,15 @@
 
 #include "RTC/SCTP/rx/TraditionalReassemblyStreams.hpp"
 #include "Logger.hpp"
-#include <numeric> // std::accumulate()
+#include <iterator> // std::distance()
+#include <numeric>  // std::accumulate()
+#include <vector>
 
 namespace RTC
 {
 	namespace SCTP
 	{
-		TraditionalReassemblyStreams::TraditionalReassemblyStreams(
-		  ReassemblyStreamsInterface::OnAssembledMessage onAssembledMessage)
-		  : onAssembledMessage(std::move(onAssembledMessage))
-		{
-			MS_TRACE();
-		}
-
-		int32_t TraditionalReassemblyStreams::AddData(Types::UnwrappedTsn tsn, UserData data)
-		{
-			MS_TRACE();
-
-			if (data.IsUnordered())
-			{
-				const auto it = this->unorderedStreams.try_emplace(data.GetStreamId(), this).first;
-
-				auto& stream = it->second;
-
-				return stream.AddData(tsn, std::move(data));
-			}
-
-			const auto it = this->orderedStreams.try_emplace(data.GetStreamId(), this).first;
-
-			auto& stream = it->second;
-
-			return stream.AddData(tsn, std::move(data));
-		}
-
-		size_t TraditionalReassemblyStreams::HandleForwardTsn(
-		  Types::UnwrappedTsn newCumulativeTsn,
-		  std::span<const AnyForwardTsnChunk::SkippedStream> skippedStreams)
-		{
-			MS_TRACE();
-
-			size_t removedBytes = 0;
-
-			// The `skippedStreams` only cover ordered messages - need to iterate all
-			// unordered streams manually to remove those chunks.
-			for (auto& [unused, stream] : this->unorderedStreams)
-			{
-				removedBytes += stream.EraseTo(newCumulativeTsn);
-			}
-
-			for (const auto& skippedStream : skippedStreams)
-			{
-				const auto it = this->orderedStreams.try_emplace(skippedStream.streamId, this).first;
-
-				auto& stream = it->second;
-
-				removedBytes += stream.EraseTo(skippedStream.ssn);
-			}
-
-			return removedBytes;
-		}
-
-		void TraditionalReassemblyStreams::ResetStreams(std::span<const uint16_t> streamIds)
-		{
-			MS_TRACE();
-
-			if (streamIds.empty())
-			{
-				for (auto& [streamId, stream] : this->orderedStreams)
-				{
-					MS_DEBUG_DEV("resetting implicit stream [streamId:%" PRIu16 "]", streamId);
-
-					stream.Reset();
-				}
-			}
-			else
-			{
-				for (const auto streamId : streamIds)
-				{
-					const auto it = this->orderedStreams.find(streamId);
-
-					if (it != this->orderedStreams.end())
-					{
-						MS_DEBUG_DEV("resetting explicit stream [streamId:%" PRIu16 "]", streamId);
-
-						auto& stream = it->second;
-
-						stream.Reset();
-					}
-				}
-			}
-		}
+		/* Instance methods. */
 
 		size_t TraditionalReassemblyStreams::StreamBase::AssembleMessage(
 		  const ChunkMap::iterator start, const ChunkMap::iterator end)
@@ -104,7 +23,9 @@ namespace RTC
 			// Fast path - zero-copy
 			if (count == 1)
 			{
-				return AssembleMessage(start->first, std::move(start->second));
+				auto& [startTsn, startData] = *start;
+
+				return AssembleMessage(startTsn, std::move(startData));
 			}
 
 			// Slow path - will need to concatenate the payload.
@@ -115,7 +36,7 @@ namespace RTC
 			  start,
 			  end,
 			  size_t{ 0 },
-			  [](size_t acc, const auto& i)
+			  [](size_t acc, const ChunkMap::value_type& i) -> size_t
 			  {
 				  const auto& data = i.second;
 
@@ -152,12 +73,12 @@ namespace RTC
 			// Fast path - zero-copy.
 			const size_t payloadLength        = data.GetPayloadLength();
 			const auto streamId               = data.GetStreamId();
-			const auto pip                    = data.GetPayloadProtocolId();
+			const auto ppid                   = data.GetPayloadProtocolId();
 			const Types::UnwrappedTsn tsns[1] = { tsn };
 
 			Message message(
 			  streamId,
-			  pip,
+			  ppid,
 			  // NOTE: clang-tidy doesn't understand that this is fine.
 			  // NOLINTNEXTLINE(bugprone-use-after-move, hicpp-invalid-access-moved)
 			  std::move(data).ReleasePayload());
@@ -201,13 +122,13 @@ namespace RTC
 			  this->chunksBySsn.begin(),
 			  endIt,
 			  size_t{ 0 },
-			  [](size_t acc1, const auto& i1)
+			  [](size_t acc1, const std::pair<const Types::UnwrappedSsn, ChunkMap>& i1) -> size_t
 			  {
 				  return acc1 + std::accumulate(
 				                  i1.second.begin(),
 				                  i1.second.end(),
 				                  size_t{ 0 },
-				                  [](size_t acc2, const auto& i2)
+				                  [](size_t acc2, const ChunkMap::value_type& i2) -> size_t
 				                  {
 					                  const auto& data = i2.second;
 
@@ -233,20 +154,27 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->chunksBySsn.empty() || this->chunksBySsn.begin()->first != this->nextSsn)
+			if (this->chunksBySsn.empty())
 			{
 				return 0;
 			}
 
-			ChunkMap& chunks = this->chunksBySsn.begin()->second;
+			auto& [firstSsn, chunks] = *this->chunksBySsn.begin();
 
-			if (!chunks.begin()->second.IsBeginning() || !chunks.rbegin()->second.IsEnd())
+			if (firstSsn != this->nextSsn)
 			{
 				return 0;
 			}
 
-			const uint32_t tsnDiff =
-			  Types::UnwrappedTsn::Difference(chunks.rbegin()->first, chunks.begin()->first);
+			const auto& [firstTsn, firstData] = *chunks.begin();
+			const auto& [lastTsn, lastData]   = *chunks.rbegin();
+
+			if (!firstData.IsBeginning() || !lastData.IsEnd())
+			{
+				return 0;
+			}
+
+			const uint32_t tsnDiff = Types::UnwrappedTsn::Difference(lastTsn, firstTsn);
 
 			if (tsnDiff != chunks.size() - 1)
 			{
@@ -265,7 +193,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			size_t assembledBytes = 0;
+			size_t assembledBytes{ 0 };
 
 			for (;;)
 			{
@@ -289,7 +217,7 @@ namespace RTC
 
 			MS_ASSERT(ssn == this->nextSsn, "ssn != this->nextSsn");
 
-			size_t assembledBytes = 0;
+			size_t assembledBytes{ 0 };
 
 			if (data.IsBeginning() && data.IsEnd())
 			{
@@ -301,7 +229,7 @@ namespace RTC
 			{
 				const size_t queuedBytes = data.GetPayloadLength();
 
-				auto [it, inserted] = this->chunksBySsn[ssn].emplace(tsn, std::move(data));
+				const auto [it, inserted] = this->chunksBySsn[ssn].emplace(tsn, std::move(data));
 
 				// Not actually assembled, but deduplicated meaning queued size doesn't
 				// include this message.
@@ -350,7 +278,7 @@ namespace RTC
 			  this->chunks.begin(),
 			  endIt,
 			  size_t{ 0 },
-			  [](size_t acc, const auto& i)
+			  [](size_t acc, const ChunkMap::value_type& i) -> size_t
 			  {
 				  const auto& data = i.second;
 
@@ -384,15 +312,15 @@ namespace RTC
 				return 0;
 			}
 
-			const size_t bytesAssembled = AssembleMessage(*start, *end);
+			const size_t bytesAssembled = AssembleMessage(start.value(), end.value());
 
-			this->chunks.erase(*start, *end);
+			this->chunks.erase(start.value(), end.value());
 
 			return bytesAssembled;
 		}
 
-		std::optional<std::map<Types::UnwrappedTsn, UserData>::iterator> TraditionalReassemblyStreams::
-		  UnorderedStream::FindBeginning(std::map<Types::UnwrappedTsn, UserData>::iterator it)
+		std::optional<TraditionalReassemblyStreams::ChunkMap::iterator> TraditionalReassemblyStreams::
+		  UnorderedStream::FindBeginning(ChunkMap::iterator it)
 		{
 			MS_TRACE();
 
@@ -400,7 +328,9 @@ namespace RTC
 
 			for (;;)
 			{
-				if (it->second.IsBeginning())
+				const auto& [tsn, data] = *it;
+
+				if (data.IsBeginning())
 				{
 					return it;
 				}
@@ -410,19 +340,21 @@ namespace RTC
 					return std::nullopt;
 				}
 
-				it--;
+				--it;
 
-				if (it->first.GetNextValue() != prevTsn)
+				const auto& [newTsn, newData] = *it;
+
+				if (newTsn.GetNextValue() != prevTsn)
 				{
 					return std::nullopt;
 				}
 
-				prevTsn = it->first;
+				prevTsn = newTsn;
 			}
 		}
 
-		std::optional<std::map<Types::UnwrappedTsn, UserData>::iterator> TraditionalReassemblyStreams::
-		  UnorderedStream::FindEnd(std::map<Types::UnwrappedTsn, UserData>::iterator it)
+		std::optional<TraditionalReassemblyStreams::ChunkMap::iterator> TraditionalReassemblyStreams::
+		  UnorderedStream::FindEnd(ChunkMap::iterator it)
 		{
 			MS_TRACE();
 
@@ -430,24 +362,113 @@ namespace RTC
 
 			for (;;)
 			{
-				if (it->second.IsEnd())
+				const auto& [tsn, data] = *it;
+
+				if (data.IsEnd())
 				{
 					return ++it;
 				}
 
-				it++;
+				++it;
 
 				if (it == this->chunks.end())
 				{
 					return std::nullopt;
 				}
 
-				if (it->first != prevTsn.GetNextValue())
+				const auto& [newTsn, newData] = *it;
+
+				if (newTsn != prevTsn.GetNextValue())
 				{
 					return std::nullopt;
 				}
 
-				prevTsn = it->first;
+				prevTsn = newTsn;
+			}
+		}
+
+		TraditionalReassemblyStreams::TraditionalReassemblyStreams(
+		  ReassemblyStreamsInterface::OnAssembledMessage onAssembledMessage)
+		  : onAssembledMessage(std::move(onAssembledMessage))
+		{
+			MS_TRACE();
+		}
+
+		int32_t TraditionalReassemblyStreams::AddData(Types::UnwrappedTsn tsn, UserData data)
+		{
+			MS_TRACE();
+
+			if (data.IsUnordered())
+			{
+				const auto [it, inserted] = this->unorderedStreams.try_emplace(data.GetStreamId(), this);
+
+				auto& stream = it->second;
+
+				return stream.AddData(tsn, std::move(data));
+			}
+
+			const auto [it, inserted] = this->orderedStreams.try_emplace(data.GetStreamId(), this);
+
+			auto& stream = it->second;
+
+			return stream.AddData(tsn, std::move(data));
+		}
+
+		size_t TraditionalReassemblyStreams::HandleForwardTsn(
+		  Types::UnwrappedTsn newCumulativeTsn,
+		  std::span<const AnyForwardTsnChunk::SkippedStream> skippedStreams)
+		{
+			MS_TRACE();
+
+			size_t removedBytes{ 0 };
+
+			// The `skippedStreams` only cover ordered messages - need to iterate all
+			// unordered streams manually to remove those chunks.
+			for (auto& [unused, stream] : this->unorderedStreams)
+			{
+				removedBytes += stream.EraseTo(newCumulativeTsn);
+			}
+
+			for (const auto& skippedStream : skippedStreams)
+			{
+				const auto [it, inserted] = this->orderedStreams.try_emplace(skippedStream.streamId, this);
+
+				auto& stream = it->second;
+
+				removedBytes += stream.EraseTo(skippedStream.ssn);
+			}
+
+			return removedBytes;
+		}
+
+		void TraditionalReassemblyStreams::ResetStreams(std::span<const uint16_t> streamIds)
+		{
+			MS_TRACE();
+
+			if (streamIds.empty())
+			{
+				for (auto& [streamId, stream] : this->orderedStreams)
+				{
+					MS_DEBUG_DEV("resetting implicit stream [streamId:%" PRIu16 "]", streamId);
+
+					stream.Reset();
+				}
+			}
+			else
+			{
+				for (const auto streamId : streamIds)
+				{
+					const auto it = this->orderedStreams.find(streamId);
+
+					if (it != this->orderedStreams.end())
+					{
+						MS_DEBUG_DEV("resetting explicit stream [streamId:%" PRIu16 "]", streamId);
+
+						auto& stream = it->second;
+
+						stream.Reset();
+					}
+				}
 			}
 		}
 	} // namespace SCTP

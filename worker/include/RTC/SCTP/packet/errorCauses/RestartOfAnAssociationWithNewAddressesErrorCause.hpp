@@ -26,12 +26,12 @@ namespace RTC
 
 		class RestartOfAnAssociationWithNewAddressesErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a RestartOfAnAssociationWithNewAddressesErrorCause.
+			 * Parse a `RestartOfAnAssociationWithNewAddressesErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -40,7 +40,7 @@ namespace RTC
 			  const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a RestartOfAnAssociationWithNewAddressesErrorCause.
+			 * Create a `RestartOfAnAssociationWithNewAddressesErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -50,7 +50,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a RestartOfAnAssociationWithNewAddressesErrorCause.
+			 * Parse a `RestartOfAnAssociationWithNewAddressesErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -60,7 +60,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			RestartOfAnAssociationWithNewAddressesErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -72,7 +72,7 @@ namespace RTC
 			RestartOfAnAssociationWithNewAddressesErrorCause* Clone(
 			  uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasNewAddressTlvs() const final
+			bool HasNewAddressTlvs() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -89,7 +89,7 @@ namespace RTC
 
 			void SetNewAddressTlvs(const uint8_t* tlvs, uint16_t tlvsLength);
 
-		private:
+		protected:
 			RestartOfAnAssociationWithNewAddressesErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

@@ -25,12 +25,12 @@ namespace RTC
 
 		class UnrecognizedChunkTypeErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UnrecognizedChunkTypeErrorCause.
+			 * Parse an `UnrecognizedChunkTypeErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -38,7 +38,7 @@ namespace RTC
 			static UnrecognizedChunkTypeErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a UnrecognizedChunkTypeErrorCause.
+			 * Create an `UnrecognizedChunkTypeErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -46,14 +46,14 @@ namespace RTC
 			static UnrecognizedChunkTypeErrorCause* Factory(uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Length (in bytes) of a UnrecognizedChunkTypeErrorCause carrying a chunk
-			 * of the given length, padding included.
+			 * Length (in bytes) of an `UnrecognizedChunkTypeErrorCause` carrying a
+			 * chunk of the given length, padding included.
 			 */
 			static size_t ComputeLengthFor(size_t unrecognizedChunkLength);
 
 		private:
 			/**
-			 * Parse a UnrecognizedChunkTypeErrorCause.
+			 * Parse an `UnrecognizedChunkTypeErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -63,7 +63,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			UnrecognizedChunkTypeErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -74,7 +74,7 @@ namespace RTC
 
 			UnrecognizedChunkTypeErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasUnrecognizedChunk() const final
+			bool HasUnrecognizedChunk() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -91,7 +91,7 @@ namespace RTC
 
 			void SetUnrecognizedChunk(const uint8_t* chunk, uint16_t chunkLength);
 
-		private:
+		protected:
 			UnrecognizedChunkTypeErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

@@ -31,10 +31,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* chunk = new UnknownChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new UnknownChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -72,7 +72,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new UnknownChunk(buffer, bufferLength);
+			auto* const clonedChunk = new UnknownChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -84,7 +84,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new UnknownChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk = new UnknownChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

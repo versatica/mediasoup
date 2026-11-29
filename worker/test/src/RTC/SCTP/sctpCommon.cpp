@@ -1,5 +1,4 @@
 #include "test/include/RTC/SCTP/sctpCommon.hpp" // in worker/test/include/
-#include "test/include/testHelpers.hpp"
 
 namespace sctpCommon
 {

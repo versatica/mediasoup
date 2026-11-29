@@ -3,6 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
+#include <string>
 #include <string_view>
 
 namespace RTC
@@ -26,12 +27,12 @@ namespace RTC
 
 		class UserInitiatedAbortErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UserInitiatedAbortErrorCause.
+			 * Parse a `UserInitiatedAbortErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -39,7 +40,7 @@ namespace RTC
 			static UserInitiatedAbortErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a UserInitiatedAbortErrorCause.
+			 * Create a `UserInitiatedAbortErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -48,7 +49,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a UserInitiatedAbortErrorCause.
+			 * Parse a `UserInitiatedAbortErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -58,7 +59,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			UserInitiatedAbortErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -69,12 +70,12 @@ namespace RTC
 
 			UserInitiatedAbortErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasUpperLayerAbortReason() const final
+			bool HasUpperLayerAbortReason() const
 			{
 				return HasVariableLengthValue();
 			}
 
-			const std::string_view GetUpperLayerAbortReason() const
+			std::string_view GetUpperLayerAbortReason() const
 			{
 				const auto* value = GetVariableLengthValue();
 
@@ -83,7 +84,7 @@ namespace RTC
 					return {};
 				}
 
-				return std::string_view(reinterpret_cast<const char*>(value), GetVariableLengthValueLength());
+				return { reinterpret_cast<const char*>(value), GetVariableLengthValueLength() };
 			}
 
 			/**
@@ -98,10 +99,11 @@ namespace RTC
 			 */
 			void SetUpperLayerAbortReason(const std::string_view& reason);
 
-		private:
+		protected:
 			UserInitiatedAbortErrorCause* SoftClone(const uint8_t* buffer) const final;
 
-			virtual const std::string ContentToString() const override final;
+		private:
+			std::string ContentToString() const final;
 		};
 	} // namespace SCTP
 } // namespace RTC

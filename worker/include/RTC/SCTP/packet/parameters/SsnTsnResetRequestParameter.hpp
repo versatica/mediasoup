@@ -25,7 +25,7 @@ namespace RTC
 
 		class SsnTsnResetRequestParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -33,7 +33,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a SsnTsnResetRequestParameter.
+			 * Parse an `SsnTsnResetRequestParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -41,7 +41,7 @@ namespace RTC
 			static SsnTsnResetRequestParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a SsnTsnResetRequestParameter.
+			 * Create an `SsnTsnResetRequestParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the parameter real length.
@@ -50,7 +50,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a SsnTsnResetRequestParameter.
+			 * Parse an `SsnTsnResetRequestParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -60,7 +60,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			SsnTsnResetRequestParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -78,7 +78,7 @@ namespace RTC
 
 			void SetReconfigurationRequestSequenceNumber(uint32_t value);
 
-		private:
+		protected:
 			SsnTsnResetRequestParameter* SoftClone(const uint8_t* buffer) const final;
 
 			/**

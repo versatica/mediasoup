@@ -24,12 +24,12 @@ namespace RTC
 
 		class UnknownParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UnknownParameter.
+			 * Parse an `UnknownParameter`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the parameter.
@@ -38,7 +38,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a UnknownParameter.
+			 * Parse an `UnknownParameter`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseParameters()`.
@@ -48,7 +48,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()` and `ParseStrict()` static methods.
 			 */
 			UnknownParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -64,7 +64,7 @@ namespace RTC
 				return true;
 			}
 
-			virtual bool HasUnknownValue() const final
+			bool HasUnknownValue() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -79,7 +79,7 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-		private:
+		protected:
 			UnknownParameter* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

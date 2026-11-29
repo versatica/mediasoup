@@ -5,7 +5,6 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
-#include "Utils.hpp"
 
 namespace RTC
 {
@@ -45,7 +44,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new IDataChunk(buffer, bufferLength);
+			auto* const chunk = new IDataChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::I_DATA, 0, IDataChunk::IDataChunkHeaderLength);
 
@@ -54,11 +53,11 @@ namespace RTC
 			chunk->SetStreamId(0);
 			chunk->SetReserved();
 			chunk->SetMessageId(0);
-			// NOTE: BitB is not set so we must set FSN to 0 rather than setting PPID.
+			// NOTE: Bit B is not set so we must set FSN to 0 rather than setting PPID.
 			chunk->SetFragmentSequenceNumber(0);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum IDataChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `IDataChunk` length.
 
 			return chunk;
 		}
@@ -87,10 +86,10 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* chunk = new IDataChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new IDataChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -145,7 +144,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new IDataChunk(buffer, bufferLength);
+			auto* const clonedChunk = new IDataChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -262,7 +261,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new IDataChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk = new IDataChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

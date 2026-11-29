@@ -9,10 +9,12 @@
 #include "RTC/SCTP/packet/chunks/SackChunk.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include <deque>
-#include <ostream>
 #include <set>
 #include <span>
 #include <vector>
+#ifdef MS_TEST
+#include <ostream>
+#endif
 
 namespace RTC
 {
@@ -60,7 +62,7 @@ namespace RTC
 				 * A chunk whose message has expired or has been retransmitted too many
 				 * times (RFC3758). It will not be retransmitted anymore.
 				 */
-				ABANDONED,
+				ABANDONED
 			};
 #endif
 
@@ -120,10 +122,9 @@ namespace RTC
 				{
 					NOTHING,
 					RETRANSMIT,
-					ABANDON,
+					ABANDON
 				};
 
-			private:
 			private:
 				enum class Lifecycle : uint8_t
 				{
@@ -206,7 +207,7 @@ namespace RTC
 				 * Prepares the item to be retransmitted. Sets it as outstanding and
 				 * clears all nack counters.
 				 *
-				 * @param nextTsn The TSN that will be assigned to the next chunk sent
+				 * @param nextTsn - The TSN that will be assigned to the next chunk sent
 				 *   after this retransmission.
 				 */
 				void MarkAsRetransmitted(Types::UnwrappedTsn nextTsn);
@@ -226,7 +227,7 @@ namespace RTC
 				 *
 				 * @see https://datatracker.ietf.org/doc/html/rfc9260#section-7.2.4
 				 *
-				 * @param highestTsnNewlyAcked The highest TSN newly acknowledged by the
+				 * @param highestTsnNewlyAcked - The highest TSN newly acknowledged by the
 				 *   SACK.
 				 */
 				bool IsMissIndication(Types::UnwrappedTsn highestTsnNewlyAcked) const
@@ -289,6 +290,7 @@ namespace RTC
 					return this->lifecycleId;
 				}
 
+			private:
 				const uint32_t outgoingMessageId;
 				// The actual data to send/retransmit.
 				const UserData data;
@@ -415,7 +417,7 @@ namespace RTC
 			/**
 			 * Schedules `data` to be sent, with the provided partial reliability
 			 * parameters. Returns the TSN if the item was actually added and
-			 * scheduled to be sent, and std::nullopt if it shouldn't be sent.
+			 * scheduled to be sent, and `std::nullopt` if it shouldn't be sent.
 			 */
 			std::optional<Types::UnwrappedTsn> Insert(
 			  uint32_t outgoingMessageId,
@@ -435,8 +437,8 @@ namespace RTC
 			 * `nullptr` without adding anything if it would be a rate limited
 			 * duplicate or if it does not fit in the packet.
 			 *
-			 * @param rateLimitedTsn The new cumulative TSN that must not be sent again
-			 *   yet, or `std::nullopt` if no such TSN is being rate limited.
+			 * @param rateLimitedTsn - The new cumulative TSN that must not be sent
+			 *   again yet, or `std::nullopt` if no such TSN is being rate limited.
 			 */
 			const ForwardTsnChunk* AddForwardTsn(
 			  Packet* packet, std::optional<uint32_t> rateLimitedTsn = std::nullopt) const;
@@ -446,15 +448,15 @@ namespace RTC
 			 * returns `nullptr` without adding anything if it would be a rate limited
 			 * duplicate or if it does not fit in the packet.
 			 *
-			 * @param rateLimitedTsn The new cumulative TSN that must not be sent again
-			 *   yet, or `std::nullopt` if no such TSN is being rate limited.
+			 * @param rateLimitedTsn - The new cumulative TSN that must not be sent
+			 *   again yet, or `std::nullopt` if no such TSN is being rate limited.
 			 */
 			const IForwardTsnChunk* AddIForwardTsn(
 			  Packet* packet, std::optional<uint32_t> rateLimitedTsn = std::nullopt) const;
 
 			/**
 			 * Given the current time and a TSN, it returns the measured RTT between
-			 * when the chunk was sent and now. It takes into acccount Karn's
+			 * when the chunk was sent and now. It takes into account Karn's
 			 * algorithm, so if the chunk has ever been retransmitted, it will return
 			 * `std::nullopt`.
 			 */
@@ -501,8 +503,7 @@ namespace RTC
 
 			/**
 			 * Will mark the chunks covered by the `gapAckBlocks` from an incoming
-			 * SACK as "acked" and update `ackInfo` by adding new TSNs to
-			 * `this->cumulativeTsnAck`.
+			 * SACK as "acked" and update `ackInfo`.
 			 */
 			void AckGapBlocks(
 			  Types::UnwrappedTsn cumulativeTsnAck,
@@ -574,7 +575,7 @@ namespace RTC
 			// Callback when to discard items from the send queue.
 			const std::function<bool(uint16_t /*streamId*/, uint32_t /*outgoingMessageId*/)> discardFromSendQueue;
 			// Outstanding items. If non-empty, the first element has
-			// `TSN=this->lastCumulativeTsnAck_ + 1` and the following items are in
+			// `TSN=this->lastCumulativeTsnAck + 1` and the following items are in
 			// strict increasing TSN order. The last item has
 			// `TSN=GetHighestOutstandingTsn()`.
 			std::deque<Item> outstandingData;
@@ -590,7 +591,7 @@ namespace RTC
 			std::set<Types::UnwrappedTsn> toBeFastRetransmitted;
 			// Data chunks that are to be retransmitted.
 			std::set<Types::UnwrappedTsn> toBeRetransmitted;
-			// Wben a stream reset has begun, the "next TSN to assign" is added to
+			// When a stream reset has begun, the "next TSN to assign" is added to
 			// this set, and removed when the cum-ack TSN reaches it. This is used
 			// to limit a FORWARD-TSN to reset streams past a "stream reset last
 			// assigned TSN".
@@ -645,7 +646,9 @@ namespace RTC
 		inline std::ostream& operator<<(
 		  std::ostream& os, const std::pair<uint32_t, OutstandingData::State>& s)
 		{
-			return os << "{tsn:" << s.first << ", state:" << s.second << "}";
+			const auto& [tsn, state] = s;
+
+			return os << "{tsn:" << tsn << ", state:" << state << "}";
 		}
 #endif
 	} // namespace SCTP

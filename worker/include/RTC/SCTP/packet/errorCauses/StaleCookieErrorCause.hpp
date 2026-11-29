@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
 #include "Utils.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -25,7 +26,7 @@ namespace RTC
 
 		class StaleCookieErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -33,7 +34,7 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a StaleCookieErrorCause.
+			 * Parse a `StaleCookieErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -41,7 +42,7 @@ namespace RTC
 			static StaleCookieErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a StaleCookieErrorCause.
+			 * Create a `StaleCookieErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -50,7 +51,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a StaleCookieErrorCause.
+			 * Parse a `StaleCookieErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -60,7 +61,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			StaleCookieErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -78,7 +79,7 @@ namespace RTC
 
 			void SetMeasureOfStaleness(uint32_t value);
 
-		private:
+		protected:
 			StaleCookieErrorCause* SoftClone(const uint8_t* buffer) const final;
 
 			/**
@@ -91,7 +92,8 @@ namespace RTC
 				return StaleCookieErrorCause::StaleCookieErrorCauseHeaderLength;
 			}
 
-			virtual const std::string ContentToString() const override final;
+		private:
+			std::string ContentToString() const final;
 		};
 	} // namespace SCTP
 } // namespace RTC

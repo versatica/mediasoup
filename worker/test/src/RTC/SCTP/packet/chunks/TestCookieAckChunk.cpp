@@ -14,7 +14,7 @@ SCENARIO("SCTP Cookie Acknowledgement Chunk (11)", "[serializable][sctp][chunk]"
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type:11 (COOKIE-ACK), Flags:0x00000001, T: 1, Length: 4
+			// Type:11 (COOKIE-ACK), Flags:0b00000101, Length: 4
 			0x0B, 0b00000101, 0x00, 0x04,
 			// Extra bytes that should be ignored
 			0xAA
@@ -79,7 +79,7 @@ SCENARIO("SCTP Cookie Acknowledgement Chunk (11)", "[serializable][sctp][chunk]"
 		  /*errorCausesCount*/ 0);
 	}
 
-	SECTION("RTC::SCTP::CookieAckChunk::Factory() succeeds")
+	SECTION("CookieAckChunk::Factory() succeeds")
 	{
 		std::unique_ptr<RTC::SCTP::CookieAckChunk> chunk{ RTC::SCTP::CookieAckChunk::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };

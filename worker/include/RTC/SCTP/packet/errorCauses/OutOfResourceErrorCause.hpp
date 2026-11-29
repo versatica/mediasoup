@@ -22,12 +22,12 @@ namespace RTC
 
 		class OutOfResourceErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a OutOfResourceErrorCause.
+			 * Parse an `OutOfResourceErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` may exceed the exact length of the error cause.
@@ -35,7 +35,7 @@ namespace RTC
 			static OutOfResourceErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a OutOfResourceErrorCause.
+			 * Create an `OutOfResourceErrorCause`.
 			 *
 			 * @remarks
 			 * - `bufferLength` could be greater than the error cause real length.
@@ -44,7 +44,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a OutOfResourceErrorCause.
+			 * Parse an `OutOfResourceErrorCause`.
 			 *
 			 * @remarks
 			 * - To be used only by `Chunk::ParseErrorCauses()`.
@@ -54,7 +54,7 @@ namespace RTC
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			OutOfResourceErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -65,7 +65,7 @@ namespace RTC
 
 			OutOfResourceErrorCause* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-		private:
+		protected:
 			OutOfResourceErrorCause* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace SCTP

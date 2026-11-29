@@ -76,7 +76,7 @@ SCENARIO("No User Data Error Cause (9)", "[serializable][sctp][errorcause]")
 	{
 		// Wrong code.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:999 (UNKNOWN), Length: 8
 			0x03, 0xE7, 0x00, 0x08,
@@ -89,7 +89,7 @@ SCENARIO("No User Data Error Cause (9)", "[serializable][sctp][errorcause]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:9 (NO-USER-DATA), Length: 7
 			0x00, 0x09, 0x00, 0x07,
@@ -102,7 +102,7 @@ SCENARIO("No User Data Error Cause (9)", "[serializable][sctp][errorcause]")
 
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer3[] =
+		alignas(4) const uint8_t buffer3[] =
 		{
 			// Code:9 (NO-USER-DATA), Length: 9
 			0x00, 0x09, 0x00, 0x09,
@@ -117,7 +117,7 @@ SCENARIO("No User Data Error Cause (9)", "[serializable][sctp][errorcause]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer4[] =
+		alignas(4) const uint8_t buffer4[] =
 		{
 			// Code:9 (NO-USER-DATA), Length: 8
 			0x00, 0x09, 0x00, 0x08,

@@ -15,11 +15,11 @@ SCENARIO("SCTP Cookie Echo Chunk (10)", "[serializable][sctp][chunk]")
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type:A (COOKIE-ECHO), Flags: 0b00000000, Length: 9
+			// Type:10 (COOKIE-ECHO), Flags:0b00000000, Length: 9
 			0x0A, 0b00000000, 0x00, 0x09,
-			// Cookie: 0x1122334455,
+			// Cookie: 0x1122334455
 			0x11, 0x22, 0x33, 0x44,
-			// 3 bytes of padding
+			// Cookie (last byte), 3 bytes of padding
 			0x55, 0x00, 0x00, 0x00,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,
@@ -212,7 +212,7 @@ SCENARIO("SCTP Cookie Echo Chunk (10)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetCookie()[3] == 0x00);
 	}
 
-	SECTION("CookieEchoChunk::SetCookie() throws if userDataLength is too big")
+	SECTION("CookieEchoChunk::SetCookie() throws if cookieLength is too big")
 	{
 		const std::unique_ptr<RTC::SCTP::CookieEchoChunk> chunk{ RTC::SCTP::CookieEchoChunk::Factory(
 			sctpCommon::ThrowBuffer, sizeof(sctpCommon::ThrowBuffer)) };

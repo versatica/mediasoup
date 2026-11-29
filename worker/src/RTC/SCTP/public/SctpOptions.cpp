@@ -3,7 +3,6 @@
 
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "Logger.hpp"
-#include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include <string>
 
 namespace RTC

@@ -16,13 +16,13 @@ SCENARIO("Re-configuration Response Parameter (16)", "[serializable][sctp][param
 		{
 			// Type:16 (RECONFIGURATION-RESPONSE), Length: 20
 			0x00, 0x10, 0x00, 0x14,
-			// Re-configuration Request Sequence Number: 287454020
+			// Re-configuration Response Sequence Number: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Result: SUCCESS_PERFORMED
 			0x00, 0x00, 0x00, 0x01,
 			// Sender's Next TSN: 1111111111
 			0x42, 0x3A, 0x35, 0xC7,
-			// Receiver's Next TSN: 1111111111
+			// Receiver's Next TSN: 2222222222
 			0x84, 0x74, 0x6B, 0x8E,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC
@@ -105,7 +105,7 @@ SCENARIO("Re-configuration Response Parameter (16)", "[serializable][sctp][param
 		{
 			// Type:16 (RECONFIGURATION-RESPONSE), Length: 12
 			0x00, 0x10, 0x00, 0x0C,
-			// Re-configuration Request Sequence Number: 3333333333
+			// Re-configuration Response Sequence Number: 3333333333
 			0xC6, 0xAE, 0xA1, 0x55,
 			// Result: ERROR_REQUEST_ALREADY_IN_PROGRESS
 			0x00, 0x00, 0x00, 0x04,
@@ -181,11 +181,11 @@ SCENARIO("Re-configuration Response Parameter (16)", "[serializable][sctp][param
 	SECTION("ReconfigurationResponseParameter::Parse() with unknown result succeeds")
 	{
 		// clang-format off
-		alignas(4) uint8_t buffer[] =
+		alignas(4) const uint8_t buffer[] =
 		{
 			// Type:16 (RECONFIGURATION-RESPONSE), Length: 12
 			0x00, 0x10, 0x00, 0x0C,
-			// Re-configuration Request Sequence Number: 287454020
+			// Re-configuration Response Sequence Number: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Result: 7 (unknown)
 			0x00, 0x00, 0x00, 0x07
@@ -217,17 +217,17 @@ SCENARIO("Re-configuration Response Parameter (16)", "[serializable][sctp][param
 	{
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:16 (RECONFIGURATION-RESPONSE), Length: 16 (should be 12 or 20)
 			0x00, 0x10, 0x00, 0x10,
-			// Re-configuration Request Sequence Number: 287454020
+			// Re-configuration Response Sequence Number: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Result: SUCCESS_PERFORMED
 			0x00, 0x00, 0x00, 0x01,
 			// Sender's Next TSN: 1111111111
 			0x42, 0x3A, 0x35, 0xC7,
-			// Receiver's Next TSN: 1111111111
+			// Receiver's Next TSN: 2222222222
 			0x84, 0x74, 0x6B, 0x8E
 		};
 		// clang-format on
@@ -236,11 +236,11 @@ SCENARIO("Re-configuration Response Parameter (16)", "[serializable][sctp][param
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Type:16 (RECONFIGURATION-RESPONSE), Length: 20
 			0x00, 0x10, 0x00, 0x14,
-			// Re-configuration Request Sequence Number: 287454020
+			// Re-configuration Response Sequence Number: 287454020
 			0x11, 0x22, 0x33, 0x44,
 			// Result: SUCCESS_PERFORMED
 			0x00, 0x00, 0x00, 0x01,
@@ -271,7 +271,8 @@ SCENARIO("Re-configuration Response Parameter (16)", "[serializable][sctp][param
 
 		REQUIRE(parameter->GetReconfigurationResponseSequenceNumber() == 0);
 		REQUIRE(
-		  parameter->GetResult() == static_cast<RTC::SCTP::ReconfigurationResponseParameter::Result>(0));
+		  parameter->GetResult() ==
+		  RTC::SCTP::ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO);
 		REQUIRE(parameter->HasNextTsns() == false);
 
 		/* Modify it. */

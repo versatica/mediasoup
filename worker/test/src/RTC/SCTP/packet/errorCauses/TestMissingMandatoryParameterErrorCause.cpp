@@ -6,7 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memset()
 
-SCENARIO("Invalid Stream Identifier Error Cause (2)", "[serializable][sctp][errorcause]")
+SCENARIO("Missing Mandatory Parameter Error Cause (2)", "[serializable][sctp][errorcause]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -80,7 +80,7 @@ SCENARIO("Invalid Stream Identifier Error Cause (2)", "[serializable][sctp][erro
 		REQUIRE(errorCause->GetBuffer()[14] == 0);
 		REQUIRE(errorCause->GetBuffer()[15] == 0);
 
-		// /* Clone it. */
+		/* Clone it. */
 
 		errorCause.reset(errorCause->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer)));
 
@@ -111,7 +111,7 @@ SCENARIO("Invalid Stream Identifier Error Cause (2)", "[serializable][sctp][erro
 	{
 		// Wrong code.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:999 (UNKNOWN), Length: 14
 			0x03, 0xE7, 0x00, 0x0E,
@@ -128,7 +128,7 @@ SCENARIO("Invalid Stream Identifier Error Cause (2)", "[serializable][sctp][erro
 
 		// Length field doesn't match Number of missing parameters.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:2 (MISSING-MANDATORY-PARAMETER), Length: 14
 			0x00, 0x02, 0x00, 0x0E,
@@ -146,11 +146,11 @@ SCENARIO("Invalid Stream Identifier Error Cause (2)", "[serializable][sctp][erro
 
 		// Wrong length field (smaller than buffer).
 		// clang-format off
-		alignas(4) uint8_t buffer3[] =
+		alignas(4) const uint8_t buffer3[] =
 		{
 			// Code:2 (MISSING-MANDATORY-PARAMETER), Length: 8 (buffer is 12)
 			0x00, 0x02, 0x00, 0x08,
-			// Number of missing params: 4
+			// Number of missing params: 2
 			0x00, 0x00, 0x00, 0x02,
 			// Missing Param 1: 5 (IPV4-ADDRESS), Missing Param 2: 6 (IPV6-ADDRESS)
 			0x00, 0x05, 0x00, 0x06
@@ -170,7 +170,7 @@ SCENARIO("Invalid Stream Identifier Error Cause (2)", "[serializable][sctp][erro
 		// (which would later drive an out-of-bounds read while iterating the
 		// bogus 2.1 billion parameter count).
 		// clang-format off
-		alignas(4) uint8_t buffer4[] =
+		alignas(4) const uint8_t buffer4[] =
 		{
 			// Code:2 (MISSING-MANDATORY-PARAMETER), Length: 10
 			0x00, 0x02, 0x00, 0x0A,
