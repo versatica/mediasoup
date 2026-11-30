@@ -81,7 +81,7 @@ void FuzzerRtcDtlsTransport::DtlsTransportListener::OnDtlsTransportConnected(
   size_t /*srtpLocalKeyLen*/,
   const uint8_t* /*srtpRemoteKey*/,
   size_t /*srtpRemoteKeyLen*/,
-  std::string& /*remoteCert*/)
+  const std::string& /*remoteCert*/)
 {
 	MS_DEBUG_DEV("DtlsTransport singleton connected");
 }

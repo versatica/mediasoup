@@ -3,6 +3,8 @@
 
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
+#include "RTC/Producer.hpp"
+#include "RTC/RTP/Packet.hpp"
 #include "RTC/RtpObserver.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/activeSpeakerObserver.h>
@@ -22,7 +24,7 @@ namespace RTC
 	class ActiveSpeakerObserver : public RTC::RtpObserver, public TimerHandleInterface::Listener
 	{
 	private:
-		static constexpr uint8_t RelativeSpeachActivitiesLen{ 3 };
+		static constexpr uint8_t RelativeSpeechActivitiesLen{ 3 };
 
 	private:
 		class Speaker
@@ -104,11 +106,12 @@ namespace RTC
 
 		void ProducerResumed(RTC::Producer* producer) override;
 
-	private:
+	protected:
 		void Paused() override;
 
 		void Resumed() override;
 
+	private:
 		void Update();
 
 		bool CalculateActiveSpeaker();
@@ -116,11 +119,11 @@ namespace RTC
 		void TimeoutIdleLevels(int64_t nowMs);
 
 		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
-	protected:
+	public:
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
-		double relativeSpeachActivities[RelativeSpeachActivitiesLen]{};
+		double relativeSpeechActivities[ActiveSpeakerObserver::RelativeSpeechActivitiesLen]{};
 		std::string dominantId;
 		const std::unique_ptr<TimerHandleInterface> periodicTimer;
 		const int64_t intervalMs;

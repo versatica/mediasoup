@@ -1,14 +1,19 @@
 #include "common.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
+#include "RTC/RTP/ExtensionMapping.hpp"
+#include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RemoteCaptureTimeEstimator.hpp"
+#include "RTC/RemoteClockOffsetEstimator.hpp"
 #include "RTC/RtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]")
 {
@@ -82,7 +87,7 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 	// us with no delay at all, and feeds it to the estimator.
 	const auto receiveSenderReport = [&nowUs, &shared, &rtpStream, &estimator](uint32_t idx) -> void
 	{
-		nowUs = LocalBaseUs + (idx * 1000000);
+		nowUs = LocalBaseUs + (static_cast<int64_t>(idx) * 1000000);
 
 		const std::unique_ptr<RTC::RTCP::SenderReportPacket> senderReportPacket{
 			RTC::RTCP::SenderReportPacket::Factory(
@@ -94,6 +99,7 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 		senderReportPacket->SetRtpTimestamp(RemoteBaseTs + (idx * ClockRate));
 
 		rtpStream.ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
+
 		estimator.SenderReportReceived(std::addressof(rtpStream));
 	};
 
@@ -105,7 +111,7 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 		// and what is read back.
 		constexpr uint8_t AbsCaptureTimeId{ 1 };
 
-		std::unique_ptr<RTC::RTP::Packet> packet(
+		const std::unique_ptr<RTC::RTP::Packet> packet(
 		  RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)));
 
 		REQUIRE(packet);
@@ -213,6 +219,8 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 
 		REQUIRE(rtpStream.HasAbsCaptureTime());
 
+		estimator.GetLocalCaptureAtUs(std::addressof(rtpStream), RemoteBaseTs, nowUs);
+
 		// Way past the wait, which is not armed at all once the extension has been seen.
 		nowUs += 60 * 1000000;
 
@@ -239,7 +247,7 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 
 		// The Sender Reports reached us with no delay, so the capture instant of the
 		// RTP timestamp of the last one is the very instant at which it arrived.
-		const auto lastIdx = RTC::RemoteClockOffsetEstimator::MinSampleCount - 1;
+		const auto lastIdx = static_cast<int64_t>(RTC::RemoteClockOffsetEstimator::MinSampleCount - 1);
 		const auto lastTs  = static_cast<uint32_t>(RemoteBaseTs + (lastIdx * ClockRate));
 
 		REQUIRE(estimator.GetLocalCaptureAtUs(std::addressof(rtpStream), lastTs, nowUs).has_value());

@@ -267,7 +267,7 @@ namespace RTC
 		this->listener->OnTransportListenServerClosed(this);
 	}
 
-	flatbuffers::Offset<FBS::Transport::Dump> Transport::FillBuffer(
+	flatbuffers::Offset<FBS::Transport::Dump> Transport::FillBufferBase(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -446,7 +446,7 @@ namespace RTC
 		  std::addressof(traceEventTypes));
 	}
 
-	flatbuffers::Offset<FBS::Transport::Stats> Transport::FillBufferStats(
+	flatbuffers::Offset<FBS::Transport::Stats> Transport::FillBufferStatsBase(
 	  flatbuffers::FlatBufferBuilder& builder)
 	{
 		MS_TRACE();
@@ -1368,14 +1368,18 @@ namespace RTC
 			ComputeOutgoingDesiredBitrate();
 		}
 
+		// Start the RTCP timer.
+		this->rtcpTimer->Start(RTC::Consts::MaxVideoRtcpIntervalMs / 2);
+
 		// Tell the SctpAssociation.
+		// NOTE: This must be the last step, since sending the SCTP INIT may make the
+		// transport disconnect (`WebRtcTransport::OnDtlsTransportClosed()` calls
+		// `Transport::Disconnected()` if the DTLS session fails while sending it),
+		// which must undo everything done above.
 		if (this->sctpAssociation)
 		{
 			this->sctpAssociation->MayConnect();
 		}
-
-		// Start the RTCP timer.
-		this->rtcpTimer->Start(RTC::Consts::MaxVideoRtcpIntervalMs / 2);
 	}
 
 	void Transport::Disconnected()
@@ -1497,8 +1501,6 @@ namespace RTC
 
 				break;
 			}
-
-			default:;
 		}
 	}
 
@@ -3151,7 +3153,7 @@ namespace RTC
 	void Transport::OnDataProducerMessageReceived(
 	  RTC::DataProducer* dataProducer,
 	  RTC::SCTP::Message message,
-	  std::vector<uint16_t>& subchannels,
+	  const std::vector<uint16_t>& subchannels,
 	  std::optional<uint16_t> requiredSubchannel,
 	  std::optional<uint16_t> ignoredSubchannel)
 	{

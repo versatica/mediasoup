@@ -19,6 +19,8 @@ namespace RTC
 	    shared(shared),
 	    maxMessageSize(maxMessageSize),
 	    listener(listener),
+	    label(flatbuffers::GetString(data->label())),
+	    protocol(flatbuffers::GetString(data->protocol())),
 	    paused(data->paused())
 	{
 		MS_TRACE();
@@ -55,16 +57,6 @@ namespace RTC
 
 			// This may throw.
 			this->sctpStreamParameters = RTC::SctpStreamParameters(data->sctpStreamParameters());
-		}
-
-		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ProduceDataRequest::VT_LABEL))
-		{
-			this->label = data->label()->str();
-		}
-
-		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ProduceDataRequest::VT_PROTOCOL))
-		{
-			this->protocol = data->protocol()->str();
 		}
 
 		// NOTE: This may throw.
@@ -221,6 +213,12 @@ namespace RTC
 
 				if (flatbuffers::IsFieldPresent(body, FBS::DataProducer::SendNotification::VT_SUBCHANNELS))
 				{
+					if (body->subchannels()->size() > 0xFFFF)
+					{
+						MS_THROW_TYPE_ERROR(
+						  "too many subchannels [count:%" PRIu32 "]", body->subchannels()->size());
+					}
+
 					subchannels.reserve(body->subchannels()->size());
 
 					for (const auto subchannel : *body->subchannels())
@@ -231,7 +229,6 @@ namespace RTC
 
 				const std::optional<uint16_t> requiredSubchannel = body->requiredSubchannel();
 				const std::optional<uint16_t> ignoredSubchannel  = body->ignoredSubchannel();
-
 				const uint16_t streamId =
 				  this->type == DataProducer::Type::SCTP ? this->sctpStreamParameters.streamId : 0;
 
@@ -256,7 +253,7 @@ namespace RTC
 
 	void DataProducer::ReceiveMessage(
 	  RTC::SCTP::Message message,
-	  std::vector<uint16_t>& subchannels,
+	  const std::vector<uint16_t>& subchannels,
 	  std::optional<uint16_t> requiredSubchannel,
 	  std::optional<uint16_t> ignoredSubchannel)
 	{

@@ -215,7 +215,7 @@ namespace RTC
 		  size_t srtpLocalKeyLen,
 		  const uint8_t* srtpRemoteKey,
 		  size_t srtpRemoteKeyLen,
-		  std::string& remoteCert) override;
+		  const std::string& remoteCert) override;
 
 		void OnDtlsTransportFailed(RTC::DtlsTransport* dtlsTransport) override;
 

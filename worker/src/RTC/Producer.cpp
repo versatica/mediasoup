@@ -595,8 +595,10 @@ namespace RTC
 			return ReceiveRtpPacketResult::STREAM_NOT_FOUND;
 		}
 
-		ReceiveRtpPacketResult result;
-		bool isRtx{ false };
+		const ReceiveRtpPacketResult result = packet->GetSsrc() == rtpStream->GetSsrc()
+		                                        ? ReceiveRtpPacketResult::MEDIA
+		                                        : ReceiveRtpPacketResult::RETRANSMISSION;
+		const bool isRtx                    = result == ReceiveRtpPacketResult::RETRANSMISSION;
 
 		// Highest RTP timestamp of the stream before this packet is processed, so that it
 		// can be told afterwards whether this packet made it change.
@@ -605,8 +607,6 @@ namespace RTC
 		// Media packet.
 		if (packet->GetSsrc() == rtpStream->GetSsrc())
 		{
-			result = ReceiveRtpPacketResult::MEDIA;
-
 			// Process the packet.
 			if (!rtpStream->ReceivePacket(packet, receivedAtUs))
 			{
@@ -626,9 +626,6 @@ namespace RTC
 		// RTX packet.
 		else if (packet->GetSsrc() == rtpStream->GetRtxSsrc())
 		{
-			result = ReceiveRtpPacketResult::RETRANSMISSION;
-			isRtx  = true;
-
 			// Process the packet.
 			if (!rtpStream->ReceiveRtxPacket(packet, receivedAtUs))
 			{
@@ -692,7 +689,7 @@ namespace RTC
 		// Mangle the packet before providing the listener with it.
 		if (!MangleRtpPacket(packet, rtpStream))
 		{
-			return ReceiveRtpPacketResult::DISCARDED;
+			return result;
 		}
 
 		// Discard the packet if, once RTX encoded and protected with SRTP, it could
@@ -708,7 +705,7 @@ namespace RTC
 			  packet->GetLength() + RTC::Consts::RtxOverhead + RTC::Consts::SrtpMaxOverhead,
 			  RTC::Consts::OutgoingRtpPacketMaxSize);
 
-			return ReceiveRtpPacketResult::DISCARDED;
+			return result;
 		}
 
 		// Post-process the packet.
@@ -1320,8 +1317,9 @@ namespace RTC
 						  extenLen == 16 ? static_cast<int64_t>(Utils::Byte::Get8Bytes(extenValue, 8)) : 0;
 						// NOTE: The estimator gives our own clock minus the one of the sender, so
 						// subtracting it adds the offset of the sender against ours.
-						const int64_t captureClockOffset =
-						  incomingCaptureClockOffset - remoteClockOffsetQ32x32.value();
+						const auto captureClockOffset = static_cast<int64_t>(
+						  static_cast<uint64_t>(incomingCaptureClockOffset) -
+						  static_cast<uint64_t>(remoteClockOffsetQ32x32.value()));
 
 						// The extension is always forwarded in its extended form, since the capture
 						// clock offset is always written.

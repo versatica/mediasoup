@@ -4,6 +4,8 @@
 #include "RTC/KeyFrameRequestManager.hpp"
 #include "Logger.hpp"
 
+/* Static. */
+
 static constexpr int64_t KeyFrameRetransmissionWaitMs{ 1000 };
 
 /* PendingKeyFrameInfo methods. */
@@ -103,7 +105,7 @@ void RTC::KeyFrameRequestManager::KeyFrameNeeded(uint32_t ssrc)
 		{
 			MS_DEBUG_DEV("there is a delayer for the given ssrc, enabling it and returning");
 
-			auto* const keyFrameRequestDelayer = it->second.get();
+			const auto& keyFrameRequestDelayer = it->second;
 
 			keyFrameRequestDelayer->SetKeyFrameRequested(true);
 
@@ -124,7 +126,7 @@ void RTC::KeyFrameRequestManager::KeyFrameNeeded(uint32_t ssrc)
 	// There is a pending key frame for the given ssrc.
 	if (it != this->mapSsrcPendingKeyFrameInfo.end())
 	{
-		auto* const pendingKeyFrameInfo = it->second.get();
+		const auto& pendingKeyFrameInfo = it->second;
 
 		// Re-request the key frame if not received on time.
 		pendingKeyFrameInfo->SetRetryOnTimeout(true);
@@ -146,7 +148,7 @@ void RTC::KeyFrameRequestManager::ForceKeyFrameNeeded(uint32_t ssrc)
 	{
 		// Create/replace a delayer for this ssrc.
 		// NOTE: The existing one is deleted before creating the new one only because
-		// of the worker tests: mocks::MockShared rejects two timers with the same
+		// of the worker tests: `mocks::MockShared` rejects two timers with the same
 		// label at once.
 		this->mapSsrcKeyFrameRequestDelayer.erase(ssrc);
 		this->mapSsrcKeyFrameRequestDelayer[ssrc] = std::make_unique<KeyFrameRequestDelayer>(
@@ -158,7 +160,7 @@ void RTC::KeyFrameRequestManager::ForceKeyFrameNeeded(uint32_t ssrc)
 	// There is a pending key frame for the given ssrc.
 	if (it != this->mapSsrcPendingKeyFrameInfo.end())
 	{
-		auto* const pendingKeyFrameInfo = it->second.get();
+		const auto& pendingKeyFrameInfo = it->second;
 
 		pendingKeyFrameInfo->SetRetryOnTimeout(true);
 		pendingKeyFrameInfo->Restart();

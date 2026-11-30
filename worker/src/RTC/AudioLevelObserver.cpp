@@ -137,17 +137,15 @@ namespace RTC
 
 		std::multimap<int8_t, RTC::Producer*> mapDBovsProducer;
 
-		for (const auto& kv : this->mapProducerDBovs)
+		for (const auto& [producer, dBovs] : this->mapProducerDBovs)
 		{
-			auto* const producer = kv.first;
-			const auto& dBovs    = kv.second;
-
 			if (dBovs.count < 10)
 			{
 				continue;
 			}
 
-			const auto avgDBov = static_cast<int8_t>(-std::lround(dBovs.totalSum / dBovs.count));
+			const auto avgDBov = static_cast<int8_t>(
+			  -std::lround(static_cast<double>(dBovs.totalSum) / static_cast<double>(dBovs.count)));
 
 			if (avgDBov >= this->threshold)
 			{
@@ -169,8 +167,7 @@ namespace RTC
 
 			for (; idx < this->maxEntries && rit != mapDBovsProducer.crend(); ++idx, ++rit)
 			{
-				const int8_t avgDBov = rit->first;
-				const auto* producer = rit->second;
+				const auto& [avgDBov, producer] = *rit;
 
 				volumes.emplace_back(
 				  FBS::AudioLevelObserver::CreateVolumeDirect(
@@ -208,10 +205,13 @@ namespace RTC
 		}
 	}
 
-	inline void AudioLevelObserver::OnTimer(TimerHandleInterface* /*timer*/)
+	inline void AudioLevelObserver::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 
-		Update();
+		if (timer == this->periodicTimer.get())
+		{
+			Update();
+		}
 	}
 } // namespace RTC

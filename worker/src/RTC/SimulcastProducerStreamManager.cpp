@@ -5,7 +5,8 @@
 #include "Logger.hpp"
 #include "RTC/SeqManager.hpp"
 #include "Utils.hpp"
-#include <limits> // std::numeric_limits
+#include <cstdlib> // std::abs()
+#include <limits>  // std::numeric_limits
 
 namespace RTC
 {
@@ -1117,8 +1118,17 @@ namespace RTC
 			return std::nullopt;
 		}
 
-		const int64_t diffUs = captureAtUs.value() - tsReferenceCaptureAtUs.value();
-		const int64_t diffTs = (diffUs * producerRtpStream->GetClockRate()) / 1000000;
+		const int64_t diffUs    = captureAtUs.value() - tsReferenceCaptureAtUs.value();
+		const int64_t clockRate = producerRtpStream->GetClockRate();
+
+		// Capture instants this far apart cannot be told in RTP timestamp units, so
+		// these layers cannot be aligned.
+		if (std::abs(diffUs) > std::numeric_limits<int64_t>::max() / clockRate)
+		{
+			return std::nullopt;
+		}
+
+		const int64_t diffTs = (diffUs * clockRate) / 1000000;
 		const uint32_t newTs = ts - diffTs;
 
 		return newTs - tsReferenceTs;

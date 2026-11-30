@@ -132,7 +132,7 @@ namespace RTC
 			  RTC::Transport* transport,
 			  RTC::DataProducer* dataProducer,
 			  RTC::SCTP::Message message,
-			  std::vector<uint16_t>& subchannels,
+			  const std::vector<uint16_t>& subchannels,
 			  std::optional<uint16_t> requiredSubchannel,
 			  std::optional<uint16_t> ignoredSubchannel) = 0;
 
@@ -221,10 +221,11 @@ namespace RTC
 
 		void ListenServerClosed();
 
-		// Subclasses must also invoke the parent Close().
-		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStats(flatbuffers::FlatBufferBuilder& builder);
+		flatbuffers::Offset<FBS::Transport::Dump> FillBufferBase(
+		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::Transport::Dump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStatsBase(
+		  flatbuffers::FlatBufferBuilder& builder);
 
 		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
@@ -452,7 +453,7 @@ namespace RTC
 		void OnDataProducerMessageReceived(
 		  RTC::DataProducer* dataProducer,
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel) override;
 

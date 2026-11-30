@@ -41,11 +41,16 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	class TestPayloadDescriptorHandler : public RTC::RTP::Codecs::PayloadDescriptorHandler
 	{
 	public:
-		explicit TestPayloadDescriptorHandler(bool isKeyFrame) : isKeyFrame(isKeyFrame) {};
-		~TestPayloadDescriptorHandler() override = default;
-		void Dump(int indentation = 0) const override
+		explicit TestPayloadDescriptorHandler(bool isKeyFrame) : isKeyFrame(isKeyFrame)
 		{
 		}
+
+		~TestPayloadDescriptorHandler() override = default;
+
+		void Dump(int /*indentation*/) const override
+		{
+		}
+
 		bool Process(
 		  RTC::RTP::Codecs::EncodingContext* /*context*/,
 		  RTC::RTP::Packet* /*packet*/,
@@ -53,43 +58,49 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 		{
 			return true;
 		}
+
 		void Encode(
 		  RTC::RTP::Packet* /*packet*/, RTC::RTP::Codecs::PayloadDescriptor::Encoder* /*encoder*/) override
 		{
 		}
+
 		void Restore(RTC::RTP::Packet* /*packet*/) override
 		{
 		}
+
 		uint8_t GetSpatialLayer() const override
 		{
 			return 0;
 		}
+
 		uint8_t GetTemporalLayer() const override
 		{
 			return 0;
 		}
+
 		bool IsKeyFrame() const override
 		{
 			return this->isKeyFrame;
 		}
 
 	private:
-		bool isKeyFrame{ false };
+		const bool isKeyFrame;
 	};
 
 	class TestNackGeneratorListener : public RTC::NackGenerator::Listener
 	{
+	public:
 		void OnNackGeneratorNackRequired(const std::vector<uint16_t>& seqNumbers) override
 		{
 			this->nackRequiredTriggered = true;
 
-			auto it          = seqNumbers.begin();
-			auto firstNacked = *it;
-			auto numNacked   = seqNumbers.size();
+			const auto it              = seqNumbers.begin();
+			const uint16_t firstNacked = *it;
+			const auto numNacked       = seqNumbers.size();
 
 			REQUIRE(this->currentInput.firstNacked == firstNacked);
 			REQUIRE(this->currentInput.numNacked == numNacked);
-		};
+		}
 
 		void OnNackGeneratorKeyFrameRequired() override
 		{
@@ -98,22 +109,22 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 			REQUIRE(this->currentInput.keyFrameRequired);
 		}
 
-	public:
-		void Reset(TestNackGeneratorInput& input)
+		void Reset(const TestNackGeneratorInput& input)
 		{
 			this->currentInput              = input;
 			this->nackRequiredTriggered     = false;
 			this->keyFrameRequiredTriggered = false;
 		}
 
-		void Check(RTC::NackGenerator& nackGenerator)
+		void Check(const RTC::NackGenerator& nackGenerator) const
 		{
 			REQUIRE(this->nackRequiredTriggered == static_cast<bool>(this->currentInput.numNacked));
 			REQUIRE(this->keyFrameRequiredTriggered == this->currentInput.keyFrameRequired);
+			REQUIRE(nackGenerator.GetNackListLength() == this->currentInput.nackListSize);
 		}
 
 	private:
-		TestNackGeneratorInput currentInput{};
+		TestNackGeneratorInput currentInput;
 		bool nackRequiredTriggered{ false };
 		bool keyFrameRequiredTriggered{ false };
 	};
@@ -124,20 +135,22 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 		                         return 1000 * 1000;
 	                         });
 
-	const auto validate =
-	  [&shared](std::unique_ptr<RTC::RTP::Packet>& packet, std::vector<TestNackGeneratorInput>& inputs)
+	const auto validate = [&shared](
+	                        const std::unique_ptr<RTC::RTP::Packet>& packet,
+	                        const std::vector<TestNackGeneratorInput>& inputs) -> void
 	{
 		TestNackGeneratorListener listener;
 		auto nackGenerator =
 		  RTC::NackGenerator(std::addressof(listener), std::addressof(shared), SendNackDelay);
 
-		for (auto input : inputs)
+		for (const auto& input : inputs)
 		{
 			listener.Reset(input);
 
 			packet->SetPayloadDescriptorHandler(
 			  std::make_unique<TestPayloadDescriptorHandler>(input.isKeyFrame));
 			packet->SetSequenceNumber(input.seq);
+
 			nackGenerator.ReceivePacket(packet.get(), /*isRecovered*/ false);
 
 			listener.Check(nackGenerator);
@@ -145,7 +158,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	};
 
 	// clang-format off
-	alignas(4) uint8_t rtpBuffer[] =
+	alignas(4) const uint8_t rtpBuffer[] =
 	{
 		0x80, 0x7b, 0x52, 0x0e,
 		0x5b, 0x6b, 0xca, 0xb5,
@@ -154,14 +167,15 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	// clang-format on
 
 	// [pt:123, seq:21006, timestamp:1533790901]
-	std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(rtpBuffer, sizeof(rtpBuffer)) };
+	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(
+		rtpBuffer, sizeof(rtpBuffer)) };
 
 	packet->Serialize(rtpCommon::SerializeBuffer, sizeof(rtpCommon::SerializeBuffer));
 
 	SECTION("no NACKs required")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 2371, false, 0, 0, false, 0 },
 			{ 2372, false, 0, 0, false, 0 },
@@ -184,7 +198,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("generate NACK for missing ordered packet")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 2381, false,    0, 0, false, 0 },
 			{ 2383, false, 2382, 1, false, 1 }
@@ -197,7 +211,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("sequence wrap generates no NACK")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 65534, false, 0, 0, false, 0 },
 			{ 65535, false, 0, 0, false, 0 },
@@ -211,7 +225,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("generate NACK after sequence wrap")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 65534, false, 0, 0, false, 0 },
 			{ 65535, false, 0, 0, false, 0 },
@@ -225,14 +239,14 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("generate NACK after sequence wrap, and yet another NACK")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 65534, false, 0, 0, false,  0 },
 			{ 65535, false, 0, 0, false,  0 },
 			{     1, false, 0, 1, false,  1 },
 			{    11, false, 2, 9, false, 10 },
 			{    12,  true, 0, 0, false, 10 },
-			{    13,  true, 0, 0, false,  0 }
+			{    13,  true, 0, 0, false, 10 }
 		};
 		// clang-format on
 
@@ -242,7 +256,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("intercalated missing packets")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 1, false, 0, 0, false, 0 },
 			{ 3, false, 2, 1, false, 1 },
@@ -258,7 +272,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("non contiguous intercalated missing packets")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{ 1, false, 0, 0, false, 0 },
 			{ 3, false, 2, 1, false, 1 },
@@ -273,7 +287,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("big jump")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{   1, false, 0,   0, false,   0 },
 			{ 300, false, 2, 298, false, 298 },
@@ -289,7 +303,7 @@ SCENARIO("NackGenerator generator", "[rtp][rtcp][nack]")
 	SECTION("Key Frame required. Nack list too large to be requested")
 	{
 		// clang-format off
-		std::vector<TestNackGeneratorInput> inputs =
+		const std::vector<TestNackGeneratorInput> inputs =
 		{
 			{    1, false, 0, 0, false, 0 },
 			{ 3000, false, 0, 0,  true, 0 }

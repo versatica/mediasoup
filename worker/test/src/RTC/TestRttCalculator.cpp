@@ -44,7 +44,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		const auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 		REQUIRE(!timer->IsActive());
@@ -77,7 +77,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -109,7 +109,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -139,7 +139,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -183,7 +183,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 

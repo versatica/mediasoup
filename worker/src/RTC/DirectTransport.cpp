@@ -51,7 +51,7 @@ namespace RTC
 		MS_TRACE();
 
 		// Add base transport dump.
-		const auto base = Transport::FillBuffer(builder);
+		const auto base = Transport::FillBufferBase(builder);
 
 		return FBS::DirectTransport::CreateDumpResponse(builder, base);
 	}
@@ -62,7 +62,7 @@ namespace RTC
 		MS_TRACE();
 
 		// Base Transport stats.
-		const auto base = Transport::FillBufferStats(builder);
+		const auto base = Transport::FillBufferStatsBase(builder);
 
 		return FBS::DirectTransport::CreateGetStatsResponse(builder, base);
 	}
@@ -104,6 +104,7 @@ namespace RTC
 		MS_TRACE();
 
 		// NOTE: We want a switch here, as in every other notification handler.
+		//
 		// NOLINTNEXTLINE(readability-trivial-switch)
 		switch (notification->data->event())
 		{
@@ -186,7 +187,6 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  packet->GetBuffer(), packet->GetLength());
-
 		const auto notification = FBS::Consumer::CreateRtpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
@@ -211,7 +211,6 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  packet->GetBuffer(), packet->GetLength());
-
 		const auto notification = FBS::DirectTransport::CreateRtcpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
@@ -231,7 +230,6 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  compoundPacket->GetBuffer(), compoundPacket->GetLength());
-
 		const auto notification = FBS::DirectTransport::CreateRtcpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
@@ -252,7 +250,6 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  message.GetPayload().data(), message.GetPayloadLength());
-
 		const auto notification = FBS::DataConsumer::CreateMessageNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), message.GetPayloadProtocolId(), data);
 

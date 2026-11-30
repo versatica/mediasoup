@@ -184,7 +184,7 @@ namespace RTC
 		}
 
 		// Add base transport dump.
-		const auto base = Transport::FillBuffer(builder);
+		const auto base = Transport::FillBufferBase(builder);
 
 		return FBS::PipeTransport::CreateDumpResponse(builder, base, tuple, this->rtx, srtpParameters);
 	}
@@ -229,7 +229,7 @@ namespace RTC
 		}
 
 		// Base Transport stats.
-		const auto base = Transport::FillBufferStats(builder);
+		const auto base = Transport::FillBufferStatsBase(builder);
 
 		return FBS::PipeTransport::CreateGetStatsResponse(builder, base, tuple);
 	}
@@ -651,6 +651,16 @@ namespace RTC
 			return;
 		}
 
+		// Verify that the packet's tuple matches our tuple. It is done before
+		// decrypting, so that a packet coming from elsewhere never touches the SRTP
+		// state.
+		if (!this->tuple->Compare(tuple))
+		{
+			MS_DEBUG_TAG(rtp, "ignoring RTP packet from unknown IP:port");
+
+			return;
+		}
+
 		// Decrypt the SRTP packet.
 		if (HasSrtp() && !this->srtpRecvSession->DecryptSrtp(const_cast<uint8_t*>(data), std::addressof(len)))
 		{
@@ -683,17 +693,6 @@ namespace RTC
 			return;
 		}
 
-		// Verify that the packet's tuple matches our tuple.
-		if (!this->tuple->Compare(tuple))
-		{
-			MS_DEBUG_TAG(rtp, "ignoring RTP packet from unknown IP:port");
-
-			// Remove this SSRC.
-			RecvStreamClosed(packet->GetSsrc());
-
-			return;
-		}
-
 		// Pass the packet to the parent transport.
 		RTC::Transport::ReceiveRtpPacket(packet.get(), receivedAtUs);
 	}
@@ -719,17 +718,19 @@ namespace RTC
 			return;
 		}
 
-		// Decrypt the SRTCP packet.
-		if (HasSrtp() && !this->srtpRecvSession->DecryptSrtcp(const_cast<uint8_t*>(data), std::addressof(len)))
-		{
-			return;
-		}
-
-		// Verify that the packet's tuple matches our tuple.
+		// Verify that the packet's tuple matches our tuple. It is done before
+		// decrypting, so that a packet coming from elsewhere never touches the SRTP
+		// state.
 		if (!this->tuple->Compare(tuple))
 		{
 			MS_DEBUG_TAG(rtcp, "ignoring RTCP packet from unknown IP:port");
 
+			return;
+		}
+
+		// Decrypt the SRTCP packet.
+		if (HasSrtp() && !this->srtpRecvSession->DecryptSrtcp(const_cast<uint8_t*>(data), std::addressof(len)))
+		{
 			return;
 		}
 

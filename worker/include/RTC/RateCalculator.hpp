@@ -119,8 +119,11 @@ namespace RTC
 		// clamps it to.
 		std::optional<int64_t> firstSampleTimeMs;
 		// Count of the sample that starts the measured period, which is left out of
-		// the rate for as long as the period is anchored to it.
+		// the rate for as long as the period starts at it. Zeroed once the item
+		// holding that sample expires, since its count is then out of the total.
 		uint64_t firstSampleCount{ 0 };
+		// Index of the item holding the sample that starts the measured period.
+		size_t firstSampleItemIndex{ 0 };
 		// Time (in milliseconds) of the latest sample, which together with the window
 		// still holding it is what tells a stream that simply sends less often than
 		// the window apart from one that stopped.

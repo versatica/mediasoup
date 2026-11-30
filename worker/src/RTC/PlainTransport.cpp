@@ -356,7 +356,7 @@ namespace RTC
 		}
 
 		// Add base transport dump.
-		const auto base = Transport::FillBuffer(builder);
+		const auto base = Transport::FillBufferBase(builder);
 
 		return FBS::PlainTransport::CreateDumpResponse(
 		  builder, base, this->rtcpMux, this->comedia, tuple, rtcpTuple, srtpParameters);
@@ -410,7 +410,7 @@ namespace RTC
 		}
 
 		// Base Transport stats.
-		const auto base = Transport::FillBufferStats(builder);
+		const auto base = Transport::FillBufferStatsBase(builder);
 
 		return FBS::PlainTransport::CreateGetStatsResponse(
 		  builder, base, this->rtcpMux, this->comedia, tuple, rtcpTuple);
@@ -856,6 +856,12 @@ namespace RTC
 			return;
 		}
 
+		// Without RTCP-mux there is nowhere to send RTCP until the RTCP tuple is set.
+		if (!this->rtcpMux && !this->rtcpTuple)
+		{
+			return;
+		}
+
 		const uint8_t* data = packet->GetBuffer();
 		size_t len          = packet->GetLength();
 
@@ -868,7 +874,7 @@ namespace RTC
 		{
 			this->tuple->Send(data, len);
 		}
-		else if (this->rtcpTuple)
+		else
 		{
 			this->rtcpTuple->Send(data, len);
 		}
@@ -886,6 +892,12 @@ namespace RTC
 			return;
 		}
 
+		// Without RTCP-mux there is nowhere to send RTCP until the RTCP tuple is set.
+		if (!this->rtcpMux && !this->rtcpTuple)
+		{
+			return;
+		}
+
 		const uint8_t* data = compoundPacket->GetBuffer();
 		size_t len          = compoundPacket->GetLength();
 
@@ -898,7 +910,7 @@ namespace RTC
 		{
 			this->tuple->Send(data, len);
 		}
-		else if (this->rtcpTuple)
+		else
 		{
 			this->rtcpTuple->Send(data, len);
 		}
@@ -1004,6 +1016,24 @@ namespace RTC
 			return;
 		}
 
+		// Verify the origin of the packet before decrypting it, so that a packet
+		// coming from elsewhere never touches the SRTP state. A packet that may set
+		// the RTP tuple in comedia mode is the exception. It must be decrypted
+		// first, so that only an authenticated packet sets the tuple.
+		if (this->tuple && !this->tuple->Compare(tuple))
+		{
+			MS_DEBUG_TAG(rtp, "ignoring RTP packet from unknown IP:port");
+
+			return;
+		}
+
+		if (!this->tuple && !this->comedia)
+		{
+			MS_DEBUG_TAG(rtp, "ignoring RTP packet while not connected");
+
+			return;
+		}
+
 		// Decrypt the SRTP packet.
 		if (HasSrtp() && !this->srtpRecvSession->DecryptSrtp(const_cast<uint8_t*>(data), std::addressof(len)))
 		{
@@ -1036,19 +1066,10 @@ namespace RTC
 			return;
 		}
 
-		// If we don't have a RTP tuple yet, check whether comedia mode is set.
+		// If we don't have a RTP tuple yet, comedia mode is set (checked above), so
+		// set it.
 		if (!this->tuple)
 		{
-			if (!this->comedia)
-			{
-				MS_DEBUG_TAG(rtp, "ignoring RTP packet while not connected");
-
-				// Remove this SSRC.
-				RecvStreamClosed(packet->GetSsrc());
-
-				return;
-			}
-
 			MS_DEBUG_TAG(rtp, "setting RTP tuple (comedia mode enabled)");
 
 			const auto wasConnected = IsConnected();
@@ -1062,17 +1083,6 @@ namespace RTC
 
 				RTC::Transport::Connected();
 			}
-		}
-		// Otherwise, if RTP tuple is set, verify that it matches the origin
-		// of the packet.
-		else if (!this->tuple->Compare(tuple))
-		{
-			MS_DEBUG_TAG(rtp, "ignoring RTP packet from unknown IP:port");
-
-			// Remove this SSRC.
-			RecvStreamClosed(packet->GetSsrc());
-
-			return;
 		}
 
 		// Pass the packet to the parent transport.
@@ -1100,23 +1110,37 @@ namespace RTC
 			return;
 		}
 
+		// RTCP comes from the RTP tuple with RTCP-mux and from the RTCP tuple
+		// otherwise.
+		const auto& rtcpOriginTuple = this->rtcpMux ? this->tuple : this->rtcpTuple;
+
+		// Verify the origin of the packet before decrypting it, as done for RTP. A
+		// packet that may set the tuple in comedia mode is the exception. It must be
+		// decrypted first, so that only an authenticated packet sets the tuple.
+		if (rtcpOriginTuple && !rtcpOriginTuple->Compare(tuple))
+		{
+			MS_DEBUG_TAG(rtcp, "ignoring RTCP packet from unknown IP:port");
+
+			return;
+		}
+
+		if (!rtcpOriginTuple && !this->comedia)
+		{
+			MS_DEBUG_TAG(rtcp, "ignoring RTCP packet while not connected");
+
+			return;
+		}
+
 		// Decrypt the SRTCP packet.
 		if (HasSrtp() && !this->srtpRecvSession->DecryptSrtcp(const_cast<uint8_t*>(data), std::addressof(len)))
 		{
 			return;
 		}
 
-		// If we don't have a RTP tuple yet, check whether RTCP-mux and comedia
-		// mode are set.
+		// If RTCP-mux is set and we don't have a RTP tuple yet, comedia mode is set
+		// (checked above), so set it.
 		if (this->rtcpMux && !this->tuple)
 		{
-			if (!this->comedia)
-			{
-				MS_DEBUG_TAG(rtcp, "ignoring RTCP packet while not connected");
-
-				return;
-			}
-
 			MS_DEBUG_TAG(rtp, "setting RTP tuple (comedia mode enabled)");
 
 			const auto wasConnected = IsConnected();
@@ -1131,36 +1155,15 @@ namespace RTC
 				RTC::Transport::Connected();
 			}
 		}
-		// Otherwise, if RTCP-mux is unset and RTCP tuple is unset, set it if we
-		// are in comedia mode.
+		// Otherwise, if RTCP-mux is unset and we don't have a RTCP tuple yet,
+		// comedia mode is set (checked above), so set it.
 		else if (!this->rtcpMux && !this->rtcpTuple)
 		{
-			if (!this->comedia)
-			{
-				MS_DEBUG_TAG(rtcp, "ignoring RTCP packet while not connected");
-
-				return;
-			}
-
 			MS_DEBUG_TAG(rtcp, "setting RTCP tuple (comedia mode enabled)");
 
 			this->rtcpTuple = std::make_unique<RTC::TransportTuple>(tuple);
 
 			EmitRtcpTuple();
-		}
-		// If RTCP-mux verify that the packet's tuple matches our RTP tuple.
-		else if (this->rtcpMux && !this->tuple->Compare(tuple))
-		{
-			MS_DEBUG_TAG(rtcp, "ignoring RTCP packet from unknown IP:port");
-
-			return;
-		}
-		// If no RTCP-mux verify that the packet's tuple matches our RTCP tuple.
-		else if (!this->rtcpMux && !this->rtcpTuple->Compare(tuple))
-		{
-			MS_DEBUG_TAG(rtcp, "ignoring RTCP packet from unknown IP:port");
-
-			return;
 		}
 
 		const std::unique_ptr<RTC::RTCP::CompoundPacket> compoundPacket{ RTC::RTCP::CompoundPacket::Parse(

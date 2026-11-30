@@ -1,130 +1,115 @@
 #include "common.hpp"
+#include "RTC/RtpDictionaries.hpp"
+#include <FBS/rtpParameters.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <catch2/catch_test_macros.hpp>
-#include <regex>
 #include <string>
 
-SCENARIO("parseScalabilityMode()")
+SCENARIO("RtpEncodingParameters scalabilityMode")
 {
-	static const std::regex ScalabilityModeRegex(
-	  "^[LS]([1-9]\\d{0,1})T([1-9]\\d{0,1})(_KEY)?.*", std::regex_constants::ECMAScript);
-
-	struct ScalabilityMode
+	// Builds `RTC::RtpEncodingParameters` from a FlatBuffers encoding holding the
+	// given scalability mode, which is what parses it.
+	const auto parseScalabilityMode = [](const std::string& scalabilityMode) -> RTC::RtpEncodingParameters
 	{
-		uint8_t spatialLayers  = 1;
-		uint8_t temporalLayers = 1;
-		bool ksvc              = false;
-	};
+		flatbuffers::FlatBufferBuilder builder;
 
-	const auto parseScalabilityMode = [](const std::string& scalabilityMode)
-	{
-		ScalabilityMode result;
-		std::smatch match;
+		RTC::RtpEncodingParameters encoding;
 
-		std::regex_match(scalabilityMode, match, ScalabilityModeRegex);
+		encoding.scalabilityMode = scalabilityMode;
 
-		if (!match.empty())
-		{
-			try
-			{
-				result.spatialLayers  = std::stoul(match[1].str());
-				result.temporalLayers = std::stoul(match[2].str());
-				result.ksvc           = match.size() >= 4 && match[3].str() == "_KEY";
-			}
-			catch (std::exception& error) // NOLINT(bugprone-empty-catch)
-			{
-			}
-		}
+		builder.Finish(encoding.FillBuffer(builder));
 
-		return result;
+		return RTC::RtpEncodingParameters(
+		  flatbuffers::GetRoot<FBS::RtpParameters::RtpEncodingParameters>(builder.GetBufferPointer()));
 	};
 
 	SECTION("parse L1T3")
 	{
-		const auto scalabilityMode = parseScalabilityMode("L1T3");
+		const auto encoding = parseScalabilityMode("L1T3");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 3);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 3);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse S1T3")
 	{
-		const auto scalabilityMode = parseScalabilityMode("S1T3");
+		const auto encoding = parseScalabilityMode("S1T3");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 3);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 3);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse L3T2_KEY")
 	{
-		const auto scalabilityMode = parseScalabilityMode("L3T2_KEY");
+		const auto encoding = parseScalabilityMode("L3T2_KEY");
 
-		REQUIRE(scalabilityMode.spatialLayers == 3);
-		REQUIRE(scalabilityMode.temporalLayers == 2);
-		REQUIRE(scalabilityMode.ksvc == true);
+		REQUIRE(encoding.spatialLayers == 3);
+		REQUIRE(encoding.temporalLayers == 2);
+		REQUIRE(encoding.ksvc == true);
 	}
 
 	SECTION("parse S2T3")
 	{
-		const auto scalabilityMode = parseScalabilityMode("S2T3");
+		const auto encoding = parseScalabilityMode("S2T3");
 
-		REQUIRE(scalabilityMode.spatialLayers == 2);
-		REQUIRE(scalabilityMode.temporalLayers == 3);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 2);
+		REQUIRE(encoding.temporalLayers == 3);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse foo")
 	{
-		const auto scalabilityMode = parseScalabilityMode("foo");
+		const auto encoding = parseScalabilityMode("foo");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 1);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 1);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse ''")
 	{
-		const auto scalabilityMode = parseScalabilityMode("");
+		const auto encoding = parseScalabilityMode("");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 1);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 1);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse S0T3")
 	{
-		const auto scalabilityMode = parseScalabilityMode("S0T3");
+		const auto encoding = parseScalabilityMode("S0T3");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 1);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 1);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse S1T0")
 	{
-		const auto scalabilityMode = parseScalabilityMode("S1T0");
+		const auto encoding = parseScalabilityMode("S1T0");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 1);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 1);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse S20T3")
 	{
-		const auto scalabilityMode = parseScalabilityMode("S20T3");
+		const auto encoding = parseScalabilityMode("S20T3");
 
-		REQUIRE(scalabilityMode.spatialLayers == 20);
-		REQUIRE(scalabilityMode.temporalLayers == 3);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 20);
+		REQUIRE(encoding.temporalLayers == 3);
+		REQUIRE(encoding.ksvc == false);
 	}
 
 	SECTION("parse S200T3")
 	{
-		const auto scalabilityMode = parseScalabilityMode("S200T3");
+		const auto encoding = parseScalabilityMode("S200T3");
 
-		REQUIRE(scalabilityMode.spatialLayers == 1);
-		REQUIRE(scalabilityMode.temporalLayers == 1);
-		REQUIRE(scalabilityMode.ksvc == false);
+		REQUIRE(encoding.spatialLayers == 1);
+		REQUIRE(encoding.temporalLayers == 1);
+		REQUIRE(encoding.ksvc == false);
 	}
 }

@@ -20,6 +20,7 @@ namespace RTC
 		  Listener* listener,
 		  SharedInterface* shared);
 
+	public:
 		RTC::ConsumerTypes::VideoLayers GetTargetLayers() const override
 		{
 			return {};
@@ -67,8 +68,6 @@ namespace RTC
 			return true;
 		}
 
-		bool IsActive() const override;
-
 		void ProducerRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
 
 		void ProducerNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
@@ -107,6 +106,13 @@ namespace RTC
 		void OnPaused() override;
 
 		void OnResumed() override;
+
+#ifdef MS_TEST
+	public:
+#else
+	protected:
+#endif
+		bool IsActive() const override;
 
 	private:
 		// RTP streams of the Producer, keyed by mapped SSRC. Pipe forwards all of

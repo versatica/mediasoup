@@ -754,6 +754,26 @@ namespace RTC
 		  !this->mapConsumerProducer.contains(consumer),
 		  "Consumer already present in mapConsumerProducer");
 
+		// The Consumer must consume exactly the encodings of the Producer, since
+		// every stream of the Producer is handed to it by its mapped SSRC.
+		const auto mappedSsrcs             = producer->GetMappedSsrcs();
+		const auto& consumableRtpEncodings = consumer->GetConsumableRtpEncodings();
+
+		if (consumableRtpEncodings.size() != mappedSsrcs.size())
+		{
+			MS_THROW_TYPE_ERROR("number of consumableRtpEncodings and Producer encodings do not match");
+		}
+
+		for (const auto& consumableRtpEncoding : consumableRtpEncodings)
+		{
+			if (std::ranges::find(mappedSsrcs, consumableRtpEncoding.ssrc) == mappedSsrcs.end())
+			{
+				MS_THROW_TYPE_ERROR(
+				  "SSRC in consumableRtpEncodings is not a mapped SSRC of the Producer [ssrc:%" PRIu32 "]",
+				  consumableRtpEncoding.ssrc);
+			}
+		}
+
 		// Update the Consumer status based on the Producer status.
 		if (producer->IsPaused())
 		{
@@ -924,7 +944,7 @@ namespace RTC
 	  RTC::Transport* /*transport*/,
 	  RTC::DataProducer* dataProducer,
 	  RTC::SCTP::Message message,
-	  std::vector<uint16_t>& subchannels,
+	  const std::vector<uint16_t>& subchannels,
 	  std::optional<uint16_t> requiredSubchannel,
 	  std::optional<uint16_t> ignoredSubchannel)
 	{

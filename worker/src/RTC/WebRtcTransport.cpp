@@ -50,6 +50,12 @@ namespace RTC
 		const auto* listenInfos      = listenIndividual->listenInfos();
 		uint16_t iceLocalPreferenceDecrement{ 0 };
 
+		if (listenInfos->size() > RTC::Consts::MaxNumberOfTransportListenInfos)
+		{
+			MS_THROW_TYPE_ERROR(
+			  "too many listenInfos [max:%zu]", RTC::Consts::MaxNumberOfTransportListenInfos);
+		}
+
 		// Multiply by 2 to preallocate space in case |exposeInternalIp| is set.
 		this->iceCandidates.reserve(listenInfos->size() * 2);
 
@@ -383,7 +389,7 @@ namespace RTC
 		const auto dtlsState = DtlsTransport::StateToFbs(this->dtlsTransport->GetState());
 
 		// Add base transport dump.
-		const auto base = Transport::FillBuffer(builder);
+		const auto base = Transport::FillBufferBase(builder);
 
 		// Add dtlsParameters.
 		const auto dtlsParameters = FBS::WebRtcTransport::CreateDtlsParametersDirect(
@@ -420,7 +426,7 @@ namespace RTC
 		const auto dtlsState = DtlsTransport::StateToFbs(this->dtlsTransport->GetState());
 
 		// Base Transport stats.
-		const auto base = Transport::FillBufferStats(builder);
+		const auto base = Transport::FillBufferStatsBase(builder);
 
 		return FBS::WebRtcTransport::CreateGetStatsResponse(
 		  builder,
@@ -1322,7 +1328,7 @@ namespace RTC
 	  size_t srtpLocalKeyLen,
 	  const uint8_t* srtpRemoteKey,
 	  size_t srtpRemoteKeyLen,
-	  std::string& remoteCert)
+	  const std::string& remoteCert)
 	{
 		MS_TRACE();
 

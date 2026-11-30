@@ -82,7 +82,9 @@ namespace RTC
 			 * flow through.
 			 *
 			 * @remarks
-			 * - The caller MUST NOT call any method during this callback.
+			 * - The listener may call `SendApplicationData()` during this callback.
+			 *   If sending fails, the DTLS transport may get closed (and
+			 *   `OnDtlsTransportClosed()` called) before this callback returns.
 			 */
 			virtual void OnDtlsTransportConnected(
 			  RTC::DtlsTransport* dtlsTransport,
@@ -91,7 +93,7 @@ namespace RTC
 			  size_t srtpLocalKeyLen,
 			  const uint8_t* srtpRemoteKey,
 			  size_t srtpRemoteKeyLen,
-			  std::string& remoteCert) = 0;
+			  const std::string& remoteCert) = 0;
 
 			/**
 			 * The DTLS connection has been closed as the result of an error (such as a
@@ -163,10 +165,7 @@ namespace RTC
 		static thread_local X509* certificate;
 		static thread_local EVP_PKEY* privateKey;
 		static thread_local SSL_CTX* sslCtx;
-		static thread_local uint8_t sslReadBuffer[];
-		static const ankerl::unordered_dense::map<std::string, Role> String2Role;
 		static const ankerl::unordered_dense::map<std::string, FingerprintAlgorithm> String2FingerprintAlgorithm;
-		static const ankerl::unordered_dense::map<FingerprintAlgorithm, std::string> FingerprintAlgorithm2String;
 		static thread_local std::vector<Fingerprint> localFingerprints;
 		static const std::vector<SrtpCryptoSuiteMapEntry> SrtpCryptoSuites;
 
@@ -195,7 +194,7 @@ namespace RTC
 		}
 
 		/**
-		 * Returns a boolean indicating whether the data could be sent.
+		 * @returns Whether the data could be sent.
 		 */
 		bool SendApplicationData(const uint8_t* data, size_t len);
 
@@ -245,7 +244,7 @@ namespace RTC
 
 		void ExtractSrtpKeys(RTC::SrtpSession::CryptoSuite srtpCryptoSuite);
 
-		std::optional<RTC::SrtpSession::CryptoSuite> GetNegotiatedSrtpCryptoSuite();
+		std::optional<RTC::SrtpSession::CryptoSuite> GetNegotiatedSrtpCryptoSuite() const;
 
 		/* Callbacks fired by OpenSSL events. */
 	public:
@@ -259,7 +258,7 @@ namespace RTC
 		// Passed by argument.
 		Listener* const listener;
 		// Allocated by this.
-		SSL* ssl;
+		SSL* const ssl;
 		BIO* sslBioFromNetwork{ nullptr }; // The BIO from which ssl reads.
 		BIO* sslBioToNetwork{ nullptr };   // The BIO in which ssl writes.
 		const std::unique_ptr<TimerHandleInterface> timer;

@@ -24,12 +24,12 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnDataProducerReceiveData(RTC::DataProducer* producer, size_t len) = 0;
+			virtual void OnDataProducerReceiveData(RTC::DataProducer* dataProducer, size_t len) = 0;
 
 			virtual void OnDataProducerMessageReceived(
 			  RTC::DataProducer* dataProducer,
 			  RTC::SCTP::Message message,
-			  std::vector<uint16_t>& subchannels,
+			  const std::vector<uint16_t>& subchannels,
 			  std::optional<uint16_t> requiredSubchannel,
 			  std::optional<uint16_t> ignoredSubchannel) = 0;
 
@@ -79,7 +79,7 @@ namespace RTC
 
 		void ReceiveMessage(
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel);
 
@@ -103,8 +103,8 @@ namespace RTC
 		// Others.
 		Type type;
 		RTC::SctpStreamParameters sctpStreamParameters;
-		std::string label;
-		std::string protocol;
+		const std::string label;
+		const std::string protocol;
 		bool paused;
 		size_t messagesReceived{ 0 };
 		size_t bytesReceived{ 0 };

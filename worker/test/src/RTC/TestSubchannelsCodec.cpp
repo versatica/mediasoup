@@ -8,36 +8,35 @@
 SCENARIO("SubchannelsCodec", "[subchannels]")
 {
 	// Build a message with the given payload.
-	const auto makeMessage = [](const std::vector<uint8_t>& payload)
+	const auto makeMessage = [](const std::vector<uint8_t>& payload) -> RTC::SCTP::Message
 	{
-		return RTC::SCTP::Message(/*streamId*/ 1, /*ppid*/ 51, payload);
+		return { /*streamId*/ 1, /*ppid*/ 51, payload };
 	};
 
-	// Copy the current payload of a message into a std::vector.
-	const auto payloadToVector = [](const RTC::SCTP::Message& message)
+	// Copy the current payload of a message into a `std::vector`.
+	const auto payloadToVector = [](const RTC::SCTP::Message& message) -> std::vector<uint8_t>
 	{
 		const auto payload = message.GetPayload();
 
-		return std::vector<uint8_t>(payload.begin(), payload.end());
+		return { payload.begin(), payload.end() };
 	};
 
 	SECTION(
 	  "SubchannelsCodec::EncodeSubchannels() encodes subchannels, requiredSubchannel and ignoredSubchannel and SubchannelsCodec::DecodeSubchannels() decodes them back")
 	{
-		const std::vector<uint8_t> originalPayload = { 0x01, 0x02, 0x03, 0x04 };
-
-		auto message = makeMessage(originalPayload);
-
+		const std::vector<uint8_t> originalPayload       = { 0x01, 0x02, 0x03, 0x04 };
 		const std::vector<uint16_t> subchannels          = { 10, 20, 300 };
 		const std::optional<uint16_t> requiredSubchannel = 5;
 		const std::optional<uint16_t> ignoredSubchannel  = 6;
+
+		auto message = makeMessage(originalPayload);
 
 		REQUIRE(
 		  RTC::SubchannelsCodec::EncodeSubchannels(
 		    message, subchannels, requiredSubchannel, ignoredSubchannel) == true);
 
-		// 8 (Magic Token) + 2 (subchannelsCount) + 3 * 2 (subchannels) +
-		// 2 (requiredSubchannel) + 2 (ignoredSubchannel).
+		// 8 (Magic Token) + 2 (`subchannelsCount`) + 3 * 2 (`subchannels`) +
+		// 2 (`requiredSubchannel`) + 2 (`ignoredSubchannel`).
 		REQUIRE(message.GetPayloadLength() == originalPayload.size() + 8 + 2 + (3 * 2) + 2 + 2);
 
 		std::vector<uint16_t> decodedSubchannels;
@@ -59,16 +58,15 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 	  "SubchannelsCodec::EncodeSubchannels() encodes subchannels without requiredSubchannel nor ignoredSubchannel")
 	{
 		const std::vector<uint8_t> originalPayload = { 0xAA, 0xBB };
+		const std::vector<uint16_t> subchannels    = { 1, 2 };
 
 		auto message = makeMessage(originalPayload);
-
-		const std::vector<uint16_t> subchannels = { 1, 2 };
 
 		REQUIRE(
 		  RTC::SubchannelsCodec::EncodeSubchannels(message, subchannels, std::nullopt, std::nullopt) ==
 		  true);
 
-		// 8 (Magic Token) + 2 (subchannelsCount) + 2 * 2 (subchannels).
+		// 8 (Magic Token) + 2 (`subchannelsCount`) + 2 * 2 (`subchannels`).
 		REQUIRE(message.GetPayloadLength() == originalPayload.size() + 8 + 2 + (2 * 2));
 
 		std::vector<uint16_t> decodedSubchannels;
@@ -87,16 +85,15 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 
 	SECTION("SubchannelsCodec::EncodeSubchannels() encodes requiredSubchannel without subchannels")
 	{
-		const std::vector<uint8_t> originalPayload = { 0xAA, 0xBB, 0xCC };
+		const std::vector<uint8_t> originalPayload       = { 0xAA, 0xBB, 0xCC };
+		const std::optional<uint16_t> requiredSubchannel = 4321;
 
 		auto message = makeMessage(originalPayload);
-
-		const std::optional<uint16_t> requiredSubchannel = 4321;
 
 		REQUIRE(
 		  RTC::SubchannelsCodec::EncodeSubchannels(message, {}, requiredSubchannel, std::nullopt) == true);
 
-		// 8 (Magic Token) + 2 (subchannelsCount) + 2 (requiredSubchannel).
+		// 8 (Magic Token) + 2 (`subchannelsCount`) + 2 (`requiredSubchannel`).
 		REQUIRE(message.GetPayloadLength() == originalPayload.size() + 8 + 2 + 2);
 
 		std::vector<uint16_t> decodedSubchannels;
@@ -115,16 +112,15 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 
 	SECTION("SubchannelsCodec::EncodeSubchannels() encodes ignoredSubchannel without subchannels")
 	{
-		const std::vector<uint8_t> originalPayload = { 0xAA, 0xBB, 0xCC };
+		const std::vector<uint8_t> originalPayload      = { 0xAA, 0xBB, 0xCC };
+		const std::optional<uint16_t> ignoredSubchannel = 1234;
 
 		auto message = makeMessage(originalPayload);
-
-		const std::optional<uint16_t> ignoredSubchannel = 1234;
 
 		REQUIRE(
 		  RTC::SubchannelsCodec::EncodeSubchannels(message, {}, std::nullopt, ignoredSubchannel) == true);
 
-		// 8 (Magic Token) + 2 (subchannelsCount) + 2 (ignoredSubchannel).
+		// 8 (Magic Token) + 2 (`subchannelsCount`) + 2 (`ignoredSubchannel`).
 		REQUIRE(message.GetPayloadLength() == originalPayload.size() + 8 + 2 + 2);
 
 		std::vector<uint16_t> decodedSubchannels;
@@ -144,19 +140,18 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 	SECTION(
 	  "SubchannelsCodec::EncodeSubchannels() encodes subchannels and ignoredSubchannel without requiredSubchannel")
 	{
-		const std::vector<uint8_t> originalPayload = { 0x11 };
-
-		auto message = makeMessage(originalPayload);
-
+		const std::vector<uint8_t> originalPayload      = { 0x11 };
 		const std::vector<uint16_t> subchannels         = { 100, 200 };
 		const std::optional<uint16_t> ignoredSubchannel = 200;
+
+		auto message = makeMessage(originalPayload);
 
 		REQUIRE(
 		  RTC::SubchannelsCodec::EncodeSubchannels(
 		    message, subchannels, std::nullopt, ignoredSubchannel) == true);
 
-		// 8 (Magic Token) + 2 (subchannelsCount) + 2 * 2 (subchannels) +
-		// 2 (ignoredSubchannel).
+		// 8 (Magic Token) + 2 (`subchannelsCount`) + 2 * 2 (`subchannels`) +
+		// 2 (`ignoredSubchannel`).
 		REQUIRE(message.GetPayloadLength() == originalPayload.size() + 8 + 2 + (2 * 2) + 2);
 
 		std::vector<uint16_t> decodedSubchannels;
@@ -257,8 +252,9 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 	SECTION(
 	  "SubchannelsCodec::DecodeSubchannels() ignores a message whose requiredSubchannelFlag is set but has no room for the requiredSubchannel field")
 	{
-		// Craft a payload with the Magic Token and requiredSubchannelFlag set,
-		// announcing 1 subchannel (present) but without the requiredSubchannel bytes.
+		// Craft a payload with the Magic Token and `requiredSubchannelFlag` set,
+		// announcing 1 subchannel (present) but without the `requiredSubchannel`
+		// bytes.
 		std::vector<uint8_t> originalPayload(12);
 
 		Utils::Byte::Set8Bytes(
@@ -287,8 +283,9 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 	SECTION(
 	  "SubchannelsCodec::DecodeSubchannels() ignores a message whose ignoredSubchannelFlag is set but has no room for the ignoredSubchannel field")
 	{
-		// Craft a payload with the Magic Token and ignoredSubchannelFlag set,
-		// announcing 1 subchannel (present) but without the ignoredSubchannel bytes.
+		// Craft a payload with the Magic Token and `ignoredSubchannelFlag` set,
+		// announcing 1 subchannel (present) but without the `ignoredSubchannel`
+		// bytes.
 		std::vector<uint8_t> originalPayload(12);
 
 		Utils::Byte::Set8Bytes(
@@ -345,11 +342,11 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 	SECTION(
 	  "SubchannelsCodec::EncodeSubchannels() and SubchannelsCodec::DecodeSubchannels() work with an empty original payload")
 	{
-		auto message = makeMessage({});
-
 		const std::vector<uint16_t> subchannels          = { 7 };
 		const std::optional<uint16_t> requiredSubchannel = 7;
 		const std::optional<uint16_t> ignoredSubchannel  = 8;
+
+		auto message = makeMessage({});
 
 		REQUIRE(
 		  RTC::SubchannelsCodec::EncodeSubchannels(

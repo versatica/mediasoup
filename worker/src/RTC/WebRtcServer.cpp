@@ -4,6 +4,7 @@
 #include "RTC/WebRtcServer.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include "RTC/Consts.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
 
@@ -64,6 +65,12 @@ namespace RTC
 		if (listenInfos->size() == 0)
 		{
 			MS_THROW_TYPE_ERROR("wrong listenInfos (empty array)");
+		}
+
+		if (listenInfos->size() > RTC::Consts::MaxNumberOfTransportListenInfos)
+		{
+			MS_THROW_TYPE_ERROR(
+			  "too many listenInfos [max:%zu]", RTC::Consts::MaxNumberOfTransportListenInfos);
 		}
 
 		for (const auto* listenInfo : *listenInfos)

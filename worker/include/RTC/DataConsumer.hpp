@@ -78,7 +78,7 @@ namespace RTC
 
 		bool IsActive() const
 		{
-			// It's active it DataConsumer and DataProducer are not paused and the SCTP
+			// It's active if DataConsumer and DataProducer are not paused and the SCTP
 			// association (if any) is not closed.
 			// clang-format off
 			return (
@@ -120,14 +120,14 @@ namespace RTC
 		 * - This method must be called before invoking `SendMessage()` if subchannels
 		 *   are given to `SendMessage()`.
 		 */
-		bool VerifySubchannels(
+		[[nodiscard]] bool VerifySubchannels(
 		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel) const;
 
 		bool SendMessage(
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel,
 		  onMessageQueuedCallback cb = {});
@@ -150,8 +150,8 @@ namespace RTC
 		// Others.
 		Type type;
 		RTC::SctpStreamParameters sctpStreamParameters;
-		std::string label;
-		std::string protocol;
+		const std::string label;
+		const std::string protocol;
 		ankerl::unordered_dense::set<uint16_t> subchannels;
 		bool sctpAssociationClosed{ false };
 		bool paused;

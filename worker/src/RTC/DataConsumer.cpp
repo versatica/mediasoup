@@ -10,7 +10,7 @@ namespace RTC
 {
 	/* Static. */
 
-	static thread_local std::vector<uint16_t> EmptySubchannels;
+	static const std::vector<uint16_t> EmptySubchannels;
 
 	/* Instance methods. */
 
@@ -28,6 +28,8 @@ namespace RTC
 	    listener(listener),
 	    maxMessageSize(maxMessageSize),
 	    pipe(pipe),
+	    label(flatbuffers::GetString(data->label())),
+	    protocol(flatbuffers::GetString(data->protocol())),
 	    paused(data->paused())
 	{
 		MS_TRACE();
@@ -40,6 +42,7 @@ namespace RTC
 
 				break;
 			}
+
 			case FBS::DataConsumer::Type::DIRECT:
 			{
 				this->type = DataConsumer::Type::DIRECT;
@@ -63,16 +66,6 @@ namespace RTC
 
 			// This may throw.
 			this->sctpStreamParameters = RTC::SctpStreamParameters(data->sctpStreamParameters());
-		}
-
-		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ConsumeDataRequest::VT_LABEL))
-		{
-			this->label = data->label()->str();
-		}
-
-		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ConsumeDataRequest::VT_PROTOCOL))
-		{
-			this->protocol = data->protocol()->str();
 		}
 
 		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ConsumeDataRequest::VT_SUBCHANNELS))
@@ -259,7 +252,7 @@ namespace RTC
 
 				const auto* body =
 				  request->data->body_as<FBS::DataConsumer::SetBufferedAmountLowThresholdRequest>();
-				const auto bufferedAmountLowThreshold = static_cast<size_t>(body->threshold());
+				const uint32_t bufferedAmountLowThreshold = body->threshold();
 
 				this->listener->OnDataConsumerSetBufferedAmountLowThreshold(this, bufferedAmountLowThreshold);
 
@@ -545,7 +538,7 @@ namespace RTC
 
 	bool DataConsumer::SendMessage(
 	  RTC::SCTP::Message message,
-	  std::vector<uint16_t>& subchannels,
+	  const std::vector<uint16_t>& subchannels,
 	  std::optional<uint16_t> requiredSubchannel,
 	  std::optional<uint16_t> ignoredSubchannel,
 	  onMessageQueuedCallback cb)

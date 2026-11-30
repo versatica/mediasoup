@@ -1,10 +1,15 @@
 #include "common.hpp"
 #include "DepLibUV.hpp"
+#include "RTC/ConsumerTypes.hpp"
 #include "RTC/PipeProducerStreamManager.hpp"
+#include "RTC/ProducerStreamManager.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
+#include "RTC/RTP/Packet.hpp"
+#include "RTC/RtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 {
@@ -55,9 +60,11 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	public:
 		MockPayloadDescriptorHandler()           = default;
 		~MockPayloadDescriptorHandler() override = default;
+
 		void Dump(int /*indentation*/) const override
 		{
 		}
+
 		bool Process(
 		  RTC::RTP::Codecs::EncodingContext* /*context*/,
 		  RTC::RTP::Packet* /*packet*/,
@@ -65,21 +72,26 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		{
 			return true;
 		}
+
 		void Encode(
 		  RTC::RTP::Packet* /*packet*/, RTC::RTP::Codecs::PayloadDescriptor::Encoder* /*encoder*/) override
 		{
 		}
+
 		void Restore(RTC::RTP::Packet* /*packet*/) override
 		{
 		}
+
 		uint8_t GetSpatialLayer() const override
 		{
 			return 0;
 		}
+
 		uint8_t GetTemporalLayer() const override
 		{
 			return 0;
 		}
+
 		bool IsKeyFrame() const override
 		{
 			return this->isKeyFrame;
@@ -105,10 +117,12 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	{
 		std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
 
-		for (auto ssrc : ssrcs)
+		for (const auto ssrc : ssrcs)
 		{
 			RTC::RtpEncodingParameters encoding;
+
 			encoding.ssrc = ssrc;
+
 			consumableRtpEncodings.push_back(encoding);
 		}
 
@@ -124,7 +138,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		  std::addressof(shared));
 	};
 
-	std::unique_ptr<RTC::RTP::Packet> packet(
+	const std::unique_ptr<RTC::RTP::Packet> packet(
 	  RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)));
 
 	packet->SetPayloadType(1);
@@ -134,7 +148,9 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::IsActive() returns listener state")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		REQUIRE(manager->IsActive() == true);
 
@@ -147,7 +163,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::ProcessRtpPacket() returns FORWARD with isSyncPacket on first packet after connect")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false);
 
 		manager->OnTransportConnected();
@@ -177,14 +194,16 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::ProcessRtpPacket() returns BUFFER when sync required and packet is not a key frame")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		manager->OnTransportConnected();
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(10);
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
@@ -193,7 +212,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::ProcessRtpPacket() syncs independently per stream")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener), { MappedSsrc0, MappedSsrc1 }, /*keyFrameSupported*/ false);
 
 		manager->OnTransportConnected();
@@ -202,7 +222,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(100);
 
-		auto result0 = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+		const auto result0 = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		REQUIRE(result0.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result0.isSyncPacket == true);
@@ -212,7 +232,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(200);
 
-		auto result1 = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+		const auto result1 = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		REQUIRE(result1.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result1.isSyncPacket == true);
@@ -222,7 +242,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(101);
 
-		auto result2 = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+		const auto result2 = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		REQUIRE(result2.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result2.isSyncPacket == false);
@@ -232,18 +252,22 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::ProcessRtpPacket() returns FORWARD with sendBufferedPackets on key frame sync")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		manager->OnTransportConnected();
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(50);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
-		auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+		const auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == true);
@@ -254,7 +278,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::ProcessRtpPacket() returns DROP for empty payload packets")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false);
 
 		manager->OnTransportConnected();
@@ -262,13 +287,14 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		// Complete sync first.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		// Padding-only packet.
 		packet->SetSequenceNumber(2);
 		packet->RemovePayload();
 
-		auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+		const auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
 	}
@@ -276,7 +302,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::ProcessRtpPacket() preserves original marker bit")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false);
 
 		manager->OnTransportConnected();
@@ -302,7 +329,9 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::OnTransportConnected() sets sync required for all streams and requests key frames")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		manager->OnTransportConnected();
 
@@ -320,11 +349,11 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		// All streams require a key frame before forwarding.
 		packet->SetSequenceNumber(1);
 
-		for (auto ssrc : { MappedSsrc0, MappedSsrc1, MappedSsrc2 })
+		for (const auto ssrc : { MappedSsrc0, MappedSsrc1, MappedSsrc2 })
 		{
 			packet->SetSsrc(ssrc);
 
-			auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+			const auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 			REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
 		}
@@ -334,8 +363,11 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::OnTransportConnected() does not request key frames when not active")
 	{
 		MockListener listener;
+
 		listener.isActive = false;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		manager->OnTransportConnected();
 
@@ -345,7 +377,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::OnTransportConnected() does not request key frames for audio")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false, RTC::Media::Kind::AUDIO);
 
 		manager->OnTransportConnected();
@@ -356,20 +389,21 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::OnTransportDisconnected() clears sync required for all streams")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener), { MappedSsrc0, MappedSsrc1 }, /*keyFrameSupported*/ false);
 
 		manager->OnTransportConnected();
 		manager->OnTransportDisconnected();
 
-		// Sync cleared — packets forward immediately without waiting for key frame.
+		// Sync cleared, so packets are forwarded without waiting for a key frame.
 		packet->SetSequenceNumber(1);
 
-		for (auto ssrc : { MappedSsrc0, MappedSsrc1 })
+		for (const auto ssrc : { MappedSsrc0, MappedSsrc1 })
 		{
 			packet->SetSsrc(ssrc);
 
-			auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+			const auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 			REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
 			REQUIRE(result.isSyncPacket == false);
@@ -379,7 +413,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::OnPaused() clears sync required for all streams")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false);
 
 		manager->OnTransportConnected();
@@ -388,7 +423,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+		const auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == false);
@@ -398,9 +433,11 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::OnResumed() sets sync required and requests key frames for all streams")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1 });
+
+		const auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1 });
 
 		manager->OnTransportConnected();
+		manager->OnPaused();
 
 		const uint32_t countBefore = listener.keyFrameRequestCount;
 
@@ -411,11 +448,11 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		// All streams need sync again.
 		packet->SetSequenceNumber(1);
 
-		for (auto ssrc : { MappedSsrc0, MappedSsrc1 })
+		for (const auto ssrc : { MappedSsrc0, MappedSsrc1 })
 		{
 			packet->SetSsrc(ssrc);
 
-			auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
+			const auto result = manager->ProcessRtpPacket(packet.get(), false, 0, 0);
 
 			REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
 		}
@@ -424,7 +461,9 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::RequestKeyFrame() requests for all video streams")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		manager->RequestKeyFrame();
 
@@ -434,7 +473,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::RequestKeyFrame() is no-op for audio")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false, RTC::Media::Kind::AUDIO);
 
 		manager->RequestKeyFrame();
@@ -445,7 +485,9 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	SECTION("PipeProducerStreamManager::RecalculateTargetLayers() always returns false")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
+
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
 		RTC::ConsumerTypes::VideoLayers newTargetLayers;
 
@@ -456,8 +498,9 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	  "PipeProducerStreamManager::GetBitrateOptions() offers a single point of 0 while no Producer stream has arrived")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 
+		const auto manager =
+		  createManager(std::addressof(listener), { MappedSsrc0, MappedSsrc1, MappedSsrc2 });
 		const auto bitrateOptions = manager->GetBitrateOptions(DepLibUV::GetTimeMs());
 
 		REQUIRE(bitrateOptions.options.size() == 1);

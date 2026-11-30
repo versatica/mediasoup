@@ -36,6 +36,12 @@ namespace RTC
 		constexpr size_t TcpFramingSize{ 2 };
 
 		/**
+		 * Maximum number of `listenInfos` of a `WebRtcTransport` or a
+		 * `WebRtcServer`.
+		 */
+		constexpr size_t MaxNumberOfTransportListenInfos{ 100 };
+
+		/**
 		 * Largest RTP packet accepted from the network, measured as received (so
 		 * encrypted if SRTP is in use). Larger ones are discarded.
 		 */

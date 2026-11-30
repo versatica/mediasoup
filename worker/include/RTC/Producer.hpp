@@ -117,10 +117,6 @@ namespace RTC
 		enum class ReceiveRtpPacketResult : uint8_t
 		{
 			/**
-			 * The packet is not wanted, but the stream it came on is alive.
-			 */
-			DISCARDED,
-			/**
 			 * No stream exists for this SSRC.
 			 */
 			STREAM_NOT_FOUND,
@@ -200,6 +196,23 @@ namespace RTC
 		const ankerl::unordered_dense::map<RTC::RTP::RtpStreamRecv*, uint32_t>& GetRtpStreams() const
 		{
 			return this->mapRtpStreamMappedSsrc;
+		}
+
+		/**
+		 * @returns The mapped SSRC of every encoding of this Producer.
+		 */
+		std::vector<uint32_t> GetMappedSsrcs() const
+		{
+			std::vector<uint32_t> mappedSsrcs;
+
+			mappedSsrcs.reserve(this->rtpMapping.encodings.size());
+
+			for (const auto& encoding : this->rtpMapping.encodings)
+			{
+				mappedSsrcs.push_back(encoding.mappedSsrc);
+			}
+
+			return mappedSsrcs;
 		}
 
 		const std::vector<uint8_t>* GetRtpStreamScores() const

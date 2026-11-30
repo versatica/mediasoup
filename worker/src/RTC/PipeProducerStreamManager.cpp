@@ -127,13 +127,12 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		RtpPacketProcessResult result;
-
 		const auto it = this->mapMappedSsrcSyncRequired.find(packet->GetSsrc());
 
 		MS_ASSERT(it != this->mapMappedSsrcSyncRequired.end(), "unknown mapped SSRC");
 
 		bool& syncRequired = it->second;
+		RtpPacketProcessResult result;
 
 		// If sync required and key frames supported, buffer non-key-frame packets.
 		if (syncRequired && this->keyFrameSupported && !packet->IsKeyFrame())
@@ -177,7 +176,7 @@ namespace RTC
 			}
 
 			result.isSyncPacket = true;
-			result.syncSeqValue = packet->GetSequenceNumber() - 1;
+			result.syncSeqValue = static_cast<uint16_t>(packet->GetSequenceNumber() - 1);
 
 			syncRequired = false;
 		}
@@ -307,5 +306,4 @@ namespace RTC
 			}
 		}
 	}
-
 } // namespace RTC
