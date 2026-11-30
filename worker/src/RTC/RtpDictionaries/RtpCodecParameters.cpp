@@ -106,7 +106,7 @@ namespace RTC
 			case RTC::RtpCodecMimeType::Subtype::RTX:
 			{
 				// A RTX codec must have 'apt' parameter.
-				if (!this->parameters.HasPositiveInteger(AptString))
+				if (!this->parameters.HasZeroOrPositiveInteger(AptString))
 				{
 					MS_THROW_TYPE_ERROR("missing apt parameter in RTX codec");
 				}

@@ -2,7 +2,6 @@
 #define MS_RTC_RTP_DICTIONARIES_HPP
 
 #include "common.hpp"
-#include "RTC/Parameters.hpp"
 #include <FBS/rtpParameters.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
@@ -11,6 +10,91 @@
 
 namespace RTC
 {
+	class Parameters
+	{
+	public:
+		class Value
+		{
+		public:
+			enum class Type : uint8_t
+			{
+				BOOLEAN = 1,
+				INTEGER,
+				DOUBLE,
+				STRING,
+				ARRAY_OF_INTEGERS
+			};
+
+		public:
+			explicit Value(bool booleanValue) : type(Type::BOOLEAN), booleanValue(booleanValue)
+			{
+			}
+
+			explicit Value(int32_t integerValue) : type(Type::INTEGER), integerValue(integerValue)
+			{
+			}
+
+			explicit Value(double doubleValue) : type(Type::DOUBLE), doubleValue(doubleValue)
+			{
+			}
+
+			explicit Value(const std::string& stringValue) : type(Type::STRING), stringValue(stringValue)
+			{
+			}
+
+			explicit Value(std::string&& stringValue)
+			  : type(Type::STRING), stringValue(std::move(stringValue))
+			{
+			}
+
+			explicit Value(const std::vector<int32_t>& arrayOfIntegers)
+			  : type(Type::ARRAY_OF_INTEGERS), arrayOfIntegers(arrayOfIntegers)
+			{
+			}
+
+		public:
+			Type type;
+			bool booleanValue{ false };
+			int32_t integerValue{ 0 };
+			double doubleValue{ 0.0 };
+			std::string stringValue;
+			std::vector<int32_t> arrayOfIntegers;
+		};
+
+	public:
+		std::vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>> FillBuffer(
+		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		void Set(const flatbuffers::Vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>>* data);
+
+		bool HasBoolean(const std::string& key) const;
+
+		bool HasInteger(const std::string& key) const;
+
+		bool HasZeroOrPositiveInteger(const std::string& key) const;
+
+		bool HasDouble(const std::string& key) const;
+
+		bool HasString(const std::string& key) const;
+
+		bool HasArrayOfIntegers(const std::string& key) const;
+
+		bool IncludesInteger(const std::string& key, int32_t integer) const;
+
+		bool GetBoolean(const std::string& key) const;
+
+		int32_t GetInteger(const std::string& key) const;
+
+		double GetDouble(const std::string& key) const;
+
+		const std::string& GetString(const std::string& key) const;
+
+		const std::vector<int32_t>& GetArrayOfIntegers(const std::string& key) const;
+
+	private:
+		ankerl::unordered_dense::map<std::string, Value> mapKeyValues;
+	};
+
 	class Media
 	{
 	public:

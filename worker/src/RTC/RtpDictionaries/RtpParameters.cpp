@@ -245,8 +245,8 @@ namespace RTC
 				continue;
 			}
 
-			// NOTE: RtpCodecParameters already checked that 'apt' is a positive
-			// integer.
+			// NOTE: `RtpCodecParameters` already checked that 'apt' is zero or a
+			// positive integer.
 			const auto apt = static_cast<uint32_t>(codec.parameters.GetInteger(AptString));
 
 			if (apt == payloadType)
@@ -280,8 +280,8 @@ namespace RTC
 				// A RTX codec must have 'apt' parameter pointing to a non RTX codec.
 				case RTC::RtpCodecMimeType::Subtype::RTX:
 				{
-					// NOTE: RtpCodecParameters already checked that 'apt' is a positive
-					// integer.
+					// NOTE: `RtpCodecParameters` already checked that 'apt' is zero or a
+					// positive integer.
 					const auto apt = static_cast<uint32_t>(codec.parameters.GetInteger(AptString));
 
 					const auto it = std::ranges::find_if(

@@ -202,7 +202,7 @@ namespace RTC
 		 * = 1191 bytes.
 		 *
 		 * @remarks
-		 * Value copied from dcSCTP library.
+		 * - Value copied from dcSCTP library.
 		 */
 		constexpr size_t OutgoingSctpPacketMaxSize{ 1191 };
 

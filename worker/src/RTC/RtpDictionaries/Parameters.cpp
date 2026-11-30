@@ -1,8 +1,8 @@
 #define MS_CLASS "RTC::Parameters"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "RTC/Parameters.hpp"
 #include "Logger.hpp"
+#include "RTC/RtpDictionaries.hpp"
 
 namespace RTC
 {
@@ -169,7 +169,7 @@ namespace RTC
 		return value.type == Value::Type::INTEGER;
 	}
 
-	bool Parameters::HasPositiveInteger(const std::string& key) const
+	bool Parameters::HasZeroOrPositiveInteger(const std::string& key) const
 	{
 		MS_TRACE();
 

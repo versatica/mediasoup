@@ -3,6 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/DtlsTransport.hpp"
+#include <string>
 
 namespace FuzzerRtcDtlsTransport
 {
