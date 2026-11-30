@@ -19,15 +19,11 @@ namespace RTC
 	class PipeTransport : public RTC::Transport, public RTC::UdpSocket::Listener
 	{
 	private:
-		/**
-		 * PipeTransport just allows AEAD_AES_256_GCM SRTP crypto suite.
-		 */
+		// `PipeTransport` just allows AEAD_AES_256_GCM SRTP crypto suite.
 		static constexpr RTC::SrtpSession::CryptoSuite SrtpCryptoSuite{
 			RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM
 		};
-		/**
-		 * Master length of AEAD_AES_256_GCM.
-		 */
+		// Master length of AEAD_AES_256_GCM.
 		static constexpr size_t SrtpMasterLength{ 44 };
 
 	public:
@@ -40,11 +36,11 @@ namespace RTC
 		~PipeTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::PipeTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
-
 		flatbuffers::Offset<FBS::PipeTransport::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		flatbuffers::Offset<FBS::PipeTransport::GetStatsResponse> FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder);
 
 		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
@@ -89,24 +85,24 @@ namespace RTC
 		void SendStreamClosed(uint32_t ssrc) override;
 
 		void OnPacketReceived(
-		  RTC::TransportTuple* tuple,
+		  const RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
 
 		void OnRtpDataReceived(
-		  RTC::TransportTuple* tuple,
+		  const RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
 
 		void OnRtcpDataReceived(
-		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+		  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
 
 		void OnSctpDataReceived(
-		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+		  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
 
 		/* Pure virtual methods inherited from RTC::UdpSocket::Listener. */
 	public:

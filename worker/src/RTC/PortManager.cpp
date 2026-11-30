@@ -52,7 +52,7 @@ namespace RTC
 
 		for (const auto& [key, portRange] : PortManager::mapPortRanges)
 		{
-			const char* protocolStr = (key.protocol == Protocol::UDP) ? "udp" : "tcp";
+			const char* const protocolStr = (key.protocol == Protocol::UDP) ? "udp" : "tcp";
 
 			MS_DUMP_CLEAN(indentation + 1, "<PortRange>");
 			MS_DUMP_CLEAN(indentation + 1, "  protocol: %s", protocolStr);
@@ -74,30 +74,13 @@ namespace RTC
 		// First normalize the IP. This may throw if invalid IP.
 		Utils::IP::NormalizeIp(ip);
 
-		const int family       = Utils::IP::GetFamily(ip);
-		const uint8_t bitFlags = ConvertSocketFlags(flags, protocol, family);
+		const int family              = Utils::IP::GetFamily(ip);
+		const uint8_t bitFlags        = ConvertSocketFlags(flags, protocol, family);
+		const std::string protocolStr = protocol == Protocol::UDP ? "udp" : "tcp";
 
 		int err;
 		sockaddr_storage bindAddr{};
 		uv_handle_t* uvHandle{ nullptr };
-		std::string protocolStr;
-
-		switch (protocol)
-		{
-			case Protocol::UDP:
-			{
-				protocolStr.assign("udp");
-
-				break;
-			}
-
-			case Protocol::TCP:
-			{
-				protocolStr.assign("tcp");
-
-				break;
-			}
-		}
 
 		switch (family)
 		{
@@ -246,7 +229,7 @@ namespace RTC
 					  uv_strerror(err));
 				}
 
-				// uv_tcp_bind() may succeed even if later uv_listen() fails, so
+				// `uv_tcp_bind()` may succeed even if later `uv_listen()` fails, so
 				// double check it.
 				err = uv_listen(
 				  reinterpret_cast<uv_stream_t*>(uvHandle),
@@ -300,27 +283,11 @@ namespace RTC
 		// First normalize the IP. This may throw if invalid IP.
 		Utils::IP::NormalizeIp(ip);
 
+		const int family              = Utils::IP::GetFamily(ip);
+		const std::string protocolStr = protocol == Protocol::UDP ? "udp" : "tcp";
+
 		int err;
-		const int family = Utils::IP::GetFamily(ip);
 		sockaddr_storage bindAddr{};
-		std::string protocolStr;
-
-		switch (protocol)
-		{
-			case Protocol::UDP:
-			{
-				protocolStr.assign("udp");
-
-				break;
-			}
-
-			case Protocol::TCP:
-			{
-				protocolStr.assign("tcp");
-
-				break;
-			}
-		}
 
 		switch (family)
 		{
@@ -363,19 +330,16 @@ namespace RTC
 		const size_t numAttempts = numPorts;
 		const uint8_t bitFlags   = ConvertSocketFlags(flags, protocol, family);
 
+		// Choose a random port index to start from.
+		auto portIdx = Utils::Crypto::GetRandomUInt<size_t>(0, numPorts - 1);
 		size_t attempt{ 0 };
-		size_t portIdx;
 		uint16_t port;
 		uv_handle_t* uvHandle{ nullptr };
-
-		// Choose a random port index to start from.
-		portIdx = Utils::Crypto::GetRandomUInt<size_t>(
-		  static_cast<uint32_t>(0), static_cast<uint32_t>(numPorts - 1));
 
 		try
 		{
 			// Iterate all ports until getting one available. Fail if none found and also
-			// if bind() fails N times in theoretically available ports.
+			// if `bind()` fails N times in theoretically available ports.
 			while (true)
 			{
 				// Increase attempt number.
@@ -523,7 +487,7 @@ namespace RTC
 						  reinterpret_cast<const sockaddr*>(std::addressof(bindAddr)),
 						  bitFlags);
 
-						// uv_tcp_bind() may succeed even if later uv_listen() fails, so
+						// `uv_tcp_bind()` may succeed even if later `uv_listen()` fails, so
 						// double check it.
 						if (err == 0)
 						{
@@ -586,7 +550,7 @@ namespace RTC
 
 				switch (err)
 				{
-					// If bind() fails due to "too many open files" just throw.
+					// If `bind()` fails due to "too many open files" just throw.
 					case UV_EMFILE:
 					{
 						MS_THROW_ERROR(
@@ -802,16 +766,16 @@ namespace RTC
 		{
 			case AF_INET:
 			{
-				const auto* a = reinterpret_cast<const sockaddr_in*>(std::addressof(this->bindAddr));
-				const auto* b = reinterpret_cast<const sockaddr_in*>(std::addressof(other.bindAddr));
+				const auto* const a = reinterpret_cast<const sockaddr_in*>(std::addressof(this->bindAddr));
+				const auto* const b = reinterpret_cast<const sockaddr_in*>(std::addressof(other.bindAddr));
 
 				return a->sin_addr.s_addr == b->sin_addr.s_addr;
 			}
 
 			case AF_INET6:
 			{
-				const auto* a = reinterpret_cast<const sockaddr_in6*>(std::addressof(this->bindAddr));
-				const auto* b = reinterpret_cast<const sockaddr_in6*>(std::addressof(other.bindAddr));
+				const auto* const a = reinterpret_cast<const sockaddr_in6*>(std::addressof(this->bindAddr));
+				const auto* const b = reinterpret_cast<const sockaddr_in6*>(std::addressof(other.bindAddr));
 
 				return std::memcmp(
 				         std::addressof(a->sin6_addr), std::addressof(b->sin6_addr), sizeof(in6_addr)) == 0;
@@ -840,7 +804,7 @@ namespace RTC
 		{
 			case AF_INET:
 			{
-				const auto* in = reinterpret_cast<const sockaddr_in*>(std::addressof(key.bindAddr));
+				const auto* const in = reinterpret_cast<const sockaddr_in*>(std::addressof(key.bindAddr));
 
 				Utils::Crypto::HashCombine(seed, ankerl::unordered_dense::hash<uint8_t>{}(protocolBits));
 				Utils::Crypto::HashCombine(seed, ankerl::unordered_dense::hash<uint16_t>{}(familyBits));
@@ -854,8 +818,8 @@ namespace RTC
 
 			case AF_INET6:
 			{
-				const auto* in6     = reinterpret_cast<const sockaddr_in6*>(std::addressof(key.bindAddr));
-				const uint8_t* addr = in6->sin6_addr.s6_addr;
+				const auto* const in6 = reinterpret_cast<const sockaddr_in6*>(std::addressof(key.bindAddr));
+				const uint8_t* const addr = in6->sin6_addr.s6_addr;
 
 				uint64_t hi;
 				uint64_t lo;

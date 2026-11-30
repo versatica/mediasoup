@@ -1551,13 +1551,13 @@ namespace RTC
 			}
 		}
 
-		auto* const srtpMaterial = new uint8_t[srtpMasterLength * 2];
+		uint8_t srtpMaterial[SrtpAesGcm256MasterLength * 2];
 		uint8_t* srtpLocalKey{ nullptr };
 		uint8_t* srtpLocalSalt{ nullptr };
 		uint8_t* srtpRemoteKey{ nullptr };
 		uint8_t* srtpRemoteSalt{ nullptr };
-		auto* const srtpLocalMasterKey  = new uint8_t[srtpMasterLength];
-		auto* const srtpRemoteMasterKey = new uint8_t[srtpMasterLength];
+		uint8_t srtpLocalMasterKey[SrtpAesGcm256MasterLength];
+		uint8_t srtpRemoteMasterKey[SrtpAesGcm256MasterLength];
 
 		const int ret = SSL_export_keying_material(
 		  this->ssl, srtpMaterial, srtpMasterLength * 2, "EXTRACTOR-dtls_srtp", 19, nullptr, 0, 0);
@@ -1611,10 +1611,6 @@ namespace RTC
 		  srtpRemoteMasterKey,
 		  srtpMasterLength,
 		  this->remoteCert);
-
-		delete[] srtpMaterial;
-		delete[] srtpLocalMasterKey;
-		delete[] srtpRemoteMasterKey;
 	}
 
 	std::optional<RTC::SrtpSession::CryptoSuite> DtlsTransport::GetNegotiatedSrtpCryptoSuite() const

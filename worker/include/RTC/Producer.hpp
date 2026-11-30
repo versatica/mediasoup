@@ -338,7 +338,7 @@ namespace RTC
 		const std::unique_ptr<RTC::KeyFrameRequestManager> keyFrameRequestManager;
 		// Others.
 		const RTC::Media::Kind kind;
-		RTC::RtpParameters rtpParameters;
+		const RTC::RtpParameters rtpParameters;
 		RTC::RtpParameters::Type type;
 		RtpMapping rtpMapping;
 		std::vector<RTC::RTP::RtpStreamRecv*> rtpStreamByEncodingIdx;
@@ -352,7 +352,7 @@ namespace RTC
 		RTC::RTP::Packet* currentRtpPacket{ nullptr };
 		// Timestamp when last RTCP was sent.
 		int64_t lastRtcpSentAtUs{ 0 };
-		int64_t maxRtcpIntervalMs;
+		const int64_t maxRtcpIntervalMs;
 		// Video orientation.
 		bool videoOrientationDetected{ false };
 		VideoOrientation videoOrientation;

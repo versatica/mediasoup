@@ -28,11 +28,11 @@ namespace RTC
 		~PlainTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::PlainTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
-
 		flatbuffers::Offset<FBS::PlainTransport::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		flatbuffers::Offset<FBS::PlainTransport::GetStatsResponse> FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder);
 
 		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
@@ -79,24 +79,24 @@ namespace RTC
 		void SendStreamClosed(uint32_t ssrc) override;
 
 		void OnPacketReceived(
-		  RTC::TransportTuple* tuple,
+		  const RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
 
 		void OnRtpDataReceived(
-		  RTC::TransportTuple* tuple,
+		  const RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
 
 		void OnRtcpDataReceived(
-		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+		  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
 
 		void OnSctpDataReceived(
-		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+		  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
 
 		void EmitTuple() const;
 

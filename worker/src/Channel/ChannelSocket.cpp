@@ -35,7 +35,15 @@ namespace Channel
 	{
 		MS_TRACE_STD();
 
-		flatbuffers::Verifier verifier(msg, msgLen);
+		flatbuffers::Verifier::Options options;
+
+		// Node aligns the message counting the 4 bytes of its size prefix, which
+		// is not part of `msg`, so its 8 byte scalars are misaligned relative to
+		// `msg`. The message is read from `msg` all the same, so only its
+		// structure is verified.
+		options.check_alignment = false;
+
+		flatbuffers::Verifier verifier(msg, msgLen, options);
 
 		MS_ASSERT(
 		  FBS::Message::VerifyMessageBuffer(verifier), "invalid message received through the channel");

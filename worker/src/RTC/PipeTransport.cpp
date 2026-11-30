@@ -11,7 +11,6 @@
 #include "Utils.hpp"
 #include <FBS/srtpParameters.h>
 #include <FBS/transport.h>
-#include <cstring> // std::memcpy()
 
 namespace RTC
 {
@@ -85,7 +84,7 @@ namespace RTC
 			  this->listenInfo.flags);
 		}
 		// NOTE: This is temporal to allow deprecated usage of worker port range.
-		// In the future this should throw since |port| or |portRange| will be
+		// In the future this should throw since `port` or `portRange` will be
 		// required.
 		else
 		{
@@ -152,16 +151,9 @@ namespace RTC
 		}
 		else
 		{
-			std::string localIp;
-
-			if (this->listenInfo.announcedAddress.empty())
-			{
-				localIp = this->udpSocket->GetLocalIp();
-			}
-			else
-			{
-				localIp = this->listenInfo.announcedAddress;
-			}
+			const std::string& localIp = this->listenInfo.announcedAddress.empty()
+			                               ? this->udpSocket->GetLocalIp()
+			                               : this->listenInfo.announcedAddress;
 
 			tuple = FBS::Transport::CreateTupleDirect(
 			  builder,
@@ -203,22 +195,15 @@ namespace RTC
 		}
 		else
 		{
-			std::string localIp;
-
-			if (this->listenInfo.announcedAddress.empty())
-			{
-				localIp = this->udpSocket->GetLocalIp();
-			}
-			else
-			{
-				localIp = this->listenInfo.announcedAddress;
-			}
+			const std::string& localIp = this->listenInfo.announcedAddress.empty()
+			                               ? this->udpSocket->GetLocalIp()
+			                               : this->listenInfo.announcedAddress;
 
 			tuple = FBS::Transport::CreateTupleDirect(
 			  builder,
 			  // localIp.
 			  localIp.c_str(),
-			  // localPort,
+			  // localPort.
 			  this->udpSocket->GetLocalPort(),
 			  // remoteIp.
 			  nullptr,
@@ -268,11 +253,7 @@ namespace RTC
 
 				try
 				{
-					std::string ip;
-					uint16_t port{ 0 };
-					std::string srtpKeyBase64;
-
-					const auto* body = request->data->body_as<FBS::PipeTransport::ConnectRequest>();
+					const auto* const body = request->data->body_as<FBS::PipeTransport::ConnectRequest>();
 
 					const bool srtpParametersPresent =
 					  flatbuffers::IsFieldPresent(body, FBS::PipeTransport::ConnectRequest::VT_SRTPPARAMETERS);
@@ -288,7 +269,7 @@ namespace RTC
 							MS_THROW_TYPE_ERROR("missing srtpParameters (SRTP enabled)");
 						}
 
-						const auto* srtpParameters = body->srtpParameters();
+						const auto* const srtpParameters = body->srtpParameters();
 
 						// NOTE: We just use AEAD_AES_256_GCM as SRTP crypto suite in
 						// PipeTransport.
@@ -297,37 +278,28 @@ namespace RTC
 							MS_THROW_TYPE_ERROR("invalid/unsupported srtpParameters.cryptoSuite");
 						}
 
-						srtpKeyBase64 = srtpParameters->keyBase64()->str();
+						const std::string srtpKeyBase64 = srtpParameters->keyBase64()->str();
 
 						size_t outLen;
 
 						// This may throw.
-						const uint8_t* srtpKey = Utils::String::Base64Decode(srtpKeyBase64, outLen);
+						const uint8_t* const srtpKey = Utils::String::Base64Decode(srtpKeyBase64, outLen);
 
 						if (outLen != PipeTransport::SrtpMasterLength)
 						{
 							MS_THROW_TYPE_ERROR("invalid decoded SRTP key length");
 						}
 
-						auto* const srtpLocalKey  = new uint8_t[PipeTransport::SrtpMasterLength];
-						auto* const srtpRemoteKey = new uint8_t[PipeTransport::SrtpMasterLength];
-
-						std::memcpy(srtpLocalKey, this->srtpKey.c_str(), PipeTransport::SrtpMasterLength);
-						std::memcpy(srtpRemoteKey, srtpKey, PipeTransport::SrtpMasterLength);
-
 						try
 						{
 							this->srtpSendSession = std::make_unique<RTC::SrtpSession>(
 							  RTC::SrtpSession::Type::OUTBOUND,
 							  PipeTransport::SrtpCryptoSuite,
-							  srtpLocalKey,
+							  reinterpret_cast<const uint8_t*>(this->srtpKey.c_str()),
 							  PipeTransport::SrtpMasterLength);
 						}
 						catch (const MediaSoupError& error)
 						{
-							delete[] srtpLocalKey;
-							delete[] srtpRemoteKey;
-
 							MS_THROW_ERROR("error creating SRTP sending session: %s", error.what());
 						}
 
@@ -336,19 +308,13 @@ namespace RTC
 							this->srtpRecvSession = std::make_unique<RTC::SrtpSession>(
 							  RTC::SrtpSession::Type::INBOUND,
 							  PipeTransport::SrtpCryptoSuite,
-							  srtpRemoteKey,
+							  srtpKey,
 							  PipeTransport::SrtpMasterLength);
 						}
 						catch (const MediaSoupError& error)
 						{
-							delete[] srtpLocalKey;
-							delete[] srtpRemoteKey;
-
 							MS_THROW_ERROR("error creating SRTP receiving session: %s", error.what());
 						}
-
-						delete[] srtpLocalKey;
-						delete[] srtpRemoteKey;
 					}
 
 					if (!flatbuffers::IsFieldPresent(body, FBS::PipeTransport::ConnectRequest::VT_IP))
@@ -356,7 +322,7 @@ namespace RTC
 						MS_THROW_TYPE_ERROR("missing ip");
 					}
 
-					ip = body->ip()->str();
+					std::string ip = body->ip()->str();
 
 					// This may throw.
 					Utils::IP::NormalizeIp(ip);
@@ -367,15 +333,13 @@ namespace RTC
 					}
 
 					// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-					port = body->port().value();
-
-					int err;
+					const uint16_t port = body->port().value();
 
 					switch (Utils::IP::GetFamily(ip))
 					{
 						case AF_INET:
 						{
-							err = uv_ip4_addr(
+							const int err = uv_ip4_addr(
 							  ip.c_str(),
 							  static_cast<int>(port),
 							  reinterpret_cast<sockaddr_in*>(std::addressof(this->remoteAddrStorage)));
@@ -390,7 +354,7 @@ namespace RTC
 
 						case AF_INET6:
 						{
-							err = uv_ip6_addr(
+							const int err = uv_ip6_addr(
 							  ip.c_str(),
 							  static_cast<int>(port),
 							  reinterpret_cast<sockaddr_in6*>(std::addressof(this->remoteAddrStorage)));
@@ -417,22 +381,19 @@ namespace RTC
 				catch (const MediaSoupError&)
 				{
 					this->tuple.reset();
-
 					this->srtpSendSession.reset();
-
 					this->srtpRecvSession.reset();
 
 					throw;
 				}
 
 				const auto tupleOffset = this->tuple->FillBuffer(request->GetBufferBuilder());
-
 				const auto responseOffset =
 				  FBS::PipeTransport::CreateConnectResponse(request->GetBufferBuilder(), tupleOffset);
 
 				request->Accept(FBS::Response::Body::PipeTransport_ConnectResponse, responseOffset);
 
-				// Assume we are connected (there is no much more we can do to know it)
+				// Assume we are connected (there is not much more we can do to know it)
 				// and tell the parent class.
 				RTC::Transport::Connected();
 
@@ -602,7 +563,11 @@ namespace RTC
 	}
 
 	void PipeTransport::OnPacketReceived(
-	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
+	  const RTC::TransportTuple* tuple,
+	  const uint8_t* data,
+	  size_t len,
+	  size_t bufferLen,
+	  int64_t receivedAtUs)
 	{
 		MS_TRACE();
 
@@ -631,7 +596,11 @@ namespace RTC
 	}
 
 	void PipeTransport::OnRtpDataReceived(
-	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
+	  const RTC::TransportTuple* tuple,
+	  const uint8_t* data,
+	  size_t len,
+	  size_t bufferLen,
+	  int64_t receivedAtUs)
 	{
 		MS_TRACE();
 
@@ -698,7 +667,7 @@ namespace RTC
 	}
 
 	void PipeTransport::OnRtcpDataReceived(
-	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs)
+	  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs)
 	{
 		MS_TRACE();
 
@@ -749,7 +718,7 @@ namespace RTC
 	}
 
 	void PipeTransport::OnSctpDataReceived(
-	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs)
+	  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs)
 	{
 		MS_TRACE();
 
@@ -780,7 +749,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		RTC::TransportTuple tuple(socket, remoteAddr);
+		const RTC::TransportTuple tuple(socket, remoteAddr);
 
 		OnPacketReceived(std::addressof(tuple), data, len, bufferLen, receivedAtUs);
 	}
