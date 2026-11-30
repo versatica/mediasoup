@@ -37,7 +37,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 	SECTION("no offset until MinSampleCount Sender Reports have been received")
 	{
 		feed(
-		  estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::MinSampleCount - 1, 0, 0);
+		  estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::MinSampleCount - 1, 0, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value() == false);
 
@@ -45,7 +45,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		const int64_t elapsedUs =
 		  static_cast<int64_t>(RTC::RemoteClockOffsetEstimator::MinSampleCount - 1) * 1000000;
 
-		feed(estimator, RemoteBaseUs + elapsedUs, LocalBaseUs + elapsedUs, 1, 0, 0);
+		feed(estimator, RemoteBaseUs + elapsedUs, LocalBaseUs + elapsedUs, 1, 0, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -75,7 +75,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		  LocalBaseUs,
 		  RTC::RemoteClockOffsetEstimator::MinSampleCount,
 		  40 * 1000,
-		  80);
+		  80.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -85,7 +85,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 	SECTION("a single delayed Sender Report does not move the offset")
 	{
 		feed(
-		  estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::WindowSize, 20 * 1000, 0);
+		  estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::WindowSize, 20 * 1000, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -96,7 +96,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		const int64_t elapsedUs =
 		  static_cast<int64_t>(RTC::RemoteClockOffsetEstimator::WindowSize) * 1000000;
 
-		feed(estimator, RemoteBaseUs + elapsedUs, LocalBaseUs + elapsedUs, 1, 500 * 1000, 0);
+		feed(estimator, RemoteBaseUs + elapsedUs, LocalBaseUs + elapsedUs, 1, 500 * 1000, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -105,7 +105,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 
 	SECTION("the offset follows a sustained change in delay")
 	{
-		feed(estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::WindowSize, 0, 0);
+		feed(estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::WindowSize, 0, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -121,7 +121,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		  LocalBaseUs + elapsedUs,
 		  RTC::RemoteClockOffsetEstimator::WindowSize,
 		  100 * 1000,
-		  0);
+		  0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -130,7 +130,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 
 	SECTION("delayed Sender Reports move the offset once they are the majority")
 	{
-		feed(estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::WindowSize, 0, 0);
+		feed(estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::WindowSize, 0, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -146,7 +146,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		  LocalBaseUs + elapsedUs,
 		  RTC::RemoteClockOffsetEstimator::WindowSize / 2,
 		  300 * 1000,
-		  0);
+		  0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -155,7 +155,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		// One more delayed Sender Report makes them the majority.
 		elapsedUs += static_cast<int64_t>(RTC::RemoteClockOffsetEstimator::WindowSize / 2) * 1000000;
 
-		feed(estimator, RemoteBaseUs + elapsedUs, LocalBaseUs + elapsedUs, 1, 300 * 1000, 0);
+		feed(estimator, RemoteBaseUs + elapsedUs, LocalBaseUs + elapsedUs, 1, 300 * 1000, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -172,7 +172,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 			estimator.AddSenderReport(
 			  RemoteBaseUs + (static_cast<int64_t>(idx) * 1000000),
 			  LocalBaseUs + (static_cast<int64_t>(idx) * 1001000),
-			  0.0f);
+			  0.0F);
 		}
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
@@ -192,7 +192,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 			estimator.AddSenderReport(
 			  RemoteBaseUs + (static_cast<int64_t>(idx) * 1000000),
 			  LocalBaseUs + (static_cast<int64_t>(idx) * 1001000),
-			  0.0f);
+			  0.0F);
 		}
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
@@ -209,16 +209,16 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 	{
 		// Three Sender Reports of a same compound packet, hence a single arrival
 		// time.
-		estimator.AddSenderReport(RemoteBaseUs, LocalBaseUs, 0.0f);
-		estimator.AddSenderReport(RemoteBaseUs + 1000, LocalBaseUs, 0.0f);
-		estimator.AddSenderReport(RemoteBaseUs + 2000, LocalBaseUs, 0.0f);
+		estimator.AddSenderReport(RemoteBaseUs, LocalBaseUs, 0.0F);
+		estimator.AddSenderReport(RemoteBaseUs + 1000, LocalBaseUs, 0.0F);
+		estimator.AddSenderReport(RemoteBaseUs + 2000, LocalBaseUs, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value() == false);
 
 		// Two more compound packets reach the minimum.
-		estimator.AddSenderReport(RemoteBaseUs + 1000000, LocalBaseUs + 1000000, 0.0f);
-		estimator.AddSenderReport(RemoteBaseUs + 1001000, LocalBaseUs + 1000000, 0.0f);
-		estimator.AddSenderReport(RemoteBaseUs + 2000000, LocalBaseUs + 2000000, 0.0f);
+		estimator.AddSenderReport(RemoteBaseUs + 1000000, LocalBaseUs + 1000000, 0.0F);
+		estimator.AddSenderReport(RemoteBaseUs + 1001000, LocalBaseUs + 1000000, 0.0F);
+		estimator.AddSenderReport(RemoteBaseUs + 2000000, LocalBaseUs + 2000000, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -228,9 +228,9 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 	SECTION("Sender Reports with no NTP timestamp are ignored")
 	{
 		// NOTE: Not using `feed()` here since it would advance the NTP timestamp.
-		estimator.AddSenderReport(0, LocalBaseUs, 0.0f);
-		estimator.AddSenderReport(0, LocalBaseUs + 1000000, 0.0f);
-		estimator.AddSenderReport(0, LocalBaseUs + 2000000, 0.0f);
+		estimator.AddSenderReport(0, LocalBaseUs, 0.0F);
+		estimator.AddSenderReport(0, LocalBaseUs + 1000000, 0.0F);
+		estimator.AddSenderReport(0, LocalBaseUs + 2000000, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value() == false);
 	}
@@ -241,7 +241,8 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 
 		REQUIRE(untrainedEstimator.RemoteUsToLocalUs(RemoteBaseUs).has_value() == false);
 
-		feed(estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::MinSampleCount, 0, 0);
+		feed(
+		  estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::MinSampleCount, 0, 0.0F);
 
 		REQUIRE(estimator.RemoteUsToLocalUs(RemoteBaseUs).has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -256,7 +257,8 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 
 	SECTION("RemoteClockOffsetEstimator::Reset() clears the estimation")
 	{
-		feed(estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::MinSampleCount, 0, 0);
+		feed(
+		  estimator, RemoteBaseUs, LocalBaseUs, RTC::RemoteClockOffsetEstimator::MinSampleCount, 0, 0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 
@@ -276,7 +278,7 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 		  LocalBaseUs + elapsedUs,
 		  RTC::RemoteClockOffsetEstimator::MinSampleCount,
 		  0,
-		  0);
+		  0.0F);
 
 		REQUIRE(estimator.GetOffsetUs().has_value());
 		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)

@@ -25,7 +25,7 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->RegisterHandler(
 		  this->id,
 		  /*channelRequestHandler*/ this,
-		  /*ChannelNotificationHandler*/ nullptr);
+		  /*channelNotificationHandler*/ nullptr);
 	}
 
 	Router::~Router()
@@ -45,10 +45,8 @@ namespace RTC
 
 		transportIds.reserve(this->mapTransports.size());
 
-		for (const auto& kv : this->mapTransports)
+		for (const auto& [transportId, transport] : this->mapTransports)
 		{
-			const auto& transportId = kv.first;
-
 			transportIds.push_back(builder.CreateString(transportId));
 		}
 
@@ -57,10 +55,8 @@ namespace RTC
 
 		rtpObserverIds.reserve(this->mapRtpObservers.size());
 
-		for (const auto& kv : this->mapRtpObservers)
+		for (const auto& [rtpObserverId, rtpObserver] : this->mapRtpObservers)
 		{
-			const auto& rtpObserverId = kv.first;
-
 			rtpObserverIds.push_back(builder.CreateString(rtpObserverId));
 		}
 
@@ -69,16 +65,13 @@ namespace RTC
 
 		mapProducerIdConsumerIds.reserve(this->mapProducerConsumers.size());
 
-		for (const auto& kv : this->mapProducerConsumers)
+		for (const auto& [producer, consumers] : this->mapProducerConsumers)
 		{
-			const auto* producer  = kv.first;
-			const auto& consumers = kv.second;
-
 			std::vector<flatbuffers::Offset<flatbuffers::String>> consumerIds;
 
 			consumerIds.reserve(consumers.size());
 
-			for (const auto* consumer : consumers)
+			for (const auto* const consumer : consumers)
 			{
 				consumerIds.emplace_back(builder.CreateString(consumer->id));
 			}
@@ -93,11 +86,8 @@ namespace RTC
 
 		mapConsumerIdProducerId.reserve(this->mapConsumerProducer.size());
 
-		for (const auto& kv : this->mapConsumerProducer)
+		for (const auto& [consumer, producer] : this->mapConsumerProducer)
 		{
-			const auto* consumer = kv.first;
-			const auto* producer = kv.second;
-
 			mapConsumerIdProducerId.emplace_back(
 			  FBS::Common::CreateStringStringDirect(builder, consumer->id.c_str(), producer->id.c_str()));
 		}
@@ -107,16 +97,13 @@ namespace RTC
 
 		mapProducerIdObserverIds.reserve(this->mapProducerRtpObservers.size());
 
-		for (const auto& kv : this->mapProducerRtpObservers)
+		for (const auto& [producer, rtpObservers] : this->mapProducerRtpObservers)
 		{
-			const auto* producer     = kv.first;
-			const auto& rtpObservers = kv.second;
-
 			std::vector<flatbuffers::Offset<flatbuffers::String>> observerIds;
 
 			observerIds.reserve(rtpObservers.size());
 
-			for (const auto* rtpObserver : rtpObservers)
+			for (const auto* const rtpObserver : rtpObservers)
 			{
 				observerIds.emplace_back(builder.CreateString(rtpObserver->id));
 			}
@@ -131,16 +118,13 @@ namespace RTC
 
 		mapDataProducerIdDataConsumerIds.reserve(this->mapDataProducerDataConsumers.size());
 
-		for (const auto& kv : this->mapDataProducerDataConsumers)
+		for (const auto& [dataProducer, dataConsumers] : this->mapDataProducerDataConsumers)
 		{
-			const auto* dataProducer  = kv.first;
-			const auto& dataConsumers = kv.second;
-
 			std::vector<flatbuffers::Offset<flatbuffers::String>> dataConsumerIds;
 
 			dataConsumerIds.reserve(dataConsumers.size());
 
-			for (const auto* dataConsumer : dataConsumers)
+			for (const auto* const dataConsumer : dataConsumers)
 			{
 				dataConsumerIds.emplace_back(builder.CreateString(dataConsumer->id));
 			}
@@ -155,11 +139,8 @@ namespace RTC
 
 		mapDataConsumerIdDataProducerId.reserve(this->mapDataConsumerDataProducer.size());
 
-		for (const auto& kv : this->mapDataConsumerDataProducer)
+		for (const auto& [dataConsumer, dataProducer] : this->mapDataConsumerDataProducer)
 		{
-			const auto* dataConsumer = kv.first;
-			const auto* dataProducer = kv.second;
-
 			mapDataConsumerIdDataProducerId.emplace_back(
 			  FBS::Common::CreateStringStringDirect(
 			    builder, dataConsumer->id.c_str(), dataProducer->id.c_str()));
@@ -194,7 +175,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_WEBRTCTRANSPORT:
 			{
-				const auto* body = request->data->body_as<FBS::Router::CreateWebRtcTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::Router::CreateWebRtcTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -220,17 +201,16 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_WEBRTCTRANSPORT_WITH_SERVER:
 			{
-				const auto* body = request->data->body_as<FBS::Router::CreateWebRtcTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::Router::CreateWebRtcTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
 				CheckNoTransport(transportId, request->methodCStr);
 
-				const auto* options    = body->options();
-				const auto* listenInfo = options->listen_as<FBS::WebRtcTransport::ListenServer>();
-
-				const auto webRtcServerId = listenInfo->webRtcServerId()->str();
-				auto* const webRtcServer  = this->listener->OnRouterNeedWebRtcServer(this, webRtcServerId);
+				const auto* const options      = body->options();
+				const auto* const listenServer = options->listen_as<FBS::WebRtcTransport::ListenServer>();
+				const auto webRtcServerId      = listenServer->webRtcServerId()->str();
+				auto* const webRtcServer = this->listener->OnRouterNeedWebRtcServer(this, webRtcServerId);
 
 				if (!webRtcServer)
 				{
@@ -261,7 +241,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_PLAINTRANSPORT:
 			{
-				const auto* body       = request->data->body_as<FBS::Router::CreatePlainTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::Router::CreatePlainTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -286,7 +266,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_PIPETRANSPORT:
 			{
-				const auto* body       = request->data->body_as<FBS::Router::CreatePipeTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::Router::CreatePipeTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -311,7 +291,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_DIRECTTRANSPORT:
 			{
-				const auto* body = request->data->body_as<FBS::Router::CreateDirectTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::Router::CreateDirectTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -336,7 +316,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_ACTIVESPEAKEROBSERVER:
 			{
-				const auto* body = request->data->body_as<FBS::Router::CreateActiveSpeakerObserverRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::Router::CreateActiveSpeakerObserverRequest>();
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.
@@ -355,7 +336,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CREATE_AUDIOLEVELOBSERVER:
 			{
-				const auto* body = request->data->body_as<FBS::Router::CreateAudioLevelObserverRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::Router::CreateAudioLevelObserverRequest>();
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.
@@ -374,7 +356,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CLOSE_TRANSPORT:
 			{
-				const auto* body       = request->data->body_as<FBS::Router::CloseTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::Router::CloseTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -398,8 +380,10 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::ROUTER_CLOSE_RTPOBSERVER:
 			{
-				const auto* body         = request->data->body_as<FBS::Router::CloseRtpObserverRequest>();
+				const auto* const body   = request->data->body_as<FBS::Router::CloseRtpObserverRequest>();
 				const auto rtpObserverId = body->rtpObserverId()->str();
+
+				// This may throw.
 				RTC::RtpObserver* const rtpObserver =
 				  AssertAndGetRtpObserverById(rtpObserverId, request->methodCStr);
 
@@ -408,11 +392,9 @@ namespace RTC
 				// leaving this block.
 				const auto extractedRtpObserver = this->mapRtpObservers.extract(rtpObserver->id);
 
-				// Iterate all entries in mapProducerRtpObservers and remove the closed one.
-				for (auto& kv : this->mapProducerRtpObservers)
+				// Iterate all entries in `mapProducerRtpObservers` and remove the closed one.
+				for (auto& [producer, rtpObservers] : this->mapProducerRtpObservers)
 				{
-					auto& rtpObservers = kv.second;
-
 					rtpObservers.erase(rtpObserver);
 				}
 
@@ -522,15 +504,16 @@ namespace RTC
 		// Close all Consumers associated to the closed Producer.
 		const auto& consumers = mapProducerConsumersIt->second;
 
-		// NOTE: While iterating the set of Consumers, we call ProducerClosed() on each
-		// one, which will end calling Router::OnTransportConsumerProducerClosed(),
-		// which will remove the Consumer from mapConsumerProducer but won't remove the
-		// closed Consumer from the set of Consumers in mapProducerConsumers (here will
-		// erase the complete entry in that map).
+		// NOTE: While iterating the set of Consumers, we call `ProducerClosed()` on
+		// each one, which will end calling `Router::OnTransportConsumerProducerClosed()`,
+		// which will remove the Consumer from `mapConsumerProducer` but won't remove
+		// the closed Consumer from the set of Consumers in `mapProducerConsumers`
+		// (here will erase the complete entry in that map).
 		for (auto* const consumer : consumers)
 		{
-			// Call consumer->ProducerClosed() so the Consumer will notify the Node process,
-			// will notify its Transport, and its Transport will delete the Consumer.
+			// Call `consumer->ProducerClosed()` so the Consumer will notify the Node
+			// process, will notify its Transport, and its Transport will delete the
+			// Consumer.
 			consumer->ProducerClosed();
 		}
 
@@ -723,7 +706,7 @@ namespace RTC
 
 		uint8_t worstRemoteFractionLost{ 0 };
 
-		for (const auto* consumer : consumers)
+		for (const auto* const consumer : consumers)
 		{
 			worstRemoteFractionLost =
 			  std::max(consumer->GetWorstRemoteFractionLost(mappedSsrc), worstRemoteFractionLost);
@@ -787,11 +770,8 @@ namespace RTC
 		this->mapConsumerProducer[consumer] = producer;
 
 		// Get all streams in the Producer and provide the Consumer with them.
-		for (const auto& kv : producer->GetRtpStreams())
+		for (const auto& [rtpStream, mappedSsrc] : producer->GetRtpStreams())
 		{
-			auto* const rtpStream     = kv.first;
-			const uint32_t mappedSsrc = kv.second;
-
 			consumer->ProducerRtpStream(rtpStream, mappedSsrc);
 		}
 
@@ -805,7 +785,7 @@ namespace RTC
 
 		// NOTE:
 		// This callback is called when the Consumer has been closed but its Producer
-		// remains alive, so the entry in mapProducerConsumers still exists and must
+		// remains alive, so the entry in `mapProducerConsumers` still exists and must
 		// be removed.
 
 		const auto mapConsumerProducerIt = this->mapConsumerProducer.find(consumer);
@@ -837,7 +817,7 @@ namespace RTC
 
 		// NOTE:
 		// This callback is called when the Consumer has been closed because its
-		// Producer was closed, so the entry in mapProducerConsumers has already been
+		// Producer was closed, so the entry in `mapProducerConsumers` has already been
 		// removed.
 
 		const auto mapConsumerProducerIt = this->mapConsumerProducer.find(consumer);
@@ -897,16 +877,17 @@ namespace RTC
 		// Close all DataConsumers associated to the closed DataProducer.
 		const auto& dataConsumers = mapDataProducerDataConsumersIt->second;
 
-		// NOTE: While iterating the set of DataConsumers, we call DataProducerClosed()
-		// on each one, which will end calling
-		// Router::OnTransportDataConsumerDataProducerClosed(), which will remove the
-		// DataConsumer from mapDataConsumerDataProducer but won't remove the closed
-		// DataConsumer from the set of DataConsumers in mapDataProducerDataConsumers
+		// NOTE: While iterating the set of DataConsumers, we call
+		// `DataProducerClosed()` on each one, which will end calling
+		// `Router::OnTransportDataConsumerDataProducerClosed()`, which will remove the
+		// DataConsumer from `mapDataConsumerDataProducer` but won't remove the closed
+		// DataConsumer from the set of DataConsumers in `mapDataProducerDataConsumers`
 		// (here will erase the complete entry in that map).
 		for (auto* const dataConsumer : dataConsumers)
 		{
-			// Call dataConsumer->DataProducerClosed() so the DataConsumer will notify the Node
-			// process, will notify its Transport, and its Transport will delete the DataConsumer.
+			// Call `dataConsumer->DataProducerClosed()` so the DataConsumer will notify
+			// the Node process, will notify its Transport, and its Transport will
+			// delete the DataConsumer.
 			dataConsumer->DataProducerClosed();
 		}
 
@@ -982,7 +963,7 @@ namespace RTC
 			{
 				auto clonedMessage = message.Clone();
 
-				// We must update the message`s `streamId` for each destination
+				// We must update the message's `streamId` for each destination
 				// DataConsumer.
 				clonedMessage.SetStreamId(getStreamId(pendingDataConsumer));
 
@@ -997,7 +978,7 @@ namespace RTC
 		// message.
 		if (pendingDataConsumer)
 		{
-			// We must update the message`s `streamId` for each destination
+			// We must update the message's `streamId` for each destination
 			// DataConsumer.
 			message.SetStreamId(getStreamId(pendingDataConsumer));
 
@@ -1046,9 +1027,9 @@ namespace RTC
 		MS_TRACE();
 
 		// NOTE:
-		// This callback is called when the DataConsumer has been closed but its DataProducer
-		// remains alive, so the entry in mapDataProducerDataConsumers still exists and must
-		// be removed.
+		// This callback is called when the DataConsumer has been closed but its
+		// DataProducer remains alive, so the entry in `mapDataProducerDataConsumers`
+		// still exists and must be removed.
 
 		const auto mapDataConsumerDataProducerIt = this->mapDataConsumerDataProducer.find(dataConsumer);
 
@@ -1080,8 +1061,8 @@ namespace RTC
 
 		// NOTE:
 		// This callback is called when the DataConsumer has been closed because its
-		// DataProducer was closed, so the entry in mapDataProducerDataConsumers has already
-		// been removed.
+		// DataProducer was closed, so the entry in `mapDataProducerDataConsumers` has
+		// already been removed.
 
 		const auto mapDataConsumerDataProducerIt = this->mapDataConsumerDataProducer.find(dataConsumer);
 
@@ -1108,8 +1089,7 @@ namespace RTC
 		transport->CloseProducersAndConsumers();
 	}
 
-	RTC::Producer* Router::RtpObserverGetProducer(
-	  RTC::RtpObserver* /* rtpObserver */, const std::string& id)
+	RTC::Producer* Router::RtpObserverGetProducer(RTC::RtpObserver* /*rtpObserver*/, const std::string& id)
 	{
 		MS_TRACE();
 

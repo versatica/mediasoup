@@ -41,7 +41,6 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 	SECTION("nothing is said and nothing wakes up until something is measured")
 	{
 		TestRttCalculatorListener listener;
-
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
 		const auto* const timer = shared.GetTimer(TimerLabel);
@@ -67,9 +66,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		rttCalculator.AddRtt(100, shared.GetTimeMs());
 
 		REQUIRE(listener.avgRttsMs == std::vector<int64_t>{ 100 });
-
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-		REQUIRE(rttCalculator.GetAvgRttMs().value() == 100);
+		REQUIRE(rttCalculator.GetAvgRttMs() == 100);
 	}
 
 	SECTION("measurements age out of the window and the average follows them down")

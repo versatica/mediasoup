@@ -200,9 +200,6 @@ namespace RTC
 		return static_cast<T>(this->maxOutput + this->initialOutput) & SeqManager::MaxValue;
 	}
 
-	/*
-	 * Insert `input` into `dropped`, in sorted order, if not present yet.
-	 */
 	template<typename T, uint8_t N>
 	void SeqManager<T, N>::AddDropped(T input)
 	{
@@ -218,19 +215,6 @@ namespace RTC
 		}
 	}
 
-	/*
-	 * Consume dropped inputs higher than `maxInput`, which belong to a previous
-	 * cycle, accounting them in `base`.
-	 *
-	 * They are not erased as they expire. Erasing from the front of a vector
-	 * shifts every remaining entry, and `dropped` holds up to half a sequence
-	 * cycle, so that would mean a full window memmove per input. They are consumed
-	 * by advancing `droppedStart` instead, and the consumed prefix is erased in one
-	 * go once it is at least as large as the pending range, which makes removal
-	 * O(1) amortized.
-	 *
-	 * This must always be called before AddDropped().
-	 */
 	template<typename T, uint8_t N>
 	void SeqManager<T, N>::ClearDropped()
 	{

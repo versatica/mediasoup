@@ -597,6 +597,13 @@ namespace RTC
 				// May have to announce a new RTP stream to the listener.
 				if (this->mapSsrcRtpStream.size() > numRtpStreamsBefore)
 				{
+					// Request a key frame for this stream since its first packet is lost,
+					// even if it was a key frame.
+					if (this->keyFrameRequestManager && !this->paused)
+					{
+						this->keyFrameRequestManager->ForceKeyFrameNeeded(packet->GetSsrc());
+					}
+
 					NotifyNewRtpStream(rtpStream);
 				}
 

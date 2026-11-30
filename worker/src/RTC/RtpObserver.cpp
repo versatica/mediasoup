@@ -76,8 +76,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::RTPOBSERVER_ADD_PRODUCER:
 			{
-				const auto* body      = request->data->body_as<FBS::RtpObserver::AddProducerRequest>();
-				const auto producerId = body->producerId()->str();
+				const auto* const body = request->data->body_as<FBS::RtpObserver::AddProducerRequest>();
+				const auto producerId  = body->producerId()->str();
 
 				RTC::Producer* const producer = this->listener->RtpObserverGetProducer(this, producerId);
 
@@ -92,8 +92,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::RTPOBSERVER_REMOVE_PRODUCER:
 			{
-				const auto* body      = request->data->body_as<FBS::RtpObserver::RemoveProducerRequest>();
-				const auto producerId = body->producerId()->str();
+				const auto* const body = request->data->body_as<FBS::RtpObserver::RemoveProducerRequest>();
+				const auto producerId  = body->producerId()->str();
 
 				RTC::Producer* const producer = this->listener->RtpObserverGetProducer(this, producerId);
 

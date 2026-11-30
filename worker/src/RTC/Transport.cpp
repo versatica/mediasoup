@@ -1496,6 +1496,10 @@ namespace RTC
 
 			case RTC::Producer::ReceiveRtpPacketResult::STREAM_NOT_FOUND:
 			{
+				// Forget this SSRC if it was just learned from the MID or RID of the
+				// packet, so that a peer cannot make the table grow without bound.
+				this->rtpListener.RemoveSsrc(packet->GetSsrc());
+
 				// Tell the child class to remove this SSRC.
 				RecvStreamClosed(packet->GetSsrc());
 

@@ -48,7 +48,9 @@ namespace RTC
 
 			Type type{ Type::FORWARD };
 
-			// Valid when type == FORWARD:
+			/**
+			 * This and the following fields are only valid when `type` is `FORWARD`.
+			 */
 			uint32_t tsOffset{ 0 };
 			bool isSyncPacket{ false };
 			uint16_t syncSeqValue{ 0 };

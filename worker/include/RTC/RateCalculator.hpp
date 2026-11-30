@@ -12,8 +12,8 @@ namespace RTC
 	 * Sliding window rate meter.
 	 *
 	 * Data is accumulated into a ring of fixed duration items that covers the
-	 * whole window. The in-window total is kept incrementally, so both Update()
-	 * and GetRate() are O(1) amortized.
+	 * whole window. The in-window total is kept incrementally, so both `Update()`
+	 * and `GetRate()` are O(1) amortized.
 	 *
 	 * It is considered that the time source increases monotonically. Timestamps
 	 * going backwards are however tolerated (time comparisons are wrap safe): no
@@ -31,11 +31,11 @@ namespace RTC
 		struct Item
 		{
 			/**
-			 * Sum of the sizes given to Update() within this item.
+			 * Sum of the sizes given to `Update()` within this item.
 			 */
 			uint64_t count{ 0 };
 			/**
-			 * Number of Update() calls accounted for within this item.
+			 * Number of `Update()` calls accounted for within this item.
 			 */
 			uint64_t samples{ 0 };
 		};
@@ -78,7 +78,7 @@ namespace RTC
 		 *
 		 * Returns zero when there are enough samples to measure but the data they
 		 * add up to rounds down to zero at the configured scale, which takes
-		 * Update() calls of size zero.
+		 * `Update()` calls of size zero.
 		 */
 		std::optional<int64_t> GetRate(int64_t nowMs);
 
@@ -90,6 +90,13 @@ namespace RTC
 		void Reset();
 
 	private:
+		/**
+		 * Expires the items that no longer belong to the window ending at `nowMs`,
+		 * and makes the item holding `nowMs` the newest one.
+		 *
+		 * @returns False if `nowMs` is so far in the past that it lies outside of
+		 *   the window, in which case nothing is modified.
+		 */
 		bool SlideWindow(int64_t nowMs);
 
 	private:
@@ -136,19 +143,19 @@ namespace RTC
 		// NOTE: Nothing bounds this one, unlike the in-window total above, so it is
 		// as wide as the stats field it ends up in.
 		uint64_t bytes{ 0 };
-		// Rate memoized by GetRate(), only valid while `lastTimeMs`,
+		// Rate memoized by `GetRate()`, only valid while `lastTimeMs`,
 		// `lastTotalCount` and `lastTotalSamples` below all still match.
-		// `lastTotalSamples` is the one that makes any Update() invalidate this
+		// `lastTotalSamples` is the one that makes any `Update()` invalidate this
 		// implicitly, so that the hot path needs no memoization store.
 		// NOTE: No "not calculated yet" mark is needed, since the initial and post
 		// Reset() state is a valid entry on its own: no rate for no samples.
 		std::optional<int64_t> lastRate;
-		// Time of the latest GetRate() call. Prevents reusing `lastRate` once time
+		// Time of the latest `GetRate()` call. Prevents reusing `lastRate` once time
 		// has moved on and there is data pending expiration.
 		int64_t lastTimeMs{ 0 };
-		// Total count at the latest GetRate() call.
+		// Total count at the latest `GetRate()` call.
 		uint64_t lastTotalCount{ 0 };
-		// Total samples at the latest GetRate() call.
+		// Total samples at the latest `GetRate()` call.
 		uint64_t lastTotalSamples{ 0 };
 	};
 

@@ -40,7 +40,7 @@ SCENARIO("BWE RemoteBitrateEstimatorAbsSendTime", "[bwe][remotebitrateestimatora
 	};
 
 	// Builds a packet of the given size carrying the given instant in its
-	// `abs-send-time` extension.
+	// 'abs-send-time' extension.
 	//
 	// NOTE: Every scenario reuses `rtpCommon::FactoryBuffer`, so the returned
 	// packet is only valid until the next call.

@@ -13,7 +13,8 @@ namespace RTC
 	class SeqManager
 	{
 	public:
-		static constexpr T MaxValue = (N == 0) ? std::numeric_limits<T>::max() : ((1 << N) - 1);
+		static constexpr T MaxValue =
+		  (N == 0) ? std::numeric_limits<T>::max() : static_cast<T>((uint64_t{ 1 } << N) - 1);
 
 	public:
 		struct SeqLowerThan
@@ -49,8 +50,24 @@ namespace RTC
 		T GetMaxOutput() const;
 
 	private:
+		/**
+		 * Insert `input` into `dropped`, in sorted order, if not present yet.
+		 */
 		void AddDropped(T input);
 
+		/**
+		 * Consume dropped inputs higher than `maxInput`, which belong to a previous
+		 * cycle, accounting them in `base`.
+		 *
+		 * They are not erased as they expire. Erasing from the front of a vector
+		 * shifts every remaining entry, and `dropped` holds up to half a sequence
+		 * cycle, so that would mean a full window memmove per input. They are
+		 * consumed by advancing `droppedStart` instead, and the consumed prefix is
+		 * erased in one go once it is at least as large as the pending range, which
+		 * makes removal O(1) amortized.
+		 *
+		 * This must always be called before `AddDropped()`.
+		 */
 		void ClearDropped();
 
 		/**

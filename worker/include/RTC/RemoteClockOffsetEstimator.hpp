@@ -30,13 +30,9 @@ namespace RTC
 	class RemoteClockOffsetEstimator
 	{
 	public:
-		/**
-		 * Number of most recent samples the median is computed over.
-		 */
+		// Number of most recent samples the median is computed over.
 		static constexpr size_t WindowSize{ 7 };
-		/**
-		 * Number of samples required before an offset is reported.
-		 */
+		// Number of samples required before an offset is reported.
 		static constexpr size_t MinSampleCount{ 3 };
 
 	public:
@@ -64,8 +60,10 @@ namespace RTC
 
 		/**
 		 * Translate a time expressed in the remote sender's wall clock into our own
-		 * monotonic clock. Returns no value if there is no offset yet or if the given
-		 * time does not map into our clock.
+		 * monotonic clock.
+		 *
+		 * @returns No value if there is no offset yet or if the given time does not
+		 *   map into our clock.
 		 */
 		std::optional<int64_t> RemoteUsToLocalUs(int64_t remoteUs) const;
 
