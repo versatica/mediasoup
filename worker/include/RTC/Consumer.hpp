@@ -14,7 +14,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SeqManager.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
@@ -93,12 +93,12 @@ namespace RTC
 		flatbuffers::Offset<FBS::Consumer::ConsumerScore> FillBufferScore(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		RTC::Media::Kind GetKind() const
+		RTC::RTP::Media::Kind GetKind() const
 		{
 			return this->kind;
 		}
 
-		const RTC::RtpParameters& GetRtpParameters() const
+		const RTC::RTP::RtpParameters& GetRtpParameters() const
 		{
 			return this->rtpParameters;
 		}
@@ -118,7 +118,7 @@ namespace RTC
 			return this->rtpExtensionMapping.dependencyDescriptor != 0;
 		}
 
-		RTC::RtpParameters::Type GetType() const
+		RTC::RTP::RtpParameters::Type GetType() const
 		{
 			return this->type;
 		}
@@ -150,7 +150,7 @@ namespace RTC
 			return this->rtxSsrcs;
 		}
 
-		const std::vector<RTC::RtpEncodingParameters>& GetConsumableRtpEncodings() const
+		const std::vector<RTC::RTP::RtpEncodingParameters>& GetConsumableRtpEncodings() const
 		{
 			return this->consumableRtpEncodings;
 		}
@@ -338,10 +338,10 @@ namespace RTC
 		// Passed by argument.
 		SharedInterface* const shared;
 		RTC::Consumer::Listener* const listener;
-		const RTC::Media::Kind kind;
-		const RTC::RtpParameters rtpParameters;
-		RTC::RtpParameters::Type type;
-		std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
+		const RTC::RTP::Media::Kind kind;
+		const RTC::RTP::RtpParameters rtpParameters;
+		RTC::RTP::RtpParameters::Type type;
+		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 		RTC::RTP::ExtensionMapping rtpExtensionMapping;
 		// Others.
 		const std::vector<uint8_t>* producerRtpStreamScores{ nullptr };

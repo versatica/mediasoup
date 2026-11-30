@@ -20,7 +20,7 @@
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
 #include "RTC/RTCP/packet/extendedReports/RrtExtendedReport.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SCTP/association/Association.hpp"
 #include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
@@ -1425,7 +1425,7 @@ namespace RTC
 		{
 			this->receiverTransportCongestionController->ReceiveRtpPacket(
 			  packet,
-			  producer ? std::optional<RTC::Media::Kind>(producer->GetKind()) : std::nullopt,
+			  producer ? std::optional<RTC::RTP::Media::Kind>(producer->GetKind()) : std::nullopt,
 			  receivedAtUs);
 		}
 
@@ -2969,7 +2969,7 @@ namespace RTC
 		if (this->senderTransportCongestionController)
 		{
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
-			  packet, { .isAudio = consumer->GetKind() == RTC::Media::Kind::AUDIO });
+			  packet, { .isAudio = consumer->GetKind() == RTC::RTP::Media::Kind::AUDIO });
 
 			const size_t size = packet->GetLength();
 
@@ -3025,7 +3025,7 @@ namespace RTC
 			// which is how a retransmission without RTX is told apart.
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
 			  packet,
-			  { .isAudio          = consumer->GetKind() == RTC::Media::Kind::AUDIO,
+			  { .isAudio          = consumer->GetKind() == RTC::RTP::Media::Kind::AUDIO,
 				  .isRetransmission = true,
 				  .originalSsrc     = packet->GetMediaSsrc() });
 

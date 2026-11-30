@@ -13,7 +13,7 @@
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
@@ -119,7 +119,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 		params.ssrc          = ssrc;
 		params.clockRate     = 90000;
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 		params.cname         = cname;
 
 		const std::string mid;
@@ -151,7 +151,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 		params.ssrc          = ssrc;
 		params.clockRate     = 90000;
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		auto rtpStream = std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(rtpStreamRecvListener),

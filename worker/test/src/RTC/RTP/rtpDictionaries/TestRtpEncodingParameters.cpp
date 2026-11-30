@@ -1,5 +1,5 @@
 #include "common.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include <FBS/rtpParameters.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <catch2/catch_test_macros.hpp>
@@ -7,19 +7,20 @@
 
 SCENARIO("RtpEncodingParameters scalabilityMode")
 {
-	// Builds `RTC::RtpEncodingParameters` from a FlatBuffers encoding holding the
+	// Builds `RTC::RTP::RtpEncodingParameters` from a FlatBuffers encoding holding the
 	// given scalability mode, which is what parses it.
-	const auto parseScalabilityMode = [](const std::string& scalabilityMode) -> RTC::RtpEncodingParameters
+	const auto parseScalabilityMode =
+	  [](const std::string& scalabilityMode) -> RTC::RTP::RtpEncodingParameters
 	{
 		flatbuffers::FlatBufferBuilder builder;
 
-		RTC::RtpEncodingParameters encoding;
+		RTC::RTP::RtpEncodingParameters encoding;
 
 		encoding.scalabilityMode = scalabilityMode;
 
 		builder.Finish(encoding.FillBuffer(builder));
 
-		return RTC::RtpEncodingParameters(
+		return RTC::RTP::RtpEncodingParameters(
 		  flatbuffers::GetRoot<FBS::RtpParameters::RtpEncodingParameters>(builder.GetBufferPointer()));
 	};
 

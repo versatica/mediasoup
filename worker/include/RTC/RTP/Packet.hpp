@@ -5,7 +5,7 @@
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/ExtensionMapping.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/Serializable.hpp"
 #include "Utils.hpp"
 #include <FBS/rtpPacket.h>
@@ -173,12 +173,12 @@ namespace RTC
 			 */
 			struct Extension
 			{
-				Extension(RTC::RtpHeaderExtensionUri::Type type, uint8_t id, uint8_t len, uint8_t* value)
+				Extension(RTC::RTP::RtpHeaderExtensionUri::Type type, uint8_t id, uint8_t len, uint8_t* value)
 				  : type(type), id(id), len(len), value(value)
 				{
 				}
 
-				RTC::RtpHeaderExtensionUri::Type type;
+				RTC::RTP::RtpHeaderExtensionUri::Type type;
 				uint8_t id;
 				uint8_t len;
 				uint8_t* value;

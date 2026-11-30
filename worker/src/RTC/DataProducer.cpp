@@ -56,7 +56,7 @@ namespace RTC
 			}
 
 			// This may throw.
-			this->sctpStreamParameters = RTC::SctpStreamParameters(data->sctpStreamParameters());
+			this->sctpStreamParameters = RTC::SCTP::SctpStreamParameters(data->sctpStreamParameters());
 		}
 
 		// NOTE: This may throw.

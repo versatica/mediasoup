@@ -11,7 +11,7 @@
 #include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/producer.h>
@@ -156,12 +156,12 @@ namespace RTC
 		flatbuffers::Offset<FBS::Producer::GetStatsResponse> FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder);
 
-		RTC::Media::Kind GetKind() const
+		RTC::RTP::Media::Kind GetKind() const
 		{
 			return this->kind;
 		}
 
-		const RTC::RtpParameters& GetRtpParameters() const
+		const RTC::RTP::RtpParameters& GetRtpParameters() const
 		{
 			return this->rtpParameters;
 		}
@@ -171,7 +171,7 @@ namespace RTC
 			return this->rtpExtensionMapping;
 		}
 
-		RTC::RtpParameters::Type GetType() const
+		RTC::RTP::RtpParameters::Type GetType() const
 		{
 			return this->type;
 		}
@@ -271,7 +271,9 @@ namespace RTC
 		RTC::RTP::RtpStreamRecv* GetRtpStream(const RTC::RTP::Packet* packet);
 
 		RTC::RTP::RtpStreamRecv* CreateRtpStream(
-		  const RTC::RTP::Packet* packet, const RTC::RtpCodecParameters& mediaCodec, size_t encodingIdx);
+		  const RTC::RTP::Packet* packet,
+		  const RTC::RTP::RtpCodecParameters& mediaCodec,
+		  size_t encodingIdx);
 
 		void NotifyNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream);
 
@@ -337,9 +339,9 @@ namespace RTC
 		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<RTC::RTP::RtpStreamRecv>> mapSsrcRtpStream;
 		const std::unique_ptr<RTC::KeyFrameRequestManager> keyFrameRequestManager;
 		// Others.
-		const RTC::Media::Kind kind;
-		const RTC::RtpParameters rtpParameters;
-		RTC::RtpParameters::Type type;
+		const RTC::RTP::Media::Kind kind;
+		const RTC::RTP::RtpParameters rtpParameters;
+		RTC::RTP::RtpParameters::Type type;
 		RtpMapping rtpMapping;
 		std::vector<RTC::RTP::RtpStreamRecv*> rtpStreamByEncodingIdx;
 		std::vector<uint8_t> rtpStreamScores;

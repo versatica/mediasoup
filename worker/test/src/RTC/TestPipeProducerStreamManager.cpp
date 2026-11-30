@@ -5,7 +5,7 @@
 #include "RTC/ProducerStreamManager.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -112,14 +112,14 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	    MockListener* listener,
 	    const std::vector<uint32_t>& ssrcs,
 	    bool keyFrameSupported = true,
-	    RTC::Media::Kind kind =
-	      RTC::Media::Kind::VIDEO) -> std::unique_ptr<RTC::PipeProducerStreamManager>
+	    RTC::RTP::Media::Kind kind =
+	      RTC::RTP::Media::Kind::VIDEO) -> std::unique_ptr<RTC::PipeProducerStreamManager>
 	{
-		std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
+		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 
 		for (const auto ssrc : ssrcs)
 		{
-			RTC::RtpEncodingParameters encoding;
+			RTC::RTP::RtpEncodingParameters encoding;
 
 			encoding.ssrc = ssrc;
 
@@ -379,7 +379,10 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		MockListener listener;
 
 		const auto manager = createManager(
-		  std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false, RTC::Media::Kind::AUDIO);
+		  std::addressof(listener),
+		  { MappedSsrc0 },
+		  /*keyFrameSupported*/ false,
+		  RTC::RTP::Media::Kind::AUDIO);
 
 		manager->OnTransportConnected();
 
@@ -475,7 +478,10 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		MockListener listener;
 
 		const auto manager = createManager(
-		  std::addressof(listener), { MappedSsrc0 }, /*keyFrameSupported*/ false, RTC::Media::Kind::AUDIO);
+		  std::addressof(listener),
+		  { MappedSsrc0 },
+		  /*keyFrameSupported*/ false,
+		  RTC::RTP::Media::Kind::AUDIO);
 
 		manager->RequestKeyFrame();
 

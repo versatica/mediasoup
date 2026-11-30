@@ -124,7 +124,12 @@ const ctx: TestContext = {
 				},
 			],
 			encodings: [
-				{ ssrc: 22222222, rtx: { ssrc: 22222223 }, scalabilityMode: 'L1T3' },
+				{
+					ssrc: 22222222,
+					rtx: { ssrc: 22222223 },
+					scalabilityMode: 'L1T3',
+					maxBitrate: 2000000,
+				},
 				{ ssrc: 22222224, rtx: { ssrc: 22222225 } },
 				{ ssrc: 22222226, rtx: { ssrc: 22222227 } },
 				{ ssrc: 22222228, rtx: { ssrc: 22222229 } },
@@ -735,6 +740,7 @@ test('producer.dump() succeeds', async () => {
 			ssrc: 22222222,
 			rtx: { ssrc: 22222223 },
 			scalabilityMode: 'L1T3',
+			maxBitrate: 2000000,
 		},
 		{ codecPayloadType: 112, ssrc: 22222224, rtx: { ssrc: 22222225 } },
 		{ codecPayloadType: 112, ssrc: 22222226, rtx: { ssrc: 22222227 } },

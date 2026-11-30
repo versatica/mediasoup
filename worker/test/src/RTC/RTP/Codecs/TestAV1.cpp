@@ -18,7 +18,7 @@
 namespace
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
 
 	/**
 	 * Key frame of an L3T3_KEY stream captured from Chrome. Its contents do not
@@ -135,7 +135,7 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 		std::memcpy(value, KeyFrameData, sizeof(KeyFrameData));
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, static_cast<uint8_t>(sizeof(KeyFrameData)),
 			 value }
 		};
@@ -189,19 +189,20 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 	 */
 	SECTION("a simulcast Consumer filters no spatial layer")
 	{
-		RTC::RtpCodecMimeType mimeType;
+		RTC::RTP::RtpCodecMimeType mimeType;
 
 		mimeType.SetMimeType("video/AV1");
 
 		REQUIRE(
-		  RTC::RTP::Codecs::Tools::IsValidTypeForCodec(RTC::RtpParameters::Type::SIMULCAST, mimeType));
+		  RTC::RTP::Codecs::Tools::IsValidTypeForCodec(
+		    RTC::RTP::RtpParameters::Type::SIMULCAST, mimeType));
 
 		uint8_t value[RTC::Consts::TwoByteRtpExtensionMaxLength]{};
 
 		std::memcpy(value, KeyFrameData, sizeof(KeyFrameData));
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, static_cast<uint8_t>(sizeof(KeyFrameData)),
 			 value }
 		};

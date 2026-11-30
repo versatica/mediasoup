@@ -4,7 +4,7 @@
 #include "test/include/RTC/BWE/helpers/RemoteBitrateEstimatorAbsSendTimeTestHelper.hpp"
 #include "Logger.hpp"
 #include "RTC/RTP/ExtensionMapping.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -86,7 +86,9 @@ namespace bweHelpers
 		packet->SetTimestamp(rtpTimestamp);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME, AbsSendTimeId, /*len*/ 3, rtpCommon::DataBuffer }
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+			 AbsSendTimeId, /*len*/ 3,
+			 rtpCommon::DataBuffer }
 		};
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);

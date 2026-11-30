@@ -11,10 +11,10 @@ namespace RTC
 	{
 	public:
 		SvcProducerStreamManager(
-		  const std::vector<RTC::RtpEncodingParameters>& consumableRtpEncodings,
+		  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
 		  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 		  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-		  RTC::Media::Kind kind,
+		  RTC::RTP::Media::Kind kind,
 		  bool keyFrameSupported,
 		  Listener* listener,
 		  SharedInterface* shared);

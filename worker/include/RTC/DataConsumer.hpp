@@ -6,7 +6,7 @@
 #include "Channel/ChannelSocket.hpp"
 #include "handles/SendCallbacks.hpp"
 #include "RTC/SCTP/public/Message.hpp"
-#include "RTC/SctpDictionaries.hpp"
+#include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/dataConsumer.h>
 #include <FBS/transport.h>
@@ -71,7 +71,7 @@ namespace RTC
 			return this->type;
 		}
 
-		const RTC::SctpStreamParameters& GetSctpStreamParameters() const
+		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
 		{
 			return this->sctpStreamParameters;
 		}
@@ -149,7 +149,7 @@ namespace RTC
 		const bool pipe;
 		// Others.
 		Type type;
-		RTC::SctpStreamParameters sctpStreamParameters;
+		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
 		const std::string label;
 		const std::string protocol;
 		ankerl::unordered_dense::set<uint16_t> subchannels;

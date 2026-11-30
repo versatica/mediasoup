@@ -12,7 +12,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -557,8 +557,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	{
 		// Needed by the RTX stream to tell its MIME type, and by the codec
 		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RtpCodecMimeType::Subtype::VP8;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
@@ -635,8 +635,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// Needed by the RTX stream to tell its MIME type, and by the codec
 		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RtpCodecMimeType::Subtype::VP8;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
@@ -697,8 +697,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	{
 		// Needed by the RTX stream to tell its MIME type, and by the codec
 		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RtpCodecMimeType::Subtype::VP8;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
@@ -935,8 +935,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	{
 		// Needed by the RTX stream to tell its MIME type, and by the codec
 		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RtpCodecMimeType::Subtype::VP8;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(

@@ -1,7 +1,7 @@
 #include "common.hpp"
 #include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "test/include/testHelpers.hpp"
@@ -1143,19 +1143,19 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		rtpCommon::DataBuffer[5] = 0xCC;
 
 		extensions.emplace_back(
-		  /*type*/ RTC::RtpHeaderExtensionUri::Type::MID,
+		  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::MID,
 		  /*id*/ 1,
 		  /*len*/ 1,
 		  /*value*/ rtpCommon::DataBuffer + 0);
 
 		extensions.emplace_back(
-		  /*type*/ RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,
+		  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,
 		  /*id*/ 2,
 		  /*len*/ 2,
 		  /*value*/ rtpCommon::DataBuffer + 1);
 
 		extensions.emplace_back(
-		  /*type*/ RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID,
+		  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID,
 		  /*id*/ 14,
 		  /*len*/ 3,
 		  /*value*/ rtpCommon::DataBuffer + 3);
@@ -1537,8 +1537,8 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Can fit into One-Byte type extensions.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::MID,           1,  1,  rtpCommon::DataBuffer },
-		    { RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 14, 16, rtpCommon::DataBuffer }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MID,           1,  1,  rtpCommon::DataBuffer },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 14, 16, rtpCommon::DataBuffer }
     });
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions) == true);
@@ -1547,7 +1547,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Requires Two-Byte type extensions due to id > 14.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME, 15, 2, rtpCommon::DataBuffer }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME, 15, 2, rtpCommon::DataBuffer }
     });
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions) == true);
@@ -1556,7 +1556,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Requires Two-Byte type extensions due to length 0.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID, 1, 0, rtpCommon::DataBuffer }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID, 1, 0, rtpCommon::DataBuffer }
     });
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions) == true);
@@ -1565,7 +1565,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Requires Two-Byte type extensions due to length > 16.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME, 1, 17, rtpCommon::DataBuffer }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME, 1, 17, rtpCommon::DataBuffer }
     });
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions) == true);
@@ -1595,31 +1595,31 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		extensions.assign(
 			{
 				{
-					RTC::RtpHeaderExtensionUri::Type::MID,
+					RTC::RTP::RtpHeaderExtensionUri::Type::MID,
 					1,
 					static_cast<uint8_t>(mid.size()),
 					reinterpret_cast<uint8_t*>(mid.data())
 				},
 				{
-					RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,
+					RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,
 					2,
 					static_cast<uint8_t>(rid.size()),
 					reinterpret_cast<uint8_t*>(rid.data())
 				},
 				{
-					RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+					RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
 					3,
 					3,
 					absSendtimeValue
 				},
 				{
-					RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
+					RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
 					4,
 					2,
 					wideSeqNumberValue
 				},
 				{
-					RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
+					RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
 					5,
 					8,
 					absCaptureTimeValue
@@ -1713,7 +1713,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		const std::vector<RTC::RTP::Packet::Extension> ridExtensions
 		{
 			{
-				RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,
+				RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,
 				extensionMapping.rid,
 				static_cast<uint8_t>(rid.size()),
 				reinterpret_cast<uint8_t*>(rid.data())
@@ -1742,7 +1742,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		const std::vector<RTC::RTP::Packet::Extension> rridExtensions
 		{
 			{
-				RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID,
+				RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID,
 				extensionMapping.rrid,
 				static_cast<uint8_t>(rrid.size()),
 				reinterpret_cast<uint8_t*>(rrid.data())
@@ -1784,8 +1784,8 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Invalid extension id 0.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::MID,           0, 4, d },
-		    { RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 1, 1, d }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MID,           0, 4, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 1, 1, d }
     });
 
 		REQUIRE_THROWS_AS(
@@ -1798,9 +1798,9 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Invalid extension id > 14 in One-Byte.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION, 15, 2, d },
-		    { RTC::RtpHeaderExtensionUri::Type::MID,               6,  6, d },
-		    { RTC::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL,  7,  7, d }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION, 15, 2, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MID,               6,  6, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL,  7,  7, d }
     });
 
 		REQUIRE_THROWS_AS(
@@ -1811,10 +1811,10 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Invalid extension length 0 in One-Byte.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::MID,                    3, 0, d },
-		    { RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID, 6, 6, d },
-		    { RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,          7, 7, d },
-		    { RTC::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL,       8, 8, d }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MID,                    3, 0, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID, 6, 6, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID,          7, 7, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL,       8, 8, d }
     });
 
 		REQUIRE_THROWS_AS(
@@ -1825,12 +1825,12 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Invalid extension length > 16 in One-Byte.
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID,   3,   17, d },
-		    { RTC::RtpHeaderExtensionUri::Type::MID,                   6,   6,  d },
-		    { RTC::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION,     7,   7,  d },
-		    { RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR, 8,   8,  d },
-		    { RTC::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY,         9,   9,  d },
-		    { RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,      100, 10, d }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID,   3,   17, d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MID,                   6,   6,  d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION,     7,   7,  d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR, 8,   8,  d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY,         9,   9,  d },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,      100, 10, d }
     });
 
 		REQUIRE_THROWS_AS(
@@ -1947,9 +1947,9 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 
 		std::vector<RTC::RTP::Packet::Extension> extensions;
 
-		extensions.emplace_back(RTC::RtpHeaderExtensionUri::Type::MID, 1, 4, rtpCommon::DataBuffer);
+		extensions.emplace_back(RTC::RTP::RtpHeaderExtensionUri::Type::MID, 1, 4, rtpCommon::DataBuffer);
 		extensions.emplace_back(
-		  RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 2, 4, rtpCommon::DataBuffer + 4);
+		  RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 2, 4, rtpCommon::DataBuffer + 4);
 
 		// Must shrink the packet.
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
@@ -2000,9 +2000,9 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		std::memcpy(audioLevel, extenValue, extenLen);
 
 		extensions.emplace_back(
-		  RTC::RtpHeaderExtensionUri::Type::MID, 1, static_cast<uint8_t>(sizeof(mid)), mid);
+		  RTC::RTP::RtpHeaderExtensionUri::Type::MID, 1, static_cast<uint8_t>(sizeof(mid)), mid);
 		extensions.emplace_back(
-		  RTC::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL, 2, extenLen, audioLevel);
+		  RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL, 2, extenLen, audioLevel);
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions) == true);
 
@@ -2018,7 +2018,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 	{
 		std::vector<RTC::RTP::Packet::Extension> extensions;
 
-		extensions.emplace_back(RTC::RtpHeaderExtensionUri::Type::MID, 1, 4, rtpCommon::DataBuffer);
+		extensions.emplace_back(RTC::RTP::RtpHeaderExtensionUri::Type::MID, 1, 4, rtpCommon::DataBuffer);
 
 		// 12 (fixed header) + 10 (payload) = 22 bytes. Setting the extensions needs
 		// 12 more: 4 (ext header) + 8 (one 5-byte One-Byte element padded to 4).
@@ -2050,7 +2050,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// header extension value, so they do not fit and the One-Byte extensions
 		// already in the packet must remain untouched.
 		extensions.emplace_back(
-		  RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 2, 4, rtpCommon::DataBuffer + 4);
+		  RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, 2, 4, rtpCommon::DataBuffer + 4);
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::TwoByte, extensions) == false);
 
@@ -2205,9 +2205,9 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 
 		extensions.assign(
 		  {
-		    { RTC::RtpHeaderExtensionUri::Type::MID,                  1, 1, extension1 },
-		    { RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,        2, 2, extension2 },
-		    { RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01, 3, 3, extension3 }
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::MID,                  1, 1, extension1 },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,        2, 2, extension2 },
+		    { RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01, 3, 3, extension3 }
     });
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);

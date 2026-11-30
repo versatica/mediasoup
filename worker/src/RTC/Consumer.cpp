@@ -71,12 +71,12 @@ namespace RTC
 	    producerId(producerId),
 	    shared(shared),
 	    listener(listener),
-	    kind(RTC::Media::Kind(data->kind())),
+	    kind(RTC::RTP::Media::Kind(data->kind())),
 	    // This may throw.
 	    rtpParameters(data->rtpParameters()),
 	    maxRtcpIntervalMs(
-	      this->kind == RTC::Media::Kind::AUDIO ? RTC::Consts::MaxAudioRtcpIntervalMs
-				                                      : RTC::Consts::MaxVideoRtcpIntervalMs),
+	      this->kind == RTC::RTP::Media::Kind::AUDIO ? RTC::Consts::MaxAudioRtcpIntervalMs
+				                                           : RTC::Consts::MaxVideoRtcpIntervalMs),
 	    pipe(data->type() == FBS::RtpParameters::Type::PIPE),
 	    paused(data->paused())
 	{
@@ -126,7 +126,7 @@ namespace RTC
 
 		for (const auto* entry : *data->consumableRtpEncodings())
 		{
-			// This may throw due the constructor of RTC::RtpEncodingParameters.
+			// This may throw due the constructor of RTC::RTP::RtpEncodingParameters.
 			this->consumableRtpEncodings.emplace_back(entry);
 
 			// Verify that it has ssrc field.
@@ -153,57 +153,63 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("RTP extension id cannot be 0");
 			}
 
-			if (this->rtpExtensionMapping.mid == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::MID)
+			if (this->rtpExtensionMapping.mid == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::MID)
 			{
 				this->rtpExtensionMapping.mid = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.rid == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID)
+			if (this->rtpExtensionMapping.rid == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID)
 			{
 				this->rtpExtensionMapping.rid = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.rrid == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID)
+			if (this->rtpExtensionMapping.rrid == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID)
 			{
 				this->rtpExtensionMapping.rrid = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.absSendTime == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME)
+			if (this->rtpExtensionMapping.absSendTime == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME)
 			{
 				this->rtpExtensionMapping.absSendTime = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.transportWideCc01 == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01)
+			if (
+			  this->rtpExtensionMapping.transportWideCc01 == 0 &&
+			  exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01)
 			{
 				this->rtpExtensionMapping.transportWideCc01 = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.ssrcAudioLevel == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL)
+			if (this->rtpExtensionMapping.ssrcAudioLevel == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL)
 			{
 				this->rtpExtensionMapping.ssrcAudioLevel = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.dependencyDescriptor == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR)
+			if (
+			  this->rtpExtensionMapping.dependencyDescriptor == 0 &&
+			  exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR)
 			{
 				this->rtpExtensionMapping.dependencyDescriptor = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.videoOrientation == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION)
+			if (this->rtpExtensionMapping.videoOrientation == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION)
 			{
 				this->rtpExtensionMapping.videoOrientation = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.absCaptureTime == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME)
+			if (this->rtpExtensionMapping.absCaptureTime == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME)
 			{
 				this->rtpExtensionMapping.absCaptureTime = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.playoutDelay == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY)
+			if (this->rtpExtensionMapping.playoutDelay == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY)
 			{
 				this->rtpExtensionMapping.playoutDelay = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.mediasoupPacketId == 0 && exten.type == RTC::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID)
+			if (
+			  this->rtpExtensionMapping.mediasoupPacketId == 0 &&
+			  exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID)
 			{
 				this->rtpExtensionMapping.mediasoupPacketId = exten.id;
 			}
@@ -214,7 +220,7 @@ namespace RTC
 		{
 			if (codec.mimeType.IsMediaCodec())
 			{
-				// NOTE: RTC::RtpCodecParameters constructor validates that payloadType
+				// NOTE: RTC::RTP::RtpCodecParameters constructor validates that payloadType
 				// is <= 127.
 				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				this->supportedCodecPayloadTypes[codec.payloadType] = true;
@@ -249,27 +255,27 @@ namespace RTC
 		// Derive the stream type from consumableRtpEncodings.
 		if (this->pipe)
 		{
-			this->type = RTC::RtpParameters::Type::PIPE;
+			this->type = RTC::RTP::RtpParameters::Type::PIPE;
 		}
 		else if (this->consumableRtpEncodings.size() > 1)
 		{
-			this->type = RTC::RtpParameters::Type::SIMULCAST;
+			this->type = RTC::RTP::RtpParameters::Type::SIMULCAST;
 		}
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		else if (this->consumableRtpEncodings[0].spatialLayers > 1 || this->consumableRtpEncodings[0].temporalLayers > 1)
 		{
 			// Single encoding with multiple layers is always SVC.
-			this->type = RTC::RtpParameters::Type::SVC;
+			this->type = RTC::RTP::RtpParameters::Type::SVC;
 		}
 		else
 		{
-			this->type = RTC::RtpParameters::Type::SIMPLE;
+			this->type = RTC::RTP::RtpParameters::Type::SIMPLE;
 		}
 
 		// Create the appropriate ProducerStreamManager subclass based on type.
 		switch (this->type)
 		{
-			case RTC::RtpParameters::Type::SIMPLE:
+			case RTC::RTP::RtpParameters::Type::SIMPLE:
 			{
 				// Ensure there is a single encoding.
 				if (this->consumableRtpEncodings.size() != 1)
@@ -281,9 +287,9 @@ namespace RTC
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext;
 
 				if (
-				  mediaCodec->mimeType.type == RTC::RtpCodecMimeType::Type::AUDIO &&
-				  (mediaCodec->mimeType.subtype == RTC::RtpCodecMimeType::Subtype::OPUS ||
-					 mediaCodec->mimeType.subtype == RTC::RtpCodecMimeType::Subtype::MULTIOPUS))
+				  mediaCodec->mimeType.type == RTC::RTP::RtpCodecMimeType::Type::AUDIO &&
+				  (mediaCodec->mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::OPUS ||
+					 mediaCodec->mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS))
 				{
 					const RTC::RTP::Codecs::EncodingContext::Params params{ .preferDependencyDescriptor =
 					                                                          PrefersDependencyDescriptor() };
@@ -307,7 +313,7 @@ namespace RTC
 				break;
 			}
 
-			case RTC::RtpParameters::Type::SIMULCAST:
+			case RTC::RTP::RtpParameters::Type::SIMULCAST:
 			{
 				// We allow a single encoding in simulcast (so we can enable temporal
 				// layers with a single simulcast stream).
@@ -386,7 +392,7 @@ namespace RTC
 				break;
 			}
 
-			case RTC::RtpParameters::Type::SVC:
+			case RTC::RTP::RtpParameters::Type::SVC:
 			{
 				// Ensure there is a single encoding.
 				if (this->consumableRtpEncodings.size() != 1)
@@ -466,7 +472,7 @@ namespace RTC
 				break;
 			}
 
-			case RTC::RtpParameters::Type::PIPE:
+			case RTC::RTP::RtpParameters::Type::PIPE:
 			{
 				// Pipe consumer: no layer management, N streams.
 				this->producerStreamManager = std::make_unique<PipeProducerStreamManager>(
@@ -594,10 +600,10 @@ namespace RTC
 		return FBS::Consumer::CreateBaseConsumerDumpDirect(
 		  builder,
 		  this->id.c_str(),
-		  RTC::RtpParameters::TypeToFbs(this->type),
+		  RTC::RTP::RtpParameters::TypeToFbs(this->type),
 		  this->producerId.c_str(),
-		  this->kind == RTC::Media::Kind::AUDIO ? FBS::RtpParameters::MediaKind::AUDIO
-			                                      : FBS::RtpParameters::MediaKind::VIDEO,
+		  this->kind == RTC::RTP::Media::Kind::AUDIO ? FBS::RtpParameters::MediaKind::AUDIO
+			                                           : FBS::RtpParameters::MediaKind::VIDEO,
 		  rtpParametersOffset,
 		  std::addressof(consumableRtpEncodingsOffsets),
 		  std::addressof(supportedCodecPayloadTypesVector),
@@ -681,7 +687,7 @@ namespace RTC
 				{
 					if (this->pipe)
 					{
-						if (this->kind == RTC::Media::Kind::VIDEO)
+						if (this->kind == RTC::RTP::Media::Kind::VIDEO)
 						{
 							for (const auto& consumableRtpEncoding : this->consumableRtpEncodings)
 							{
@@ -705,7 +711,7 @@ namespace RTC
 			case Channel::ChannelRequest::Method::CONSUMER_SET_PREFERRED_LAYERS:
 			{
 				// Simple consumers and pipes have no layers concept.
-				if (this->type == RTC::RtpParameters::Type::SIMPLE || this->pipe)
+				if (this->type == RTC::RTP::RtpParameters::Type::SIMPLE || this->pipe)
 				{
 					// Accept with empty preferred layers object.
 					const auto responseOffset =
@@ -930,7 +936,7 @@ namespace RTC
 		return this->rtpExtensionMapping.transportWideCc01 != 0 &&
 		       std::ranges::any_of(
 		         this->rtpParameters.codecs,
-		         [](const RTC::RtpCodecParameters& codec) -> bool
+		         [](const RTC::RTP::RtpCodecParameters& codec) -> bool
 		         {
 			         return codec.HasRtcpFeedbackType("transport-cc");
 		         });
@@ -943,7 +949,7 @@ namespace RTC
 		return this->rtpExtensionMapping.absSendTime != 0 &&
 		       std::ranges::any_of(
 		         this->rtpParameters.codecs,
-		         [](const RTC::RtpCodecParameters& codec) -> bool
+		         [](const RTC::RTP::RtpCodecParameters& codec) -> bool
 		         {
 			         return codec.HasRtcpFeedbackType("goog-remb");
 		         });
@@ -1536,7 +1542,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->kind != RTC::Media::Kind::VIDEO)
+		if (this->kind != RTC::RTP::Media::Kind::VIDEO)
 		{
 			return;
 		}

@@ -7,7 +7,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SimpleProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
@@ -167,16 +167,16 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 
 	const auto createManager = [&shared](
 	                             MockListener* listener,
-	                             bool keyFrameSupported = true,
-	                             RTC::Media::Kind kind  = RTC::Media::Kind::VIDEO,
+	                             bool keyFrameSupported     = true,
+	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
 	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
 	                               nullptr) -> std::unique_ptr<RTC::SimpleProducerStreamManager>
 	{
-		RTC::RtpEncodingParameters encoding;
+		RTC::RTP::RtpEncodingParameters encoding;
 
 		encoding.ssrc = MappedSsrc;
 
-		const std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings{ encoding };
+		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings{ encoding };
 		const RTC::ConsumerTypes::VideoLayers preferredLayers;
 
 		return std::make_unique<RTC::SimpleProducerStreamManager>(
@@ -194,8 +194,10 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	{
 		RTC::RTP::RtpStream::Params params;
 
-		params.ssrc      = MappedSsrc;
-		params.clockRate = 90000;
+		params.ssrc             = MappedSsrc;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+		params.clockRate        = 90000;
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
@@ -316,7 +318,7 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*keyFrameSupported*/ false,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv();
 

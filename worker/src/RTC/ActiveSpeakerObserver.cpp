@@ -3,7 +3,7 @@
 #include "RTC/ActiveSpeakerObserver.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include <cmath> // std::log(), std::sqrt()
 
 namespace RTC
@@ -128,7 +128,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (producer->GetKind() != RTC::Media::Kind::AUDIO)
+		if (producer->GetKind() != RTC::RTP::Media::Kind::AUDIO)
 		{
 			MS_THROW_TYPE_ERROR("not an audio Producer");
 		}

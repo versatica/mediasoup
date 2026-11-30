@@ -797,67 +797,67 @@ namespace RTC
 			{
 				switch (extension.type)
 				{
-					case RTC::RtpHeaderExtensionUri::Type::MID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::MID:
 					{
 						this->extensionMapping.mid = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID:
 					{
 						this->extensionMapping.rid = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID:
 					{
 						this->extensionMapping.rrid = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME:
 					{
 						this->extensionMapping.absSendTime = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01:
 					{
 						this->extensionMapping.transportWideCc01 = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL:
 					{
 						this->extensionMapping.ssrcAudioLevel = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR:
 					{
 						this->extensionMapping.dependencyDescriptor = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION:
 					{
 						this->extensionMapping.videoOrientation = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME:
 					{
 						this->extensionMapping.absCaptureTime = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY:
 					{
 						this->extensionMapping.playoutDelay = extension.id;
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID:
 					{
 						this->extensionMapping.mediasoupPacketId = extension.id;
 						break;
@@ -1186,7 +1186,8 @@ namespace RTC
 			{
 				const auto offset = static_cast<size_t>(extenValue - GetHeaderExtensionValue());
 				// In One-Byte extensions the length field holds 1..16.
-				const size_t maxLen = HasOneByteExtensions() ? 16 : Consts::TwoByteRtpExtensionMaxLength;
+				const size_t maxLen = HasOneByteExtensions() ? Consts::OneByteRtpExtensionMaxLength
+				                                             : Consts::TwoByteRtpExtensionMaxLength;
 
 				bool fits = len <= maxLen && offset + len <= GetHeaderExtensionValueLength();
 

@@ -9,7 +9,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SimulcastProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
@@ -185,15 +185,15 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	                             const std::vector<uint32_t>& ssrcs,
 	                             RTC::ConsumerTypes::VideoLayers preferredLayers = { 2, 2 },
 	                             bool keyFrameSupported                          = true,
-	                             RTC::Media::Kind kind = RTC::Media::Kind::VIDEO,
+	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
 	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
 	                               nullptr) -> std::unique_ptr<RTC::SimulcastProducerStreamManager>
 	{
-		std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
+		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 
 		for (const auto ssrc : ssrcs)
 		{
-			RTC::RtpEncodingParameters encoding;
+			RTC::RTP::RtpEncodingParameters encoding;
 
 			encoding.ssrc = ssrc;
 
@@ -226,9 +226,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		RTC::RTP::RtpStream::Params params;
 
-		params.ssrc           = ssrc;
-		params.clockRate      = 90000;
-		params.temporalLayers = temporalLayers;
+		params.ssrc             = ssrc;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+		params.clockRate        = 90000;
+		params.temporalLayers   = temporalLayers;
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
@@ -320,7 +322,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		absCaptureTimePacket->SetTimestamp(rtpTs);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
 			 AbsCaptureTimeId, /*len*/ 8,
 			 rtpCommon::DataBuffer }
 		};

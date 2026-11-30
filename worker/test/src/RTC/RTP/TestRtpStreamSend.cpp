@@ -169,7 +169,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 			std::memcpy(value, extenValue, extenLen);
 
 			const std::vector<RTC::RTP::Packet::Extension> extensions{
-				{ RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+				{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
 				 DependencyDescriptorId, static_cast<uint8_t>(extenLen + room),
 				 value }
 			};
@@ -255,7 +255,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -362,7 +362,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = false };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -447,7 +447,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = false };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::AUDIO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::AUDIO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -521,14 +521,14 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener2;
 		RTC::RTP::RtpStream::Params params1{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params1.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params1.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream1 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener1), std::addressof(shared), params1, mid);
 
 		RTC::RTP::RtpStream::Params params2{ .ssrc = 2222, .clockRate = 90000, .useNack = true };
 
-		params2.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params2.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream2 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener2), std::addressof(shared2), params2, mid);
@@ -631,14 +631,14 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener2;
 		RTC::RTP::RtpStream::Params params1{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params1.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params1.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream1 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener1), std::addressof(shared), params1, mid);
 
 		RTC::RTP::RtpStream::Params params2{ .ssrc = 2222, .clockRate = 90000, .useNack = true };
 
-		params2.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params2.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream2 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener2), std::addressof(shared2), params2, mid);
@@ -879,7 +879,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		  [&extensionMapping](RTC::RTP::Packet* packet, uint8_t* value, size_t len) -> void
 		{
 			const std::vector<RTC::RTP::Packet::Extension> extensions{
-				{ RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+				{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
 				 DependencyDescriptorId, static_cast<uint8_t>(len),
 				 value }
 			};
@@ -916,14 +916,14 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener2;
 		RTC::RTP::RtpStream::Params params1{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params1.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params1.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream1 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener1), std::addressof(shared), params1, mid);
 
 		RTC::RTP::RtpStream::Params params2{ .ssrc = 2222, .clockRate = 90000, .useNack = true };
 
-		params2.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params2.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream2 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener2), std::addressof(shared2), params2, mid);
@@ -1117,7 +1117,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params1{ .ssrc = 1111, .clockRate = clockRate, .useNack = true };
 
-		params1.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params1.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params1, mid);
@@ -1184,7 +1184,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params1{ .ssrc = 1111, .clockRate = clockRate, .useNack = true };
 
-		params1.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params1.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params1, mid);
@@ -1253,7 +1253,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params1{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params1.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params1.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params1, mid);
@@ -1303,7 +1303,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1358,7 +1358,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1415,7 +1415,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1492,7 +1492,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1552,7 +1552,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1616,7 +1616,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1685,7 +1685,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1736,7 +1736,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		                                    .clockRate = 90000,
 		                                    .useNack   = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1765,7 +1765,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		                                    .clockRate = 90000,
 		                                    .useNack   = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1816,7 +1816,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		// Without capture instant, the instant at which the packet was seen is used.
 		{
@@ -1914,7 +1914,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1962,7 +1962,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -1999,7 +1999,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -2054,7 +2054,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -2113,7 +2113,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -2317,7 +2317,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		// Forward a run of packets.
 		const auto sendPackets =
@@ -2420,7 +2420,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -2442,7 +2442,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		TestRtpStreamListener testRtpStreamListener;
 		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .cname = "test-cname" };
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const RTC::RTP::RtpStreamSend stream(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -2502,7 +2502,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 			.useNack   = true,
 		};
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		const auto stream1 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
@@ -2528,7 +2528,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		std::cout << "nullptr && initialized shared_ptr: \t" << dur.count() << " seconds" << std::endl;
 
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::AUDIO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::AUDIO;
 
 		const auto stream2 = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(testRtpStreamListener), std::addressof(shared2), params, mid);

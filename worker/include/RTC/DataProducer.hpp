@@ -5,7 +5,7 @@
 #include "Channel/ChannelRequest.hpp"
 #include "Channel/ChannelSocket.hpp"
 #include "RTC/SCTP/public/Message.hpp"
-#include "RTC/SctpDictionaries.hpp"
+#include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/dataProducer.h>
 #include <FBS/transport.h>
@@ -67,7 +67,7 @@ namespace RTC
 			return this->type;
 		}
 
-		const RTC::SctpStreamParameters& GetSctpStreamParameters() const
+		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
 		{
 			return this->sctpStreamParameters;
 		}
@@ -102,7 +102,7 @@ namespace RTC
 		RTC::DataProducer::Listener* const listener;
 		// Others.
 		Type type;
-		RTC::SctpStreamParameters sctpStreamParameters;
+		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
 		const std::string label;
 		const std::string protocol;
 		bool paused;

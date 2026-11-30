@@ -5,9 +5,9 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/RemoteCaptureTimeEstimator.hpp"
 #include "RTC/RemoteClockOffsetEstimator.hpp"
-#include "RTC/RtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
@@ -70,8 +70,10 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 
 	RTC::RTP::RtpStream::Params params;
 
-	params.ssrc      = Ssrc;
-	params.clockRate = ClockRate;
+	params.ssrc             = Ssrc;
+	params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+	params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+	params.clockRate        = ClockRate;
 
 	RtpStreamRecvListener listener;
 	RTC::RTP::RtpStreamRecv rtpStream(
@@ -120,7 +122,7 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 		packet->SetTimestamp(RemoteBaseTs);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
 			 AbsCaptureTimeId, /*len*/ 8,
 			 rtpCommon::DataBuffer }
 		};

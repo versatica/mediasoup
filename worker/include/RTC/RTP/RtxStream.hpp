@@ -6,7 +6,7 @@
 #include "RTC/RTCP/packet/ReceiverReportPacket.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/rtxStream.h>
@@ -26,7 +26,7 @@ namespace RTC
 
 				uint32_t ssrc{ 0 };
 				uint8_t payloadType{ 0 };
-				RTC::RtpCodecMimeType mimeType;
+				RTC::RTP::RtpCodecMimeType mimeType;
 				uint32_t clockRate{ 0 };
 				std::string rrid;
 				std::string cname;
@@ -68,7 +68,7 @@ namespace RTC
 				return this->params.payloadType;
 			}
 
-			const RTC::RtpCodecMimeType& GetMimeType() const
+			const RTC::RTP::RtpCodecMimeType& GetMimeType() const
 			{
 				return this->params.mimeType;
 			}

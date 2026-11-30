@@ -6,7 +6,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <FBS/rtpParameters.h>
@@ -122,9 +122,9 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 	                              const std::string& consumerId,
 	                              uint32_t numEncodings) -> std::unique_ptr<RTC::Consumer>
 	{
-		RTC::RtpParameters rtpParameters;
-		RTC::RtpCodecParameters codec;
-		RTC::RtpEncodingParameters encoding;
+		RTC::RTP::RtpParameters rtpParameters;
+		RTC::RTP::RtpCodecParameters codec;
+		RTC::RTP::RtpEncodingParameters encoding;
 
 		codec.mimeType.SetMimeType("audio/opus");
 		codec.payloadType = PayloadType;
@@ -439,17 +439,19 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 
 	RTC::RTP::RtpStream::Params params;
 
-	params.ssrc           = Ssrc;
-	params.clockRate      = ClockRate;
-	params.spatialLayers  = 1;
-	params.temporalLayers = 3;
+	params.ssrc             = Ssrc;
+	params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+	params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP9;
+	params.clockRate        = ClockRate;
+	params.spatialLayers    = 1;
+	params.temporalLayers   = 3;
 
 	const auto rtpStream = std::make_unique<RTC::RTP::RtpStreamRecv>(
 	  std::addressof(streamRecvListener), std::addressof(mockShared), params, 0, false);
 
-	RTC::RtpParameters rtpParameters;
-	RTC::RtpCodecParameters codec;
-	RTC::RtpEncodingParameters encoding;
+	RTC::RTP::RtpParameters rtpParameters;
+	RTC::RTP::RtpCodecParameters codec;
+	RTC::RTP::RtpEncodingParameters encoding;
 
 	codec.mimeType.SetMimeType("video/VP9");
 	codec.payloadType = VideoPayloadType;
