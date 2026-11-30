@@ -33,6 +33,20 @@ namespace RTC
 
 		static bool IsSeqLowerThan(T lhs, T rhs);
 
+	private:
+		/**
+		 * Keep the bits of `value` that a sequence number of this manager holds.
+		 *
+		 * @remarks
+		 * - Sequence arithmetic is done in `uint64_t` and brought back here, so that
+		 *   no bitwise operation ever works on the `int` that a narrower `T` is
+		 *   promoted to.
+		 */
+		static T Wrap(uint64_t value)
+		{
+			return static_cast<T>(value & uint64_t{ SeqManager::MaxValue });
+		}
+
 	public:
 		SeqManager() = default;
 

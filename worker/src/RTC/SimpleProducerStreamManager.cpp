@@ -182,7 +182,7 @@ namespace RTC
 			return result;
 		}
 
-		// Preserve the original marker bit. ProcessPayload may update it.
+		// Preserve the original marker bit. `ProcessPayload()` may update it.
 		bool marker{ packet->HasMarker() };
 
 		// Process the payload if needed. Drop packet if necessary.
@@ -226,7 +226,7 @@ namespace RTC
 			}
 
 			result.isSyncPacket = true;
-			result.syncSeqValue = packet->GetSequenceNumber() - 1;
+			result.syncSeqValue = static_cast<uint16_t>(packet->GetSequenceNumber() - 1);
 
 			this->syncRequired = false;
 		}
@@ -339,5 +339,4 @@ namespace RTC
 			}
 		}
 	}
-
 } // namespace RTC

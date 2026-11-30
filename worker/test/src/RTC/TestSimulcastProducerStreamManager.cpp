@@ -17,6 +17,7 @@
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cmath> // std::trunc()
+#include <initializer_list>
 #include <vector>
 
 SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulcast]")

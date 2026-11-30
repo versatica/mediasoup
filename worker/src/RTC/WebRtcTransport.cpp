@@ -31,9 +31,6 @@ namespace RTC
 
 	/* Instance methods. */
 
-	/**
-	 * This constructor is used when the WebRtcTransport doesn't use a WebRtcServer.
-	 */
 	WebRtcTransport::WebRtcTransport(
 	  SharedInterface* shared,
 	  const std::string& id,
@@ -46,8 +43,9 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* listenIndividual = options->listen_as<FBS::WebRtcTransport::ListenIndividual>();
-		const auto* listenInfos      = listenIndividual->listenInfos();
+		const auto* const listenIndividual = options->listen_as<FBS::WebRtcTransport::ListenIndividual>();
+		const auto* const listenInfos = listenIndividual->listenInfos();
+
 		uint16_t iceLocalPreferenceDecrement{ 0 };
 
 		if (listenInfos->size() > RTC::Consts::MaxNumberOfTransportListenInfos)
@@ -56,10 +54,10 @@ namespace RTC
 			  "too many listenInfos [max:%zu]", RTC::Consts::MaxNumberOfTransportListenInfos);
 		}
 
-		// Multiply by 2 to preallocate space in case |exposeInternalIp| is set.
+		// Multiply by 2 to preallocate space in case `exposeInternalIp` is set.
 		this->iceCandidates.reserve(listenInfos->size() * 2);
 
-		for (const auto* listenInfo : *listenInfos)
+		for (const auto* const listenInfo : *listenInfos)
 		{
 			auto ip = listenInfo->ip()->str();
 
@@ -108,7 +106,7 @@ namespace RTC
 					  this, this->shared, ip, announcedAddress, listenInfo->port(), flags);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
-				// In the future this should throw since |port| or |portRange| will be
+				// In the future this should throw since `port` or `portRange` will be
 				// required.
 				else
 				{
@@ -186,7 +184,7 @@ namespace RTC
 					  this, this, this->shared, ip, announcedAddress, listenInfo->port(), flags);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
-				// In the future this should throw since |port| or |portRange| will be
+				// In the future this should throw since `port` or `portRange` will be
 				// required.
 				else
 				{
@@ -265,9 +263,6 @@ namespace RTC
 		  /*channelNotificationHandler*/ this);
 	}
 
-	/**
-	 * This constructor is used when the WebRtcTransport uses a WebRtcServer.
-	 */
 	WebRtcTransport::WebRtcTransport(
 	  SharedInterface* shared,
 	  const std::string& id,
@@ -318,7 +313,7 @@ namespace RTC
 
 		// We need to tell the Transport parent class that we are about to destroy
 		// the class instance. This is because child's destructor runs before
-		// parent's destructor. See comment in Transport::OnSctpAssociationSendData().
+		// parent's destructor. See comment in `Transport::OnAssociationSendData()`.
 		SetDestroying();
 
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
@@ -470,12 +465,10 @@ namespace RTC
 					MS_THROW_ERROR("connect() already called");
 				}
 
-				const auto* body = request->data->body_as<FBS::WebRtcTransport::ConnectRequest>();
-
-				const auto* dtlsParameters = body->dtlsParameters();
+				const auto* const body = request->data->body_as<FBS::WebRtcTransport::ConnectRequest>();
+				const auto* const dtlsParameters = body->dtlsParameters();
 
 				RTC::DtlsTransport::Fingerprint dtlsRemoteFingerprint;
-				RTC::DtlsTransport::Role dtlsRemoteRole;
 
 				if (dtlsParameters->fingerprints()->size() == 0)
 				{
@@ -486,14 +479,14 @@ namespace RTC
 				for (const auto& fingerprint : *dtlsParameters->fingerprints())
 				{
 					dtlsRemoteFingerprint.algorithm = DtlsTransport::AlgorithmFromFbs(fingerprint->algorithm());
-
 					dtlsRemoteFingerprint.value = fingerprint->value()->str();
 
 					// Just use the first fingerprint.
 					break;
 				}
 
-				dtlsRemoteRole = RTC::DtlsTransport::RoleFromFbs(dtlsParameters->role());
+				const RTC::DtlsTransport::Role dtlsRemoteRole =
+				  RTC::DtlsTransport::RoleFromFbs(dtlsParameters->role());
 
 				// Set local DTLS role.
 				switch (dtlsRemoteRole)
@@ -549,8 +542,7 @@ namespace RTC
 				  request->GetBufferBuilder(),
 				  this->iceServer->GetUsernameFragment().c_str(),
 				  this->iceServer->GetPassword().c_str(),
-				  true /* iceLite */
-				);
+				  /*iceLite*/ true);
 
 				request->Accept(FBS::Response::Body::Transport_RestartIceResponse, responseOffset);
 
@@ -632,7 +624,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* tuple = this->iceServer->GetSelectedTuple();
+		const auto* const tuple = this->iceServer->GetSelectedTuple();
 
 		return tuple ? tuple->GetPacketOverhead() : 0;
 	}
@@ -641,7 +633,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Dont' start DTLS handshake if ICE is not connected/completed.
+		// Don't start DTLS handshake if ICE is not connected/completed.
 		if (!this->iceServer->GetSelectedTuple())
 		{
 			return;
@@ -1111,7 +1103,7 @@ namespace RTC
 
 		// In standalone WebRtcTransport (without WebRtcServer), the IceServer
 		// destructor closes the TCP connections, which invokes this callback once
-		// the iceServer unique_ptr has already been reset.
+		// `iceServer` has already been reset.
 		if (!this->iceServer)
 		{
 			return;
@@ -1191,7 +1183,7 @@ namespace RTC
 			this->webRtcTransportListener->OnWebRtcTransportTransportTupleRemoved(this, tuple);
 		}
 
-		// If this is a TCP tuple, close its underlaying TCP connection.
+		// If this is a TCP tuple, close its underlying TCP connection.
 		if (tuple->GetProtocol() == RTC::TransportTuple::Protocol::TCP)
 		{
 			tuple->CloseTcpConnection();
@@ -1203,12 +1195,10 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		/*
-		 * RFC 5245 section 11.2 "Receiving Media":
-		 *
-		 * ICE implementations MUST be prepared to receive media on each component
-		 * on any candidates provided for that component.
-		 */
+		// RFC 5245 section 11.2 "Receiving Media":
+		//
+		// ICE implementations MUST be prepared to receive media on each component
+		// on any candidates provided for that component.
 
 		MS_DEBUG_TAG(ice, "ICE selected tuple");
 
@@ -1336,7 +1326,6 @@ namespace RTC
 
 		// Close it if it was already set and update it.
 		this->srtpSendSession.reset();
-
 		this->srtpRecvSession.reset();
 
 		try

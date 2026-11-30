@@ -55,12 +55,19 @@ namespace RTC
 		};
 
 	public:
+		/**
+		 * This constructor is used when the `WebRtcTransport` doesn't use a
+		 * `WebRtcServer`.
+		 */
 		WebRtcTransport(
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
 		  const FBS::WebRtcTransport::WebRtcTransportOptions* options);
 
+		/**
+		 * This constructor is used when the `WebRtcTransport` uses a `WebRtcServer`.
+		 */
 		WebRtcTransport(
 		  SharedInterface* shared,
 		  const std::string& id,
@@ -72,11 +79,11 @@ namespace RTC
 		~WebRtcTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::WebRtcTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
-
 		flatbuffers::Offset<FBS::WebRtcTransport::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		flatbuffers::Offset<FBS::WebRtcTransport::GetStatsResponse> FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder);
 
 		void ProcessStunPacketFromWebRtcServer(
 		  RTC::TransportTuple* tuple, const RTC::ICE::StunPacket* packet, int64_t receivedAtUs);
@@ -238,7 +245,7 @@ namespace RTC
 		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
 		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
 		// Others.
-		// Whether connect() was successfully called.
+		// Whether the `WEBRTCTRANSPORT_CONNECT` request was successfully handled.
 		bool connectCalled{ false };
 		std::vector<RTC::ICE::IceCandidate> iceCandidates;
 		RTC::DtlsTransport::Role dtlsRole{ RTC::DtlsTransport::Role::AUTO };

@@ -29,7 +29,7 @@ namespace RTC
 	private:
 		struct UdpSocketOrTcpServer
 		{
-			// Expose a constructor to use vector.emplace_back().
+			// Expose a constructor to use `std::vector::emplace_back()`.
 			UdpSocketOrTcpServer(
 			  std::unique_ptr<RTC::UdpSocket> udpSocket,
 			  std::unique_ptr<RTC::TcpServer> tcpServer,

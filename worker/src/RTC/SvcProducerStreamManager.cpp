@@ -112,7 +112,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Just check target layers if the stream has died or reborned.
+		// Just check target layers if the stream has died or is reborn.
 		if (this->listener->IsActive() && (score == 0 || previousScore == 0))
 		{
 			MayChangeLayers();
@@ -161,7 +161,7 @@ namespace RTC
 
 		// Whether a usable spatial layer has been found, in which case we must not
 		// go above the preferred spatial layer. Same criteria as in
-		// RecalculateTargetLayers(), so both take the same decision.
+		// `RecalculateTargetLayers()`, so both take the same decision.
 		bool usableSpatialLayerFound{ false };
 
 		for (int16_t spatialLayer{ 0 };
@@ -370,10 +370,10 @@ namespace RTC
 			}
 
 			result.isSyncPacket              = true;
-			result.syncSeqValue              = packet->GetSequenceNumber() - 1;
+			result.syncSeqValue              = static_cast<uint16_t>(packet->GetSequenceNumber() - 1);
 			result.shouldSyncEncodingContext = true;
 
-			// Sync the encoding context before ProcessPayload runs below.
+			// Sync the encoding context before `ProcessPayload()` runs below.
 			this->encodingContext->SyncRequired();
 
 			this->syncRequired = false;
@@ -381,7 +381,7 @@ namespace RTC
 
 		const auto previousLayers = this->encodingContext->GetCurrentLayers();
 
-		// Preserve the original marker bit. ProcessPayload may update it (VP9/AV1
+		// Preserve the original marker bit. `ProcessPayload()` may update it (VP9/AV1
 		// overwrite it based on spatial-layer end-of-frame; VP8/H264 do not, so the
 		// original packet marker must survive).
 		bool marker{ packet->HasMarker() };
@@ -507,6 +507,7 @@ namespace RTC
 		newTargetLayers.Reset();
 
 		const int64_t nowMs = this->shared->GetTimeMs();
+
 		int16_t spatialLayer{ 0 };
 
 		if (!this->producerRtpStream)
@@ -521,7 +522,7 @@ namespace RTC
 
 		for (; std::cmp_less(spatialLayer, this->producerRtpStream->GetSpatialLayers()); ++spatialLayer)
 		{
-			if (!this->producerRtpStream->GetSpatialLayerBitrate(nowMs, spatialLayer))
+			if (this->producerRtpStream->GetSpatialLayerBitrate(nowMs, spatialLayer) == 0)
 			{
 				continue;
 			}
@@ -618,5 +619,4 @@ namespace RTC
 			}
 		}
 	}
-
 } // namespace RTC

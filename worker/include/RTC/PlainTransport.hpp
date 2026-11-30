@@ -133,7 +133,8 @@ namespace RTC
 		std::string srtpKey;
 		size_t srtpMasterLength{ 0 };
 		std::string srtpKeyBase64;
-		bool connectCalled{ false }; // Whether connect() was successfully called.
+		// Whether the `PLAINTRANSPORT_CONNECT` request was successfully handled.
+		bool connectCalled{ false };
 	};
 } // namespace RTC
 

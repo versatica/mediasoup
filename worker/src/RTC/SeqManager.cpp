@@ -52,7 +52,7 @@ namespace RTC
 		MS_TRACE();
 
 		// Update base.
-		this->base = static_cast<T>(this->maxOutput - input) & SeqManager::MaxValue;
+		this->base = SeqManager::Wrap(uint64_t{ this->maxOutput } - input);
 
 		// Reset maxInput and maxForwarded to the new reference point.
 		this->maxInput     = input;
@@ -142,11 +142,11 @@ namespace RTC
 			// There are dropped inputs, calculate `base` for this input.
 			const auto droppedCount = std::ranges::distance(droppedBegin, it);
 
-			base = static_cast<T>(this->base - droppedCount) & SeqManager::MaxValue;
+			base = SeqManager::Wrap(uint64_t{ this->base } - static_cast<uint64_t>(droppedCount));
 		}
 
 	done:
-		output = static_cast<T>(input + base) & SeqManager::MaxValue;
+		output = SeqManager::Wrap(uint64_t{ input } + base);
 
 		if (!this->started)
 		{
@@ -176,7 +176,7 @@ namespace RTC
 			}
 		}
 
-		output = static_cast<T>(output + this->initialOutput) & SeqManager::MaxValue;
+		output = SeqManager::Wrap(uint64_t{ output } + this->initialOutput);
 
 		return true;
 	}
@@ -197,7 +197,7 @@ namespace RTC
 		// `maxOutput` is stored in the offset-less space (as `base` and comparisons
 		// use it), so apply `initialOutput` here, just like `Input()` does before
 		// returning the output to the caller.
-		return static_cast<T>(this->maxOutput + this->initialOutput) & SeqManager::MaxValue;
+		return SeqManager::Wrap(uint64_t{ this->maxOutput } + this->initialOutput);
 	}
 
 	template<typename T, uint8_t N>
@@ -234,7 +234,7 @@ namespace RTC
 		if (removed != 0)
 		{
 			// Adapt base.
-			this->base = (this->base - removed) & SeqManager::MaxValue;
+			this->base = SeqManager::Wrap(uint64_t{ this->base } - removed);
 		}
 
 		// Erase the consumed prefix once it is at least as large as the pending

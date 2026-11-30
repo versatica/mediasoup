@@ -48,6 +48,7 @@ namespace RTC
 	    connListener(connListener),
 	    shared(shared),
 	    announcedAddress(announcedAddress),
+	    fixedPort(false),
 	    portRangeKey(portRangeKey)
 	{
 		MS_TRACE();

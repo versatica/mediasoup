@@ -202,16 +202,17 @@ namespace RTC
 		};
 
 	public:
+		/**
+		 * @param requireSctpStateCookieAuthentication - Whether the SCTP association
+		 *   (if enabled) must authenticate received State Cookies. This must be
+		 *   `true` for transports whose SCTP traffic is not protected by DTLS
+		 *   (`PlainTransport` and `PipeTransport`).
+		 */
 		Transport(
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
 		  const FBS::Transport::Options* options,
-		  /**
-			 * Whether the SCTP association (if enabled) must authenticate received
-			 * State Cookies. This must be `true` for transports whose SCTP traffic
-			 * is not protected by DTLS (PlainTransport and PipeTransport).
-			 */
 		  bool requireSctpStateCookieAuthentication);
 
 		~Transport() override;
@@ -589,7 +590,7 @@ namespace RTC
 		// SSRC of the RTCP this Transport sends on its own behalf: Receiver Reports,
 		// Extended Reports and the feedback it generates.
 		const uint32_t rtcpSsrc;
-		// CNAME of rtcpSsrc.
+		// CNAME of `rtcpSsrc`.
 		const std::string rtcpCname;
 		bool sendSupportsTransportCc{ false };
 		bool sendSupportsRemb{ false };

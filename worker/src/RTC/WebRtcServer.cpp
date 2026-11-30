@@ -73,7 +73,7 @@ namespace RTC
 			  "too many listenInfos [max:%zu]", RTC::Consts::MaxNumberOfTransportListenInfos);
 		}
 
-		for (const auto* listenInfo : *listenInfos)
+		for (const auto* const listenInfo : *listenInfos)
 		{
 			auto ip = listenInfo->ip()->str();
 
@@ -119,7 +119,7 @@ namespace RTC
 					  this, this->shared, ip, announcedAddress, listenInfo->port(), flags);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
-				// In the future this should throw since |port| or |portRange| will be
+				// In the future this should throw since `port` or `portRange` will be
 				// required.
 				else
 				{
@@ -153,7 +153,7 @@ namespace RTC
 
 				MS_DEBUG_TAG(
 				  info,
-				  "UDP socket send buffer size: %d, recv buffer size: %d",
+				  "UDP socket buffer sizes [send:%" PRIu32 ", recv:%" PRIu32 "]",
 				  udpSocket->GetSendBufferSize(),
 				  udpSocket->GetRecvBufferSize());
 			}
@@ -183,7 +183,7 @@ namespace RTC
 					  this, this, this->shared, ip, announcedAddress, listenInfo->port(), flags);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
-				// In the future this should throw since |port| or |portRange| will be
+				// In the future this should throw since `port` or `portRange` will be
 				// required.
 				else
 				{
@@ -218,7 +218,7 @@ namespace RTC
 
 				MS_DEBUG_TAG(
 				  info,
-				  "TCP server send buffer size: %d, recv buffer size: %d",
+				  "TCP server buffer sizes [send:%" PRIu32 ", recv:%" PRIu32 "]",
 				  tcpServer->GetSendBufferSize(),
 				  tcpServer->GetRecvBufferSize());
 			}
@@ -276,7 +276,7 @@ namespace RTC
 		// Add webRtcTransportIds.
 		std::vector<flatbuffers::Offset<flatbuffers::String>> webRtcTransportIds;
 
-		for (const auto* webRtcTransport : this->webRtcTransports)
+		for (const auto* const webRtcTransport : this->webRtcTransports)
 		{
 			webRtcTransportIds.emplace_back(builder.CreateString(webRtcTransport->id));
 		}
@@ -284,11 +284,9 @@ namespace RTC
 		// Add localIceUsernameFragments.
 		std::vector<flatbuffers::Offset<FBS::WebRtcServer::IceUserNameFragment>> localIceUsernameFragments;
 
-		for (const auto& kv : this->mapLocalIceUsernameFragmentWebRtcTransport)
+		for (const auto& [localIceUsernameFragment, webRtcTransport] :
+		     this->mapLocalIceUsernameFragmentWebRtcTransport)
 		{
-			const auto& localIceUsernameFragment = kv.first;
-			const auto* webRtcTransport          = kv.second;
-
 			localIceUsernameFragments.emplace_back(
 			  FBS::WebRtcServer::CreateIceUserNameFragmentDirect(
 			    builder, localIceUsernameFragment.c_str(), webRtcTransport->id.c_str()));
@@ -312,7 +310,7 @@ namespace RTC
 		uint16_t iceLocalPreferenceDecrement{ 0 };
 
 		// Optimistic preallocation which takes into account worst case (each
-		// listening item has |exposeInternalIp| set to true).
+		// listening item has `exposeInternalIp` set to true).
 		iceCandidates.reserve(this->udpSocketOrTcpServers.size() * 2);
 
 		for (const auto& item : this->udpSocketOrTcpServers)
@@ -587,7 +585,7 @@ namespace RTC
 		RTC::TransportTuple tuple(connection);
 
 		// NOTE: We cannot assert whether this tuple is still in our
-		// mapTupleWebRtcTransport because this event may be called after the tuple
+		// `mapTupleWebRtcTransport` because this event may be called after the tuple
 		// was removed from it.
 
 		const auto it = this->mapTupleWebRtcTransport.find(tuple.GetTupleKey());

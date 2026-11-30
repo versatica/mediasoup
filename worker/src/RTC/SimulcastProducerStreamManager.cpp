@@ -35,7 +35,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Build mapMappedSsrcSpatialLayer and reserve producerRtpStreams.
+		// Build `mapMappedSsrcSpatialLayer` and reserve `producerRtpStreams`.
 		for (size_t idx{ 0 }; idx < this->consumableRtpEncodings.size(); ++idx)
 		{
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
@@ -146,7 +146,7 @@ namespace RTC
 			MayChangeLayers();
 
 			// If this stream is the target spatial layer and we are still waiting
-			// for a key frame (i.e. the previous RequestKeyFrameForTargetSpatialLayer
+			// for a key frame (i.e. the previous `RequestKeyFrameForTargetSpatialLayer()`
 			// call was a no-op because the stream wasn't set yet), request it now.
 			if (
 			  spatialLayer == this->targetLayers.spatial &&
@@ -162,7 +162,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* producerTsReferenceRtpStream = GetProducerTsReferenceRtpStream();
+		const auto* const producerTsReferenceRtpStream = GetProducerTsReferenceRtpStream();
 
 		// If the RTP timestamp reference stream dies while another spatial layer is
 		// being sent, take the latter as reference with the offset it is being sent
@@ -195,7 +195,7 @@ namespace RTC
 
 				UpdateTargetLayers(-1, -1);
 			}
-			// Just check target layers if the stream has died or reborned.
+			// Just check target layers if the stream has died or is reborn.
 			else if (score == 0 || previousScore == 0)
 			{
 				MayChangeLayers();
@@ -263,7 +263,7 @@ namespace RTC
 
 		// Whether a usable spatial layer has been found, in which case we must not
 		// go above the preferred spatial layer. Same criteria as in
-		// RecalculateTargetLayers(), so both take the same decision no matter the
+		// `RecalculateTargetLayers()`, so both take the same decision no matter the
 		// bitrate of the layer.
 		bool usableSpatialLayerFound{ false };
 
@@ -452,10 +452,11 @@ namespace RTC
 		// drop it.
 		else if (spatialLayer != this->currentSpatialLayer)
 		{
+			result.type = RtpPacketProcessResult::Type::SILENT_DROP;
+
 #ifdef MS_RTC_LOGGER_RTP
 			packet->logger.Discarded(RTC::RtcLogger::RtpPacket::DiscardReason::SPATIAL_LAYER_MISMATCH);
 #endif
-			result.type = RtpPacketProcessResult::Type::SILENT_DROP;
 
 			return result;
 		}
@@ -524,7 +525,7 @@ namespace RTC
 				// NOTE: The stream of the spatial layer of this packet, which is not always
 				// the one of the target spatial layer. A resync may be pending for the
 				// current spatial layer while the target one is a different one.
-				const auto* producerRtpStream = this->producerRtpStreams.at(spatialLayer);
+				const auto* const producerRtpStream = this->producerRtpStreams.at(spatialLayer);
 				const auto alignedTsOffset = GetTimestampOffset(producerRtpStream, packet->GetTimestamp());
 
 				if (alignedTsOffset.has_value())
@@ -680,11 +681,12 @@ namespace RTC
 			// one RTP sequence number.
 			// https://github.com/versatica/mediasoup/issues/408
 			result.isSyncPacket = true;
-			result.syncSeqValue = packet->GetSequenceNumber() - (lastSentPacketHasMarker ? 1 : 2);
+			result.syncSeqValue =
+			  static_cast<uint16_t>(packet->GetSequenceNumber() - (lastSentPacketHasMarker ? 1 : 2));
 			result.shouldSyncEncodingContext = true;
 
-			// Sync the encoding context now, before ProcessPayload runs below.
-			// This must happen before ProcessPayload so the codec handler resets
+			// Sync the encoding context now, before `ProcessPayload()` runs below.
+			// This must happen before `ProcessPayload()` so the codec handler resets
 			// its state before processing the first (key frame) packet.
 			if (this->encodingContext)
 			{
@@ -712,13 +714,14 @@ namespace RTC
 			}
 			else if (
 			  SeqManager<uint16_t>::IsSeqHigherThan(
-			    packet->GetSequenceNumber(), this->snReferenceSpatialLayer + MaxSequenceNumberGap))
+			    packet->GetSequenceNumber(),
+			    static_cast<uint16_t>(this->snReferenceSpatialLayer + MaxSequenceNumberGap)))
 			{
 				this->checkingForOldPacketsInSpatialLayer = false;
 			}
 		}
 
-		// Preserve the original marker bit. ProcessPayload may update it.
+		// Preserve the original marker bit. `ProcessPayload()` may update it.
 		bool marker{ packet->HasMarker() };
 
 		if (shouldSwitchCurrentSpatialLayer)
@@ -921,9 +924,9 @@ namespace RTC
 
 		for (size_t sIdx{ 0 }; sIdx < this->producerRtpStreams.size(); ++sIdx)
 		{
-			const auto spatialLayer       = static_cast<int16_t>(sIdx);
-			const auto* producerRtpStream = this->producerRtpStreams.at(sIdx);
-			const auto producerScore      = producerRtpStream ? producerRtpStream->GetScore() : 0;
+			const auto spatialLayer             = static_cast<int16_t>(sIdx);
+			const auto* const producerRtpStream = this->producerRtpStreams.at(sIdx);
+			const auto producerScore            = producerRtpStream ? producerRtpStream->GetScore() : 0;
 
 			// Ignore spatial layers for non existing Producer streams or for those
 			// with score 0.
@@ -960,8 +963,7 @@ namespace RTC
 			// ones this stream has. The Producer stream and the encoding context are
 			// told apart because they come from different RTP parameters, the
 			// Producer ones and the Consumer ones, and nothing here makes them agree.
-			const auto* producerRtpStream = this->producerRtpStreams.at(newTargetLayers.spatial);
-
+			const auto* const producerRtpStream = this->producerRtpStreams.at(newTargetLayers.spatial);
 			const auto temporalLayers =
 			  std::min(producerRtpStream->GetTemporalLayers(), this->encodingContext->GetTemporalLayers());
 
@@ -1051,7 +1053,7 @@ namespace RTC
 			return true;
 		}
 
-		const auto* producerRtpStream = this->producerRtpStreams.at(spatialLayer);
+		const auto* const producerRtpStream = this->producerRtpStreams.at(spatialLayer);
 
 		return (
 		  GetTimestampOffset(producerRtpStream, producerRtpStream->GetMaxPacketTs()).has_value() ||
@@ -1075,7 +1077,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* producerTsReferenceRtpStream = GetProducerTsReferenceRtpStream();
+		const auto* const producerTsReferenceRtpStream = GetProducerTsReferenceRtpStream();
 
 		if (!producerTsReferenceRtpStream)
 		{
@@ -1090,7 +1092,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* producerTsReferenceRtpStream = GetProducerTsReferenceRtpStream();
+		const auto* const producerTsReferenceRtpStream = GetProducerTsReferenceRtpStream();
 
 		if (!producerTsReferenceRtpStream)
 		{

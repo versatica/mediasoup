@@ -8,7 +8,7 @@
 
 namespace RTC
 {
-	/* Static methods. */
+	/* Class methods. */
 
 	TransportTuple::Protocol TransportTuple::ProtocolFromFbs(FBS::Transport::Protocol protocol)
 	{
@@ -191,7 +191,7 @@ namespace RTC
 				{
 					case AF_INET:
 					{
-						const auto* remoteIn = reinterpret_cast<const sockaddr_in*>(key.udpRemoteAddr);
+						const auto* const remoteIn = reinterpret_cast<const sockaddr_in*>(key.udpRemoteAddr);
 
 						Utils::Crypto::HashCombine(
 						  seed, ankerl::unordered_dense::hash<uint32_t>{}(remoteIn->sin_addr.s_addr));
@@ -203,8 +203,8 @@ namespace RTC
 
 					case AF_INET6:
 					{
-						const auto* remoteIn6 = reinterpret_cast<const sockaddr_in6*>(key.udpRemoteAddr);
-						const auto* addr      = remoteIn6->sin6_addr.s6_addr;
+						const auto* const remoteIn6 = reinterpret_cast<const sockaddr_in6*>(key.udpRemoteAddr);
+						const auto* const addr      = remoteIn6->sin6_addr.s6_addr;
 
 						uint64_t hi;
 						uint64_t lo;

@@ -46,8 +46,6 @@ namespace RTC
 			return true;
 		}
 
-		bool IsActive() const override;
-
 		void ProducerRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
 
 		void ProducerNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
@@ -86,6 +84,13 @@ namespace RTC
 		void OnPaused() override;
 
 		void OnResumed() override;
+
+#ifdef MS_TEST
+	public:
+#else
+	protected:
+#endif
+		bool IsActive() const override;
 
 	private:
 		// Producer RTP stream (single stream for Simple).

@@ -4,6 +4,10 @@ These rules apply to every C++ source file and header of the worker, that is, th
 
 Every rule states a criterion. The cases, names and snippets that come with a rule illustrate that criterion, they never delimit it: a line that does not literally match any of them is judged by the criterion, never treated as uncovered because it is not listed. Only a list that a rule explicitly calls exhaustive (such as the headers provided by `common.hpp`) is closed.
 
+## Editing
+
+- Every edit is checked, once made, against every rule of this file, not just against the one that motivated it. A change on one line very often makes another rule apply to the lines around it: a local made `const` joins the `const` group above it and loses the blank line that separated it, a renamed or moved declaration changes the paragraph it belongs to, a removed statement leaves two declarations that must now go together, a new type needs its own `#include`. So the unit that is edited and checked is the whole paragraph the change lives in, from the blank line before it to the blank line after it, never the changed line alone.
+
 ## Building
 
 - Build the worker with `MEDIASOUP_LOCAL_DEV=true make` and its tests with `MEDIASOUP_LOCAL_DEV=true make test`.
@@ -151,6 +155,7 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 ## Comments and logs
 
 - All code text is in English.
+- A comment inside a function body is always written with `//`, also when it spans several lines or quotes a diagram or an RFC excerpt. `/* */` and `/** */` are never used there: `/** */` is only for the documentation of declarations, and `/* */` only for the section markers of a `.cpp` (`/* Static. */`, `/* Instance methods. */`...) and for argument names in calls (`/*isRtx*/ false`).
 - A comment must help whoever reads the file cold. Do not write comments that only record a discussion, and do not add references to projects the code may have been ported from. References already in the code stay.
 - Never turn a point raised while working on a change into a comment: why a header was chosen over another, why something is measured one way and not another, what an earlier version did wrong. If the code is right, it needs no note defending it.
 - No semicolons in log messages or comments: use a comma in logs and split into sentences in comments.
