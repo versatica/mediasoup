@@ -124,7 +124,7 @@
 		"eslint-config-prettier": "^10.1.9",
 		"eslint-plugin-jest": "^29.17.2",
 		"eslint-plugin-prettier": "^5.5.7",
-		"globals": "^17.14.0",
+		"globals": "^17.15.0",
 		"ini": "^7.0.0",
 		"jest": "^30.5.2",
 		"knip": "^6.49.0",
