@@ -11,6 +11,8 @@ const BUILD_DIR = getBuildDir();
 const NUM_CORES = getNumCores();
 const CLANG_FORMAT_VERSION = 23;
 const CLANG_TIDY_VERSION = 23;
+// Characters with a special meaning in a regular expression.
+const REGEXP_SPECIAL_CHARS = /[.*+?^${}()|[\]\\]/g;
 
 const CLANG_FORMAT_PATHS = [
 	'../src/**/*.cpp',
@@ -25,9 +27,13 @@ const CLANG_FORMAT_PATHS = [
 
 const CLANG_TIDY_PATHS = [
 	'../src/**/*.cpp',
+	'../include/**/*.hpp',
 	'../test/src/**/*.cpp',
+	'../test/include/**/*.hpp',
 	'../fuzzer/src/**/*.cpp',
+	'../fuzzer/include/**/*.hpp',
 	'../mocks/src/**/*.cpp',
+	'../mocks/include/**/*.hpp',
 ];
 
 const task = process.argv.slice(2).join(' ');
@@ -129,27 +135,55 @@ function tidy({ fix }) {
 		? `-checks=-*,${process.env.MEDIASOUP_TIDY_CHECKS}`
 		: '';
 
-	const runClangTidyFilesArgs = process.env.MEDIASOUP_TIDY_FILES
+	const files = process.env.MEDIASOUP_TIDY_FILES
 		? globSync(
 				process.env.MEDIASOUP_TIDY_FILES.split(/\s/)
 					.filter(Boolean)
 					.map(filePath => `../${filePath}`)
-			).join(' ')
-		: globSync(CLANG_TIDY_PATHS).join(' ');
+			)
+		: globSync(CLANG_TIDY_PATHS);
 
-	if (!runClangTidyFilesArgs) {
+	if (files.length === 0) {
 		logError('tidy() | no files found');
 
 		exitWithError();
 	}
 
+	// `run-clang-tidy` takes each file as a regular expression and analyzes every
+	// file of compile_commands.json that matches it anywhere in its path, so each
+	// file is passed as a regular expression that only matches its whole
+	// absolute path.
+	//
+	// NOTE: The single quotes keep the shell from removing the backslashes. They
+	// would not work in Windows (cmd.exe), which does not matter since clang-tidy
+	// only runs in Linux and macOS.
+	const runClangTidyFilesArgs = files
+		.map(
+			file =>
+				`'^${fs.realpathSync(file).replace(REGEXP_SPECIAL_CHARS, '\\$&')}$'`
+		)
+		.join(' ');
+
+	// With MEDIASOUP_TIDY_FILES, report warnings in the requested headers only,
+	// not in every worker header that the requested files include.
+	const headerFilterArg = process.env.MEDIASOUP_TIDY_FILES
+		? `-header-filter='^(${files
+				.filter(file => file.endsWith('.hpp'))
+				.map(file =>
+					fs.realpathSync(file).replace(REGEXP_SPECIAL_CHARS, '\\$&')
+				)
+				.join('|')})$'`
+		: '';
+
 	const fixArg = fix ? '-fix' : '';
+
+	normalizeCompileCommands();
 
 	// Check .clang-tidy config file and fail if some option is invalid/unknown.
 	executeCmd(`"${clangTidy}" --verify-config`);
 
 	executeCmd(
-		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet ${fixArg} -format ${tidyChecksArg} ${runClangTidyFilesArgs}`
+		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet ${fixArg} -format ${tidyChecksArg} ${headerFilterArg} ${runClangTidyFilesArgs}`
 	);
 }
 
@@ -162,19 +196,13 @@ function normalizeCompileCommands() {
 		const commands = JSON.parse(fs.readFileSync(compileCommandsFile, 'utf8'));
 
 		for (const entry of commands) {
-			if (entry.file && entry.directory) {
-				// Resolve to absolute path first.
-				const absolutePath = path.resolve(entry.directory, entry.file);
-
-				// Convert to relative path from repo root.
-				entry.file = path.relative(ROOT_DIR, absolutePath);
-			}
-
 			// Make include search paths absolute. Meson emits them relative to the
-			// build directory, which makes clang-tidy report note locations (such as
-			// those coming from Catch2 macro expansions) with relative paths that
-			// ZedThree/clang-tidy-review fails to open (it resolves them against its
-			// own working directory). Absolutizing them avoids that.
+			// build directory, which makes clang-tidy report header locations with
+			// relative paths. Those never match `HeaderFilterRegex` in
+			// `worker/.clang-tidy`, and ZedThree/clang-tidy-review fails to open
+			// note locations (such as those coming from Catch2 macro expansions)
+			// with them (it resolves them against its own working directory).
+			// Absolutizing them avoids both.
 			if (entry.directory) {
 				if (typeof entry.command === 'string') {
 					entry.command = normalizeIncludePaths(
@@ -191,6 +219,8 @@ function normalizeCompileCommands() {
 				}
 			}
 		}
+
+		addHeaderEntries(commands);
 
 		fs.writeFileSync(compileCommandsFile, JSON.stringify(commands, null, 2));
 	} catch (error) {
@@ -231,6 +261,81 @@ function normalizeIncludePaths(tokens, directory) {
 
 		result.push(token);
 	}
+
+	return result;
+}
+
+// Add an entry for each header, since `run-clang-tidy` only analyzes files that
+// have one. It is a copy of the entry of a worker source file, with the header
+// compiled as a C++ header.
+function addHeaderEntries(commands) {
+	const srcDir = fs.realpathSync('../src');
+	const sourceEntry = commands.find(entry =>
+		path.resolve(entry.directory, entry.file).startsWith(`${srcDir}${path.sep}`)
+	);
+
+	if (!sourceEntry) {
+		throw new Error('no entry found for a worker source file');
+	}
+
+	const existingFiles = new Set(
+		commands.map(entry => path.resolve(entry.directory, entry.file))
+	);
+	const headerFiles = globSync(CLANG_TIDY_PATHS)
+		.filter(file => file.endsWith('.hpp'))
+		.map(file => fs.realpathSync(file));
+
+	for (const headerFile of headerFiles) {
+		if (existingFiles.has(headerFile)) {
+			continue;
+		}
+
+		const entry = { directory: sourceEntry.directory, file: headerFile };
+
+		if (typeof sourceEntry.command === 'string') {
+			entry.command = getHeaderArgs(
+				sourceEntry.command.split(/\s+/),
+				sourceEntry.file,
+				headerFile
+			).join(' ');
+		}
+
+		if (Array.isArray(sourceEntry.arguments)) {
+			entry.arguments = getHeaderArgs(
+				sourceEntry.arguments,
+				sourceEntry.file,
+				headerFile
+			);
+		}
+
+		commands.push(entry);
+	}
+}
+
+// Turn the compiler arguments of a source file into those of a header: drop the
+// source file and the output and dependency file options, and compile the
+// header as a C++ header.
+function getHeaderArgs(tokens, sourceFile, headerFile) {
+	const flagsWithValue = ['-o', '-MQ', '-MF'];
+	const result = [];
+
+	for (let i = 0; i < tokens.length; ++i) {
+		const token = tokens[i];
+
+		if (flagsWithValue.includes(token)) {
+			++i;
+
+			continue;
+		}
+
+		if (token === '-c' || token === '-MD' || token === sourceFile) {
+			continue;
+		}
+
+		result.push(token);
+	}
+
+	result.push('-x', 'c++-header', headerFile);
 
 	return result;
 }

@@ -76,7 +76,7 @@ Checks: "*,\
   -readability-trailing-comma,\
   -readability-uppercase-literal-suffix,\
   "
-HeaderFilterRegex: '.*/worker/(include|test/include|fuzzer/include)/.*'
+HeaderFilterRegex: '.*/worker/(include|test/include|fuzzer/include|mocks/include)/.*'
 FormatStyle: 'file'
 User: mediasoup
 CheckOptions:

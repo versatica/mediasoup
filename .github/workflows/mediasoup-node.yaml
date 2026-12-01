@@ -140,6 +140,7 @@ jobs:
             cc: clang
             cxx: clang++
             build-type: Release
+            run-lint: true
           - os: windows-2022
             node: 22
             cc: cl
@@ -150,6 +151,7 @@ jobs:
             cc: cl
             cxx: cl
             build-type: Release
+            run-lint: true
 
     runs-on: ${{ matrix.build.os }}
 

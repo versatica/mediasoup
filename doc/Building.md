@@ -282,9 +282,10 @@ Runs [clang-tidy](http://clang.llvm.org/extra/clang-tidy) and performs C++ code 
 **Environment variables:**
 
 - "MEDIASOUP_TIDY_CHECKS": Optional. Comma separated list of checks. Overrides the checks defined in `worker/.clang-tidy` file.
-- "MEDIASOUP_TIDY_FILES": Optional. Space separated source file paths to process. All `.cpp` files will be processes by default.
+- "MEDIASOUP_TIDY_FILES": Optional. Space separated `.cpp` and `.hpp` file paths to process. All `.cpp` and `.hpp` files will be processed by default.
   - File paths must be relative to `worker/` folder.
-  - File paths can use [glob](https://github.com/isaacs/node-glob) syntax. Example: `"src/RTC/SCTP/**/*.cpp"`.
+  - File paths can use [glob](https://github.com/isaacs/node-glob) syntax. Example: `"src/RTC/SCTP/**/*.cpp include/RTC/SCTP/**/*.hpp"`.
+  - Example excluding a file: `"src/RTC/RTP/**/!(Packet).cpp"` processes every `.cpp` in `src/RTC/RTP/` and its subfolders except `src/RTC/RTP/Packet.cpp`.
 
 **Usage example in macOS:**
 
