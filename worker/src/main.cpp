@@ -6,6 +6,8 @@
 #include "lib.hpp"
 #include <cstdlib> // std::_Exit(), std::getenv()
 
+/* Static. */
+
 static constexpr int ConsumerChannelFd{ 3 };
 static constexpr int ProducerChannelFd{ 4 };
 

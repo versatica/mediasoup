@@ -18,13 +18,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
-// 17: 16 bit mask + the initial sequence number.
-static constexpr size_t MaxRequestedPackets{ 17 };
-static constexpr uint32_t SendNackDelay{ 0 }; // In ms.
-static constexpr bool UseRtpInactivityCheck{ false };
-
 SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 {
+	// 17: 16 bit mask + the initial sequence number.
+	static constexpr uint16_t MaxRequestedPackets{ 17 };
+
+	constexpr uint32_t SendNackDelay{ 0 }; // In ms.
+	constexpr bool UseRtpInactivityCheck{ false };
+
 	class RtpStreamRecvListener : public RTC::RTP::RtpStreamRecv::Listener
 	{
 	public:
@@ -94,11 +95,11 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 							{
 								const uint16_t firstSeq = item.packetId;
 
-								uint16_t bitmask = item.lostPacketBitmask;
+								uint32_t bitmask = item.lostPacketBitmask;
 
 								this->nackedSeqNumbers.push_back(firstSeq);
 
-								for (size_t i{ 1 }; i < MaxRequestedPackets; ++i)
+								for (uint16_t i{ 1 }; i < MaxRequestedPackets; ++i)
 								{
 									if ((bitmask & 1) != 0)
 									{
@@ -190,12 +191,15 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(3);
+
 		listener.shouldTriggerNack = true;
 		listener.shouldTriggerPLI  = false;
 		listener.shouldTriggerFIR  = false;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
@@ -206,11 +210,13 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		listener.nackedSeqNumbers.clear();
 
 		packet->SetSequenceNumber(2);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.empty());
 
 		packet->SetSequenceNumber(4);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.empty());
@@ -291,27 +297,31 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(2);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(3);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(4);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(5);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Sequence number 6 arrives via RTX before the original RTP packet.
-
 		const auto originalSsrc        = packet->GetSsrc();
 		const auto originalPayloadType = packet->GetPayloadType();
 
 		packet->SetSequenceNumber(6);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, 1000 /*seq=*/);
+		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
 
 		REQUIRE(rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()));
 
@@ -325,12 +335,15 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(0xfffe);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(1);
+
 		listener.shouldTriggerNack = true;
 		listener.shouldTriggerPLI  = false;
 		listener.shouldTriggerFIR  = false;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 2);
@@ -345,6 +358,10 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 	SECTION("RTT is computed from Extended Reports")
 	{
+		// The compact NTP representation has 16 bits of seconds, so it wraps around
+		// every 65536 seconds.
+		constexpr int64_t WrapUs{ 65536 * 1000000LL };
+
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
@@ -359,15 +376,12 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 			return rtpStream.ReceiveRtcpDlrrSubBlock(subBlock, receivedAtUs);
 		};
 
-		// The compact NTP representation has 16 bits of seconds, so it wraps around
-		// every 65536 seconds.
-		constexpr int64_t WrapUs{ 65536 * 1000000LL };
-
 		// Nothing has been measured yet.
 		REQUIRE(!rtpStream.GetRttMs().has_value());
 
 		// The Receiver Reference Time is sent 1 second before the wrap, the remote
-		// endpoint holds it for half a second, and its answer arrives right at the wrap.
+		// endpoint answers it half a second later, and its answer arrives right at
+		// the wrap.
 		REQUIRE(receiveDelaySinceLastRr(WrapUs, 0xFFFF0000, 0x8000) == 500.0F);
 
 		REQUIRE(rtpStream.GetRttMs() == 500.0F);
@@ -401,11 +415,13 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
-		// Seq different is bigger than MaxNackPackets in NackGenerator, so it
-		// triggers a key frame, which is left to the listener to ask for.
+		// The seq difference is bigger than `MaxNackPackets` in `NackGenerator`, so
+		// it triggers a key frame, which is left to the listener to ask for.
 		packet->SetSequenceNumber(1003);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.keyFrameRequiredCount == 1);
@@ -457,14 +473,18 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(2);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Sequence number 3 is lost.
 		packet->SetSequenceNumber(4);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// The Sender Report arrived half a second before the report block is built.
@@ -509,14 +529,18 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(2);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Sequence number 3 is lost.
 		packet->SetSequenceNumber(4);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Room for the header of the packet alone.
@@ -663,10 +687,12 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(!rtpStream.HasRtxRtcpReportBlock(nowUs));
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), sharedWithClock.GetTimeUs());
 
 		packet->SetSequenceNumber(2);
 		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
+
 		rtpStream.ReceiveRtxPacket(packet.get(), sharedWithClock.GetTimeUs());
 
 		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
@@ -694,6 +720,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// A new packet makes the stream that receives it be reported about again.
 		packet->SetSequenceNumber(3);
+
 		rtpStream.ReceivePacket(packet.get(), sharedWithClock.GetTimeUs());
 
 		REQUIRE(rtpStream.HasRtcpReportBlock(nowUs));
@@ -719,6 +746,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (uint16_t seq{ 0 }; seq <= 2; ++seq)
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -729,6 +757,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		{
 			packet->SetSequenceNumber(rtxSeq);
 			packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, rtxSeq);
+
 			rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -776,6 +805,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 1, 2, 3, 4, 6 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -785,6 +815,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 30000, 30001, 30002, 30004 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -816,6 +847,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 65534, 65535, 0, 1 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -824,6 +856,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 30000, 30001, 30002 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -859,6 +892,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 1, 2, 3 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -871,6 +905,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 30000, 30001, 30002 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -888,6 +923,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 30000, 30001, 30002 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -897,6 +933,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 1000, 1001, 1002 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -904,7 +941,9 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// Sequence number 1003 is lost.
 		packet->SetSequenceNumber(1004);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
@@ -922,22 +961,26 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 1, 2, 3 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
 		// The first packet far from the previous ones is discarded.
 		packet->SetSequenceNumber(30000);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.restartCount == 0);
 
 		// The next one restarts the stream.
 		packet->SetSequenceNumber(30001);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.restartCount == 1);
 
 		packet->SetSequenceNumber(30002);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.restartCount == 1);
@@ -957,11 +1000,14 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Sequence number 2 is lost and NACKed.
 		packet->SetSequenceNumber(3);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
@@ -973,6 +1019,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (uint16_t seq{ 4 }; seq <= 2003; ++seq)
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -991,6 +1038,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// The stream goes on as if nothing happened.
 		packet->SetSequenceNumber(2004);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.restartCount == 0);
@@ -1015,11 +1063,14 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Sequence number 2 is lost and NACKed.
 		packet->SetSequenceNumber(3);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
@@ -1031,6 +1082,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (uint16_t seq{ 4 }; seq <= 2003; ++seq)
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -1047,6 +1099,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// The stream goes on as if nothing happened.
 		packet->SetSequenceNumber(2004);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.restartCount == 0);
@@ -1071,11 +1124,14 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// Sequence numbers 2 and 3 are lost and NACKed.
 		packet->SetSequenceNumber(4);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 2);
@@ -1084,6 +1140,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (uint16_t seq{ 5 }; seq <= 2004; ++seq)
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
@@ -1099,6 +1156,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// The stream goes on as if nothing happened.
 		packet->SetSequenceNumber(2005);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.restartCount == 0);
@@ -1123,15 +1181,18 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
 		packet->SetSequenceNumber(1);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		packet->SetSequenceNumber(2);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		// The RTP timestamp jumps far ahead while the packet arrives at the very same
 		// instant.
 		packet->SetSequenceNumber(3);
 		packet->SetTimestamp(packet->GetTimestamp() + 1000000000);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
@@ -1158,12 +1219,14 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 1, 2, 3 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs() - 1000000);
 		}
 
 		// Sequence number 2 arrives again one second later, as a retransmission
 		// would.
 		packet->SetSequenceNumber(2);
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
@@ -1188,12 +1251,15 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (const uint16_t seq : { 1, 2, 3, 4 })
 		{
 			packet->SetSequenceNumber(seq);
+
 			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 		}
 
 		// Sequence number 5 is lost.
 		packet->SetSequenceNumber(6);
+
 		listener.shouldTriggerNack = true;
+
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{

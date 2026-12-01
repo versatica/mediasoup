@@ -96,6 +96,7 @@ extern "C" int mediasoup_worker_run(
 		MS_ERROR_STD("settings error: %s", error.what());
 
 		channel->Close();
+
 		DepLibUV::RunLoop();
 		DepLibUV::ClassDestroy();
 
@@ -108,6 +109,7 @@ extern "C" int mediasoup_worker_run(
 		MS_ERROR_STD("unexpected settings error: %s", error.what());
 
 		channel->Close();
+
 		DepLibUV::RunLoop();
 		DepLibUV::ClassDestroy();
 
@@ -187,6 +189,7 @@ extern "C" int mediasoup_worker_run(
 		// Free everything initialized above, since other Workers keep running in
 		// this same process.
 		channel->Close();
+
 		DepLibUV::RunLoop();
 
 		if (depLibSrtpInitialized)

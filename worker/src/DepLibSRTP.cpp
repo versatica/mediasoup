@@ -8,12 +8,13 @@
 
 /* Static. */
 
-static std::mutex GlobalSyncMutex;
-static size_t GlobalInstances{ 0 };
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 static const std::string UnknownLibSrtpError{ "unknown libsrtp error" };
 
-// NOTE: This map must always be in sync with the srtp_err_status_t in srtp.h
+static std::mutex GlobalSyncMutex;
+static size_t GlobalInstances{ 0 };
+
+// NOTE: This map must always be in sync with the `srtp_err_status_t` in srtp.h
 // in libsrtp library:
 //   https://github.com/cisco/libsrtp/blob/main/include/srtp.h
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
@@ -50,7 +51,7 @@ const ankerl::unordered_dense::map<srtp_err_status_t, std::string> DepLibSRTP::E
 	{ srtp_err_status_cryptex_err,   "unsupported cryptex operation"           }
 };
 
-/* Static methods. */
+/* Class methods. */
 
 void DepLibSRTP::ClassInit()
 {

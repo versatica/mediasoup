@@ -973,7 +973,7 @@ namespace RTC
 
 			// Reset jitter.
 			this->transit = 0;
-			this->jitter  = 0;
+			this->jitter  = 0.0F;
 		}
 
 		void RtpStreamRecv::Resume()
@@ -1046,7 +1046,7 @@ namespace RTC
 				return;
 			}
 
-			this->jitter += (1. / 16.) * (static_cast<float>(d) - this->jitter);
+			this->jitter += (1.0F / 16.0F) * (static_cast<float>(d) - this->jitter);
 		}
 
 		void RtpStreamRecv::UpdateScore()

@@ -357,7 +357,7 @@ namespace RTC
 			 * Jitter in RTP timestamp units. As per spec it's kept as floating value
 			 * although it's exposed as integer in the stats.
 			 */
-			float jitter{ 0 };
+			float jitter{ 0.0F };
 
 			// Counters never reset nor bounded, so as wide as their stats fields.
 

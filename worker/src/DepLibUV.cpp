@@ -159,7 +159,7 @@ static void onWalk(uv_handle_t* handle, void* /*arg*/)
 	}
 }
 
-/* Static methods. */
+/* Class methods. */
 
 void DepLibUV::ClassInit()
 {

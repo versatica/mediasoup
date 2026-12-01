@@ -4,12 +4,12 @@
 #include "common.hpp"
 
 /**
- * Initializes everything and creates an instance of Worker class.
+ * Initializes everything and creates an instance of the `Worker` class.
  *
  * @returns
  * - 0 if the Worker terminated properly.
  * - 42 if given settings are wrong/invalid.
- * - 40 if an uncaught MediasoupError happens (only in non executable mode).
+ * - 40 if an uncaught `MediaSoupError` happens (only in non executable mode).
  * - 134 when any other uncaught C++ exception happens (only in non executable
  *   mode).
  */

@@ -18,7 +18,7 @@ namespace RTC
 
 #ifdef MS_DUMP_RTP_SHARED_PACKET_MEMORY_USAGE
 		// Total memory currently allocated by cloned RTP packets.
-		static thread_local uint64_t allocatedMemory{ 0 };
+		static thread_local uint64_t AllocatedMemory{ 0 };
 #endif
 
 		// Callback given to every cloned RTP packet to deallocate the buffer we
@@ -32,7 +32,7 @@ namespace RTC
 			::operator delete[](buffer, std::align_val_t{ 4 });
 
 #ifdef MS_DUMP_RTP_SHARED_PACKET_MEMORY_USAGE
-			allocatedMemory -= packet->GetBufferLength();
+			AllocatedMemory -= packet->GetBufferLength();
 
 			MS_DUMP_CLEAN(
 			  0,
@@ -41,7 +41,7 @@ namespace RTC
 			  "]",
 			  Logger::Pid,
 			  packet->GetBufferLength(),
-			  allocatedMemory);
+			  AllocatedMemory);
 #endif
 		};
 
@@ -64,7 +64,7 @@ namespace RTC
 			clonedPacket->SetBufferReleasedListener(std::addressof(PacketBufferReleasedListener));
 
 #ifdef MS_DUMP_RTP_SHARED_PACKET_MEMORY_USAGE
-			allocatedMemory += bufferLength;
+			AllocatedMemory += bufferLength;
 
 			MS_DUMP_CLEAN(
 			  0,
@@ -73,7 +73,7 @@ namespace RTC
 			  "]",
 			  Logger::Pid,
 			  clonedPacket->GetBufferLength(),
-			  allocatedMemory);
+			  AllocatedMemory);
 #endif
 
 			// NOTE: The buffer is freed by `PacketBufferReleasedListener` above and not
