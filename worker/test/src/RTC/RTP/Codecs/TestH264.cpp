@@ -1,27 +1,29 @@
 #include "common.hpp"
+#include "RTC/Consts.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/H264.hpp"
+#include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/testHelpers.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy()
 #include <vector>
 
-namespace
+SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
 		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
 
-	// Single NAL unit packet holding an IDR.
+	// Single NAL unit packet holding an SPS.
 	// clang-format off
-	const uint8_t KeyFramePayload[] =
+	static constexpr uint8_t KeyFramePayload[] =
 	{
 		0x07, 0x80, 0x11, 0x00
 	};
 	// clang-format on
-} // namespace
 
-SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
-{
 	// Creates an H264 packet carrying the given Dependency Descriptor in an RTP
 	// header extension `reservedLen` bytes long, which is the room the Producer
 	// makes in it for the Consumers to rewrite the descriptor.
@@ -76,6 +78,9 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 
 		REQUIRE(payloadDescriptor);
 		REQUIRE(payloadDescriptor->isKeyFrame);
+		REQUIRE(
+		  helpers::AreBuffersEqual(buffer, sizeof(buffer), originalBuffer, sizeof(originalBuffer)) ==
+		  true);
 	}
 
 	// The Dependency Descriptor tells the layers of the frame regardless of the
@@ -238,7 +243,7 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 	}
 
 	// A simulcast Consumer is given one of several streams, so its spatial layer
-	// is chosen by the ProducerStreamManager when it picks the stream and the
+	// is chosen by the `ProducerStreamManager` when it picks the stream and the
 	// target spatial layer of its encoding context is never set.
 	SECTION("the Dependency Descriptor of a simulcast Consumer filters temporal layers only")
 	{
@@ -277,7 +282,7 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 
 		RTC::RTP::Codecs::H264::EncodingContext context(params);
 
-		// Just as SimulcastProducerStreamManager does: only the temporal layers
+		// Just as `SimulcastProducerStreamManager` does: only the temporal layers
 		// are given to the context, so the spatial ones are left at -1.
 		context.SetTargetTemporalLayer(1);
 		context.SetCurrentTemporalLayer(1);
@@ -299,13 +304,10 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		REQUIRE(forwarded->activeDecodeTargetsBitmask == 0b11);
 	}
 
-	// H264 is the only codec mediasoup forwards the Dependency Descriptor of that
-	// can be simulcast, since `IsValidTypeForCodec()` allows SIMULCAST for VP8 and
-	// H264 alone and VP8 never gets the Dependency Descriptor handler. So this is
-	// the one path where the frames of a Consumer are really given the numbers of
-	// several encoders.
 	SECTION("the Dependency Descriptor of a simulcast Consumer goes on across a stream switch")
 	{
+		constexpr uint16_t KeyFrameNumber{ 232 };
+
 		// Key frame of an L1T2 stream, numbered 232.
 		// clang-format off
 		const uint8_t keyFrameDescriptor[] =
@@ -316,8 +318,6 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 			0xFC, 0x0B, 0x3C
 		};
 		// clang-format on
-
-		constexpr uint16_t KeyFrameNumber{ 232 };
 
 		const RTC::RTP::Codecs::EncodingContext::Params params{
 			.spatialLayers = 1, .temporalLayers = 2, .simulcast = true, .preferDependencyDescriptor = true

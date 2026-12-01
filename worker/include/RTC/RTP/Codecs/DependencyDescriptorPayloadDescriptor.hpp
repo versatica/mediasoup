@@ -25,13 +25,16 @@ namespace RTC
 			 */
 			struct DependencyDescriptorPayloadDescriptor : public Codecs::PayloadDescriptor
 			{
+			public:
 				struct EncodingData
 				{
+				public:
 					Codecs::DependencyDescriptor::RewriteParams rewriteParams;
 				};
 
 				struct Encoder : public Codecs::PayloadDescriptor::Encoder
 				{
+				public:
 					explicit Encoder(EncodingData encodingData) : encodingData(encodingData)
 					{
 					}
@@ -40,6 +43,7 @@ namespace RTC
 
 					void Encode(DependencyDescriptorPayloadDescriptor* payloadDescriptor, RTP::Packet* packet) const;
 
+				public:
 					const EncodingData encodingData;
 				};
 
@@ -109,12 +113,15 @@ namespace RTC
 
 			public:
 				// Fields in the Dependency Descriptor extension.
+
 				const bool endOfFrame;
 				const uint16_t frameNumber;
 				const uint8_t spatialLayer;
 				const uint8_t temporalLayer;
 				const std::unique_ptr<Codecs::DependencyDescriptor> dependencyDescriptor;
+
 				// Parsed values.
+
 				const bool isKeyFrame;
 			};
 

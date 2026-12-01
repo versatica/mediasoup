@@ -15,19 +15,24 @@ namespace RTC
 			class H264
 			{
 			private:
-				// Bits H264 numbers its frames with. It does not number them itself, so
-				// they are the ones the Dependency Descriptor gives.
+				/**
+				 * Bits H264 numbers its frames with. It does not number them itself, so
+				 * they are the ones the Dependency Descriptor gives.
+				 */
 				static constexpr uint8_t FrameIdLength{ DependencyDescriptor::FrameIdLength };
 
 			public:
 				struct PayloadDescriptor : public Codecs::PayloadDescriptor
 				{
+				public:
 					/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
 					~PayloadDescriptor() override = default;
 
 					void Dump(int indentation = 0) const override;
 
+				public:
 					// Parsed values.
+
 					/**
 					 * Told by the Dependency Descriptor of the packet, since H264 packets
 					 * do not carry it themselves. Left at 0 when there is none, so that
@@ -38,12 +43,6 @@ namespace RTC
 				};
 
 			public:
-				static H264::PayloadDescriptor* Parse(const uint8_t* data, size_t len);
-				static bool IsKeyFrame(const uint8_t* data, size_t len);
-				[[nodiscard]] static bool ProcessRtpPacket(
-				  RTP::Packet* packet, Codecs::DependencyDescriptor::Context& dependencyDescriptorContext);
-
-			public:
 				class EncodingContext : public Codecs::EncodingContext
 				{
 				public:
@@ -51,6 +50,7 @@ namespace RTC
 					  : Codecs::EncodingContext(params, H264::FrameIdLength)
 					{
 					}
+
 					~EncodingContext() override = default;
 				};
 
@@ -59,6 +59,7 @@ namespace RTC
 				{
 				public:
 					explicit PayloadDescriptorHandler(PayloadDescriptor* payloadDescriptor);
+
 					~PayloadDescriptorHandler() override = default;
 
 				public:
@@ -66,30 +67,44 @@ namespace RTC
 					{
 						this->payloadDescriptor->Dump(indentation);
 					}
+
 					bool Process(
 					  Codecs::EncodingContext* encodingContext, RTP::Packet* packet, bool& marker) override;
+
 					void Encode(RTP::Packet* packet, Codecs::PayloadDescriptor::Encoder* encoder) override
 					{
 					}
+
 					void Restore(RTP::Packet* packet) override
 					{
 					}
+
 					uint8_t GetSpatialLayer() const override
 					{
 						return 0;
 					}
+
 					uint8_t GetTemporalLayer() const override
 					{
 						return this->payloadDescriptor->temporalLayer;
 					}
+
 					bool IsKeyFrame() const override
 					{
 						return this->payloadDescriptor->isKeyFrame;
 					}
 
 				private:
-					std::unique_ptr<PayloadDescriptor> payloadDescriptor;
+					const std::unique_ptr<PayloadDescriptor> payloadDescriptor;
 				};
+
+			public:
+				static H264::PayloadDescriptor* Parse(const uint8_t* data, size_t len);
+
+				static bool IsKeyFrame(const uint8_t* data, size_t len);
+
+				[[nodiscard]] static bool ProcessRtpPacket(
+				  RTP::Packet* packet, Codecs::DependencyDescriptor::Context& dependencyDescriptorContext);
 			};
 		} // namespace Codecs
 	} // namespace RTP

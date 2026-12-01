@@ -72,7 +72,7 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 - In the declaration of a class or a struct, every block of methods and every block of members that are not methods (`static constexpr` and `static const` constants, static and instance data members) starts with its own `public:`, `protected:` or `private:` line, even when the previous block has the same access. Methods and members that are not methods never share a block. That line has a blank line above it, unless it is the first line of the class body.
 - A doc comment in the declaration of a class or a struct, of a method or of a member that is not a method, is always a multiline `/** ... */` comment: `/**` alone on its line, each line of text starting with ` * `, and `*/` alone on its line, even for a single sentence. It is never `//`. Not every method or member needs one.
 - Methods (`public`, `protected` or `private`, static or not): each declaration, documented or not, is separated from the next one by a blank line. A doc is glued to the declaration it documents, so that blank line goes above the `/**` of the next method. Parameter docs take a dash: `@param nowMs - Current time.`. The result takes `@returns`, never `@return`. Continuation lines of either are indented three spaces.
-- Members that are not methods (`public`, `protected` or `private`, `static constexpr` and `static const` constants, static and instance data members): they follow one another with no blank line between them, documented or not.
+- Members that are not methods (`public`, `protected` or `private`, `static constexpr` and `static const` constants, static and instance data members): they follow one another with no blank line between them, documented or not, except around a comment that applies to several members (see below).
 
   ```cpp
   	private:
@@ -87,7 +87,19 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
   		bool extendedDescriptorFieldsPresent{ false };
   ```
 
-- There are no comments that apply to several members (`// Passed by argument.`, `// Allocated by this.`, `// Others.`, `// Parsed values.`...). A comment above a member documents that member alone, and is a `/** ... */` doc.
+- A comment that applies to several members (`// Passed by argument.`, `// Allocated by this.`, `// Others.`, `// Parsed values.`...) is a single `// Xxxx.` line, starting with an uppercase letter and ending with a period, with a blank line above it (none when it goes right after the `public:`, `protected:` or `private:` line) and a blank line below it. These are the only blank lines allowed between members that are not methods. Any other comment above a member is glued to it, documents that member alone, and is a `/** ... */` doc.
+
+  ```cpp
+  	public:
+  		// Fields in the Dependency Descriptor extension.
+
+  		const bool endOfFrame;
+  		const uint16_t frameNumber;
+
+  		// Parsed values.
+
+  		const bool isKeyFrame;
+  ```
 - `@remarks` goes alone on its line (no colon, no text after it), and its content goes on the following lines as dash items (`- `), with continuation lines indented two spaces.
 - Storage and constants private to a `.cpp` (buffers, `static constexpr`, `static const` and `thread_local` objects) go at the top of the file, in a `/* Static. */` block inside the namespace of the code that uses them, or at file scope if that code has no namespace. They are named in `UpperCamelCase` and are never declared as `static` locals inside a function or method. The only exception is `fuzzer/`, whose `Fuzz()` methods keep them as `static` locals because some of them are objects with constructors that should not run at program startup. That exception is a leftover rather than a real need: the same happens in `src/` and `test/`, which follow the rule anyway.
 

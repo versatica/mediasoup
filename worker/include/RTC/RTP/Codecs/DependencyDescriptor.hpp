@@ -19,16 +19,24 @@ namespace RTC
 			struct DependencyDescriptor
 			{
 			public:
-				// Bits the Dependency Descriptor numbers frames with.
+				/**
+				 * Bits the Dependency Descriptor numbers frames with.
+				 */
 				static constexpr uint8_t FrameIdLength{ 16 };
-				// Templates a template dependency structure may declare, which is what
-				// the 6 bits of a template id tell apart.
+				/**
+				 * Templates a template dependency structure may declare, which is what
+				 * the 6 bits of a template id tell apart.
+				 */
 				static constexpr size_t MaxTemplates{ 64 };
-				// Spatial layer ids a template may be given, which is what the 2 bits AV1
-				// gives the spatial id of a frame tell apart.
+				/**
+				 * Spatial layer ids a template may be given, which is what the 2 bits AV1
+				 * gives the spatial id of a frame tell apart.
+				 */
 				static constexpr uint8_t MaxSpatialIds{ 4 };
-				// Temporal layer ids a template may be given, which is what the 3 bits AV1
-				// gives the temporal id of a frame tell apart.
+				/**
+				 * Temporal layer ids a template may be given, which is what the 3 bits AV1
+				 * gives the temporal id of a frame tell apart.
+				 */
 				static constexpr uint8_t MaxTemporalIds{ 8 };
 
 			public:
@@ -43,11 +51,13 @@ namespace RTC
 			private:
 				struct FrameDependencyTemplate
 				{
+				public:
 					FrameDependencyTemplate(uint32_t spatialLayer, uint32_t temporalLayer)
 					  : spatialLayer(spatialLayer), temporalLayer(temporalLayer)
 					{
 					}
 
+				public:
 					uint32_t spatialLayer;
 					uint32_t temporalLayer;
 					std::vector<DecodeTargetIndication> decodeTargetIndications;
@@ -60,6 +70,7 @@ namespace RTC
 				 */
 				struct DecodeTargetLayer
 				{
+				public:
 					uint8_t spatialLayer{ 0 };
 					uint8_t temporalLayer{ 0 };
 				};
@@ -67,13 +78,13 @@ namespace RTC
 			public:
 				struct TemplateDependencyStructure
 				{
+				public:
 					uint32_t spatialLayers{ 0 };
 					uint32_t temporalLayers{ 0 };
 					uint8_t templateIdOffset{ 0 };
 					uint8_t decodeTargetCount{ 0 };
 					uint32_t chainCount{ 0 };
 					std::vector<FrameDependencyTemplate> templateLayers;
-
 					/**
 					 * Which spatial and temporal layer each decode target corresponds to,
 					 * derived from the decode target indications of the templates.
@@ -93,18 +104,17 @@ namespace RTC
 				 */
 				struct Context
 				{
+				public:
 					/**
 					 * Template dependency structure the descriptors of the stream are
 					 * parsed with.
 					 */
 					std::shared_ptr<TemplateDependencyStructure> templateDependencyStructure;
-
 					/**
 					 * Orders the frames of the stream despite their number wrapping around.
 					 * Given every frame, not just the ones that bring a structure.
 					 */
 					Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper frameNumberUnwrapper;
-
 					/**
 					 * Frame that brought the structure in use, if any yet.
 					 */
@@ -121,6 +131,7 @@ namespace RTC
 				 */
 				struct RewriteParams
 				{
+				public:
 					/**
 					 * Frame number to tell the endpoint, or no value to leave the one the
 					 * descriptor came with.
@@ -130,7 +141,6 @@ namespace RTC
 					 * key frame.
 					 */
 					std::optional<uint16_t> frameNumber;
-
 					/**
 					 * Decode targets to tell the endpoint are active, or no value to
 					 * leave the descriptor saying whatever it came with.
@@ -150,7 +160,6 @@ namespace RTC
 				uint8_t frameDependencyTemplateId{ 0 };
 				uint16_t frameNumber{ 0 };
 				uint8_t templateId{ 0 };
-
 				/**
 				 * Given by argument, and replaced by a new one whenever this descriptor
 				 * carries a template dependency structure.
@@ -160,12 +169,10 @@ namespace RTC
 				 *   may still sit in a retransmission buffer) keep seeing it unchanged.
 				 */
 				std::shared_ptr<TemplateDependencyStructure> templateDependencyStructure;
-
 				std::vector<uint8_t> decodeTargetProtectedBy;
 				std::optional<uint32_t> activeDecodeTargetsBitmask;
 				uint8_t temporalLayer{ 0 };
 				uint8_t spatialLayer{ 0 };
-
 				/**
 				 * Whether the frame is a key frame. Set to true if the descriptor contains
 				 * template layers.
@@ -341,12 +348,14 @@ namespace RTC
 
 			private:
 				Utils::BitReader bitReader;
-				// Length of the descriptor as received.
+				/**
+				 * Length of the descriptor as received.
+				 */
 				const uint8_t length;
-				// Whether the descriptor in the packet no longer is the one received.
+				/**
+				 * Whether the descriptor in the packet no longer is the one received.
+				 */
 				bool rewritten{ false };
-				// Where things are within the descriptor as received, so that the parts
-				// that are not parsed can be copied over verbatim when rewriting.
 				bool extendedDescriptorFieldsPresent{ false };
 				bool templateDependencyStructurePresent{ false };
 				bool activeDecodeTargetsPresent{ false };

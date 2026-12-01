@@ -23,6 +23,7 @@ namespace RTC
 			{
 			private:
 				// Highest value each pictureId width holds.
+
 				static constexpr uint32_t OneByteMaxPictureId{ 0x7F };
 				static constexpr uint32_t TwoBytesMaxPictureId{ 0x7FFF };
 
@@ -56,6 +57,7 @@ namespace RTC
 					}
 
 					const uint32_t max = this->maxPictureId.value();
+
 					// Only the bits that both pictureIds carry can be compared, so the
 					// distance is taken in the narrower of the two widths. That is what
 					// keeps the sequence going when the sender changes the width.
@@ -63,6 +65,7 @@ namespace RTC
 					                            ? PictureIdUnwrapper::TwoBytesMaxPictureId
 					                            : PictureIdUnwrapper::OneByteMaxPictureId;
 					const uint32_t distance = (pictureId - max) & maxValue;
+
 					// More than half a cycle forwards means the pictureId is behind the
 					// highest one instead, that is, that the packet was reordered.
 					const bool isOlder   = distance > maxValue / 2;
@@ -80,9 +83,13 @@ namespace RTC
 				}
 
 			private:
-				// Highest pictureId unwrapped so far.
+				/**
+				 * Highest pictureId unwrapped so far.
+				 */
 				std::optional<uint16_t> maxPictureId;
-				// Whether the sender gave 15 bits to `maxPictureId`.
+				/**
+				 * Whether the sender gave 15 bits to `maxPictureId`.
+				 */
 				bool maxHasTwoBytesPictureId{ false };
 			};
 		} // namespace Codecs

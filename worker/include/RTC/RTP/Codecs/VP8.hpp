@@ -2,6 +2,7 @@
 #define MS_RTC_RTP_CODECS_VP8_HPP
 
 #include "common.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Codecs/PictureIdUnwrapper.hpp"
 #include "RTC/RTP/Packet.hpp"
@@ -38,20 +39,25 @@ namespace RTC
 			class VP8
 			{
 			private:
-				// Bits VP8 numbers its pictures with, which tells where they wrap.
+				/**
+				 * Bits VP8 numbers its pictures with, which tells where they wrap.
+				 */
 				static constexpr uint8_t FrameIdLength{ 15 };
 
 			public:
 				struct PayloadDescriptor : public Codecs::PayloadDescriptor
 				{
+				public:
 					struct EncodingData
 					{
+					public:
 						uint16_t pictureId;
 						uint8_t tl0PictureIndex;
 					};
 
 					struct Encoder : public Codecs::PayloadDescriptor::Encoder
 					{
+					public:
 						explicit Encoder(EncodingData encodingData) : encodingData(encodingData)
 						{
 						}
@@ -60,13 +66,16 @@ namespace RTC
 
 						void Encode(uint8_t* data, const VP8::PayloadDescriptor* payloadDescriptor) const;
 
+					public:
 						const EncodingData encodingData;
 					};
 
+				public:
 					/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
 					~PayloadDescriptor() override = default;
 
 					void Dump(int indentation = 0) const override;
+
 					/**
 					 * Rewrite the buffer with the given pictureId and tl0PictureIndex
 					 * values.
@@ -77,32 +86,99 @@ namespace RTC
 					 *   parsed.
 					 */
 					void Encode(uint8_t* data, uint16_t pictureId, uint8_t tl0PictureIndex) const;
+
 					void Restore(uint8_t* data) const;
 
+				public:
 					// Mandatory fields.
+
 					uint8_t extended : 1;
 					uint8_t nonReference : 1;
 					uint8_t start : 1;
 					uint8_t partitionIndex : 4;
+
 					// Optional field flags.
+
 					uint8_t i : 1; // PictureID present.
 					uint8_t l : 1; // TL0PICIDX present.
 					uint8_t t : 1; // TID present.
 					uint8_t k : 1; // KEYIDX present.
+
 					// Optional fields.
+
 					uint16_t pictureId;
 					uint8_t tl0PictureIndex;
 					uint8_t tlIndex : 2;
 					uint8_t y : 1;
 					uint8_t keyIndex : 5;
+
 					// Parsed values.
+
 					bool isKeyFrame{ false };
 					bool hasPictureId{ false };
-					// Whether `pictureId` was originally represented with 15 bits rather
-					// than 7.
+					/**
+					 * Whether `pictureId` was originally represented with 15 bits rather
+					 * than 7.
+					 */
 					bool hasTwoBytesPictureId{ false };
 					bool hasTl0PictureIndex{ false };
 					bool hasTlIndex{ false };
+				};
+
+			public:
+				class EncodingContext : public Codecs::EncodingContext
+				{
+				public:
+					explicit EncodingContext(const Codecs::EncodingContext::Params& params)
+					  : Codecs::EncodingContext(params, VP8::FrameIdLength)
+					{
+					}
+
+					~EncodingContext() override = default;
+
+				public:
+					RTC::SeqManager<uint16_t, VP8::FrameIdLength> pictureIdManager;
+					RTC::SeqManager<uint8_t> tl0PictureIndexManager;
+				};
+
+			public:
+				class PayloadDescriptorHandler : public Codecs::PayloadDescriptorHandler
+				{
+				public:
+					explicit PayloadDescriptorHandler(PayloadDescriptor* payloadDescriptor);
+
+					~PayloadDescriptorHandler() override = default;
+
+				public:
+					void Dump(int indentation = 0) const override
+					{
+						this->payloadDescriptor->Dump(indentation);
+					}
+
+					bool Process(
+					  Codecs::EncodingContext* encodingContext, RTP::Packet* packet, bool& marker) override;
+
+					void Encode(RTP::Packet* packet, Codecs::PayloadDescriptor::Encoder* encoder) override;
+
+					void Restore(RTP::Packet* packet) override;
+
+					uint8_t GetSpatialLayer() const override
+					{
+						return 0;
+					}
+
+					uint8_t GetTemporalLayer() const override
+					{
+						return this->payloadDescriptor->hasTlIndex ? this->payloadDescriptor->tlIndex : 0;
+					}
+
+					bool IsKeyFrame() const override
+					{
+						return this->payloadDescriptor->isKeyFrame;
+					}
+
+				private:
+					const std::unique_ptr<VP8::PayloadDescriptor> payloadDescriptor;
 				};
 
 			public:
@@ -116,55 +192,6 @@ namespace RTC
 				  RTP::Packet* packet,
 				  Codecs::DependencyDescriptor::Context& dependencyDescriptorContext,
 				  Codecs::PictureIdUnwrapper& pictureIdUnwrapper);
-
-			public:
-				class EncodingContext : public Codecs::EncodingContext
-				{
-				public:
-					explicit EncodingContext(const Codecs::EncodingContext::Params& params)
-					  : Codecs::EncodingContext(params, VP8::FrameIdLength)
-					{
-					}
-					~EncodingContext() override = default;
-
-				public:
-					RTC::SeqManager<uint16_t, VP8::FrameIdLength> pictureIdManager;
-					RTC::SeqManager<uint8_t> tl0PictureIndexManager;
-				};
-
-			public:
-				class PayloadDescriptorHandler : public Codecs::PayloadDescriptorHandler
-				{
-				public:
-					explicit PayloadDescriptorHandler(PayloadDescriptor* payloadDescriptor);
-					~PayloadDescriptorHandler() override = default;
-
-				public:
-					void Dump(int indentation = 0) const override
-					{
-						this->payloadDescriptor->Dump(indentation);
-					}
-					bool Process(
-					  Codecs::EncodingContext* encodingContext, RTP::Packet* packet, bool& marker) override;
-
-					void Encode(RTP::Packet* packet, Codecs::PayloadDescriptor::Encoder* encoder) override;
-					void Restore(RTP::Packet* packet) override;
-					uint8_t GetSpatialLayer() const override
-					{
-						return 0;
-					}
-					uint8_t GetTemporalLayer() const override
-					{
-						return this->payloadDescriptor->hasTlIndex ? this->payloadDescriptor->tlIndex : 0;
-					}
-					bool IsKeyFrame() const override
-					{
-						return this->payloadDescriptor->isKeyFrame;
-					}
-
-				private:
-					std::unique_ptr<VP8::PayloadDescriptor> payloadDescriptor;
-				};
 			};
 		} // namespace Codecs
 	} // namespace RTP

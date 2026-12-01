@@ -30,9 +30,9 @@ namespace RTC
 				size_t offset{ 0 };
 				uint8_t byte = data[offset];
 
-				payloadDescriptor->extended       = (byte >> 7) & 0x01;
-				payloadDescriptor->nonReference   = (byte >> 5) & 0x01;
-				payloadDescriptor->start          = (byte >> 4) & 0x01;
+				payloadDescriptor->extended       = (uint32_t{ byte } >> 7) & 0x01;
+				payloadDescriptor->nonReference   = (uint32_t{ byte } >> 5) & 0x01;
+				payloadDescriptor->start          = (uint32_t{ byte } >> 4) & 0x01;
 				payloadDescriptor->partitionIndex = byte & 0x07;
 
 				if (payloadDescriptor->extended)
@@ -46,10 +46,10 @@ namespace RTC
 
 					byte = data[offset];
 
-					payloadDescriptor->i = (byte >> 7) & 0x01;
-					payloadDescriptor->l = (byte >> 6) & 0x01;
-					payloadDescriptor->t = (byte >> 5) & 0x01;
-					payloadDescriptor->k = (byte >> 4) & 0x01;
+					payloadDescriptor->i = (uint32_t{ byte } >> 7) & 0x01;
+					payloadDescriptor->l = (uint32_t{ byte } >> 6) & 0x01;
+					payloadDescriptor->t = (uint32_t{ byte } >> 5) & 0x01;
+					payloadDescriptor->k = (uint32_t{ byte } >> 4) & 0x01;
 				}
 
 				if (payloadDescriptor->i)
@@ -63,7 +63,7 @@ namespace RTC
 
 					byte = data[offset];
 
-					if ((byte >> 7) & 0x01)
+					if ((byte & 0x80) != 0)
 					{
 						if (len < ++offset + 1)
 						{
@@ -73,7 +73,7 @@ namespace RTC
 						}
 
 						payloadDescriptor->hasTwoBytesPictureId = true;
-						payloadDescriptor->pictureId            = (byte & 0x7F) << 8;
+						payloadDescriptor->pictureId            = (uint32_t{ byte } & 0x7F) << 8;
 						payloadDescriptor->pictureId += data[offset];
 					}
 					else
@@ -109,8 +109,8 @@ namespace RTC
 					byte = data[offset];
 
 					payloadDescriptor->hasTlIndex = true;
-					payloadDescriptor->tlIndex    = (byte >> 6) & 0x03;
-					payloadDescriptor->y          = (byte >> 5) & 0x01;
+					payloadDescriptor->tlIndex    = (uint32_t{ byte } >> 6) & 0x03;
+					payloadDescriptor->y          = (uint32_t{ byte } >> 5) & 0x01;
 					payloadDescriptor->keyIndex   = byte & 0x1F;
 				}
 
@@ -153,8 +153,8 @@ namespace RTC
 					    std::move(dependencyDescriptorPayloadDescriptor)));
 				}
 
-				auto* data = packet->GetPayload();
-				auto len   = packet->GetPayloadLength();
+				auto* const data = packet->GetPayload();
+				const auto len   = packet->GetPayloadLength();
 
 				std::unique_ptr<PayloadDescriptor> payloadDescriptor{ VP8::Parse(data, len) };
 
@@ -181,7 +181,7 @@ namespace RTC
 					// writes into it.
 					if (!payloadDescriptor->hasTwoBytesPictureId)
 					{
-						// Shift the RTP payload one byte from the begining of the pictureId
+						// Shift the RTP payload one byte from the beginning of the pictureId
 						// field. The packet is not forwarded if it has no room for it, since
 						// every Consumer writes a 15 bits pictureId into it from here on.
 						if (!packet->ShiftPayload(2, 1))
@@ -263,7 +263,7 @@ namespace RTC
 
 				if (this->i)
 				{
-					uint16_t netPictureId = htons(pictureId);
+					const uint16_t netPictureId = htons(pictureId);
 
 					std::memcpy(data, std::addressof(netPictureId), 2);
 					data[0] |= 0x80;
@@ -296,10 +296,9 @@ namespace RTC
 			}
 
 			VP8::PayloadDescriptorHandler::PayloadDescriptorHandler(VP8::PayloadDescriptor* payloadDescriptor)
+			  : payloadDescriptor(payloadDescriptor)
 			{
 				MS_TRACE();
-
-				this->payloadDescriptor.reset(payloadDescriptor);
 			}
 
 			bool VP8::PayloadDescriptorHandler::Process(
@@ -307,7 +306,7 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto* context = static_cast<Codecs::VP8::EncodingContext*>(encodingContext);
+				auto* const context = static_cast<Codecs::VP8::EncodingContext*>(encodingContext);
 
 				MS_ASSERT(context->GetTargetTemporalLayer() >= 0, "target temporal layer cannot be -1");
 
@@ -419,14 +418,14 @@ namespace RTC
 				}
 
 				return true;
-			};
+			}
 
 			void VP8::PayloadDescriptorHandler::Encode(
 			  RTP::Packet* packet, Codecs::PayloadDescriptor::Encoder* encoder)
 			{
 				MS_TRACE();
 
-				auto* vp8Encoder = static_cast<VP8::PayloadDescriptor::Encoder*>(encoder);
+				const auto* const vp8Encoder = static_cast<const VP8::PayloadDescriptor::Encoder*>(encoder);
 
 				vp8Encoder->Encode(packet->GetPayload(), this->payloadDescriptor.get());
 			}

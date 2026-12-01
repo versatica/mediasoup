@@ -295,7 +295,7 @@ namespace RTC
 					                                                          PrefersDependencyDescriptor() };
 
 					encodingContext.reset(
-					  RTC::RTP::Codecs::Tools::GetEncodingContext(mediaCodec->mimeType, params));
+					  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
 
 					// ignoreDtx is set to false by default.
 					encodingContext->SetIgnoreDtx(data->ignoreDtx());
@@ -376,7 +376,7 @@ namespace RTC
 				};
 
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext(
-				  RTC::RTP::Codecs::Tools::GetEncodingContext(mediaCodec->mimeType, params));
+				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
 
 				MS_ASSERT(encodingContext, "no encoding context for this codec");
 
@@ -456,7 +456,7 @@ namespace RTC
 				};
 
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext(
-				  RTC::RTP::Codecs::Tools::GetEncodingContext(mediaCodec->mimeType, params));
+				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
 
 				MS_ASSERT(encodingContext, "no encoding context for this codec");
 

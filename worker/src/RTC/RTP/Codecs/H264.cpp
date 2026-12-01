@@ -41,13 +41,13 @@ namespace RTC
 				switch (nal)
 				{
 					// Single NAL unit packet.
-					// IDR (instantaneous decoding picture).
+					// SPS (sequence parameter set).
 					case 7:
 					{
 						return true;
 					}
 
-					// Aggreation packet.
+					// Aggregation packet.
 					// STAP-A.
 					case 24:
 					{
@@ -58,7 +58,7 @@ namespace RTC
 						// Iterate NAL units.
 						while (len >= 3)
 						{
-							auto naluSize        = Utils::Byte::Get2Bytes(data, offset);
+							const auto naluSize  = Utils::Byte::Get2Bytes(data, offset);
 							const uint8_t subnal = *(data + offset + sizeof(naluSize)) & 0x1F;
 
 							if (subnal == 7)
@@ -79,7 +79,7 @@ namespace RTC
 						break;
 					}
 
-					// Aggreation packet.
+					// Fragmentation unit.
 					// FU-A, FU-B.
 					case 28:
 					case 29:
@@ -133,10 +133,9 @@ namespace RTC
 					    std::move(dependencyDescriptorPayloadDescriptor)));
 				}
 
-				auto* data = packet->GetPayload();
-				auto len   = packet->GetPayloadLength();
-
-				PayloadDescriptor* payloadDescriptor = H264::Parse(data, len);
+				const auto* const data        = packet->GetPayload();
+				const auto len                = packet->GetPayloadLength();
+				auto* const payloadDescriptor = H264::Parse(data, len);
 
 				if (!payloadDescriptor)
 				{
@@ -164,10 +163,9 @@ namespace RTC
 			}
 
 			H264::PayloadDescriptorHandler::PayloadDescriptorHandler(H264::PayloadDescriptor* payloadDescriptor)
+			  : payloadDescriptor(payloadDescriptor)
 			{
 				MS_TRACE();
-
-				this->payloadDescriptor.reset(payloadDescriptor);
 			}
 
 			bool H264::PayloadDescriptorHandler::Process(
@@ -175,7 +173,7 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto* context = static_cast<Codecs::H264::EncodingContext*>(encodingContext);
+				auto* const context = static_cast<Codecs::H264::EncodingContext*>(encodingContext);
 
 				MS_ASSERT(context->GetTargetTemporalLayer() >= 0, "target temporal layer cannot be -1");
 

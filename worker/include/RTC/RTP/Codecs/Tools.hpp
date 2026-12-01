@@ -206,7 +206,7 @@ namespace RTC
 					}
 				}
 
-				static EncodingContext* GetEncodingContext(
+				static EncodingContext* CreateEncodingContext(
 				  const RTC::RTP::RtpCodecMimeType& mimeType, const Codecs::EncodingContext::Params& params)
 				{
 					switch (mimeType.type)

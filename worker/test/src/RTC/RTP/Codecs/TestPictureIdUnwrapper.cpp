@@ -6,7 +6,7 @@
 // at any packet, while VP8 and VP9 number their pictures with 15 bits.
 SCENARIO("pictureIds are unwrapped into the 15 bits", "[rtp][codecs][picture-id-unwrapper]")
 {
-	constexpr uint16_t MaxPictureId = (1 << 15) - 1;
+	constexpr uint16_t MaxPictureId = (uint32_t{ 1 } << 15) - 1;
 
 	SECTION("a 7 bits sequence goes on growing across its wrap")
 	{
