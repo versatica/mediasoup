@@ -121,21 +121,24 @@ namespace RTC
 			 */
 			std::optional<int64_t> GetAvailableBitrate() const;
 
-			/* Pure virtual methods inherited from TransportWideCcFeedbackGenerator::Listener. */
 		public:
+			// Pure virtual methods inherited from TransportWideCcFeedbackGenerator::Listener.
+
 			void OnTransportWideCcFeedbackGeneratorSendPacket(
 			  TransportWideCcFeedbackGenerator* transportWideCcFeedbackGenerator,
 			  const RTC::RTCP::TransportWideCcPacket* packet) override;
 
-			/* Pure virtual methods inherited from RemoteBitrateEstimatorAbsSendTime::Listener. */
 		public:
+			// Pure virtual methods inherited from RemoteBitrateEstimatorAbsSendTime::Listener.
+
 			void OnRemoteBitrateEstimatorAbsSendTimeBitrateChanged(
 			  RemoteBitrateEstimatorAbsSendTime* remoteBitrateEstimator,
 			  const std::vector<uint32_t>& ssrcs,
 			  int64_t bitrate) override;
 
-			/* Pure virtual methods inherited from RembGenerator::Listener. */
 		public:
+			// Pure virtual methods inherited from RembGenerator::Listener.
+
 			void OnRembGeneratorSendPacket(
 			  RembGenerator* rembGenerator, const RTC::RTCP::RembPacket* packet) override;
 

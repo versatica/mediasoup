@@ -28,6 +28,8 @@ namespace mocks
 			// Add channelRequestHandlerIds.
 			std::vector<flatbuffers::Offset<flatbuffers::String>> channelRequestHandlerIds;
 
+			channelRequestHandlerIds.reserve(this->mapChannelRequestHandlers.size());
+
 			for (const auto& kv : this->mapChannelRequestHandlers)
 			{
 				const auto& handlerId = kv.first;
@@ -37,6 +39,8 @@ namespace mocks
 
 			// Add channelNotificationHandlerIds.
 			std::vector<flatbuffers::Offset<flatbuffers::String>> channelNotificationHandlerIds;
+
+			channelNotificationHandlerIds.reserve(this->mapChannelNotificationHandlers.size());
 
 			for (const auto& kv : this->mapChannelNotificationHandlers)
 			{

@@ -7,12 +7,15 @@ namespace RTC
 {
 	namespace RTP
 	{
-		// Mapping of RTP extension types and their corresponding RTP extension
-		// ids. Some of these are shared by all Producers using the same Transport.
-		// Others are different for each Producer.
+		/**
+		 * Mapping of RTP extension types and their corresponding RTP extension
+		 * ids. Some of these are shared by all Producers using the same Transport.
+		 * Others are different for each Producer.
+		 */
 		struct ExtensionMapping
 		{
 			// 0 means no id.
+
 			uint8_t mid{ 0 };
 			uint8_t rid{ 0 };
 			uint8_t rrid{ 0 };

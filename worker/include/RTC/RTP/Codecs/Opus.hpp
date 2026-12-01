@@ -23,13 +23,12 @@ namespace RTC
 			public:
 				struct PayloadDescriptor : public Codecs::PayloadDescriptor
 				{
-				public:
-					/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
+					// Pure virtual methods inherited from Codecs::PayloadDescriptor.
+
 					~PayloadDescriptor() override = default;
 
 					void Dump(int indentation = 0) const override;
 
-				public:
 					// Mandatory fields.
 
 					uint8_t stereo : 1;

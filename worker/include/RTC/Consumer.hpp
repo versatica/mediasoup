@@ -273,8 +273,9 @@ namespace RTC
 		 */
 		std::optional<float> GetRttMs() const;
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	private:
@@ -304,15 +305,17 @@ namespace RTC
 
 		void EmitTraceEvent(const flatbuffers::Offset<FBS::Consumer::TraceNotification>& notification) const;
 
-		/* Pure virtual methods inherited from RtpStreamSend::Listener. */
 	public:
+		// Pure virtual methods inherited from RtpStreamSend::Listener.
+
 		void OnRtpStreamScore(RTC::RTP::RtpStream* rtpStream, uint8_t score, uint8_t previousScore) override;
 
 		void OnRtpStreamRetransmitRtpPacket(
 		  RTC::RTP::RtpStreamSend* rtpStream, RTC::RTP::Packet* packet) override;
 
-		/* Pure virtual methods inherited from ProducerStreamManager::Listener. */
 	public:
+		// Pure virtual methods inherited from ProducerStreamManager::Listener.
+
 		void OnProducerStreamManagerKeyFrameRequested(uint32_t mappedSsrc) override;
 
 		void OnProducerStreamManagerNeedBitrateChange() override;

@@ -28,7 +28,10 @@ public:
 		{
 		}
 
-		// Disable copy constructor because of the dynamically allocated data (store).
+		/**
+		 * Disable copy constructor because of the dynamically allocated data
+		 * (`store`).
+		 */
 		UvWriteData(const UvWriteData&) = delete;
 
 		~UvWriteData()
@@ -124,24 +127,31 @@ private:
 
 	bool SetPeerAddress();
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvReadAlloc(size_t suggestedSize, uv_buf_t* buf);
 
 	void OnUvRead(ssize_t nread, const uv_buf_t* buf);
 
 	void OnUvWrite(int status, const onSendCallback& cb);
 
-	/* Pure virtual methods that must be implemented by the subclass. */
 public:
+	// Pure virtual methods that must be implemented by the subclass.
+
 	virtual void UserOnTcpConnectionRead() = 0;
 
 protected:
 	// Passed by argument.
+
 	const size_t bufferSize;
+
 	// Allocated by this.
+
 	uint8_t* buffer{ nullptr };
+
 	// Others.
+
 	size_t bufferDataLen{ 0 };
 	std::string localIp;
 	uint16_t localPort{ 0 };
@@ -151,10 +161,15 @@ protected:
 
 private:
 	// Passed by argument.
+
 	Listener* listener{ nullptr };
+
 	// Allocated by this.
+
 	uv_tcp_t* uvHandle;
+
 	// Others.
+
 	sockaddr_storage* localAddr{ nullptr };
 	bool closed{ false };
 	size_t recvBytes{ 0 };

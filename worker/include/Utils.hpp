@@ -82,12 +82,18 @@ namespace Utils
 			switch (addr->sa_family)
 			{
 				case AF_INET:
+				{
 					std::memcpy(std::addressof(copiedAddr), addr, sizeof(sockaddr_in));
+
 					break;
+				}
 
 				case AF_INET6:
+				{
 					std::memcpy(std::addressof(copiedAddr), addr, sizeof(sockaddr_in6));
+
 					break;
+				}
 
 				default:;
 			}
@@ -282,7 +288,7 @@ namespace Utils
 
 		static void HashCombine(size_t& seed, size_t value)
 		{
-			// The implementation is the same as boost::hash_combine().
+			// The implementation is the same as `boost::hash_combine()`.
 			seed ^= value + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 		}
 
@@ -593,7 +599,7 @@ namespace Utils
 		/**
 		 * NTP fractional unit.
 		 */
-		static constexpr uint64_t NtpFractionalUnit{ 1LL << 32 };
+		static constexpr uint64_t NtpFractionalUnit{ uint64_t{ 1 } << 32 };
 
 	public:
 		struct Ntp
@@ -643,11 +649,9 @@ namespace Utils
 			// 2036 the next time it happens. That is the NTP era and receivers deal with
 			// it by doing modular arithmetic, so there is nothing to protect against
 			// here.
-			return {
-				.seconds   = static_cast<uint32_t>(timeUs / 1000000),
-				.fractions = static_cast<uint32_t>(
-				  (static_cast<double>(timeUs % 1000000) / 1000000) * NtpFractionalUnit),
-			};
+			return { .seconds   = static_cast<uint32_t>(timeUs / 1000000),
+			         .fractions = static_cast<uint32_t>(
+				         (static_cast<double>(timeUs % 1000000) / 1000000) * Time::NtpFractionalUnit) };
 		}
 
 		/**
@@ -658,7 +662,7 @@ namespace Utils
 			return (
 			  (static_cast<int64_t>(ntp.seconds) * 1000000) +
 			  static_cast<int64_t>(
-			    std::round((static_cast<double>(ntp.fractions) * 1000000) / NtpFractionalUnit)));
+			    std::round((static_cast<double>(ntp.fractions) * 1000000) / Time::NtpFractionalUnit)));
 		}
 
 		/**
@@ -742,7 +746,7 @@ namespace Utils
 		static std::optional<int64_t> TimeUsToQ32x32(int64_t timeUs)
 		{
 			// The seconds of the format are 32 bits wide, so from here on it does not fit.
-			static constexpr int64_t OutOfRangeUs{ (1LL << 31) * 1000000 };
+			static constexpr int64_t OutOfRangeUs{ static_cast<int64_t>(uint64_t{ 1 } << 31) * 1000000 };
 
 			if (timeUs >= OutOfRangeUs || timeUs <= -OutOfRangeUs)
 			{
@@ -750,7 +754,7 @@ namespace Utils
 			}
 
 			return static_cast<int64_t>(std::round(
-			  static_cast<double>(timeUs) * (static_cast<double>(NtpFractionalUnit) / 1000000)));
+			  static_cast<double>(timeUs) * (static_cast<double>(Time::NtpFractionalUnit) / 1000000)));
 		}
 
 		/**
@@ -761,7 +765,7 @@ namespace Utils
 		static int64_t Q32x32ToTimeUs(int64_t q32x32)
 		{
 			return static_cast<int64_t>(std::round(
-			  static_cast<double>(q32x32) * (1000000 / static_cast<double>(NtpFractionalUnit))));
+			  static_cast<double>(q32x32) * (1000000 / static_cast<double>(Time::NtpFractionalUnit))));
 		}
 	};
 
@@ -772,7 +776,7 @@ namespace Utils
 	 * - The copy is what lets a reader outlive the buffer it was built from,
 	 *   which it does: a Dependency Descriptor is parsed out of the RTP packet it
 	 *   came in, and then read again on every retransmission of that packet, long
-	 *   after the receive buffer holding it has been reused.
+	 *   after the receive buffer it was in has been reused.
 	 */
 	class BitReader
 	{
@@ -807,10 +811,10 @@ namespace Utils
 	 * Appends bits into a buffer that the caller has zeroed.
 	 *
 	 * @remarks
-	 * - Unlike BitReader, this doesn't read, doesn't own the buffer and cannot
+	 * - Unlike `BitReader`, this doesn't read, doesn't own the buffer and cannot
 	 *   reset it, so whatever is being rewritten can never be its own
 	 *   destination. That's what makes it possible to copy over bits that are
-	 *   not parsed, via PutBitRange().
+	 *   not parsed, via `PutBitRange()`.
 	 */
 	class BitWriter
 	{

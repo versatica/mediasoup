@@ -86,7 +86,7 @@ void Settings::SetConfiguration(int argc, char* argv[])
 
 	/* Parse command line options. */
 
-	// getopt_long_only() is not thread-safe
+	// `getopt_long_only()` is not thread-safe
 	const std::scoped_lock lock(GlobalSyncMutex);
 
 	optind = 1; // Set explicitly, otherwise subsequent runs will fail.

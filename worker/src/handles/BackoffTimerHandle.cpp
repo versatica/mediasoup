@@ -130,7 +130,7 @@ void BackoffTimerHandle::OnTimer(TimerHandleInterface* /*timer*/)
 	this->expirationCount++;
 
 	// Compute whether the BackoffTimer should still be running after this timeout
-	// expiration so the parent can check IsRunning() within the `OnBackoffTimer()`
+	// expiration so the parent can check `IsRunning()` within the `OnBackoffTimer()`
 	// callback.
 	this->running =
 	  !this->maxRestarts.has_value() || this->expirationCount <= this->maxRestarts.value();
@@ -152,7 +152,7 @@ void BackoffTimerHandle::OnTimer(TimerHandleInterface* /*timer*/)
 	// NOTE: This may throw.
 	SetBaseTimeoutMs(baseTimeoutMs);
 
-	// The caller may have called Stop() within the callback so we must check
+	// The caller may have called `Stop()` within the callback so we must check
 	// the `running` flag.
 	if (this->running)
 	{

@@ -151,8 +151,9 @@ namespace mocks
 				{
 				}
 
-				// Methods for testing.
 			public:
+				// Methods for testing.
+
 				MockSendQueue& ExpectEnableMessageInterleavingCalledWith(bool enabled)
 				{
 					this->expectedMessageInterleavingCalledWith = enabled;
@@ -261,16 +262,19 @@ namespace mocks
 
 			private:
 				// `EnableMessageInterleaving()`.
+
 				std::optional<bool> messageInterleavingCalledWith;
 				std::optional<bool> expectedMessageInterleavingCalledWith;
 
 				// `Produce()`.
+
 				std::queue<ProduceAction> produceOnceActions;
 				ProduceAction produceRepeatedlyAction;
 				size_t produceCallCount{ 0 };
 				std::optional<size_t> expectedProduceCallCount;
 
 				// `Discard()`.
+
 				std::queue<DiscardExpectation> discardExpectations;
 				size_t discardCallCount{ 0 };
 				std::optional<size_t> expectedDiscardCallCount;

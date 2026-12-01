@@ -268,22 +268,20 @@ namespace RTC
 						}
 					}
 					// Downgrade current temporal layer if needed.
-					else if (context->GetTargetTemporalLayer() < context->GetCurrentTemporalLayer())
+					else if (
+					  context->GetTargetTemporalLayer() < context->GetCurrentTemporalLayer() &&
+					  std::cmp_equal(packetTemporalLayer, context->GetTargetTemporalLayer()) &&
+					  this->payloadDescriptor->endOfFrame)
 					{
-						if (
-						  std::cmp_equal(packetTemporalLayer, context->GetTargetTemporalLayer()) &&
-						  this->payloadDescriptor->endOfFrame)
-						{
-							MS_DEBUG_DEV(
-							  "downgrading tmpTemporalLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
-							  ":%" PRIu8 ")",
-							  context->GetCurrentTemporalLayer(),
-							  context->GetTargetTemporalLayer(),
-							  packetSpatialLayer,
-							  packetTemporalLayer);
+						MS_DEBUG_DEV(
+						  "downgrading tmpTemporalLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
+						  ":%" PRIu8 ")",
+						  context->GetCurrentTemporalLayer(),
+						  context->GetTargetTemporalLayer(),
+						  packetSpatialLayer,
+						  packetTemporalLayer);
 
-							tmpTemporalLayer = packetTemporalLayer;
-						}
+						tmpTemporalLayer = packetTemporalLayer;
 					}
 				}
 
@@ -382,8 +380,8 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto* const dependencyDescriptorEncoder =
-				  static_cast<DependencyDescriptorPayloadDescriptor::Encoder*>(encoder);
+				const auto* const dependencyDescriptorEncoder =
+				  static_cast<const DependencyDescriptorPayloadDescriptor::Encoder*>(encoder);
 
 				dependencyDescriptorEncoder->Encode(this->payloadDescriptor.get(), packet);
 			}

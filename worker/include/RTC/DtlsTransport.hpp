@@ -243,12 +243,14 @@ namespace RTC
 
 		std::optional<RTC::SrtpSession::CryptoSuite> GetNegotiatedSrtpCryptoSuite() const;
 
-		/* Callbacks fired by OpenSSL events. */
 	public:
+		// Callbacks fired by OpenSSL events.
+
 		void OnSslInfo(int where, int ret);
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:

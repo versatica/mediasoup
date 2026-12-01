@@ -57,8 +57,9 @@ namespace RTC
 
 			void OnTimeoutTimer(int64_t& baseTimeoutMs, bool& stop);
 
-			/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from BackoffTimerHandleInterface::Listener.
+
 			void OnBackoffTimer(
 			  BackoffTimerHandleInterface* backoffTimer, int64_t& baseTimeoutMs, bool& stop) override;
 

@@ -68,14 +68,11 @@ namespace RTC
 					return nullptr;
 				}
 
-				if (len > 3)
+				if (len > 3 && !dependencyDescriptor->ReadExtendedDescriptorFields())
 				{
-					if (!dependencyDescriptor->ReadExtendedDescriptorFields())
-					{
-						MS_WARN_DEV("failed to read extended fields");
+					MS_WARN_DEV("failed to read extended fields");
 
-						return nullptr;
-					}
+					return nullptr;
 				}
 
 				if (!dependencyDescriptor->ReadFrameDependencyDefinition())
@@ -890,8 +887,8 @@ namespace RTC
 				this->templateId = templateIndex;
 
 				// Retrieve spatial and temporal layers.
-				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				const auto& templateLayer =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				  this->templateDependencyStructure->templateLayers[this->templateId];
 
 				this->spatialLayer  = templateLayer.spatialLayer;

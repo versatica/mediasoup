@@ -110,7 +110,7 @@ namespace RTC
 			params.rrid             = GetRid();
 			params.cname            = GetCname();
 
-			// Tell the RtpCodecMimeType to update its string based on current type and subtype.
+			// Tell the `RtpCodecMimeType` to update its string based on current type and subtype.
 			params.mimeType.UpdateMimeType();
 
 			this->rtxStream = std::make_unique<RTP::RtxStream>(this->shared, params);
@@ -189,15 +189,15 @@ namespace RTC
 
 			// If the new packet sequence number is greater than the max seen but not
 			// "so much bigger", accept it.
-			// NOTE: udelta also handles the case of a new cycle, this is:
+			// NOTE: `udelta` also handles the case of a new cycle, that is:
 			//    maxSeq:65535, seq:0 => udelta:1
-			if (udelta < MaxDropout)
+			if (udelta < RtpStream::MaxDropout)
 			{
 				// In order, with permissible gap.
 				if (seq < this->maxSeq)
 				{
 					// Sequence number wrapped: count another 64K cycle.
-					this->cycles += RtpSeqMod;
+					this->cycles += RtpStream::RtpSeqMod;
 				}
 
 				this->maxSeq = seq;
@@ -222,7 +222,7 @@ namespace RTC
 			}
 			// Too old packet received (older than the allowed misorder).
 			// Or too new packet (more than acceptable dropout).
-			else if (udelta <= RtpSeqMod - MaxMisorder)
+			else if (udelta <= RtpStream::RtpSeqMod - RtpStream::MaxMisorder)
 			{
 				// The sequence number made a very large jump. If two sequential packets
 				// arrive, accept the latter.
@@ -257,7 +257,7 @@ namespace RTC
 					  packet->GetSsrc(),
 					  packet->GetSequenceNumber());
 
-					this->badSeq = (seq + 1U) & (RtpSeqMod - 1);
+					this->badSeq = (seq + 1U) & (RtpStream::RtpSeqMod - 1);
 
 					// Packet discarded due to late or early arriving.
 					this->packetsDiscarded++;
@@ -283,15 +283,15 @@ namespace RTC
 
 			// Ahead of the highest sequence number seen but not "so much bigger", so it
 			// moves the stream forward as any other packet would.
-			if (udelta < MaxDropout)
+			if (udelta < RtpStream::MaxDropout)
 			{
 				return UpdateSeq(packet);
 			}
 
 			// Behind the highest sequence number seen, however far. It leaves the
-			// sequence number state as it is, and the NackGenerator tells whether it
+			// sequence number state as it is, and the `NackGenerator` tells whether it
 			// was requested.
-			if (udelta > RtpSeqMod / 2)
+			if (udelta > RtpStream::RtpSeqMod / 2)
 			{
 				return true;
 			}
@@ -317,17 +317,15 @@ namespace RTC
 			// Compute new effective score taking into account entries in the histogram.
 			this->scores.push_back(score);
 
-			/*
-			 * Scoring mechanism is a weighted average.
-			 *
-			 * The more recent the score is, the more weight it has.
-			 * The oldest score has a weight of 1 and subsequent scores weight is
-			 * increased by one sequentially.
-			 *
-			 * Ie:
-			 * - scores: [1,2,3,4]
-			 * - this->scores = ((1) + (2+2) + (3+3+3) + (4+4+4+4)) / 10 = 2.8 => 3
-			 */
+			// Scoring mechanism is a weighted average.
+			//
+			// The more recent the score is, the more weight it has. The oldest score
+			// has a weight of 1 and subsequent scores weight is increased by one
+			// sequentially.
+			//
+			// Ie:
+			// - scores: [1,2,3,4]
+			// - this->scores = ((1) + (2+2) + (3+3+3) + (4+4+4+4)) / 10 = 2.8 => 3
 
 			size_t weight{ 0 };
 			size_t samples{ 0 };
@@ -393,8 +391,9 @@ namespace RTC
 			// Initialize/reset RTP counters.
 			this->baseSeq = seq;
 			this->maxSeq  = seq;
-			this->badSeq  = RtpSeqMod + 1; // So seq == badSeq is false.
-			this->cycles  = 0;
+			// So seq == badSeq is false.
+			this->badSeq = RtpStream::RtpSeqMod + 1;
+			this->cycles = 0;
 		}
 
 		flatbuffers::Offset<FBS::RtpStream::Params> RtpStream::Params::FillBuffer(

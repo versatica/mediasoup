@@ -17,8 +17,9 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 	class MockBackoffTimerHandleListener : public BackoffTimerHandleInterface::Listener
 	{
-		/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from BackoffTimerHandleInterface::Listener.
+
 		void OnBackoffTimer(
 		  BackoffTimerHandleInterface* /*backoffTimer*/, int64_t& /*baseTimeoutMs*/, bool& /*stop*/) override
 		{

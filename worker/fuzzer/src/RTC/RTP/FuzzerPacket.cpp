@@ -134,7 +134,7 @@ void FuzzerRtcRtpPacket::Fuzz(const uint8_t* data, size_t len)
 	packet->HasExtension(14);
 	packet->HasExtension(15);
 
-	uint8_t value1[] = { 0x01, 0x02, 0x03, 0x04 };
+	const uint8_t value1[] = { 0x01, 0x02, 0x03, 0x04 };
 
 	extensions.emplace_back(
 	  RTC::RTP::RtpHeaderExtensionUri::Type::MID, // type
@@ -143,7 +143,7 @@ void FuzzerRtcRtpPacket::Fuzz(const uint8_t* data, size_t len)
 	  value1                                      // value
 	);
 
-	uint8_t value2[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x10, 0x11 };
+	const uint8_t value2[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x10, 0x11 };
 
 	extensions.emplace_back(
 	  RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID, // type
@@ -162,8 +162,8 @@ void FuzzerRtcRtpPacket::Fuzz(const uint8_t* data, size_t len)
 	static_cast<void>(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions));
 	static_cast<void>(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions));
 
-	uint8_t value3[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
-	                     0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18 };
+	const uint8_t value3[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
+	                           0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18 };
 
 	extensions.emplace_back(
 	  RTC::RTP::RtpHeaderExtensionUri::Type::MID, // type
@@ -238,7 +238,7 @@ void FuzzerRtcRtpPacket::Fuzz(const uint8_t* data, size_t len)
 	packet->IsPaddedTo4Bytes();
 
 	// clang-format off
-	uint8_t payload[] =
+	const uint8_t payload[] =
 	{
 		0x11, 0x22, 0x33, 0x44,
 		0x55, 0x66, 0x77, 0x88,
@@ -274,7 +274,7 @@ void FuzzerRtcRtpPacket::Fuzz(const uint8_t* data, size_t len)
 	packet->RemovePayload();
 
 	// Regression test for GHSA-jhm4-v227-4375 (CWE-787 OOB write in
-	// UpdateDependencyDescriptor()). Build a fresh packet with a tightly-sized
+	// `UpdateDependencyDescriptor()`). Build a fresh packet with a tightly-sized
 	// DEPENDENCY_DESCRIPTOR value and attempt to update it with the raw fuzzer
 	// input as the new descriptor bytes. When the new length exceeds the original
 	// the fixed code must return false without writing out of bounds; when it
@@ -310,7 +310,7 @@ void FuzzerRtcRtpPacket::Fuzz(const uint8_t* data, size_t len)
 
 		static_cast<void>(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions));
 
-		// Call UpdateDependencyDescriptor() with the full fuzzer input as
+		// Call `UpdateDependencyDescriptor()` with the full fuzzer input as
 		// the replacement bytes. This covers:
 		//   len > slotLen  -> no OOB write (was the bug).
 		//   len <= slotLen -> in-place update.

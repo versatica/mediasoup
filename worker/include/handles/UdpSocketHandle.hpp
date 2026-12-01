@@ -18,7 +18,10 @@ public:
 		{
 		}
 
-		// Disable copy constructor because of the dynamically allocated data (store).
+		/**
+		 * Disable copy constructor because of the dynamically allocated data
+		 * (`store`).
+		 */
 		UvSendData(const UvSendData&) = delete;
 
 		~UvSendData()
@@ -33,7 +36,7 @@ public:
 
 public:
 	/**
-	 * uvHandle must be an already initialized and bound uv_udp_t pointer.
+	 * `uvHandle` must be an already initialized and bound `uv_udp_t` pointer.
 	 */
 	explicit UdpSocketHandle(uv_udp_t* uvHandle);
 
@@ -96,16 +99,18 @@ private:
 
 	bool SetLocalAddress();
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvRecvAlloc(size_t suggestedSize, uv_buf_t* buf);
 
 	void OnUvRecv(ssize_t nread, const uv_buf_t* buf, const sockaddr* addr, unsigned int flags);
 
 	void OnUvSend(int status, const onSendCallback& cb);
 
-	/* Pure virtual methods that must be implemented by the subclass. */
 public:
+	// Pure virtual methods that must be implemented by the subclass.
+
 	virtual void UserOnUdpDatagramReceived(
 	  const uint8_t* data, size_t len, size_t bufferLen, const sockaddr* addr) = 0;
 
@@ -116,8 +121,11 @@ protected:
 
 private:
 	// Allocated by this (may be passed by argument).
+
 	uv_udp_t* const uvHandle;
+
 	// Others.
+
 	bool closed{ false };
 	size_t recvBytes{ 0 };
 	size_t sentBytes{ 0 };

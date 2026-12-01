@@ -21,13 +21,10 @@ namespace RTC
 			 */
 			struct PayloadDescriptor
 			{
-			public:
 				struct Encoder
 				{
-				public:
 					virtual ~Encoder() = default;
 
-				public:
 					/**
 					 * Which of the payload descriptor handlers of the packet made this
 					 * encoder, so that the same one rewrites the retransmissions.
@@ -35,7 +32,6 @@ namespace RTC
 					bool preferDependencyDescriptor{ false };
 				};
 
-			public:
 				virtual ~PayloadDescriptor() = default;
 
 				virtual void Dump(int indentation = 0) const = 0;
@@ -123,7 +119,6 @@ namespace RTC
 			public:
 				struct Params
 				{
-				public:
 					uint8_t spatialLayers{ 1 };
 					uint8_t temporalLayers{ 1 };
 					bool ksvc{ false };

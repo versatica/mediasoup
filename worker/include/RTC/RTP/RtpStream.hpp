@@ -30,7 +30,7 @@ namespace RTC
 			/**
 			 * Size of the RTP sequence number space, which is where it wraps around.
 			 */
-			static constexpr uint32_t RtpSeqMod{ 1 << 16 };
+			static constexpr uint32_t RtpSeqMod{ uint32_t{ 1 } << 16 };
 
 		protected:
 			class Listener
@@ -293,47 +293,74 @@ namespace RTC
 		private:
 			void InitSeq(uint16_t seq);
 
-			/* Pure virtual method that must be implemented by the subclass. */
 		protected:
+			// Pure virtual method that must be implemented by the subclass.
+
 			virtual void UserOnSequenceNumberReset() = 0;
 
 		protected:
 			// Given as argument.
+
 			RTP::RtpStream::Listener* const listener;
 			SharedInterface* const shared;
 			Params params;
-			// Others.
-			//   https://tools.ietf.org/html/rfc3550#appendix-A.1 stuff.
-			// Highest seq. number seen.
+
+			// Sequence number state, as in RFC 3550 appendix A.1.
+
+			/**
+			 * Highest seq. number seen.
+			 */
 			uint16_t maxSeq{ 0 };
-			// Shifted count of seq. number cycles.
+			/**
+			 * Shifted count of seq. number cycles.
+			 */
 			uint32_t cycles{ 0 };
-			// Base seq number.
+			/**
+			 * Base seq number.
+			 */
 			uint32_t baseSeq{ 0 };
-			// Packets expected before the last sequence number re-sync, so the count
-			// goes on across it.
-			// NOTE: As wide as GetExpectedPackets(), which wraps along with it.
+			/**
+			 * Packets expected before the last sequence number re-sync, so the count
+			 * goes on across it.
+			 *
+			 * NOTE: As wide as `GetExpectedPackets()`, which wraps along with it.
+			 */
 			uint32_t expectedPacketsBeforeSeqReset{ 0 };
-			// Last 'bad' seq number + 1.
+			/**
+			 * Last 'bad' seq number + 1.
+			 */
 			uint32_t badSeq{ 0 };
-			// Highest timestamp seen.
+
+			// Timestamps and loss.
+
+			/**
+			 * Highest timestamp seen.
+			 */
 			uint32_t maxPacketTs{ 0 };
-			// When the packet with highest timestamp was seen.
+			/**
+			 * When the packet with highest timestamp was seen.
+			 */
 			int64_t maxPacketAtUs{ 0 };
-			// When the media in the packet with highest timestamp was captured, in our own
-			// monotonic clock.
-			// NOTE: Only meaningful in a send stream, whose packets arrive already carrying
-			// their capture instant. In a receive stream it is the Producer that tells it,
-			// once this class has already seen the packet, so it stays empty there.
+			/**
+			 * When the media in the packet with highest timestamp was captured, in our
+			 * own monotonic clock.
+			 *
+			 * NOTE: Only meaningful in a send stream, whose packets arrive already
+			 * carrying their capture instant. In a receive stream it is the Producer
+			 * that tells it, once this class has already seen the packet, so it stays
+			 * empty there.
+			 */
 			std::optional<int64_t> maxPacketCaptureAtUs;
 			int32_t packetsLost{ 0 };
 			uint8_t fractionLost{ 0 };
-			// Jitter in RTP timestamp units. As per spec it's kept as floating value
-			// although it's exposed as integer in the stats.
+			/**
+			 * Jitter in RTP timestamp units. As per spec it's kept as floating value
+			 * although it's exposed as integer in the stats.
+			 */
 			float jitter{ 0 };
-			// NOTE: These counters are never reset and nothing bounds them, so they are
-			// as wide as the stats fields they end up in rather than as wide as a
-			// pointer.
+
+			// Counters never reset nor bounded, so as wide as their stats fields.
+
 			uint64_t packetsDiscarded{ 0 };
 			uint64_t packetsRetransmitted{ 0 };
 			uint64_t packetsRepaired{ 0 };
@@ -341,23 +368,39 @@ namespace RTC
 			uint64_t nackPacketCount{ 0 };
 			uint64_t pliCount{ 0 };
 			uint64_t firCount{ 0 };
-			// Packets repaired at last interval for score calculation.
+
+			// Others.
+
+			/**
+			 * Packets repaired at last interval for score calculation.
+			 */
 			uint64_t repairedPriorScore{ 0 };
-			// Packets retransmitted at last interval for score calculation.
+			/**
+			 * Packets retransmitted at last interval for score calculation.
+			 */
 			uint64_t retransmittedPriorScore{ 0 };
-			// Correspondence between wall clock and RTP timeline given by the last Sender
-			// Report.
+			/**
+			 * Correspondence between wall clock and RTP timeline given by the last
+			 * Sender Report.
+			 */
 			std::optional<RTP::RtpStream::SenderReportMapping> lastSenderReportMapping;
-			// Round trip time measured on this stream (ms).
+			/**
+			 * Round trip time measured on this stream (ms).
+			 */
 			std::optional<float> rttMs;
-			// Instance of RtxStream.
 			std::unique_ptr<RTP::RtxStream> rtxStream;
 
 		private:
 			// Score related.
+
 			uint8_t score;
 			std::vector<uint8_t> scores;
-			// Whether at least a RTP packet has been received.
+
+			// Others.
+
+			/**
+			 * Whether at least a RTP packet has been received.
+			 */
 			bool started{ false };
 		};
 	} // namespace RTP

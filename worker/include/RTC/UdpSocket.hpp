@@ -54,8 +54,9 @@ namespace RTC
 			return this->announcedAddress;
 		}
 
-		/* Pure virtual methods inherited from UdpSocketHandle. */
 	public:
+		// Pure virtual methods inherited from UdpSocketHandle.
+
 		void UserOnUdpDatagramReceived(
 		  const uint8_t* data, size_t len, size_t bufferLen, const sockaddr* addr) override;
 

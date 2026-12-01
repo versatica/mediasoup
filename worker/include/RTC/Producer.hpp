@@ -259,12 +259,14 @@ namespace RTC
 
 		void RequestKeyFrame(uint32_t mappedSsrc);
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
-		/* Methods inherited from Channel::ChannelSocket::NotificationHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
+
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	private:
@@ -306,8 +308,9 @@ namespace RTC
 
 		void EmitTraceEvent(const flatbuffers::Offset<FBS::Producer::TraceNotification>& notification) const;
 
-		/* Pure virtual methods inherited from RTC::RTP::RtpStreamRecv::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::RTP::RtpStreamRecv::Listener.
+
 		void OnRtpStreamScore(RTC::RTP::RtpStream* rtpStream, uint8_t score, uint8_t previousScore) override;
 
 		void OnRtpStreamSendRtcpPacket(
@@ -322,8 +325,9 @@ namespace RTC
 
 		void OnRtpStreamKeyFrameRequired(RTC::RTP::RtpStreamRecv* rtpStream) override;
 
-		/* Pure virtual methods inherited from RTC::KeyFrameRequestManager::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::KeyFrameRequestManager::Listener.
+
 		void OnKeyFrameNeeded(RTC::KeyFrameRequestManager* keyFrameRequestManager, uint32_t ssrc) override;
 
 	public:

@@ -7,8 +7,8 @@
 
 SCENARIO("RTP RetransmissionBuffer", "[rtp][rtx]")
 {
-	// Class inheriting from RtpRetransmissionBuffer so we can access its protected
-	// buffer member.
+	// Class inheriting from `RetransmissionBuffer` so we can access its protected
+	// `buffer` member.
 	class RtpMyRetransmissionBuffer : public RTC::RTP::RetransmissionBuffer
 	{
 	public:
@@ -29,16 +29,18 @@ SCENARIO("RTP RetransmissionBuffer", "[rtp][rtx]")
 		void Insert(uint16_t seq, uint32_t timestamp, int64_t nowMs = 0)
 		{
 			// clang-format off
-		uint8_t rtpBuffer[] =
-		{
-			0b10000000, 0b01111011, 0b01010010, 0b00001110,
-			0b01011011, 0b01101011, 0b11001010, 0b10110101,
-			0, 0, 0, 2
-		};
+			uint8_t rtpBuffer[] =
+			{
+				0b10000000, 0b01111011, 0b01010010, 0b00001110,
+				0b01011011, 0b01101011, 0b11001010, 0b10110101,
+				0, 0, 0, 2
+			};
 			// clang-format on
 
 			const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(
 				rtpBuffer, sizeof(rtpBuffer)) };
+
+			REQUIRE(packet);
 
 			packet->SetSequenceNumber(seq);
 			packet->SetTimestamp(timestamp);
@@ -58,7 +60,7 @@ SCENARIO("RTP RetransmissionBuffer", "[rtp][rtx]")
 			for (size_t idx{ 0 }; idx < verificationBuffer.size(); ++idx)
 			{
 				const auto& verificationItem = verificationBuffer.at(idx);
-				const auto* item             = this->buffer.at(idx);
+				const auto* const item       = this->buffer.at(idx);
 
 				REQUIRE(verificationItem.isPresent == !!item);
 

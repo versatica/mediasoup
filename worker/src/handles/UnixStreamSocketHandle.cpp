@@ -19,7 +19,7 @@
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buf)
+static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buf)
 {
 	MS_TRACE_STD();
 
@@ -33,7 +33,7 @@ inline static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* 
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onRead(uv_stream_t* handle, ssize_t nread, const uv_buf_t* buf)
+static void onRead(uv_stream_t* handle, ssize_t nread, const uv_buf_t* buf)
 {
 	MS_TRACE_STD();
 
@@ -47,7 +47,7 @@ inline static void onRead(uv_stream_t* handle, ssize_t nread, const uv_buf_t* bu
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onWrite(uv_write_t* req, int status)
+static void onWrite(uv_write_t* req, int status)
 {
 	MS_TRACE_STD();
 
@@ -65,9 +65,9 @@ inline static void onWrite(uv_write_t* req, int status)
 	delete writeData;
 }
 
-// NOTE: We have different onCloseXxx() callbacks to avoid an ASAN warning by
+// NOTE: We have different `onCloseXxx()` callbacks to avoid an ASAN warning by
 // ensuring that we call `delete xxx` with same type as `new xxx` before.
-inline static void onClosePipe(uv_handle_t* handle)
+static void onClosePipe(uv_handle_t* handle)
 {
 	MS_TRACE_STD();
 
@@ -76,7 +76,7 @@ inline static void onClosePipe(uv_handle_t* handle)
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onShutdown(uv_shutdown_t* req, int /*status*/)
+static void onShutdown(uv_shutdown_t* req, int /*status*/)
 {
 	MS_TRACE_STD();
 
@@ -135,7 +135,7 @@ UnixStreamSocketHandle::UnixStreamSocketHandle(
 		}
 	}
 
-	// NOTE: Don't allocate the buffer here. Instead wait for the first uv_alloc_cb().
+	// NOTE: Don't allocate the buffer here. Instead wait for the first `uv_alloc_cb()`.
 }
 
 UnixStreamSocketHandle::~UnixStreamSocketHandle()
@@ -148,7 +148,7 @@ UnixStreamSocketHandle::~UnixStreamSocketHandle()
 		{
 			Close();
 		}
-		// NOTE: MS_ABORT() throws in the lib build, and an exception cannot leave
+		// NOTE: `MS_ABORT()` throws in the lib build, and an exception cannot leave
 		// a destructor.
 		catch (const std::exception&)
 		{
@@ -159,8 +159,8 @@ UnixStreamSocketHandle::~UnixStreamSocketHandle()
 	delete[] this->buffer;
 }
 
-// NOTE: In UnixStreamSocketHandle we need a public Close() method and cannot
-// just rely on the destructor plus a private InternalClose() method.
+// NOTE: In `UnixStreamSocketHandle` we need a public `Close()` method and cannot
+// just rely on the destructor plus a private `InternalClose()` method.
 void UnixStreamSocketHandle::Close()
 {
 	MS_TRACE_STD();
@@ -191,7 +191,7 @@ void UnixStreamSocketHandle::Close()
 	// If there is no error and the peer didn't close its pipe side then close gracefully.
 	if (this->role == UnixStreamSocketHandle::Role::PRODUCER && !this->hasError && !this->isClosedByPeer)
 	{
-		// Use uv_shutdown() so pending data to be written will be sent to the peer before closing.
+		// Use `uv_shutdown()` so pending data to be written will be sent to the peer before closing.
 		auto* const req = new uv_shutdown_t;
 
 		req->data = static_cast<void*>(this);
@@ -225,8 +225,8 @@ void UnixStreamSocketHandle::Write(const uint8_t* data, size_t len)
 		return;
 	}
 
-	// First try uv_try_write(). In case it can not directly send all the given data
-	// then build a uv_req_t and use uv_write().
+	// First try `uv_try_write()`. In case it can not directly send all the given
+	// data then build a `uv_req_t` and use `uv_write()`.
 
 	uv_buf_t buffer = uv_buf_init(reinterpret_cast<char*>(const_cast<uint8_t*>(data)), len);
 	int written =
@@ -237,7 +237,7 @@ void UnixStreamSocketHandle::Write(const uint8_t* data, size_t len)
 	{
 		return;
 	}
-	// Cannot write any data at first time. Use uv_write().
+	// Cannot write any data at first time. Use `uv_write()`.
 	else if (written == UV_EAGAIN || written == UV_ENOSYS)
 	{
 		// Set written to 0 so pendingLen can be properly calculated.
@@ -355,7 +355,7 @@ inline void UnixStreamSocketHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_b
 {
 	MS_TRACE_STD();
 
-	// If this is the first call to onUvReadAlloc() then allocate the receiving buffer now.
+	// If this is the first call to `OnUvReadAlloc()` then allocate the receiving buffer now.
 	if (!this->buffer)
 	{
 		this->buffer = new uint8_t[this->bufferSize];

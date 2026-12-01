@@ -52,8 +52,9 @@ namespace RTC
 			return this->announcedAddress;
 		}
 
-		/* Pure virtual methods inherited from TcpServerHandle. */
 	public:
+		// Pure virtual methods inherited from TcpServerHandle.
+
 		void UserOnTcpConnectionAlloc() override;
 
 		void UserOnTcpConnectionClosed(TcpConnectionHandle* connection) override;

@@ -2,7 +2,6 @@
 #define MS_FUZZER_RTC_RTP_CODECS_DEPENDENCY_DESCRIPTOR_HPP
 
 #include "common.hpp"
-#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 
 namespace FuzzerRtcRtpCodecsDependencyDescriptor
 {

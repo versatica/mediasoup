@@ -119,7 +119,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 			packet->SetSsrc(origSsrc);
 
-			// NOTE: Here we must replicate the behaviour of Consumer::sendRtpPacket()
+			// NOTE: Here we must replicate the behaviour of `Consumer::sendRtpPacket()`
 			// in which, if the packet has been stored, we hand a cloned packet (cloned
 			// just once and shared by all streams) over to the stream.
 			if (result.retransmissionBufferItem)
@@ -580,8 +580,10 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(testRtpStreamListener2.retransmittedPackets.size() == 2);
 		REQUIRE(expireRetransmissionTimer(shared2) == false);
 
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		rtxPacket1 = testRtpStreamListener2.retransmittedPackets[0];
 		rtxPacket2 = testRtpStreamListener2.retransmittedPackets[1];
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
 		testRtpStreamListener2.retransmittedPackets.clear();
 
@@ -769,6 +771,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		REQUIRE(testRtpStreamListener2.retransmittedPackets.size() == 1);
 
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		packet = testRtpStreamListener2.retransmittedPackets[0];
 
 		// Parse payload and check pictureId.
@@ -1063,8 +1066,10 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		stream1->ReceiveRtcpNackPacket(nackPacket.get());
 
 		REQUIRE(testRtpStreamListener1.retransmittedPackets.size() == 1);
+		REQUIRE(testRtpStreamListener1.retransmittedDependencyDescriptors.size() == 1);
 
 		// Parse the DD it was retransmitted with and check the bitmask.
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		auto sent = testRtpStreamListener1.retransmittedDependencyDescriptors[0];
 
 		const auto dependencyDescriptor4 = std::unique_ptr<RTC::RTP::Codecs::DependencyDescriptor>(
@@ -1078,8 +1083,10 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		stream2->ReceiveRtcpNackPacket(nackPacket.get());
 
 		REQUIRE(testRtpStreamListener2.retransmittedPackets.size() == 1);
+		REQUIRE(testRtpStreamListener2.retransmittedDependencyDescriptors.size() == 1);
 
 		// Parse the DD it was retransmitted with and check the bitmask.
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		sent = testRtpStreamListener2.retransmittedDependencyDescriptors[0];
 
 		const auto dependencyDescriptor5 = std::unique_ptr<RTC::RTP::Codecs::DependencyDescriptor>(
@@ -1236,7 +1243,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 	SECTION("packets get removed from the retransmission buffer if seq number of the stream is reset")
 	{
 		// This scenario reproduces the "too bad sequence number" and "bad sequence
-		// number" scenarios in RtpStream::UpdateSeq().
+		// number" scenarios in `RtpStream::UpdateSeq()`.
 		const auto packet1(createRtpPacket(0, 50001, 1000001));
 		const auto packet2(createRtpPacket(1, 50002, 1000002));
 
@@ -1341,6 +1348,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(testRtpStreamListener.retransmittedPackets.size() == 1);
 		REQUIRE(expireRetransmissionTimer(shared) == false);
 
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[0], packet2.get());
 	}
 
@@ -1398,9 +1406,11 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		REQUIRE(expireRetransmissionTimer(shared) == false);
 
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[0], packet1.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[1], packet3.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[2], packet4.get());
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("packet requested again while pending is not queued twice")
@@ -1475,10 +1485,12 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(expireRetransmissionTimer(shared) == false);
 		REQUIRE(testRtpStreamListener.retransmittedPackets.size() == 4);
 
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[0], packet1.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[1], packet2.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[2], packet3.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[3], packet4.get());
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("pausing the stream discards pending retransmissions")
@@ -1667,10 +1679,12 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		// Packet 4 was requested twice but queued once, so nothing is left.
 		REQUIRE(expireRetransmissionTimer(shared) == false);
 
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[0], packet3.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[1], packet4.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[2], packet5.get());
 		checkRtxPacket(testRtpStreamListener.retransmittedPackets[3], packet1.get());
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("packet retransmitted in the last RTT is not retransmitted again")
@@ -2199,7 +2213,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		receiveReceiverReport(30, 5);
 
-		REQUIRE(stream.GetFractionLost() == (2 << 8) / 9);
+		REQUIRE(stream.GetFractionLost() == (uint32_t{ 2 } << 8) / 9);
 		REQUIRE(stream.GetPacketsLost() == 2);
 		REQUIRE(stream.GetScore() < 10);
 
@@ -2210,7 +2224,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		receiveReceiverReport(40, 6);
 
-		REQUIRE(stream.GetFractionLost() == (1 << 8) / 10);
+		REQUIRE(stream.GetFractionLost() == (uint32_t{ 1 } << 8) / 10);
 		REQUIRE(stream.GetPacketsLost() == 3);
 
 		// A report that got reordered names a stretch of the stream that is already
@@ -2221,7 +2235,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		REQUIRE(receiveReceiverReport(35, 100).has_value() == false);
 
-		REQUIRE(stream.GetFractionLost() == (1 << 8) / 10);
+		REQUIRE(stream.GetFractionLost() == (uint32_t{ 1 } << 8) / 10);
 		REQUIRE(stream.GetPacketsLost() == 3);
 		REQUIRE(stream.GetScore() == scoreBeforeReordered);
 
@@ -2240,36 +2254,39 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		receiveReceiverReport(farSeq, 6 + (farSeq - 42));
 
 		// The interval is what was forgotten plus the two packets that did go out.
-		REQUIRE(stream.GetFractionLost() == (ForgottenSeqNumbers << 8) / (ForgottenSeqNumbers + 2));
+		REQUIRE(
+		  stream.GetFractionLost() == (uint32_t{ ForgottenSeqNumbers } << 8) / (ForgottenSeqNumbers + 2));
 		REQUIRE(stream.GetPacketsLost() == 3 + ForgottenSeqNumbers);
 
-		// A sequence number reset leaves the remote endpoint counting over a numbering
-		// that is not ours anymore, so the next report can only become the new mark.
-		// What was lost before it is still lost, though.
-		stream.UserOnSequenceNumberReset();
+		// A jump in the sequence number larger than `RtpStream::MaxDropout` that the
+		// next packet confirms is a reset of the numbering. It leaves the remote
+		// endpoint counting over a numbering that is not ours anymore, so the next
+		// report can only become the new mark. What was lost before it is still
+		// lost, though.
+		sendPackets(5998, 5999, {});
 
 		REQUIRE(stream.GetFractionLost() == 0);
 		REQUIRE(stream.GetPacketsLost() == 3 + ForgottenSeqNumbers);
 
-		sendPackets(3000, 3009, {});
+		sendPackets(6000, 6009, {});
 
 		const auto scoreBeforeReseed = stream.GetScore();
 
 		// Whatever it has counted as lost so far says nothing about this numbering,
 		// so it measures nothing and the score is not handed a flawless interval
 		// either.
-		REQUIRE(receiveReceiverReport(3009, 10000).has_value() == false);
+		REQUIRE(receiveReceiverReport(6009, 10000).has_value() == false);
 
 		REQUIRE(stream.GetFractionLost() == 0);
 		REQUIRE(stream.GetPacketsLost() == 3 + ForgottenSeqNumbers);
 		REQUIRE(stream.GetScore() == scoreBeforeReseed);
 
 		// And from that mark onwards it is measured again.
-		sendPackets(3010, 3019, {});
+		sendPackets(6010, 6019, {});
 
-		receiveReceiverReport(3019, 10002);
+		receiveReceiverReport(6019, 10002);
 
-		REQUIRE(stream.GetFractionLost() == (2 << 8) / 10);
+		REQUIRE(stream.GetFractionLost() == (uint32_t{ 2 } << 8) / 10);
 		REQUIRE(stream.GetPacketsLost() == 5 + ForgottenSeqNumbers);
 
 		// A pause stops measuring, since nothing is being sent, but the numbering goes
@@ -2284,11 +2301,11 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		// count all over again.
 		stream.Resume();
 
-		sendPackets(3020, 3029, {});
+		sendPackets(6020, 6029, {});
 
-		receiveReceiverReport(3029, 10003);
+		receiveReceiverReport(6029, 10003);
 
-		REQUIRE(stream.GetFractionLost() == (1 << 8) / 10);
+		REQUIRE(stream.GetFractionLost() == (uint32_t{ 1 } << 8) / 10);
 		REQUIRE(stream.GetPacketsLost() == 6 + ForgottenSeqNumbers);
 
 		// A report whose count of lost packets goes down is one where holes counted
@@ -2296,9 +2313,9 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		// and that were never charged to this link. So neither what is reported nor
 		// what is handed out goes backwards, since otherwise the BWE would be told
 		// about a path other than the one from us to the remote endpoint.
-		sendPackets(3030, 3039, {});
+		sendPackets(6030, 6039, {});
 
-		const auto duplicatesLoss = receiveReceiverReport(3039, 10001);
+		const auto duplicatesLoss = receiveReceiverReport(6039, 10001);
 
 		REQUIRE(stream.GetFractionLost() == 0);
 		REQUIRE(stream.GetPacketsLost() == 6 + ForgottenSeqNumbers);
@@ -2497,11 +2514,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		const std::string mid;
 
 		TestRtpStreamListener testRtpStreamListener;
-		RTC::RTP::RtpStream::Params params{
-			.ssrc      = 1111,
-			.clockRate = 90000,
-			.useNack   = true,
-		};
+		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
 
 		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 

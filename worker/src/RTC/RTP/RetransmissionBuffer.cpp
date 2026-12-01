@@ -18,7 +18,7 @@ namespace RTC
 
 			// Store some extra info into the item.
 			//
-			// NOTE: `sharedPacket` and `encoder` are left empty here. Insert()
+			// NOTE: `sharedPacket` and `encoder` are left empty here. `Insert()`
 			// returns the item so that the Consumer fills them right after, once
 			// the packet has been restored to its original state.
 			return new Item{ .ssrc           = packet->GetSsrc(),
@@ -56,8 +56,8 @@ namespace RTC
 
 			if (!this->buffer.empty())
 			{
-				const auto* oldestItem = GetOldest();
-				const auto* newestItem = GetNewest();
+				const auto* const oldestItem = GetOldest();
+				const auto* const newestItem = GetNewest();
 
 				MS_DUMP_CLEAN(
 				  indentation,
@@ -83,7 +83,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto* oldestItem = GetOldest();
+			const auto* const oldestItem = GetOldest();
 
 			if (!oldestItem)
 			{
@@ -105,16 +105,6 @@ namespace RTC
 			return this->buffer.at(idx);
 		}
 
-		/**
-		 * This method tries to insert given packet into the buffer. Here we assume
-		 * that packet seq number is legitimate according to the content of the buffer.
-		 * We discard the packet if too old and also discard it if its timestamp does
-		 * not properly fit (by ensuring that elements in the buffer are not only
-		 * ordered by increasing seq but also that their timestamp are incremental).
-		 *
-		 * @returns The inserted item (with no packet in it yet) or nullptr if the
-		 *   packet was not inserted.
-		 */
 		RetransmissionBuffer::Item* RetransmissionBuffer::Insert(const RTP::Packet* packet, int64_t nowMs)
 		{
 			MS_TRACE();
@@ -175,7 +165,7 @@ namespace RTC
 			    ? timestamp
 			    : newestItem->timestamp;
 
-			// ClearTooOldByTimestamp() returns true if at least one packet has been
+			// `ClearTooOldByTimestamp()` returns true if at least one packet has been
 			// removed from the front.
 			if (ClearTooOldByTimestamp(newestTimestamp))
 			{
@@ -333,7 +323,7 @@ namespace RTC
 				}
 
 				// Calculate how many blank slots it would be necessary to add when
-				// pushing new item to the fton of the buffer.
+				// pushing new item to the front of the buffer.
 				const uint16_t numBlankSlots = oldestItem->sequenceNumber - seq - 1;
 
 				// If adding this packet (and needed blank slots) to the front makes the
@@ -384,14 +374,14 @@ namespace RTC
 					return nullptr;
 				}
 
-				// idx is the intended position of the received packet in the buffer.
+				// `idx` is the intended position of the received packet in the buffer.
 				const uint16_t idx = seq - oldestItem->sequenceNumber;
 
 				// Validate that packet timestamp is equal or higher than the timestamp of
 				// the immediate older packet (if any).
 				for (int32_t idx2 = idx - 1; idx2 >= 0; --idx2)
 				{
-					const auto* olderItem = this->buffer.at(idx2);
+					const auto* const olderItem = this->buffer.at(idx2);
 
 					// Blank slot, continue.
 					if (!olderItem)
@@ -422,7 +412,7 @@ namespace RTC
 				// the immediate newer packet (if any).
 				for (size_t idx2 = idx + 1; idx2 < this->buffer.size(); ++idx2)
 				{
-					const auto* newerItem = this->buffer.at(idx2);
+					const auto* const newerItem = this->buffer.at(idx2);
 
 					// Blank slot, continue.
 					if (!newerItem)

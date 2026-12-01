@@ -127,8 +127,9 @@ namespace RTC
 		  std::optional<uint16_t> ignoredSubchannel,
 		  onMessageQueuedCallback cb = {});
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	public:

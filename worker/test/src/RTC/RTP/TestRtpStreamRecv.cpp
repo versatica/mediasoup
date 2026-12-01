@@ -75,6 +75,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 				case RTC::RTCP::Packet::PacketType::RTPFB:
 				{
+					// NOTE: We want a switch here, as for the other packet types.
+					// NOLINTNEXTLINE(readability-trivial-switch)
 					switch (
 					  dynamic_cast<const RTC::RTCP::AnyTransportLayerFeedbackPacket*>(packet)->GetMessageType())
 					{
@@ -197,6 +199,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(listener.nackedSeqNumbers[0] == 2);
 
 		listener.nackedSeqNumbers.clear();
@@ -273,8 +277,11 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		// A NACK packet takes 12 bytes of headers plus 4 bytes per item, so at most
 		// 297 items fit in 1200 bytes.
 		REQUIRE(listener.nackPacketItemCounts.size() == 2);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(listener.nackPacketItemCounts[0] == 297);
 		REQUIRE(listener.nackPacketItemCounts[1] == 103);
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("receive RTX before corresponding RTP")
@@ -327,8 +334,11 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 2);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(listener.nackedSeqNumbers[0] == 0xffff);
 		REQUIRE(listener.nackedSeqNumbers[1] == 0);
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
 		listener.nackedSeqNumbers.clear();
 	}
@@ -898,6 +908,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(listener.nackedSeqNumbers[0] == 1003);
 	}
 
@@ -953,6 +965,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(listener.nackedSeqNumbers[0] == 2);
 
 		// The stream goes on for longer than the allowed misorder.
@@ -1009,6 +1023,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		REQUIRE(listener.nackedSeqNumbers.size() == 1);
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(listener.nackedSeqNumbers[0] == 2);
 
 		// The stream goes on for longer than the allowed misorder.

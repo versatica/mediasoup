@@ -64,8 +64,9 @@ namespace RTC
 		std::vector<RTC::ICE::IceCandidate> GetIceCandidates(
 		  bool enableUdp, bool enableTcp, bool preferUdp, bool preferTcp) const;
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	private:
@@ -86,8 +87,9 @@ namespace RTC
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
 
-		/* Pure virtual methods inherited from RTC::WebRtcTransport::WebRtcTransportListener. */
 	public:
+		// Pure virtual methods inherited from RTC::WebRtcTransport::WebRtcTransportListener.
+
 		void OnWebRtcTransportCreated(RTC::WebRtcTransport* webRtcTransport) override;
 
 		void OnWebRtcTransportClosed(RTC::WebRtcTransport* webRtcTransport) override;
@@ -104,8 +106,9 @@ namespace RTC
 		void OnWebRtcTransportTransportTupleRemoved(
 		  RTC::WebRtcTransport* webRtcTransport, const RTC::TransportTuple* tuple) override;
 
-		/* Pure virtual methods inherited from RTC::UdpSocket::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::UdpSocket::Listener.
+
 		void OnUdpSocketPacketReceived(
 		  RTC::UdpSocket* socket,
 		  const uint8_t* data,
@@ -114,12 +117,14 @@ namespace RTC
 		  const sockaddr* remoteAddr,
 		  int64_t receivedAtUs) override;
 
-		/* Pure virtual methods inherited from RTC::TcpServer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpServer::Listener.
+
 		void OnRtcTcpConnectionClosed(RTC::TcpServer* tcpServer, RTC::TcpConnection* connection) override;
 
-		/* Pure virtual methods inherited from RTC::TcpConnection::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpConnection::Listener.
+
 		void OnTcpConnectionPacketReceived(
 		  RTC::TcpConnection* connection,
 		  const uint8_t* data,

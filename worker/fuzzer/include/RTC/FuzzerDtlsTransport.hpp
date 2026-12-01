@@ -9,8 +9,9 @@ namespace FuzzerRtcDtlsTransport
 {
 	class DtlsTransportListener : public RTC::DtlsTransport::Listener
 	{
-		/* Pure virtual methods inherited from RTC::DtlsTransport::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::DtlsTransport::Listener.
+
 		void OnDtlsTransportConnecting(RTC::DtlsTransport* dtlsTransport) override;
 		void OnDtlsTransportConnected(
 		  RTC::DtlsTransport* dtlsTransport,

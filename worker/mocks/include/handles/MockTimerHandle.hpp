@@ -72,8 +72,9 @@ namespace mocks
 			return this->label;
 		}
 
-		// Methods for testing.
 	public:
+		// Methods for testing.
+
 		int64_t GetExpiresAtMs() const
 		{
 			return this->expiresAtMs;
@@ -98,11 +99,14 @@ namespace mocks
 
 	private:
 		// Passed by argument.
+
 		TimerHandleInterface::Listener* const listener;
 		const std::string label;
 		const std::function<int64_t()> getTimeMs;
 		const std::function<void()> onDelete;
+
 		// Others.
+
 		bool running{ false };
 		int64_t timeoutMs{ 0 };
 		int64_t repeatMs{ 0 };

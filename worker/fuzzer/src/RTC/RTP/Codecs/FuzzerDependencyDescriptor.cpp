@@ -1,5 +1,6 @@
 #include "fuzzer/include/RTC/RTP/Codecs/FuzzerDependencyDescriptor.hpp"
 #include "RTC/Consts.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 
 void FuzzerRtcRtpCodecsDependencyDescriptor::Fuzz(const uint8_t* data, size_t len)
 {

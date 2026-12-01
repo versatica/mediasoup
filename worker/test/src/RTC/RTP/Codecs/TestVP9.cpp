@@ -1,23 +1,23 @@
 #include "common.hpp"
+#include "RTC/Consts.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
+#include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Codecs/PictureIdUnwrapper.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
 #include "RTC/RTP/Codecs/VP9.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
-#include <cstring> // std::memcmp(), std::memcpy()
+#include <cstring> // std::memcpy()
 #include <tuple>
 #include <vector>
 
-namespace
-{
-	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
-} // namespace
-
 SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 {
-	constexpr uint16_t MaxPictureId = (1 << 15) - 1;
+	constexpr uint16_t MaxPictureId = (uint32_t{ 1 } << 15) - 1;
+	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
+		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
 
 	const auto createVP9PayloadDescriptor =
 	  [](uint8_t* buffer, size_t bufferLen, uint16_t pictureId, uint8_t tlIndex)
@@ -28,7 +28,8 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		buffer[0] = 0xAD; // I, L, B, E bits
 		std::memcpy(buffer + 1, std::addressof(netPictureId), 2);
 		buffer[1] |= 0x80;
-		buffer[3] = (tlIndex << 5) | (1 << 4); // tlIndex, switchingUpPoint
+		buffer[3] = static_cast<uint8_t>(
+		  (uint32_t{ tlIndex } << 5) | (uint32_t{ 1 } << 4)); // tlIndex, switchingUpPoint
 
 		auto* const payloadDescriptor = RTC::RTP::Codecs::VP9::Parse(buffer, bufferLen);
 
@@ -56,9 +57,8 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		const auto payloadDescriptorHandler =
 		  std::make_unique<RTC::RTP::Codecs::VP9::PayloadDescriptorHandler>(payloadDescriptor);
 
-		const std::unique_ptr<RTC::RTP::Packet> packet{
-			RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)),
-		};
+		const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
+			rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
 		REQUIRE(packet);
 
@@ -86,9 +86,8 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 	    const uint8_t* payload,
 	    size_t payloadLen) -> std::unique_ptr<RTC::RTP::Packet>
 	{
-		std::unique_ptr<RTC::RTP::Packet> packet{
-			RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)),
-		};
+		std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
+			rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
 		REQUIRE(packet);
 
@@ -148,7 +147,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 	// stop switching layers.
 	SECTION("layers are still switched after a 7 bits pictureId wraps")
 	{
-		// Builds a VP9 payload whose pictureId takes a single byte, this is, 7
+		// Builds a VP9 payload whose pictureId takes a single byte, that is, 7
 		// bits, which is what a sender that does not use the M bit gives.
 		const auto processVP9PacketWithOneBytePictureId =
 		  [](
@@ -170,9 +169,8 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 			// tlIndex and switchingUpPoint.
 			payload[2] = static_cast<uint8_t>((uint32_t{ tlIndex } << 5) | (uint32_t{ 1 } << 4));
 
-			const std::unique_ptr<RTC::RTP::Packet> packet{
-				RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)),
-			};
+			const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
+				rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
 			REQUIRE(packet);
 
@@ -191,8 +189,8 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 1, .temporalLayers = 3 };
 		const std::vector<uint8_t> pictureIds{ 126, 127, 0, 1 };
 
-		// Held by the Producer stream, so every packet of it is extended with the
-		// same unwrapper.
+		// One per Producer stream, so every packet of it is extended with the same
+		// unwrapper.
 		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
 		RTC::RTP::Codecs::PictureIdUnwrapper pictureIdUnwrapper;
 
@@ -221,11 +219,9 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		REQUIRE(context.GetCurrentTemporalLayer() == 1);
 	}
 
-	/**
-	 * A simulcast Consumer is given one of several streams rather than the layers
-	 * of a single one, so the stream the ProducerStreamManager picks is what
-	 * chooses its spatial layer and its target spatial layer is never set.
-	 */
+	// A simulcast Consumer is given one of several streams rather than the layers
+	// of a single one, so the stream the `ProducerStreamManager` picks is what
+	// chooses its spatial layer and its target spatial layer is never set.
 	SECTION("a simulcast Consumer filters no spatial layer")
 	{
 		RTC::RTP::RtpCodecMimeType mimeType;
@@ -246,7 +242,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		context.SetCurrentTemporalLayer(0);
 		context.SetTargetTemporalLayer(0);
 
-		// As the SimulcastProducerStreamManager leaves it.
+		// As the `SimulcastProducerStreamManager` leaves it.
 		REQUIRE(context.GetTargetSpatialLayer() == -1);
 
 		// Every stream says spatial layer 0, which no target is compared against.
@@ -416,7 +412,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		REQUIRE(keyFrame);
 		REQUIRE(dependencyDescriptorContext.templateDependencyStructure->decodeTargetCount == 2);
 
-		const auto makeContext =
+		const auto makeParams =
 		  [](bool preferDependencyDescriptor) -> RTC::RTP::Codecs::EncodingContext::Params
 		{
 			return { .spatialLayers              = 1,
@@ -438,7 +434,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 			  RTC::RTP::Codecs::VP9::ProcessRtpPacket(
 			    packet.get(), dependencyDescriptorContext, pictureIdUnwrapper));
 
-			const auto params = makeContext(/*preferDependencyDescriptor*/ true);
+			const auto params = makeParams(/*preferDependencyDescriptor*/ true);
 
 			RTC::RTP::Codecs::VP9::EncodingContext context(params);
 
@@ -473,7 +469,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 			  RTC::RTP::Codecs::VP9::ProcessRtpPacket(
 			    packet.get(), dependencyDescriptorContext, pictureIdUnwrapper));
 
-			const auto params = makeContext(/*preferDependencyDescriptor*/ false);
+			const auto params = makeParams(/*preferDependencyDescriptor*/ false);
 
 			RTC::RTP::Codecs::VP9::EncodingContext context(params);
 

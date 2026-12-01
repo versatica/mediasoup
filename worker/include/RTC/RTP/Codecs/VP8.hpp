@@ -47,17 +47,14 @@ namespace RTC
 			public:
 				struct PayloadDescriptor : public Codecs::PayloadDescriptor
 				{
-				public:
 					struct EncodingData
 					{
-					public:
 						uint16_t pictureId;
 						uint8_t tl0PictureIndex;
 					};
 
 					struct Encoder : public Codecs::PayloadDescriptor::Encoder
 					{
-					public:
 						explicit Encoder(EncodingData encodingData) : encodingData(encodingData)
 						{
 						}
@@ -66,12 +63,11 @@ namespace RTC
 
 						void Encode(uint8_t* data, const VP8::PayloadDescriptor* payloadDescriptor) const;
 
-					public:
 						const EncodingData encodingData;
 					};
 
-				public:
-					/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
+					// Pure virtual methods inherited from Codecs::PayloadDescriptor.
+
 					~PayloadDescriptor() override = default;
 
 					void Dump(int indentation = 0) const override;
@@ -89,7 +85,6 @@ namespace RTC
 
 					void Restore(uint8_t* data) const;
 
-				public:
 					// Mandatory fields.
 
 					uint8_t extended : 1;

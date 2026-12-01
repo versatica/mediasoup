@@ -43,8 +43,9 @@ namespace RTC
 	public:
 		void Send(const uint8_t* data, size_t len, onSendCallback cb);
 
-		/* Pure virtual methods inherited from TcpConnectionHandle. */
 	public:
+		// Pure virtual methods inherited from TcpConnectionHandle.
+
 		void UserOnTcpConnectionRead() override;
 
 	private:

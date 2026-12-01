@@ -330,30 +330,26 @@ namespace RTC
 					context->syncRequired = false;
 				}
 
-				// Incremental pictureId. Check the temporal layer.
+				// Incremental pictureId. Check the temporal layer and drop if:
+				// - Temporal layer is higher than target.
+				// - Temporal layer is higher than current and sync flag is not set.
 				if (
 				  this->payloadDescriptor->hasPictureId && this->payloadDescriptor->hasTlIndex &&
 				  this->payloadDescriptor->hasTl0PictureIndex &&
 				  !RTC::SeqManager<uint16_t, VP8::FrameIdLength>::IsSeqLowerThan(
-				    this->payloadDescriptor->pictureId, context->pictureIdManager.GetMaxInput()))
+				    this->payloadDescriptor->pictureId, context->pictureIdManager.GetMaxInput()) &&
+				  (std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetTargetTemporalLayer()) ||
+					 (std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetCurrentTemporalLayer()) &&
+					  !this->payloadDescriptor->y)))
 				{
-					// Drop if:
-					// - Temporal layer is higher than target.
-					// - Temporal layer is higher than current and sync flag is not set.
-					if (
-					  std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetTargetTemporalLayer()) ||
-					  (std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetCurrentTemporalLayer()) &&
-						 !this->payloadDescriptor->y))
+					context->pictureIdManager.Drop(this->payloadDescriptor->pictureId);
+
+					if (this->payloadDescriptor->tlIndex == 0)
 					{
-						context->pictureIdManager.Drop(this->payloadDescriptor->pictureId);
-
-						if (this->payloadDescriptor->tlIndex == 0)
-						{
-							context->tl0PictureIndexManager.Drop(this->payloadDescriptor->tl0PictureIndex);
-						}
-
-						return false;
+						context->tl0PictureIndexManager.Drop(this->payloadDescriptor->tl0PictureIndex);
 					}
+
+					return false;
 				}
 
 				// Update pictureId and tl0PictureIndex values.

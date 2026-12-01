@@ -29,13 +29,12 @@ namespace RTC
 				 */
 				struct PayloadDescriptor : public Codecs::PayloadDescriptor
 				{
-				public:
-					/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
+					// Pure virtual methods inherited from Codecs::PayloadDescriptor.
+
 					~PayloadDescriptor() override = default;
 
 					void Dump(int indentation = 0) const override;
 
-				public:
 					/**
 					 * Z: Whether the first OBU element continues one from the previous
 					 * packet.

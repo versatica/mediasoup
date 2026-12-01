@@ -99,9 +99,9 @@ namespace RTC
 				return false;
 			}
 
-			RTC::RTCP::AnyReportPacket::ReportBlock reportBlock{ .ssrc = GetSsrc() };
-
 			const int32_t prevPacketsLost = this->packetsLost;
+
+			RTC::RTCP::AnyReportPacket::ReportBlock reportBlock{ .ssrc = GetSsrc() };
 
 			// Calculate packets expected and lost.
 			const auto expectedPackets = GetExpectedPackets();
@@ -167,7 +167,7 @@ namespace RTC
 				const int64_t delayUs = nowUs - senderReportTiming.receivedAtUs;
 
 				// Express delay in units of 1/65536 seconds.
-				auto dlsr = static_cast<uint32_t>(delayUs / 1000000) << 16U;
+				auto dlsr = static_cast<uint32_t>(delayUs / 1000000) << 16;
 
 				dlsr |= static_cast<uint32_t>(((delayUs % 1000000) * 65536) / 1000000);
 
@@ -213,7 +213,7 @@ namespace RTC
 
 			// If the new packet sequence number is greater than the max seen but not
 			// "so much bigger", accept it.
-			// NOTE: udelta also handles the case of a new cycle, this is:
+			// NOTE: `udelta` also handles the case of a new cycle, that is:
 			//    maxSeq:65535, seq:0 => udelta:1
 			if (udelta < RTP::RtpStream::MaxDropout)
 			{
@@ -282,8 +282,9 @@ namespace RTC
 			// Initialize/reset RTP counters.
 			this->baseSeq = seq;
 			this->maxSeq  = seq;
-			this->badSeq  = RTP::RtpStream::RtpSeqMod + 1; // So seq == badSeq is false.
-			this->cycles  = 0;
+			// So seq == badSeq is false.
+			this->badSeq = RTP::RtpStream::RtpSeqMod + 1;
+			this->cycles = 0;
 		}
 
 		flatbuffers::Offset<FBS::RtxStream::Params> RtxStream::Params::FillBuffer(

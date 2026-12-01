@@ -18,7 +18,6 @@ namespace RTC
 		{
 			struct DependencyDescriptor
 			{
-			public:
 				/**
 				 * Bits the Dependency Descriptor numbers frames with.
 				 */
@@ -39,7 +38,6 @@ namespace RTC
 				 */
 				static constexpr uint8_t MaxTemporalIds{ 8 };
 
-			public:
 				enum class DecodeTargetIndication : uint8_t
 				{
 					NOT_PRESENT = 0,
@@ -51,13 +49,11 @@ namespace RTC
 			private:
 				struct FrameDependencyTemplate
 				{
-				public:
 					FrameDependencyTemplate(uint32_t spatialLayer, uint32_t temporalLayer)
 					  : spatialLayer(spatialLayer), temporalLayer(temporalLayer)
 					{
 					}
 
-				public:
 					uint32_t spatialLayer;
 					uint32_t temporalLayer;
 					std::vector<DecodeTargetIndication> decodeTargetIndications;
@@ -70,7 +66,6 @@ namespace RTC
 				 */
 				struct DecodeTargetLayer
 				{
-				public:
 					uint8_t spatialLayer{ 0 };
 					uint8_t temporalLayer{ 0 };
 				};
@@ -78,7 +73,6 @@ namespace RTC
 			public:
 				struct TemplateDependencyStructure
 				{
-				public:
 					uint32_t spatialLayers{ 0 };
 					uint32_t temporalLayers{ 0 };
 					uint8_t templateIdOffset{ 0 };
@@ -104,7 +98,6 @@ namespace RTC
 				 */
 				struct Context
 				{
-				public:
 					/**
 					 * Template dependency structure the descriptors of the stream are
 					 * parsed with.
@@ -131,7 +124,6 @@ namespace RTC
 				 */
 				struct RewriteParams
 				{
-				public:
 					/**
 					 * Frame number to tell the endpoint, or no value to leave the one the
 					 * descriptor came with.
@@ -148,7 +140,6 @@ namespace RTC
 					std::optional<uint32_t> activeDecodeTargetsBitmask;
 				};
 
-			public:
 				static DependencyDescriptor* Parse(const uint8_t* data, size_t len, Context& context);
 
 			private:
@@ -179,7 +170,6 @@ namespace RTC
 				 */
 				bool isKeyFrame{ false };
 
-			public:
 				DependencyDescriptor(
 				  const uint8_t* data,
 				  size_t len,

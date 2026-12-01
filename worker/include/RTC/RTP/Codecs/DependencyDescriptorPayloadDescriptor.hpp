@@ -25,16 +25,13 @@ namespace RTC
 			 */
 			struct DependencyDescriptorPayloadDescriptor : public Codecs::PayloadDescriptor
 			{
-			public:
 				struct EncodingData
 				{
-				public:
 					Codecs::DependencyDescriptor::RewriteParams rewriteParams;
 				};
 
 				struct Encoder : public Codecs::PayloadDescriptor::Encoder
 				{
-				public:
 					explicit Encoder(EncodingData encodingData) : encodingData(encodingData)
 					{
 					}
@@ -43,19 +40,17 @@ namespace RTC
 
 					void Encode(DependencyDescriptorPayloadDescriptor* payloadDescriptor, RTP::Packet* packet) const;
 
-				public:
 					const EncodingData encodingData;
 				};
 
-			public:
 				static DependencyDescriptorPayloadDescriptor* Parse(
 				  RTP::Packet* packet, Codecs::DependencyDescriptor::Context& dependencyDescriptorContext);
 
-			public:
 				explicit DependencyDescriptorPayloadDescriptor(
 				  std::unique_ptr<Codecs::DependencyDescriptor> dependencyDescriptor);
 
-				/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
+				// Pure virtual methods inherited from Codecs::PayloadDescriptor.
+
 				~DependencyDescriptorPayloadDescriptor() override = default;
 
 				void Dump(int indentation = 0) const override;
@@ -111,7 +106,6 @@ namespace RTC
 
 				bool Rewrite(const Codecs::DependencyDescriptor::RewriteParams& params, RTP::Packet* packet);
 
-			public:
 				// Fields in the Dependency Descriptor extension.
 
 				const bool endOfFrame;

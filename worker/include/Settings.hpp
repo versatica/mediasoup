@@ -31,7 +31,7 @@ public:
 
 public:
 	/**
-	 * Struct holding the configuration.
+	 * Struct with the configuration.
 	 */
 	struct Configuration
 	{
