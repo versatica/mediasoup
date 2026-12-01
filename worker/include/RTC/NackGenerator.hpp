@@ -56,6 +56,13 @@ namespace RTC
 
 		~NackGenerator() override;
 
+		/**
+		 * @returns Whether this is a found nacked packet.
+		 *
+		 * @remarks
+		 * - It also returns true if packet comes via RTX and contains a sequence
+		 *   number higher than the highest seen.
+		 */
 		bool ReceivePacket(const RTC::RTP::Packet* packet, bool isRecovered);
 
 		size_t GetNackListLength() const
@@ -111,7 +118,7 @@ namespace RTC
 		std::set<uint16_t, RTC::SeqManager<uint16_t>::SeqLowerThan> requestedList;
 		bool started{ false };
 		uint16_t lastSeq{ 0 }; // Seq number of last valid packet.
-		int64_t rttMs{ DefaultRttMs };
+		int64_t rttMs{ NackGenerator::DefaultRttMs };
 	};
 } // namespace RTC
 

@@ -20,6 +20,12 @@ namespace RTC
 
 		void RemoveProducer(RTC::Producer* producer);
 
+		/**
+		 * Forget the given SSRC if it was learned from the MID or RID of a packet
+		 * rather than declared in the encodings of its Producer.
+		 */
+		void RemoveSsrc(uint32_t ssrc);
+
 		RTC::Producer* GetProducer(const RTC::RTP::Packet* packet);
 
 		RTC::Producer* GetProducer(uint32_t ssrc) const;

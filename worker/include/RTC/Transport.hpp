@@ -132,7 +132,7 @@ namespace RTC
 			  RTC::Transport* transport,
 			  RTC::DataProducer* dataProducer,
 			  RTC::SCTP::Message message,
-			  std::vector<uint16_t>& subchannels,
+			  const std::vector<uint16_t>& subchannels,
 			  std::optional<uint16_t> requiredSubchannel,
 			  std::optional<uint16_t> ignoredSubchannel) = 0;
 
@@ -202,16 +202,17 @@ namespace RTC
 		};
 
 	public:
+		/**
+		 * @param requireSctpStateCookieAuthentication - Whether the SCTP association
+		 *   (if enabled) must authenticate received State Cookies. This must be
+		 *   `true` for transports whose SCTP traffic is not protected by DTLS
+		 *   (`PlainTransport` and `PipeTransport`).
+		 */
 		Transport(
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
 		  const FBS::Transport::Options* options,
-		  /**
-			 * Whether the SCTP association (if enabled) must authenticate received
-			 * State Cookies. This must be `true` for transports whose SCTP traffic
-			 * is not protected by DTLS (PlainTransport and PipeTransport).
-			 */
 		  bool requireSctpStateCookieAuthentication);
 
 		~Transport() override;
@@ -221,10 +222,11 @@ namespace RTC
 
 		void ListenServerClosed();
 
-		// Subclasses must also invoke the parent Close().
-		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStats(flatbuffers::FlatBufferBuilder& builder);
+		flatbuffers::Offset<FBS::Transport::Dump> FillBufferBase(
+		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::Transport::Dump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStatsBase(
+		  flatbuffers::FlatBufferBuilder& builder);
 
 		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
@@ -452,7 +454,7 @@ namespace RTC
 		void OnDataProducerMessageReceived(
 		  RTC::DataProducer* dataProducer,
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel) override;
 
@@ -588,7 +590,7 @@ namespace RTC
 		// SSRC of the RTCP this Transport sends on its own behalf: Receiver Reports,
 		// Extended Reports and the feedback it generates.
 		const uint32_t rtcpSsrc;
-		// CNAME of rtcpSsrc.
+		// CNAME of `rtcpSsrc`.
 		const std::string rtcpCname;
 		bool sendSupportsTransportCc{ false };
 		bool sendSupportsRemb{ false };

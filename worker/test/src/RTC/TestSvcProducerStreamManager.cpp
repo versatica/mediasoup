@@ -1,19 +1,27 @@
 #include "common.hpp"
 #include "RTC/ConsumerTypes.hpp"
+#include "RTC/ProducerStreamManager.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
+#include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SvcProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <cmath> // std::trunc()
+#include <vector>
 
 SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 {
 	constexpr uint32_t MappedSsrc = 1234567890;
 
-	// Milliseconds between the packets fed by feedRtpStreamRecv() below.
+	// Milliseconds between the packets fed by `feedRtpStreamRecv()` and
+	// `feedLayers()` below.
 	constexpr int64_t PacketSpacingMs{ 1 };
 
 	using RtpPacketProcessResult = RTC::ProducerStreamManager::RtpPacketProcessResult;
@@ -93,19 +101,19 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 	class MockEncodingContext : public RTC::RTP::Codecs::EncodingContext
 	{
+	private:
+		static RTC::RTP::Codecs::EncodingContext::Params BuildParams(
+		  uint8_t spatialLayers, uint8_t temporalLayers, bool ksvc)
+		{
+			return { .spatialLayers = spatialLayers, .temporalLayers = temporalLayers, .ksvc = ksvc };
+		}
+
 	public:
 		explicit MockEncodingContext(uint8_t spatialLayers = 3, uint8_t temporalLayers = 3, bool ksvc = false)
 		  : RTC::RTP::Codecs::EncodingContext(
 		      MockEncodingContext::BuildParams(spatialLayers, temporalLayers, ksvc),
 		      RTC::RTP::Codecs::DependencyDescriptor::FrameIdLength)
 		{
-		}
-
-	private:
-		static RTC::RTP::Codecs::EncodingContext::Params BuildParams(
-		  uint8_t spatialLayers, uint8_t temporalLayers, bool ksvc)
-		{
-			return { .spatialLayers = spatialLayers, .temporalLayers = temporalLayers, .ksvc = ksvc };
 		}
 	};
 
@@ -114,9 +122,11 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	public:
 		MockPayloadDescriptorHandler()           = default;
 		~MockPayloadDescriptorHandler() override = default;
+
 		void Dump(int /*indentation*/) const override
 		{
 		}
+
 		bool Process(
 		  RTC::RTP::Codecs::EncodingContext* context, RTC::RTP::Packet* /*packet*/, bool& /*marker*/) override
 		{
@@ -130,21 +140,26 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 			return this->processResult;
 		}
+
 		void Encode(
 		  RTC::RTP::Packet* /*packet*/, RTC::RTP::Codecs::PayloadDescriptor::Encoder* /*encoder*/) override
 		{
 		}
+
 		void Restore(RTC::RTP::Packet* /*packet*/) override
 		{
 		}
+
 		uint8_t GetSpatialLayer() const override
 		{
 			return this->spatialLayer;
 		}
+
 		uint8_t GetTemporalLayer() const override
 		{
 			return this->temporalLayer;
 		}
+
 		bool IsKeyFrame() const override
 		{
 			return this->isKeyFrame;
@@ -155,12 +170,12 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		uint8_t temporalLayer{ 0 };
 		bool isKeyFrame{ false };
 		bool processResult{ true };
-		// Current temporal layer that Process() moves the context to, or -1 to leave
-		// it alone.
+		// Current temporal layer that `Process()` moves the context to, or -1 to
+		// leave it alone.
 		int16_t temporalLayerToSet{ -1 };
 	};
 
-	// RtpStreamRecvListener must outlive the RtpStreamRecv.
+	// `RtpStreamRecvListener` must outlive the `RtpStreamRecv`.
 	RtpStreamRecvListener streamRecvListener;
 
 	// Current time, which the helpers below move so that traffic spans a period
@@ -177,13 +192,15 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	                             MockListener* listener,
 	                             RTC::ConsumerTypes::VideoLayers preferredLayers = { 2, 2 },
 	                             bool keyFrameSupported                          = true,
-	                             RTC::Media::Kind kind = RTC::Media::Kind::VIDEO,
+	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
 	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
 	                               nullptr) -> std::unique_ptr<RTC::SvcProducerStreamManager>
 	{
-		RTC::RtpEncodingParameters encoding;
+		RTC::RTP::RtpEncodingParameters encoding;
+
 		encoding.ssrc = MappedSsrc;
-		const std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings{ encoding };
+
+		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings{ encoding };
 
 		if (!encodingContext)
 		{
@@ -213,24 +230,26 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		RTC::RTP::RtpStream::Params params;
 
-		params.ssrc           = ssrc;
-		params.clockRate      = 90000;
-		params.spatialLayers  = spatialLayers;
-		params.temporalLayers = temporalLayers;
+		params.ssrc             = ssrc;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP9;
+		params.clockRate        = 90000;
+		params.spatialLayers    = spatialLayers;
+		params.temporalLayers   = temporalLayers;
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
 	};
 
-	// Feed packets into the RtpStreamRecv so GetBitrate() returns non-zero. They
+	// Feed packets into the `RtpStreamRecv` so `GetBitrate()` returns non-zero. They
 	// are spread in time because a bitrate is measured over the period its samples
 	// span, and samples taken all at once span none.
 	const auto feedRtpStreamRecv =
 	  [&nowUs,
 		 &shared](RTC::RTP::RtpStreamRecv* rtpStream, RTC::RTP::Packet* packet, uint16_t count) -> void
 	{
-		auto firstSeq = static_cast<uint16_t>(packet->GetSequenceNumber() + 1);
-		auto lastSeq  = static_cast<uint16_t>(firstSeq + count);
+		const auto firstSeq = static_cast<uint16_t>(packet->GetSequenceNumber() + 1);
+		const auto lastSeq  = static_cast<uint16_t>(firstSeq + count);
 
 		for (uint16_t seq = firstSeq; Utils::Number::IsLowerThan<uint16_t>(seq, lastSeq); ++seq)
 		{
@@ -240,6 +259,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 			}
 
 			packet->SetSequenceNumber(seq);
+
 			rtpStream->ReceivePacket(packet, shared.GetTimeUs());
 		}
 
@@ -257,7 +277,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		REQUIRE(rtpStream->GetBitrate(shared.GetTimeMs()) == expectedBitrate);
 	};
 
-	std::unique_ptr<RTC::RTP::Packet> packet(
+	const std::unique_ptr<RTC::RTP::Packet> packet(
 	  RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)));
 
 	packet->SetPayloadType(1);
@@ -306,6 +326,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 			handler->temporalLayer = static_cast<uint8_t>(packetLayers.temporal);
 
 			packet->SetSequenceNumber(static_cast<uint16_t>(packet->GetSequenceNumber() + 1));
+
 			rtpStream->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 			nowUs += PacketSpacingMs * 1000;
@@ -315,14 +336,16 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::ProcessRtpPacket() returns DROP when target spatial layer is -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// Default target layers are -1,-1 — packet must be dropped.
+		// Default target layers are -1,-1, so the packet must be dropped.
 		packet->SetSequenceNumber(1);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -331,16 +354,18 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::ProcessRtpPacket() returns DROP when target temporal layer is -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// Set only spatial — temporal stays -1.
+		// Set only spatial, temporal stays -1.
 		manager->UpdateTargetLayers(0, -1);
 
 		packet->SetSequenceNumber(1);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -350,21 +375,23 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProcessRtpPacket() returns BUFFER when sync required and packet is not a keyframe")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// In SVC, syncRequired is set by OnTransportConnected/OnResumed, not by
-		// UpdateTargetLayers. Trigger it explicitly.
+		// In SVC, `syncRequired` is set by `OnTransportConnected()`/`OnResumed()`,
+		// not by `UpdateTargetLayers()`. Trigger it explicitly.
 		manager->OnTransportConnected();
 
-		// Re-apply target since MayChangeLayers may have reset it.
+		// Re-apply target since `MayChangeLayers()` may have reset it.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSequenceNumber(1);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
@@ -374,28 +401,31 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProcessRtpPacket() returns FORWARD with isSyncPacket and sendBufferedPackets on keyframe sync")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// syncRequired is only set by OnTransportConnected/OnResumed in SVC.
+		// `syncRequired` is only set by `OnTransportConnected()`/`OnResumed()` in SVC.
 		manager->OnTransportConnected();
 
-		// Re-apply target since MayChangeLayers may have reset it.
+		// Re-apply target since `MayChangeLayers()` may have reset it.
 		manager->UpdateTargetLayers(0, 0);
 
 		const uint16_t seq{ 100 };
 
 		packet->SetSequenceNumber(seq);
 
-		// packet->SetPayloadDescriptorHandler() takes ownership.
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		// `packet->SetPayloadDescriptorHandler()` takes ownership.
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
@@ -409,24 +439,26 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProcessRtpPacket() always requires a keyframe for sync regardless of keyFrameSupported flag")
 	{
 		MockListener listener;
-		// keyFrameSupported=false has no effect in SVC: sync always needs a keyframe.
-		auto manager = createManager(
+
+		// `keyFrameSupported` false has no effect in SVC, sync always needs a keyframe.
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// syncRequired is only set by OnTransportConnected/OnResumed in SVC.
+		// `syncRequired` is only set by `OnTransportConnected()`/`OnResumed()` in SVC.
 		manager->OnTransportConnected();
 
-		// Re-apply target since MayChangeLayers may have reset it.
+		// Re-apply target since `MayChangeLayers()` may have reset it.
 		manager->UpdateTargetLayers(0, 0);
 
-		// A non-keyframe must still be buffered even with keyFrameSupported=false.
+		// A non-keyframe must still be buffered even with `keyFrameSupported` false.
 		packet->SetSequenceNumber(1);
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -434,10 +466,13 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		// Now a keyframe completes the sync.
 		const uint16_t seq{ 100 };
+
 		packet->SetSequenceNumber(seq);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
 		result = manager->ProcessRtpPacket(
@@ -453,31 +488,36 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::ProcessRtpPacket() returns DROP for empty payload packets")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// Trigger sync via OnTransportConnected, then re-apply target.
+		// Trigger sync via `OnTransportConnected()`, then re-apply target.
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
 		// Complete sync with a keyframe (SVC always requires keyframe for sync).
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Now send a packet with empty payload.
 		packet->SetSequenceNumber(2);
 		packet->RemovePayload();
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -487,36 +527,42 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>();
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// Trigger sync via OnTransportConnected, then re-apply target.
+		// Trigger sync via `OnTransportConnected()`, then re-apply target.
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
 		// Complete sync with a keyframe (SVC always requires keyframe for sync).
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
-		// Set a handler whose Process() returns false.
-		packet->SetSequenceNumber(2);
-		handler                = std::make_unique<MockPayloadDescriptorHandler>();
+		// Set a handler whose `Process()` returns false.
+		handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->processResult = false;
+
+		packet->SetSequenceNumber(2);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -531,35 +577,40 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>();
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
-
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// A frame that moves the temporal layer and is then filtered out.
-		packet->SetSequenceNumber(2);
-		handler                     = std::make_unique<MockPayloadDescriptorHandler>();
+		handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->processResult      = false;
 		handler->temporalLayerToSet = 2;
+
+		packet->SetSequenceNumber(2);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -569,30 +620,35 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::ProcessRtpPacket() returns FORWARD for normal packets after sync")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// Trigger sync via OnTransportConnected, then re-apply target.
+		// Trigger sync via `OnTransportConnected()`, then re-apply target.
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
 		// Complete sync with a keyframe (SVC always requires keyframe for sync).
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
-		// Send a second normal packet — should be a plain FORWARD.
+		// Send a second normal packet, which should be a plain FORWARD.
 		packet->SetSequenceNumber(2);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
@@ -605,11 +661,12 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProcessRtpPacket() always sets tsOffset to 0 (SVC uses single stream)")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
@@ -618,19 +675,23 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
-		// Sync with a keyframe — SVC always requires one.
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		// Sync with a keyframe, which SVC always requires.
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.tsOffset == 0);
 
-		// Subsequent normal packets also have tsOffset == 0.
+		// Subsequent normal packets also have `tsOffset` 0.
 		packet->SetSequenceNumber(2);
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -641,16 +702,18 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::UpdateTargetLayers() to -1 resets current and target layers")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(1, 1);
+		manager->GetEncodingContext()->SetCurrentSpatialLayer(1);
 
 		// Reset.
 		manager->UpdateTargetLayers(-1, -1);
 
-		auto targetLayers = manager->GetTargetLayers();
+		const auto targetLayers = manager->GetTargetLayers();
 
 		REQUIRE(targetLayers.spatial == -1);
 		REQUIRE(targetLayers.temporal == -1);
@@ -661,8 +724,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::UpdateTargetLayers() fires ProducerStreamManager::Listener::OnProducerStreamManagerLayersChanged() when setting -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -677,13 +741,15 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::UpdateTargetLayers() requests keyframe for full-SVC spatial upgrade")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
 		// Start at layer 0.
 		manager->UpdateTargetLayers(0, 0);
+		manager->GetEncodingContext()->SetCurrentSpatialLayer(0);
 
 		const auto keyFrameRequestCountBefore = listener.keyFrameRequestCount;
 
@@ -698,12 +764,13 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetProducerCurrentRtpStream() returns nullptr when current spatial layer is -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// No target set yet — current spatial layer is -1.
+		// No target set yet, so the current spatial layer is -1.
 		REQUIRE(manager->GetProducerCurrentRtpStream() == nullptr);
 		REQUIRE(manager->GetCurrentSpatialLayer() == -1);
 	}
@@ -712,8 +779,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetProducerTargetRtpStream() returns nullptr when target spatial layer is -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -724,8 +792,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetProducerTargetRtpStream() returns the producer stream after SvcProducerStreamManager::UpdateTargetLayers()")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
@@ -738,10 +807,11 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::IsActive() returns false when listener is not active")
 	{
 		MockListener listener;
+
 		listener.isActive = false;
 
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -751,22 +821,25 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::IsActive() returns false when no producer stream is set")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener));
 
-		// No ProducerRtpStream call.
+		const auto manager = createManager(std::addressof(listener));
+
+		// No `ProducerRtpStream()` call.
 		REQUIRE(manager->IsActive() == false);
 	}
 
 	SECTION("SvcProducerStreamManager::RequestKeyFrame() always uses the single SVC mapped SSRC")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
 		listener.keyFrameRequestCount = 0;
+
 		manager->RequestKeyFrame();
 
 		REQUIRE(listener.keyFrameRequestCount == 1);
@@ -777,13 +850,15 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::RequestKeyFrameForTargetSpatialLayer() delegates to single-SSRC SvcProducerStreamManager::RequestKeyFrame()")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(1, 0);
 
 		listener.keyFrameRequestCount = 0;
+
 		manager->RequestKeyFrameForTargetSpatialLayer();
 
 		REQUIRE(listener.keyFrameRequestCount == 1);
@@ -794,21 +869,18 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::RequestKeyFrameForCurrentSpatialLayer() delegates to single-SSRC SvcProducerStreamManager::RequestKeyFrame()")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// Sync so we have a current layer.
-		packet->SetSequenceNumber(1);
-		manager->ProcessRtpPacket(
-		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
-
 		listener.keyFrameRequestCount = 0;
+
 		manager->RequestKeyFrameForCurrentSpatialLayer();
 
 		REQUIRE(listener.keyFrameRequestCount == 1);
@@ -818,40 +890,47 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::OnTransportConnected() sets syncRequired")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// First OnTransportConnected to set syncRequired, then sync with a keyframe.
+		// First `OnTransportConnected()` to set `syncRequired`, then sync with a
+		// keyframe.
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Verify synced: next normal packet is not a sync packet.
 		packet->SetSequenceNumber(2);
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.isSyncPacket == false);
 
-		// Second OnTransportConnected — sets syncRequired again.
+		// Second `OnTransportConnected()`, which sets `syncRequired` again.
 		manager->OnTransportConnected();
 
-		// Re-set target because MayChangeLayers may have reset it.
+		// Re-set target because `MayChangeLayers()` may have reset it.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSequenceNumber(3);
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -862,28 +941,39 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::OnTransportConnected() does not request keyframe when not active")
 	{
 		MockListener listener;
+
 		listener.isActive = false;
 
-		auto manager = createManager(std::addressof(listener));
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
-		// Don't wire producerRtpStream — manager is not active.
+		manager->SetBweManaged(false);
+		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
+
+		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
+
+		rtpStream->ResetScore(/*score*/ 10, /*notify*/ false);
+
 		manager->OnTransportConnected();
 
 		REQUIRE(listener.keyFrameRequestCount == 0);
+		REQUIRE(manager->GetTargetLayers().spatial == -1);
+		REQUIRE(manager->GetTargetLayers().temporal == -1);
 	}
 
 	SECTION("SvcProducerStreamManager::OnTransportDisconnected() resets target and current layers to -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(1, 1);
-
+		manager->GetEncodingContext()->SetCurrentSpatialLayer(1);
 		manager->OnTransportDisconnected();
 
-		auto targetLayers = manager->GetTargetLayers();
+		const auto targetLayers = manager->GetTargetLayers();
 
 		REQUIRE(targetLayers.spatial == -1);
 		REQUIRE(targetLayers.temporal == -1);
@@ -893,15 +983,16 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::OnPaused() resets target and current layers to -1")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(2, 2);
-
+		manager->GetEncodingContext()->SetCurrentSpatialLayer(2);
 		manager->OnPaused();
 
-		auto targetLayers = manager->GetTargetLayers();
+		const auto targetLayers = manager->GetTargetLayers();
 
 		REQUIRE(targetLayers.spatial == -1);
 		REQUIRE(targetLayers.temporal == -1);
@@ -911,16 +1002,19 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::OnResumed() sets syncRequired and requests keyframe when active")
 	{
 		MockListener listener;
-		// Use preferred layer 0 so RecalculateTargetLayers can find it with spatial-layer-0 bitrate.
-		auto manager   = createManager(std::addressof(listener), /*preferredLayers*/ { 0, 0 });
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
+
+		// Use preferred layer 0 so `RecalculateTargetLayers()` can find it with spatial
+		// layer 0 bitrate.
+		const auto manager = createManager(std::addressof(listener), /*preferredLayers*/ { 0, 0 });
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// Feed packets so GetSpatialLayerBitrate(0) returns non-zero.
+		// Feed packets so `GetSpatialLayerBitrate()` returns non-zero for layer 0.
 		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
 
-		// Connect so RecalculateTargetLayers sets target to {0,0}.
+		// Connect so `syncRequired` is set. With BWE managing it, the target layers
+		// stay unset.
 		manager->OnTransportConnected();
 
 		// Disconnect: target and current reset to {-1,-1}.
@@ -928,9 +1022,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto keyFrameCountBefore = listener.keyFrameRequestCount;
 
-		// OnResumed sets syncRequired and calls MayChangeLayers -> RecalculateTargetLayers
-		// returns {0,0} which differs from {-1,-1} -> UpdateTargetLayers(0,0) ->
-		// newTarget(0) > current(-1) -> keyframe requested.
+		// `OnResumed()` sets `syncRequired` and asks for a bitrate round. Once it is
+		// answered, the target goes from -1 to 0, which requests a keyframe.
 		manager->OnResumed();
 
 		// The target layers are not moved here but once bitrate is handed out, so
@@ -946,43 +1039,52 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::OnResumed() sets syncRequired: next packet is a sync packet")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(0, 0);
 
-		// First sync via OnTransportConnected + keyframe.
+		// First sync via `OnTransportConnected()` and a keyframe.
 		manager->OnTransportConnected();
 		manager->UpdateTargetLayers(0, 0);
 
-		packet->SetSequenceNumber(1);
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(1);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Verify synced: second normal packet is not a sync packet.
 		packet->SetSequenceNumber(2);
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
+
 		REQUIRE(result.isSyncPacket == false);
 
-		// Call OnResumed — sets syncRequired again.
+		// Call `OnResumed()`, which sets `syncRequired` again.
 		manager->OnResumed();
 
-		// Re-set target since MayChangeLayers may have reset it.
+		// Re-set target since `MayChangeLayers()` may have reset it.
 		manager->UpdateTargetLayers(0, 0);
 
 		// SVC requires a keyframe to complete sync.
-		packet->SetSequenceNumber(3);
-		handler             = std::make_unique<MockPayloadDescriptorHandler>();
+		handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetSequenceNumber(3);
 		packet->SetPayloadDescriptorHandler(std::move(handler));
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -994,21 +1096,24 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProducerNewRtpStream() updates the producer stream and fires score event")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener));
+
+		const auto manager = createManager(std::addressof(listener));
+
 		auto rtpStream0 = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc);
 
-		// MockShared indexes timers by label, so the stream being replaced must be
+		// `MockShared` indexes timers by label, so the stream being replaced must be
 		// gone before creating the one replacing it.
 		rtpStream0.reset();
 
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc);
 
 		// Replace with a new stream.
 		manager->ProducerNewRtpStream(rtpStream1.get(), MappedSsrc);
 
-		// GetProducerTargetRtpStream still returns the new stream when target is set.
+		// `GetProducerTargetRtpStream()` still returns the new stream when target is
+		// set.
 		manager->UpdateTargetLayers(0, 0);
 
 		REQUIRE(manager->GetProducerTargetRtpStream() == rtpStream1.get());
@@ -1018,16 +1123,18 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProducerRtpStreamScore() triggers ProducerStreamManager::MayChangeLayers() when stream dies (score==0)")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->UpdateTargetLayers(1, 1);
 
 		const auto layersChangedBefore = listener.layersChangedCount;
 
-		// Score drops to 0 — MayChangeLayers is called, RecalculateTargetLayers
-		// returns -1,-1 (no active stream), UpdateTargetLayers fires layersChanged.
+		// Score drops to 0. `MayChangeLayers()` is called, `RecalculateTargetLayers()`
+		// returns -1,-1 (no active stream) and `UpdateTargetLayers()` fires
+		// `OnProducerStreamManagerLayersChanged()`.
 		manager->ProducerRtpStreamScore(rtpStream.get(), /*score*/ 0, /*previousScore*/ 7);
 
 		// The target layers are not moved here but once bitrate is handed out, and
@@ -1046,19 +1153,25 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::ProducerRtpStreamScore() triggers ProducerStreamManager::MayChangeLayers() when stream revives (previousScore==0)")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// First bring score to 0 so target becomes -1.
+		// Bring the score to 0 first.
 		manager->ProducerRtpStreamScore(rtpStream.get(), /*score*/ 0, /*previousScore*/ 7);
-		REQUIRE(manager->GetTargetLayers().spatial == -1);
 
-		// Revive the stream — MayChangeLayers should fire again.
-		// Even though RecalculateTargetLayers may still return -1 (no bitrate),
-		// the important thing is the code path is exercised and no crash occurs.
+		// The stream brings bitrate and its score goes up.
+		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
+
+		rtpStream->ResetScore(/*score*/ 7, /*notify*/ false);
+
+		const auto needBitrateChangeCountBefore = listener.needBitrateChangeCount;
+
 		manager->ProducerRtpStreamScore(rtpStream.get(), /*score*/ 7, /*previousScore*/ 0);
+
+		REQUIRE(listener.needBitrateChangeCount > needBitrateChangeCountBefore);
 	}
 
 	SECTION(
@@ -1067,16 +1180,17 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		MockListener listener;
 		auto encodingContext =
 		  std::make_unique<MockEncodingContext>(/*spatialLayers*/ 1, /*temporalLayers*/ 1);
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 0, 0 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
 
 		manager->SetBweManaged(false);
 
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1100,13 +1214,14 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		MockListener listener;
 		auto encodingContext =
 		  std::make_unique<MockEncodingContext>(/*spatialLayers*/ 1, /*temporalLayers*/ 1);
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 0, 0 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1123,8 +1238,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetBitrateOptions() offers only sending nothing when no producer stream is set")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener));
 
+		const auto manager        = createManager(std::addressof(listener));
 		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
 
 		REQUIRE(bitrateOptions.options.size() == 1);
@@ -1137,8 +1252,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetBitrateOptions() offers only sending nothing when producer stream has score 0")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1155,13 +1271,14 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		MockListener listener;
 		auto encodingContext =
 		  std::make_unique<MockEncodingContext>(/*spatialLayers*/ 1, /*temporalLayers*/ 1);
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 0, 0 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1192,17 +1309,18 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		MockListener listener;
 		auto encodingContext =
 		  std::make_unique<MockEncodingContext>(/*spatialLayers*/ 3, /*temporalLayers*/ 3);
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 1, 1 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// Packets without a PayloadDescriptorHandler default to layers 0:0.
+		// Packets without a `PayloadDescriptorHandler` default to layers 0:0.
 		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
 
 		// Only the layers 0:0 are arriving, so beyond sending nothing there is the
@@ -1220,8 +1338,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetBitrateOptions() lowers the temporal layer only within the lowest spatial layer")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener), /*preferredLayers*/ { 2, 2 });
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
+
+		const auto manager = createManager(std::addressof(listener), /*preferredLayers*/ { 2, 2 });
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1266,8 +1385,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetBitrateOptions() offers the highest arriving temporal layer of a spatial layer above the lowest one")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener), /*preferredLayers*/ { 2, 2 });
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
+
+		const auto manager = createManager(std::addressof(listener), /*preferredLayers*/ { 2, 2 });
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1287,7 +1407,6 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
     });
 
 		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
-
 		const std::vector<RTC::ConsumerTypes::VideoLayers> expectedLayers{
 			{ 0, 0 },
       { 0, 1 },
@@ -1310,10 +1429,10 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::GetDesiredBitrate() returns 0 when no producer stream is set")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener));
 
-		const int64_t nowMs = shared.GetTimeMs();
-		auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
+		const auto manager        = createManager(std::addressof(listener));
+		const int64_t nowMs       = shared.GetTimeMs();
+		const auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
 
 		REQUIRE(desiredBitrate == 0);
 	}
@@ -1321,23 +1440,25 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::GetDesiredBitrate() (full SVC) returns total stream bitrate")
 	{
 		MockListener listener;
-		// Full SVC (ksvc=false).
+
+		// Full SVC (`ksvc` false).
 		auto encodingContext = std::make_unique<MockEncodingContext>(3, 3, /*ksvc*/ false);
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, 3, 3);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, 3, 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
 		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
 
-		const int64_t nowMs = shared.GetTimeMs();
-		auto streamBitrate  = rtpStream->GetBitrate(nowMs);
-		auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
+		const int64_t nowMs       = shared.GetTimeMs();
+		const auto streamBitrate  = rtpStream->GetBitrate(nowMs);
+		const auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
 
 		REQUIRE(desiredBitrate == streamBitrate);
 	}
@@ -1346,37 +1467,41 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	  "SvcProducerStreamManager::GetDesiredBitrate() (K-SVC) returns the maximum spatial-layer bitrate")
 	{
 		MockListener listener;
-		// K-SVC (ksvc=true): GetDesiredBitrate iterates per-layer bitrates.
+
+		// K-SVC (`ksvc` true): `GetDesiredBitrate()` iterates per-layer bitrates.
 		auto encodingContext = std::make_unique<MockEncodingContext>(3, 3, /*ksvc*/ true);
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc, 3, 3);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc, 3, 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
 		// Feed packets so total stream bitrate > 0.
 		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
 
-		const int64_t nowMs = shared.GetTimeMs();
-		auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
+		const int64_t nowMs       = shared.GetTimeMs();
+		const auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
 
-		// K-SVC returns the max per-spatial-layer bitrate. With a plain RtpStreamRecv
-		// and no per-layer packet tagging the returned value may be 0 or > 0.
-		// The contract is just: no crash and type is uint32_t.
-		REQUIRE(desiredBitrate >= 0);
+		// K-SVC returns the max per-spatial-layer bitrate, and every packet is of
+		// spatial layer 0.
+		REQUIRE(desiredBitrate == rtpStream->GetSpatialLayerBitrate(nowMs, 0));
+		REQUIRE(desiredBitrate > 0);
 	}
 
 	SECTION(
 	  "SvcProducerStreamManager::RecalculateTargetLayers() returns false when no producer stream is set")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener));
+
+		const auto manager = createManager(std::addressof(listener));
 
 		RTC::ConsumerTypes::VideoLayers newTargetLayers;
+
 		const bool changed = manager->RecalculateTargetLayers(newTargetLayers);
 
 		// No change from initial -1,-1 target.
@@ -1387,18 +1512,19 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	SECTION("SvcProducerStreamManager::RecalculateTargetLayers() resets layers when stream score is 0")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
 		// Score is 0 by default.
 		RTC::ConsumerTypes::VideoLayers newTargetLayers;
+
 		const auto changed = manager->RecalculateTargetLayers(newTargetLayers);
 
 		REQUIRE(newTargetLayers.spatial == -1);
-		// changed may be false because initial target is also -1.
-		(void)changed;
+		REQUIRE(changed == false);
 	}
 
 	SECTION(
@@ -1406,18 +1532,21 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>(3, 3, /*ksvc*/ true);
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
 		// For K-SVC, even a downgrade should trigger a keyframe request.
 		manager->UpdateTargetLayers(2, 0);
+		manager->GetEncodingContext()->SetCurrentSpatialLayer(2);
+		manager->GetEncodingContext()->SetCurrentTemporalLayer(0);
 
 		const auto keyFrameRequestCountBefore = listener.keyFrameRequestCount;
 
@@ -1433,13 +1562,14 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>(3, 3, /*ksvc*/ false);
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv(MappedSsrc);
+		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
@@ -1452,7 +1582,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		// Reset counter after the initial upgrade keyframe request.
 		listener.keyFrameRequestCount = 0;
 
-		// Downgrade in full SVC: current(2) > new target(0) — no keyframe requested.
+		// Downgrade in full SVC: current(2) > new target(0), so no keyframe is requested.
 		manager->UpdateTargetLayers(0, 0);
 
 		REQUIRE(listener.keyFrameRequestCount == 0);

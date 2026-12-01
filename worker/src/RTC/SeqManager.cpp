@@ -52,7 +52,7 @@ namespace RTC
 		MS_TRACE();
 
 		// Update base.
-		this->base = static_cast<T>(this->maxOutput - input) & SeqManager::MaxValue;
+		this->base = SeqManager::Wrap(uint64_t{ this->maxOutput } - input);
 
 		// Reset maxInput and maxForwarded to the new reference point.
 		this->maxInput     = input;
@@ -142,11 +142,11 @@ namespace RTC
 			// There are dropped inputs, calculate `base` for this input.
 			const auto droppedCount = std::ranges::distance(droppedBegin, it);
 
-			base = static_cast<T>(this->base - droppedCount) & SeqManager::MaxValue;
+			base = SeqManager::Wrap(uint64_t{ this->base } - static_cast<uint64_t>(droppedCount));
 		}
 
 	done:
-		output = static_cast<T>(input + base) & SeqManager::MaxValue;
+		output = SeqManager::Wrap(uint64_t{ input } + base);
 
 		if (!this->started)
 		{
@@ -176,7 +176,7 @@ namespace RTC
 			}
 		}
 
-		output = static_cast<T>(output + this->initialOutput) & SeqManager::MaxValue;
+		output = SeqManager::Wrap(uint64_t{ output } + this->initialOutput);
 
 		return true;
 	}
@@ -197,12 +197,9 @@ namespace RTC
 		// `maxOutput` is stored in the offset-less space (as `base` and comparisons
 		// use it), so apply `initialOutput` here, just like `Input()` does before
 		// returning the output to the caller.
-		return static_cast<T>(this->maxOutput + this->initialOutput) & SeqManager::MaxValue;
+		return SeqManager::Wrap(uint64_t{ this->maxOutput } + this->initialOutput);
 	}
 
-	/*
-	 * Insert `input` into `dropped`, in sorted order, if not present yet.
-	 */
 	template<typename T, uint8_t N>
 	void SeqManager<T, N>::AddDropped(T input)
 	{
@@ -218,19 +215,6 @@ namespace RTC
 		}
 	}
 
-	/*
-	 * Consume dropped inputs higher than `maxInput`, which belong to a previous
-	 * cycle, accounting them in `base`.
-	 *
-	 * They are not erased as they expire. Erasing from the front of a vector
-	 * shifts every remaining entry, and `dropped` holds up to half a sequence
-	 * cycle, so that would mean a full window memmove per input. They are consumed
-	 * by advancing `droppedStart` instead, and the consumed prefix is erased in one
-	 * go once it is at least as large as the pending range, which makes removal
-	 * O(1) amortized.
-	 *
-	 * This must always be called before AddDropped().
-	 */
 	template<typename T, uint8_t N>
 	void SeqManager<T, N>::ClearDropped()
 	{
@@ -250,7 +234,7 @@ namespace RTC
 		if (removed != 0)
 		{
 			// Adapt base.
-			this->base = (this->base - removed) & SeqManager::MaxValue;
+			this->base = SeqManager::Wrap(uint64_t{ this->base } - removed);
 		}
 
 		// Erase the consumed prefix once it is at least as large as the pending

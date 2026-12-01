@@ -27,7 +27,7 @@ namespace RTC
 		public:
 			/**
 			 * How far the RTP timestamp of a packet may be from the last received
-			 * `abs-capture-time` RTP header extension for its capture instant to still be
+			 * 'abs-capture-time' RTP header extension for its capture instant to still be
 			 * interpolated from it (ms).
 			 *
 			 * @remarks
@@ -153,7 +153,7 @@ namespace RTC
 			};
 
 			/**
-			 * Capture instant carried by an `abs-capture-time` RTP header extension, together
+			 * Capture instant carried by an 'abs-capture-time' RTP header extension, together
 			 * with the RTP timestamp it refers to.
 			 */
 			struct AbsCaptureTime
@@ -270,7 +270,7 @@ namespace RTC
 
 			/**
 			 * Capture instant of the given RTP timestamp, expressed in the remote sender's
-			 * wall clock, interpolated from the last received `abs-capture-time` RTP header
+			 * wall clock, interpolated from the last received 'abs-capture-time' RTP header
 			 * extension.
 			 *
 			 * @param ts - RTP timestamp whose capture instant is wanted.

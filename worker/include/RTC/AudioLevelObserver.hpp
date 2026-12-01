@@ -3,6 +3,8 @@
 
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
+#include "RTC/Producer.hpp"
+#include "RTC/RTP/Packet.hpp"
 #include "RTC/RtpObserver.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/audioLevelObserver.h>
@@ -19,9 +21,9 @@ namespace RTC
 			/**
 			 * Sum of dBovs (positive integer).
 			 */
-			uint16_t totalSum{ 0 };
+			uint64_t totalSum{ 0 };
 			/**
-			 * Number of dBovs entries in totalSum.
+			 * Number of dBovs entries in `totalSum`.
 			 */
 			size_t count{ 0 };
 		};
@@ -46,17 +48,18 @@ namespace RTC
 
 		void ProducerResumed(RTC::Producer* producer) override;
 
-	private:
+	protected:
 		void Paused() override;
 
 		void Resumed() override;
 
+	private:
 		void Update();
 
 		void ResetMapProducerDBovs();
 
 		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
-	protected:
+	public:
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:

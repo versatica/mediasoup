@@ -4,7 +4,7 @@
 #include "common.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtxStream.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/rtpStream.h>
 #include <string>
@@ -52,7 +52,7 @@ namespace RTC
 				size_t encodingIdx{ 0 };
 				uint32_t ssrc{ 0 };
 				uint8_t payloadType{ 0 };
-				RTC::RtpCodecMimeType mimeType;
+				RTC::RTP::RtpCodecMimeType mimeType;
 				uint32_t clockRate{ 0 };
 				std::string rid;
 				std::string cname;
@@ -119,7 +119,7 @@ namespace RTC
 				return this->params.payloadType;
 			}
 
-			const RTC::RtpCodecMimeType& GetMimeType() const
+			const RTC::RTP::RtpCodecMimeType& GetMimeType() const
 			{
 				return this->params.mimeType;
 			}

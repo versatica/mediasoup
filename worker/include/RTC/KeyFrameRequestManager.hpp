@@ -17,7 +17,7 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnKeyFrameRequestTimeout(PendingKeyFrameInfo* keyFrameRequestInfo) = 0;
+			virtual void OnKeyFrameRequestTimeout(PendingKeyFrameInfo* pendingKeyFrameInfo) = 0;
 		};
 
 	public:

@@ -13,11 +13,42 @@
 #if MS_LOG_DEV_LEVEL == 3
 #include <flatbuffers/minireflect.h> // flatbuffers::FlatBufferToString()
 #endif
+// Only Debug builds verify the messages received through the channel, see
+// `verifyMessage()` below.
+#ifndef NDEBUG
+#include <flatbuffers/verifier.h>
+#endif
 
 namespace Channel
 {
 	static constexpr size_t MessageMaxLen{ 8388608 };
 	static constexpr size_t PayloadMaxLen{ MessageMaxLen - 4 };
+
+#ifndef NDEBUG
+	// Aborts if the given message is not a valid FlatBuffers `FBS::Message::Message`.
+	// Release builds trust the channel, since its messages are always built by
+	// the mediasoup Node and Rust libraries, and verifying every one of them
+	// would cost a whole pass over its buffer. Debug builds, which the Node and
+	// Rust tests run, verify them, so that a malformed message sent by those
+	// libraries aborts here instead of being read as garbage.
+	static void verifyMessage(const uint8_t* msg, size_t msgLen)
+	{
+		MS_TRACE_STD();
+
+		flatbuffers::Verifier::Options options;
+
+		// Node aligns the message counting the 4 bytes of its size prefix, which
+		// is not part of `msg`, so its 8 byte scalars are misaligned relative to
+		// `msg`. The message is read from `msg` all the same, so only its
+		// structure is verified.
+		options.check_alignment = false;
+
+		flatbuffers::Verifier verifier(msg, msgLen, options);
+
+		MS_ASSERT(
+		  FBS::Message::VerifyMessageBuffer(verifier), "invalid message received through the channel");
+	}
+#endif
 
 	/* Static methods for UV callbacks. */
 
@@ -227,6 +258,10 @@ namespace Channel
 			// doesn't include the cost of processing it.
 			const int64_t receivedAtUs = this->shared->GetTimeUs();
 
+#ifndef NDEBUG
+			verifyMessage(msg, msgLen);
+#endif
+
 			const auto* message = FBS::Message::GetMessage(msg);
 
 #if MS_LOG_DEV_LEVEL == 3
@@ -321,13 +356,17 @@ namespace Channel
 	}
 
 	void ChannelSocket::OnConsumerSocketMessage(
-	  ConsumerSocket* /*consumerSocket*/, const char* msg, size_t /*msgLen*/)
+	  ConsumerSocket* /*consumerSocket*/, const char* msg, [[maybe_unused]] size_t msgLen)
 	{
 		MS_TRACE_STD();
 
 		// NOTE: Take the arrival time before the message is parsed, so that it
 		// doesn't include the cost of processing it.
 		const int64_t receivedAtUs = this->shared->GetTimeUs();
+
+#ifndef NDEBUG
+		verifyMessage(reinterpret_cast<const uint8_t*>(msg), msgLen);
+#endif
 
 		const auto* message = FBS::Message::GetMessage(msg);
 

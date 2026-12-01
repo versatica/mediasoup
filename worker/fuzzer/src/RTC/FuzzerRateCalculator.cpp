@@ -10,7 +10,7 @@ void FuzzerRtcRateCalculator::Fuzz(const uint8_t* data, size_t len)
 	static thread_local RTC::RateCalculator rateCalculator;
 	static thread_local int64_t nowMs{ DepLibUV::GetTimeMs() };
 
-	// We need at least 2 bytes of |data|.
+	// We need at least 2 bytes of `data`.
 	if (len < 2)
 	{
 		return;

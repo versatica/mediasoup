@@ -18,11 +18,8 @@ namespace RTC
 		// Add ssrcTable.
 		std::vector<flatbuffers::Offset<FBS::Common::Uint32String>> ssrcTable;
 
-		for (const auto& kv : this->ssrcTable)
+		for (const auto& [ssrc, producer] : this->ssrcTable)
 		{
-			const auto ssrc      = kv.first;
-			const auto* producer = kv.second;
-
 			ssrcTable.emplace_back(
 			  FBS::Common::CreateUint32StringDirect(builder, ssrc, producer->id.c_str()));
 		}
@@ -30,11 +27,8 @@ namespace RTC
 		// Add midTable.
 		std::vector<flatbuffers::Offset<FBS::Common::StringString>> midTable;
 
-		for (const auto& kv : this->midTable)
+		for (const auto& [mid, producer] : this->midTable)
 		{
-			const auto& mid      = kv.first;
-			const auto* producer = kv.second;
-
 			midTable.emplace_back(
 			  FBS::Common::CreateStringStringDirect(builder, mid.c_str(), producer->id.c_str()));
 		}
@@ -42,11 +36,8 @@ namespace RTC
 		// Add ridTable.
 		std::vector<flatbuffers::Offset<FBS::Common::StringString>> ridTable;
 
-		for (const auto& kv : this->ridTable)
+		for (const auto& [rid, producer] : this->ridTable)
 		{
-			const auto& rid      = kv.first;
-			const auto* producer = kv.second;
-
 			ridTable.emplace_back(
 			  FBS::Common::CreateStringStringDirect(builder, rid.c_str(), producer->id.c_str()));
 		}
@@ -61,13 +52,11 @@ namespace RTC
 
 		const auto& rtpParameters = producer->GetRtpParameters();
 
-		// Add entries into the ssrcTable.
+		// Add entries into `ssrcTable`.
 		for (const auto& encoding : rtpParameters.encodings)
 		{
-			uint32_t ssrc;
-
-			// Check encoding.ssrc.
-			ssrc = encoding.ssrc;
+			// Check `encoding.ssrc`.
+			const uint32_t ssrc = encoding.ssrc;
 
 			if (ssrc != 0)
 			{
@@ -83,25 +72,25 @@ namespace RTC
 				}
 			}
 
-			// Check encoding.rtx.ssrc.
-			ssrc = encoding.rtx.ssrc;
+			// Check `encoding.rtx.ssrc`.
+			const uint32_t rtxSsrc = encoding.rtx.ssrc;
 
-			if (ssrc != 0)
+			if (rtxSsrc != 0)
 			{
-				if (!this->ssrcTable.contains(ssrc))
+				if (!this->ssrcTable.contains(rtxSsrc))
 				{
-					this->ssrcTable[ssrc] = producer;
+					this->ssrcTable[rtxSsrc] = producer;
 				}
 				else
 				{
 					RemoveProducer(producer);
 
-					MS_THROW_ERROR("RTX ssrc already exists in RTP listener [ssrc:%" PRIu32 "]", ssrc);
+					MS_THROW_ERROR("RTX ssrc already exists in RTP listener [ssrc:%" PRIu32 "]", rtxSsrc);
 				}
 			}
 		}
 
-		// Add entries into midTable.
+		// Add entries into `midTable`.
 		if (!rtpParameters.mid.empty())
 		{
 			const auto& mid = rtpParameters.mid;
@@ -118,7 +107,7 @@ namespace RTC
 			}
 		}
 
-		// Add entries into ridTable.
+		// Add entries into `ridTable`.
 		for (const auto& encoding : rtpParameters.encodings)
 		{
 			const auto& rid = encoding.rid;
@@ -150,7 +139,7 @@ namespace RTC
 
 		for (auto it = this->ssrcTable.begin(); it != this->ssrcTable.end();)
 		{
-			const RTC::Producer* tableProducer = it->second;
+			const RTC::Producer* const tableProducer = it->second;
 
 			if (tableProducer == producer)
 			{
@@ -164,7 +153,7 @@ namespace RTC
 
 		for (auto it = this->midTable.begin(); it != this->midTable.end();)
 		{
-			const RTC::Producer* tableProducer = it->second;
+			const RTC::Producer* const tableProducer = it->second;
 
 			if (tableProducer == producer)
 			{
@@ -178,7 +167,7 @@ namespace RTC
 
 		for (auto it = this->ridTable.begin(); it != this->ridTable.end();)
 		{
-			const RTC::Producer* tableProducer = it->second;
+			const RTC::Producer* const tableProducer = it->second;
 
 			if (tableProducer == producer)
 			{
@@ -189,6 +178,32 @@ namespace RTC
 				++it;
 			}
 		}
+	}
+
+	void RtpListener::RemoveSsrc(uint32_t ssrc)
+	{
+		MS_TRACE();
+
+		const auto it = this->ssrcTable.find(ssrc);
+
+		if (it == this->ssrcTable.end())
+		{
+			return;
+		}
+
+		const RTC::Producer* const producer = it->second;
+
+		// An SSRC declared in the encodings of the Producer stays, since nothing
+		// else would lead to the Producer for it.
+		for (const auto& encoding : producer->GetRtpParameters().encodings)
+		{
+			if (encoding.ssrc == ssrc || encoding.rtx.ssrc == ssrc)
+			{
+				return;
+			}
+		}
+
+		this->ssrcTable.erase(it);
 	}
 
 	RTC::Producer* RtpListener::GetProducer(const RTC::RTP::Packet* packet)
@@ -222,8 +237,7 @@ namespace RTC
 			{
 				auto* const producer = it->second;
 
-				// Fill the ssrc table.
-
+				// Fill `ssrcTable`.
 				MS_DEBUG_DEV(
 				  "inserting entry in ssrcTable [mid:%s, ssrc:%" PRIu32 ", producerId:%s]",
 				  mid.c_str(),
@@ -246,8 +260,7 @@ namespace RTC
 			{
 				auto* const producer = it->second;
 
-				// Fill the ssrc table.
-
+				// Fill `ssrcTable`.
 				MS_DEBUG_DEV(
 				  "inserting entry in ssrcTable [rid:%s, ssrc:%" PRIu32 ", producerId:%s]",
 				  rid.c_str(),

@@ -18,7 +18,7 @@ namespace RTC
 
 		void RemoveDataProducer(RTC::DataProducer* dataProducer);
 
-		RTC::DataProducer* GetDataProducer(uint16_t streamId);
+		RTC::DataProducer* GetDataProducer(uint16_t streamId) const;
 
 	public:
 		// Table of streamId / DataProducer pairs.

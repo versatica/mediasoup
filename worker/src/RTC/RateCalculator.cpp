@@ -34,7 +34,7 @@ namespace RTC
 
 		// Number of items needed to cover the whole window, rounded up. It is never
 		// higher than `items`, and it guarantees that in-window data can never
-		// overrun the ring. The window it spans overshoots windowSizeMs by less than
+		// overrun the ring. The window it spans overshoots `windowSizeMs` by less than
 		// one item, which is inherent to splitting the window into items.
 		this->buffer.resize(
 		  static_cast<size_t>((this->windowSizeMs + this->itemSizeMs - 1) / this->itemSizeMs));
@@ -79,8 +79,9 @@ namespace RTC
 		// hence never being measured at all.
 		if (!this->firstSampleTimeMs.has_value() || (this->totalSamples == 0 && !lastSampleIsRecent))
 		{
-			this->firstSampleTimeMs = nowMs;
-			this->firstSampleCount  = size;
+			this->firstSampleTimeMs    = nowMs;
+			this->firstSampleCount     = size;
+			this->firstSampleItemIndex = this->newestItemIndex;
 		}
 
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
@@ -101,7 +102,7 @@ namespace RTC
 
 		// If every key matches, the memoized rate is still exact. `lastRate` is a
 		// pure function of the state the keys cover, so the value is right, and no
-		// expiration can be pending: SlideWindow() already ran for this very `nowMs`
+		// expiration can be pending: `SlideWindow()` already ran for this very `nowMs`
 		// and `newestItemStartTimeMs` only moves forward afterwards, while the
 		// initial and post Reset() state has an empty ring anyway.
 		if (
@@ -115,7 +116,7 @@ namespace RTC
 
 		SlideWindow(nowMs);
 
-		// NOTE: Must be read after SlideWindow(), which may have expired data.
+		// NOTE: Must be read after `SlideWindow()`, which may have expired data.
 		this->lastTotalCount   = this->totalCount;
 		this->lastTotalSamples = this->totalSamples;
 		this->lastTimeMs       = nowMs;
@@ -143,16 +144,17 @@ namespace RTC
 			return this->lastRate;
 		}
 
-		// While the period is anchored to a sample, that sample sits at its very
-		// start, so the period does not cover the time that sample took to arrive and
-		// its data is not part of what flowed during it. Counting it would report a
-		// rate too high by as much as the ratio of samples to gaps between them,
-		// which is double with two samples and a tenth with eleven.
+		// While the period starts at a sample, that sample sits at its very start, so
+		// the period does not cover the time that sample took to arrive and its data
+		// is not part of what flowed during it. Counting it would report a rate too
+		// high by as much as the ratio of samples to gaps between them, which is
+		// double with two samples and a tenth with eleven.
 		//
-		// NOTE: Once the period is the whole window it is no longer anchored to any
-		// sample, all of them fall inside it, and every one of them counts. And that
-		// is also the point at which the anchoring sample has left the window, so
-		// there is nothing of it left to leave out.
+		// NOTE: Once the period is the whole window it no longer starts at any
+		// sample, all of them fall inside it, and every one of them counts. The item
+		// holding the sample that starts the period may expire up to one item before
+		// that, in which case `firstSampleCount` is already zero, since its count is
+		// out of the total.
 		const uint64_t count =
 		  periodMs < this->windowSizeMs ? this->totalCount - this->firstSampleCount : this->totalCount;
 
@@ -181,7 +183,8 @@ namespace RTC
 		std::ranges::fill(this->buffer, Item{});
 
 		this->firstSampleTimeMs.reset();
-		this->firstSampleCount = 0;
+		this->firstSampleCount     = 0;
+		this->firstSampleItemIndex = 0;
 		this->lastSampleTimeMs.reset();
 		this->newestItemIndex       = 0;
 		this->newestItemStartTimeMs = 0;
@@ -193,13 +196,6 @@ namespace RTC
 		this->lastTotalSamples      = 0;
 	}
 
-	/**
-	 * Expires the items that no longer belong to the window ending at `nowMs`,
-	 * and makes the item holding `nowMs` the newest one.
-	 *
-	 * Returns false if `nowMs` is so far in the past that it lies outside of the
-	 * window, in which case nothing is modified.
-	 */
 	bool RateCalculator::SlideWindow(int64_t nowMs)
 	{
 		MS_TRACE();
@@ -229,7 +225,7 @@ namespace RTC
 		{
 			MS_DEBUG_DEV("a whole window elapsed, resetting every item");
 
-			// NOTE: totalSamples is the sum of the samples of every item, so a zero
+			// NOTE: `totalSamples` is the sum of the samples of every item, so a zero
 			// total means that the ring is already empty.
 			if (this->totalSamples != 0)
 			{
@@ -239,6 +235,9 @@ namespace RTC
 				this->totalSamples = 0;
 			}
 
+			// The sample that starts the measured period is gone with the rest.
+			this->firstSampleCount = 0;
+
 			this->newestItemIndex       = 0;
 			this->newestItemStartTimeMs = nowMs;
 
@@ -246,7 +245,7 @@ namespace RTC
 		}
 
 		// Walk the ring forward. Every item being passed holds the count of exactly
-		// buffer.size() items ago, which is now out of the window.
+		// `buffer.size()` items ago, which is now out of the window.
 		for (int64_t i{ 0 }; i < steps; ++i)
 		{
 			if (++this->newestItemIndex == this->buffer.size())
@@ -261,13 +260,20 @@ namespace RTC
 			this->totalSamples -= item.samples;
 
 			item = Item{};
+
+			// The sample that starts the measured period is out of the total now, so
+			// there is nothing of it left to leave out.
+			if (this->newestItemIndex == this->firstSampleItemIndex)
+			{
+				this->firstSampleCount = 0;
+			}
 		}
 
 		// Advance by whole items rather than jumping to `nowMs`. The window is
-		// derived from item geometry (buffer.size() * itemSizeMs) instead of from per
-		// item timestamps, so absorbing the `elapsedMs % itemSizeMs` remainder here
-		// would stretch items past itemSizeMs, making the ring span more time than
-		// windowSizeMs and hence over-report the rate.
+		// derived from item geometry (`buffer.size() * itemSizeMs`) instead of from
+		// per item timestamps, so absorbing the `elapsedMs % itemSizeMs` remainder
+		// here would stretch items past `itemSizeMs`, making the ring span more time
+		// than `windowSizeMs` and hence over-report the rate.
 		this->newestItemStartTimeMs += steps * this->itemSizeMs;
 
 		return true;

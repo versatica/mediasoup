@@ -7,7 +7,7 @@
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <vector>
 
@@ -48,7 +48,9 @@ namespace RTC
 
 			Type type{ Type::FORWARD };
 
-			// Valid when type == FORWARD:
+			/**
+			 * This and the following fields are only valid when `type` is `FORWARD`.
+			 */
 			uint32_t tsOffset{ 0 };
 			bool isSyncPacket{ false };
 			uint16_t syncSeqValue{ 0 };
@@ -66,10 +68,10 @@ namespace RTC
 
 	public:
 		ProducerStreamManager(
-		  const std::vector<RTC::RtpEncodingParameters>& consumableRtpEncodings,
+		  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
 		  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 		  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-		  RTC::Media::Kind kind,
+		  RTC::RTP::Media::Kind kind,
 		  bool keyFrameSupported,
 		  Listener* listener,
 		  SharedInterface* shared);
@@ -201,8 +203,8 @@ namespace RTC
 		Listener* const listener;
 		SharedInterface* const shared;
 		const bool keyFrameSupported;
-		const RTC::Media::Kind kind;
-		const std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
+		const RTC::RTP::Media::Kind kind;
+		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 		// Encoding context.
 		const std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext;
 		// Layer preferences.

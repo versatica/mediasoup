@@ -9,7 +9,7 @@
 namespace
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
 
 	// Single NAL unit packet holding an IDR.
 	// clang-format off
@@ -40,7 +40,7 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 			std::memcpy(value, dependencyDescriptor, len);
 
 			const std::vector<RTC::RTP::Packet::Extension> extensions{
-				{ RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+				{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
 				 DependencyDescriptorId, reservedLen,
 				 value }
 			};

@@ -20,7 +20,7 @@ namespace RTC
 		enum class Protocol : uint8_t
 		{
 			UDP = 1,
-			TCP = 2,
+			TCP = 2
 		};
 
 	public:

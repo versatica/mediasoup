@@ -7,16 +7,31 @@
 
 SCENARIO("RateCalculator", "[rate-calculator]")
 {
+	constexpr int64_t NowMs{ 12345678 };
+
 	struct TestRateCalculatorData
 	{
+		/**
+		 * Milliseconds added to the base time.
+		 */
 		const int64_t offset;
+		/**
+		 * Size given to `RTC::RateCalculator::Update()`.
+		 */
 		const uint32_t size;
+		/**
+		 * Rate expected right after the sample.
+		 */
 		const std::optional<int64_t> rate;
 	};
 
-	const auto validate =
-	  [](RTC::RateCalculator& rate, int64_t timeBaseMs, const std::vector<TestRateCalculatorData>& input)
+	const auto validate = [](
+	                        RTC::RateCalculator& rate,
+	                        int64_t timeBaseMs,
+	                        const std::vector<TestRateCalculatorData>& input) -> void
 	{
+		REQUIRE(!input.empty());
+
 		for (const auto& item : input)
 		{
 			rate.Update(item.size, timeBaseMs + item.offset);
@@ -44,8 +59,6 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		REQUIRE(rate.GetRate(std::numeric_limits<int64_t>::max()) == std::nullopt);
 	};
 
-	const int64_t nowMs = 12345678;
-
 	// NOTE: This pins the three states in which there is nothing to measure, and
 	// that a lone sample does become a measurement once the window has filled
 	// around it.
@@ -54,21 +67,21 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		RTC::RateCalculator rate(1000, 8000, 100);
 
 		// Not a single sample.
-		REQUIRE(rate.GetRate(nowMs) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
-		rate.Update(5, nowMs);
+		rate.Update(5, NowMs);
 
 		// A single sample taken at an instant says how much data there was, not how
 		// fast it is flowing.
-		REQUIRE(rate.GetRate(nowMs) == std::nullopt);
-		REQUIRE(rate.GetRate(nowMs + 500) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 500) == std::nullopt);
 
 		// Once the window has filled, that lone sample is all the data there was
 		// during a whole window, which is a rate.
-		REQUIRE(rate.GetRate(nowMs + 999) == 40);
+		REQUIRE(rate.GetRate(NowMs + 999) == 40);
 
 		// And one more item later it has expired, leaving nothing again.
-		REQUIRE(rate.GetRate(nowMs + 1000) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 1000) == std::nullopt);
 	}
 
 	// NOTE: This pins the headline of the whole thing: the divisor is the period
@@ -78,11 +91,11 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	{
 		RTC::RateCalculator rate(1000, 8000, 100);
 
-		rate.Update(1000, nowMs);
-		rate.Update(1000, nowMs + 999);
+		rate.Update(1000, NowMs);
+		rate.Update(1000, NowMs + 999);
 
 		// The period is the whole window, so both samples count: 2000 * 8000 / 1000.
-		REQUIRE(rate.GetRate(nowMs + 999) == 16000);
+		REQUIRE(rate.GetRate(NowMs + 999) == 16000);
 	}
 
 	// NOTE: The five sections below use a window of 500 ms split into items of a
@@ -94,24 +107,24 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// window: 500ms, items: 500 (granularity: 1ms)
 		RTC::RateCalculator rate(500, 8000, 500);
 
-		REQUIRE(rate.GetRate(nowMs) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
 		// One byte per millisecond, given as a single sample.
-		rate.Update(500, nowMs);
+		rate.Update(500, NowMs);
 
 		// Only one sample, and the window has not filled.
-		REQUIRE(rate.GetRate(nowMs + 498) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 498) == std::nullopt);
 
 		// Now it has, so the single sample is all the data of a whole window.
-		REQUIRE(rate.GetRate(nowMs + 499) == 1000 * 8);
+		REQUIRE(rate.GetRate(NowMs + 499) == 1000 * 8);
 
 		// Another one on top doubles it.
-		rate.Update(500, nowMs + 499);
+		rate.Update(500, NowMs + 499);
 
-		REQUIRE(rate.GetRate(nowMs + 499) == 2 * 1000 * 8);
+		REQUIRE(rate.GetRate(NowMs + 499) == 2 * 1000 * 8);
 
 		// And now the first one drops out.
-		REQUIRE(rate.GetRate(nowMs + 500) == 1000 * 8);
+		REQUIRE(rate.GetRate(NowMs + 500) == 1000 * 8);
 	}
 
 	SECTION("samples of size zero are measured as no data rather than no rate")
@@ -119,19 +132,19 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// window: 500ms, items: 500 (granularity: 1ms)
 		RTC::RateCalculator rate(500, 8000, 500);
 
-		REQUIRE(rate.GetRate(nowMs) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
-		rate.Update(500, nowMs);
-		rate.Update(0, nowMs + 499);
+		rate.Update(500, NowMs);
+		rate.Update(0, NowMs + 499);
 
-		REQUIRE(rate.GetRate(nowMs + 499) == 1000 * 8);
+		REQUIRE(rate.GetRate(NowMs + 499) == 1000 * 8);
 
 		// The first sample drops out, leaving the empty one, which is a rate of
 		// zero rather than no rate at all.
-		REQUIRE(rate.GetRate(nowMs + 500) == 0);
+		REQUIRE(rate.GetRate(NowMs + 500) == 0);
 
 		// And now the empty one drops out too.
-		REQUIRE(rate.GetRate(nowMs + 1000) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 1000) == std::nullopt);
 	}
 
 	SECTION("a quiet period is measured as no data until it empties the window")
@@ -139,24 +152,24 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// window: 500ms, items: 500 (granularity: 1ms)
 		RTC::RateCalculator rate(500, 8000, 500);
 
-		REQUIRE(rate.GetRate(nowMs) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
-		rate.Update(0, nowMs);
+		rate.Update(0, NowMs);
 
-		REQUIRE(rate.GetRate(nowMs + 499) == 0);
+		REQUIRE(rate.GetRate(NowMs + 499) == 0);
 
 		// Move the window along so that the sample falls out.
-		REQUIRE(rate.GetRate(nowMs + 500) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 500) == std::nullopt);
 
 		// Move it a long way out, which makes the next sample start a new period.
-		rate.Update(0, nowMs + 1500);
+		rate.Update(0, NowMs + 1500);
 
-		REQUIRE(rate.GetRate(nowMs + 1500) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 1500) == std::nullopt);
 
 		// The second one gives a period to measure over.
-		rate.Update(0, nowMs + 1501);
+		rate.Update(0, NowMs + 1501);
 
-		REQUIRE(rate.GetRate(nowMs + 1501) == 0);
+		REQUIRE(rate.GetRate(NowMs + 1501) == 0);
 	}
 
 	SECTION("silence longer than the window starts a new period")
@@ -171,9 +184,9 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 
 		for (int64_t i{ 1 }; i < 10000; ++i)
 		{
-			rate.Update(1000, nowMs + i);
+			rate.Update(1000, NowMs + i);
 
-			bitrate = rate.GetRate(nowMs + i);
+			bitrate = rate.GetRate(NowMs + i);
 
 			if (bitrate.has_value())
 			{
@@ -188,24 +201,24 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		REQUIRE(bitrate == 8000000);
 
 		// Silence over the window size, read during the silence.
-		REQUIRE(rate.GetRate(nowMs + 10500) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 10500) == std::nullopt);
 
 		// So the samples that come next are measured over their own period, which is
 		// the 2ms they span, leaving out the one that starts it: 1000 * 8000 / 2.
-		rate.Update(1000, nowMs + 10500);
-		rate.Update(1000, nowMs + 10501);
+		rate.Update(1000, NowMs + 10500);
+		rate.Update(1000, NowMs + 10501);
 
-		REQUIRE(rate.GetRate(nowMs + 10501) == 4000000);
+		REQUIRE(rate.GetRate(NowMs + 10501) == 4000000);
 
 		// A manual reset does the same.
 		rate.Reset();
 
-		REQUIRE(rate.GetRate(nowMs + 10501) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 10501) == std::nullopt);
 
-		rate.Update(1000, nowMs + 10501);
-		rate.Update(1000, nowMs + 10502);
+		rate.Update(1000, NowMs + 10501);
+		rate.Update(1000, NowMs + 10502);
 
-		REQUIRE(rate.GetRate(nowMs + 10502) == 4000000);
+		REQUIRE(rate.GetRate(NowMs + 10502) == 4000000);
 	}
 
 	// NOTE: This pins that data given with an instant that precedes the whole
@@ -216,19 +229,19 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// window: 1000ms, items: 1000 (granularity: 1ms)
 		RTC::RateCalculator rate(1000, 8000, 1000);
 
-		rate.Update(1000, nowMs);
-		rate.Update(1000, nowMs + 500);
+		rate.Update(1000, NowMs);
+		rate.Update(1000, NowMs + 500);
 
 		// 1000 * 8000 / 501, without the sample that starts the period.
-		REQUIRE(rate.GetRate(nowMs + 500) == 15968);
+		REQUIRE(rate.GetRate(NowMs + 500) == 15968);
 		REQUIRE(rate.GetBytes() == 2000);
 
 		// Five seconds before the window, which spans one.
-		rate.Update(1000, nowMs - 5000);
+		rate.Update(1000, NowMs - 5000);
 
 		REQUIRE(rate.GetBytes() == 3000);
 		// 2000 * 8000 / 501.
-		REQUIRE(rate.GetRate(nowMs + 500) == 31936);
+		REQUIRE(rate.GetRate(NowMs + 500) == 31936);
 	}
 
 	// NOTE: This is what the margin exists for: the samples come a whole window
@@ -239,32 +252,32 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// window: 1000ms, items: 1000 (granularity: 1ms), counting frames
 		RTC::RateCalculator rate(1000, 1000, 1000);
 
-		REQUIRE(rate.GetRate(nowMs) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
 		// One frame per second for ten seconds.
 		for (int64_t i{ 0 }; i < 10000; i += 1000)
 		{
-			rate.Update(1, nowMs + i);
+			rate.Update(1, NowMs + i);
 
 			if (i > 0)
 			{
-				REQUIRE(rate.GetRate(nowMs + i) == 1);
+				REQUIRE(rate.GetRate(NowMs + i) == 1);
 			}
 		}
 	}
 
 	// NOTE: The overflow is provoked through the scale rather than through the size
-	// of the samples, since Update() takes a size_t and on a 32 bit build no amount
+	// of the samples, since `Update()` takes a `size_t` and on a 32 bit build no amount
 	// of samples of that size makes the result overflow.
 	SECTION("a rate that does not fit is no rate at all")
 	{
 		// window: 1000ms, items: 1000 (granularity: 1ms)
 		RTC::RateCalculator rate(1000, 1e30F, 1000);
 
-		rate.Update(1000, nowMs);
-		rate.Update(1000, nowMs + 1);
+		rate.Update(1000, NowMs);
+		rate.Update(1000, NowMs + 1);
 
-		REQUIRE(rate.GetRate(nowMs + 1) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 1) == std::nullopt);
 	}
 
 	SECTION("receive single item per 1000 ms")
@@ -278,7 +291,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 	}
 
 	SECTION("receive multiple items per 1000 ms")
@@ -300,7 +313,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 	}
 
 	SECTION("receive item every 1000 ms")
@@ -319,7 +332,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 	}
 
 	SECTION("slide")
@@ -339,9 +352,9 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 
-		REQUIRE(rate.GetRate(nowMs + 3001) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 3001) == std::nullopt);
 	}
 
 	SECTION("slide with 100 items")
@@ -363,9 +376,9 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 
-		REQUIRE(rate.GetRate(nowMs + 3001) == std::nullopt);
+		REQUIRE(rate.GetRate(NowMs + 3001) == std::nullopt);
 	}
 
 	SECTION("wrap")
@@ -392,7 +405,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 	}
 
 	// NOTE: This test reproduces a crash (now fixed):
@@ -412,15 +425,15 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 			{ .offset=666, .size=1, .rate=24           },
 			// The period is the whole window now: 4 * 8000 / 1000.
 			{ .offset=999, .size=1, .rate=32           }
-  	};
+		};
 		// clang-format on
 
-		validate(rate, nowMs, input);
+		validate(rate, NowMs, input);
 	}
 
 	// NOTE: This pins the item grid alignment. Items must advance by whole
-	// itemSizeMs steps so that a full ring always spans the window size. If the
-	// newest item start time jumped to nowMs instead, items would absorb the
+	// `itemSizeMs` steps so that a full ring always spans the window size. If the
+	// newest item start time jumped to `nowMs` instead, items would absorb the
 	// elapsed time remainder, the ring would span more time than the window, and
 	// the rate would be over-reported.
 	SECTION("item boundaries do not drift with traffic timing")
@@ -431,15 +444,15 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// 11ms spacing, deliberately not a multiple of the 10ms granularity.
 		for (int64_t i{ 0 }; i <= 100; ++i)
 		{
-			rate.Update(1, nowMs + (i * 11));
+			rate.Update(1, NowMs + (i * 11));
 		}
 
 		// The ring spans the items starting at [110, 1100], which hold the 91
 		// packets sent at 110, 121 ... 1100.
-		REQUIRE(rate.GetRate(nowMs + 1100) == 91 * 8);
+		REQUIRE(rate.GetRate(NowMs + 1100) == 91 * 8);
 	}
 
-	// NOTE: This pins the GetRate() memoization key, which is the time plus both
+	// NOTE: This pins the `GetRate()` memoization key, which is the time plus both
 	// totals. Keying it on the time alone would return a stale rate.
 	SECTION("rate is recalculated after RateCalculator::Update() with the same now")
 	{
@@ -447,25 +460,25 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 
 		// Two samples apart in time, so that there is a period to measure over and
 		// the reads below are not rejected for lack of one.
-		rate.Update(5, nowMs);
-		rate.Update(5, nowMs + 500);
+		rate.Update(5, NowMs);
+		rate.Update(5, NowMs + 500);
 
 		// 5 * 8000 / 501, without the sample that starts the period.
-		REQUIRE(rate.GetRate(nowMs + 500) == 80);
+		REQUIRE(rate.GetRate(NowMs + 500) == 80);
 
-		rate.Update(5, nowMs + 500);
+		rate.Update(5, NowMs + 500);
 
 		// 10 * 8000 / 501.
-		REQUIRE(rate.GetRate(nowMs + 500) == 160);
+		REQUIRE(rate.GetRate(NowMs + 500) == 160);
 
-		rate.Update(5, nowMs + 500);
+		rate.Update(5, NowMs + 500);
 
 		// 15 * 8000 / 501.
-		REQUIRE(rate.GetRate(nowMs + 500) == 240);
+		REQUIRE(rate.GetRate(NowMs + 500) == 240);
 
-		// Repeated reads with no Update() in between must be stable.
-		REQUIRE(rate.GetRate(nowMs + 500) == 240);
-		REQUIRE(rate.GetRate(nowMs + 500) == 240);
+		// Repeated reads with no `Update()` in between must be stable.
+		REQUIRE(rate.GetRate(NowMs + 500) == 240);
+		REQUIRE(rate.GetRate(NowMs + 500) == 240);
 	}
 
 	// NOTE: This pins the item size rounding for a window size which is not a
@@ -479,14 +492,14 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		// Feed way past the ring size, so that any extra span accumulates.
 		for (int64_t i{ 0 }; i < 100; ++i)
 		{
-			rate.Update(1, nowMs + (i * 334));
+			rate.Update(1, NowMs + (i * 334));
 		}
 
 		// Steady state is a full ring of 3 items holding 1 byte each.
-		REQUIRE(rate.GetRate(nowMs + (99 * 334)) == 24);
+		REQUIRE(rate.GetRate(NowMs + (99 * 334)) == 24);
 	}
 
-	// NOTE: This pins that the GetRate() memoization needs no "not calculated yet"
+	// NOTE: This pins that the `GetRate()` memoization needs no "not calculated yet"
 	// mark. Its zeroed initial state is a valid entry, so a read at time 0 must be
 	// neither a stale hit nor a miss returning something else than no rate at all.
 	SECTION("rate at time 0 on a fresh and on a reset calculator")
@@ -520,20 +533,47 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 		RTC::RateCalculator oneItem(1000, 8000, 1);
 		RTC::RateCalculator noWindow(0, 8000, 100);
 
-		noItems.Update(5, nowMs);
-		oneItem.Update(5, nowMs);
-		noWindow.Update(5, nowMs);
+		noItems.Update(5, NowMs);
+		oneItem.Update(5, NowMs);
+		noWindow.Update(5, NowMs);
 
-		noItems.Update(5, nowMs + 500);
-		oneItem.Update(5, nowMs + 500);
-		noWindow.Update(5, nowMs + 500);
+		noItems.Update(5, NowMs + 500);
+		oneItem.Update(5, NowMs + 500);
+		noWindow.Update(5, NowMs + 500);
 
 		// Two samples 500ms apart, of which the one that starts the period is left
 		// out: 5 * 8000 / 501.
-		REQUIRE(noItems.GetRate(nowMs + 500) == 80);
-		REQUIRE(oneItem.GetRate(nowMs + 500) == 80);
+		REQUIRE(noItems.GetRate(NowMs + 500) == 80);
+		REQUIRE(oneItem.GetRate(NowMs + 500) == 80);
 		// The window size is clamped to 1ms, which leaves every sample alone in a
 		// period of a single millisecond, so such a window can never measure a rate.
-		REQUIRE(noWindow.GetRate(nowMs + 500) == std::nullopt);
+		REQUIRE(noWindow.GetRate(NowMs + 500) == std::nullopt);
+	}
+
+	// NOTE: This pins that the sample that starts the period is left out of the
+	// count only while the item holding it is still in the ring. That item may
+	// expire before the period reaches the window size, since the sample may lie
+	// anywhere within it.
+	SECTION(
+	  "the item holding the sample that starts the period expires before the period reaches the window size")
+	{
+		// window: 1000ms, items: 100 (granularity: 10ms)
+		RTC::RateCalculator rate(1000, 8000, 100);
+
+		rate.Update(1, NowMs);
+
+		// A whole window without traffic empties the ring, whose newest item now
+		// starts at `NowMs + 2000`.
+		REQUIRE(rate.GetRate(NowMs + 2000) == std::nullopt);
+
+		// This sample starts a new period, and it lies 5ms within its item.
+		rate.Update(100, NowMs + 2005);
+		rate.Update(1, NowMs + 2500);
+		rate.Update(1, NowMs + 2600);
+
+		// The item holding the sample that starts the period, which started at
+		// `NowMs + 2000`, is out of the ring, while the period is still 996ms long.
+		// Only the two later samples are left: 2 * 8000 / 996.
+		REQUIRE(rate.GetRate(NowMs + 3000) == 16);
 	}
 }

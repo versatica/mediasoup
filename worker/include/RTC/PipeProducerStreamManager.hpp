@@ -12,14 +12,15 @@ namespace RTC
 	{
 	public:
 		PipeProducerStreamManager(
-		  const std::vector<RTC::RtpEncodingParameters>& consumableRtpEncodings,
+		  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
 		  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 		  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-		  RTC::Media::Kind kind,
+		  RTC::RTP::Media::Kind kind,
 		  bool keyFrameSupported,
 		  Listener* listener,
 		  SharedInterface* shared);
 
+	public:
 		RTC::ConsumerTypes::VideoLayers GetTargetLayers() const override
 		{
 			return {};
@@ -67,8 +68,6 @@ namespace RTC
 			return true;
 		}
 
-		bool IsActive() const override;
-
 		void ProducerRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
 
 		void ProducerNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
@@ -107,6 +106,13 @@ namespace RTC
 		void OnPaused() override;
 
 		void OnResumed() override;
+
+#ifdef MS_TEST
+	public:
+#else
+	protected:
+#endif
+		bool IsActive() const override;
 
 	private:
 		// RTP streams of the Producer, keyed by mapped SSRC. Pipe forwards all of

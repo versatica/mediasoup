@@ -3,7 +3,7 @@
 #include "RTC/ActiveSpeakerObserver.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include <cmath> // std::log(), std::sqrt()
 
 namespace RTC
@@ -19,11 +19,11 @@ namespace RTC
 	static constexpr uint32_t LongCount{ 1 };
 	static constexpr int64_t LevelIdleTimeoutMs{ 40 };
 	static constexpr int64_t SpeakerIdleTimeoutMs{ 60 * 60 * 1000 };
-	static constexpr uint32_t LongThreashold{ 4 };
+	static constexpr uint8_t LongThreshold{ 4 };
 	static constexpr uint32_t MaxLevel{ 127 };
 	static constexpr uint32_t MinLevel{ 0 };
 	static constexpr uint32_t MinLevelWindowLen{ 15 * 1000 / 20 };
-	static constexpr uint32_t MediumThreshold{ 7 };
+	static constexpr uint8_t MediumThreshold{ 7 };
 	static constexpr uint32_t SubunitLengthN1{ (MaxLevel - MinLevel + N1 - 1) / N1 };
 	static constexpr uint32_t ImmediateBuffLen{ LongCount * N3 * N2 };
 	static constexpr uint32_t MediumsBuffLen{ LongCount * N3 };
@@ -54,33 +54,32 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		double activityScore = std::log(binomialCoefficient(nR, vL)) + (vL * std::log(p)) +
-		                       ((nR - vL) * std::log(1 - p)) - std::log(lambda) + (lambda * vL);
+		const double activityScore = std::log(binomialCoefficient(static_cast<int32_t>(nR), vL)) +
+		                             (vL * std::log(p)) + ((nR - vL) * std::log(1 - p)) -
+		                             std::log(lambda) + (lambda * vL);
 
-		activityScore = std::max(activityScore, MinActivityScore);
-
-		return activityScore;
+		return std::max(activityScore, MinActivityScore);
 	}
 
 	static inline bool computeBigs(
-	  const std::vector<uint8_t>& littles, std::vector<uint8_t>& bigs, uint8_t threashold)
+	  const std::vector<uint8_t>& littles, std::vector<uint8_t>& bigs, uint8_t threshold)
 	{
 		MS_TRACE();
 
-		const uint32_t littleLen       = littles.size();
-		const uint32_t bigLen          = bigs.size();
-		const uint32_t littleLenPerBig = littleLen / bigLen;
+		const size_t littleLen       = littles.size();
+		const size_t bigLen          = bigs.size();
+		const size_t littleLenPerBig = littleLen / bigLen;
 
 		bool changed{ false };
 
-		for (uint32_t b = 0, l = 0; b < bigLen; ++b)
+		for (size_t b = 0, l = 0; b < bigLen; ++b)
 		{
 			uint8_t sum{ 0 };
 
-			for (const uint32_t lEnd = l + littleLenPerBig; l < lEnd; ++l)
+			for (const size_t lEnd = l + littleLenPerBig; l < lEnd; ++l)
 			{
 				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-				if (littles[l] > threashold)
+				if (littles[l] > threshold)
 				{
 					++sum;
 				}
@@ -129,7 +128,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (producer->GetKind() != RTC::Media::Kind::AUDIO)
+		if (producer->GetKind() != RTC::RTP::Media::Kind::AUDIO)
 		{
 			MS_THROW_TYPE_ERROR("not an audio Producer");
 		}
@@ -164,34 +163,6 @@ namespace RTC
 		}
 	}
 
-	void ActiveSpeakerObserver::ProducerPaused(RTC::Producer* producer)
-	{
-		MS_TRACE();
-
-		const auto it = this->mapProducerSpeakers.find(producer->id);
-
-		if (it != this->mapProducerSpeakers.end())
-		{
-			auto* const producerSpeaker = it->second.get();
-
-			producerSpeaker->speaker->paused = true;
-		}
-	}
-
-	void ActiveSpeakerObserver::ProducerResumed(RTC::Producer* producer)
-	{
-		MS_TRACE();
-
-		const auto it = this->mapProducerSpeakers.find(producer->id);
-
-		if (it != this->mapProducerSpeakers.end())
-		{
-			auto* const producerSpeaker = it->second.get();
-
-			producerSpeaker->speaker->paused = false;
-		}
-	}
-
 	void ActiveSpeakerObserver::ReceiveRtpPacket(RTC::Producer* producer, RTC::RTP::Packet* packet)
 	{
 		MS_TRACE();
@@ -210,15 +181,42 @@ namespace RTC
 		}
 
 		const uint8_t volume = 127 - level;
+		const auto it        = this->mapProducerSpeakers.find(producer->id);
+
+		if (it != this->mapProducerSpeakers.end())
+		{
+			const auto& producerSpeaker = it->second;
+			const int64_t nowMs         = this->shared->GetTimeMs();
+
+			producerSpeaker->speaker->LevelChanged(volume, nowMs);
+		}
+	}
+
+	void ActiveSpeakerObserver::ProducerPaused(RTC::Producer* producer)
+	{
+		MS_TRACE();
 
 		const auto it = this->mapProducerSpeakers.find(producer->id);
 
 		if (it != this->mapProducerSpeakers.end())
 		{
-			const auto* producerSpeaker = it->second.get();
-			const int64_t nowMs         = this->shared->GetTimeMs();
+			const auto& producerSpeaker = it->second;
 
-			producerSpeaker->speaker->LevelChanged(volume, nowMs);
+			producerSpeaker->speaker->paused = true;
+		}
+	}
+
+	void ActiveSpeakerObserver::ProducerResumed(RTC::Producer* producer)
+	{
+		MS_TRACE();
+
+		const auto it = this->mapProducerSpeakers.find(producer->id);
+
+		if (it != this->mapProducerSpeakers.end())
+		{
+			const auto& producerSpeaker = it->second;
+
+			producerSpeaker->speaker->paused = false;
 		}
 	}
 
@@ -234,13 +232,6 @@ namespace RTC
 		MS_TRACE();
 
 		this->periodicTimer->Restart();
-	}
-
-	void ActiveSpeakerObserver::OnTimer(TimerHandleInterface* /*timer*/)
-	{
-		MS_TRACE();
-
-		Update();
 	}
 
 	void ActiveSpeakerObserver::Update()
@@ -278,7 +269,7 @@ namespace RTC
 
 		std::string newDominantId;
 
-		const int32_t speakerCount = this->mapProducerSpeakers.size();
+		const size_t speakerCount = this->mapProducerSpeakers.size();
 
 		if (speakerCount == 0)
 		{
@@ -286,10 +277,9 @@ namespace RTC
 		}
 		else if (speakerCount == 1)
 		{
-			const auto it               = this->mapProducerSpeakers.begin();
-			const auto* producerSpeaker = it->second.get();
+			const auto& [producerId, producerSpeaker] = *this->mapProducerSpeakers.begin();
 
-			newDominantId = producerSpeaker->producer->id;
+			newDominantId = producerId;
 		}
 		else
 		{
@@ -299,10 +289,9 @@ namespace RTC
 
 			if (dominantSpeaker == nullptr)
 			{
-				const auto it               = this->mapProducerSpeakers.begin();
-				const auto* producerSpeaker = it->second.get();
+				const auto& [producerId, producerSpeaker] = *this->mapProducerSpeakers.begin();
 
-				newDominantId   = it->first;
+				newDominantId   = producerId;
 				dominantSpeaker = producerSpeaker->speaker.get();
 			}
 			else
@@ -314,11 +303,9 @@ namespace RTC
 
 			double newDominantC2 = C2;
 
-			for (const auto& kv : this->mapProducerSpeakers)
+			for (const auto& [id, producerSpeaker] : this->mapProducerSpeakers)
 			{
-				const auto* producerSpeaker = kv.second.get();
-				auto* const speaker         = producerSpeaker->speaker.get();
-				const auto& id              = producerSpeaker->producer->id;
+				auto* const speaker = producerSpeaker->speaker.get();
 
 				if (id == this->dominantId || speaker->paused)
 				{
@@ -327,16 +314,16 @@ namespace RTC
 
 				speaker->EvalActivityScores();
 
-				for (uint8_t interval = 0; interval < ActiveSpeakerObserver::RelativeSpeachActivitiesLen;
+				for (uint8_t interval = 0; interval < ActiveSpeakerObserver::RelativeSpeechActivitiesLen;
 				     ++interval)
 				{
-					this->relativeSpeachActivities[interval] = std::log(
+					this->relativeSpeechActivities[interval] = std::log(
 					  speaker->GetActivityScore(interval) / dominantSpeaker->GetActivityScore(interval));
 				}
 
-				const double c1 = this->relativeSpeachActivities[0];
-				const double c2 = this->relativeSpeachActivities[1];
-				const double c3 = this->relativeSpeachActivities[2];
+				const double c1 = this->relativeSpeechActivities[0];
+				const double c2 = this->relativeSpeechActivities[1];
+				const double c3 = this->relativeSpeechActivities[2];
 
 				if ((c1 > C1) && (c2 > C2) && (c3 > C3) && (c2 > newDominantC2))
 				{
@@ -360,12 +347,10 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		for (const auto& kv : this->mapProducerSpeakers)
+		for (const auto& [id, producerSpeaker] : this->mapProducerSpeakers)
 		{
-			const auto* producerSpeaker = kv.second.get();
-			auto* const speaker         = producerSpeaker->speaker.get();
-			const auto& id              = producerSpeaker->producer->id;
-			const int64_t idleMs        = nowMs - speaker->lastLevelChangeAtMs;
+			auto* const speaker  = producerSpeaker->speaker.get();
+			const int64_t idleMs = nowMs - speaker->lastLevelChangeAtMs;
 
 			if (SpeakerIdleTimeoutMs < idleMs && (this->dominantId.empty() || id != this->dominantId))
 			{
@@ -378,17 +363,14 @@ namespace RTC
 		}
 	}
 
-	ActiveSpeakerObserver::ProducerSpeaker::ProducerSpeaker(SharedInterface* shared, RTC::Producer* producer)
-	  : producer(producer), speaker(std::make_unique<Speaker>(shared))
+	void ActiveSpeakerObserver::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 
-		this->speaker->paused = producer->IsPaused();
-	}
-
-	ActiveSpeakerObserver::ProducerSpeaker::~ProducerSpeaker()
-	{
-		MS_TRACE();
+		if (timer == this->periodicTimer.get())
+		{
+			Update();
+		}
 	}
 
 	ActiveSpeakerObserver::Speaker::Speaker(SharedInterface* shared)
@@ -509,14 +491,14 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const uint32_t minLevel = this->minLevel + SubunitLengthN1;
+		const uint32_t minLevelThreshold = this->minLevel + SubunitLengthN1;
 
 		bool changed = false;
 
 		for (uint32_t i = 0; i < ImmediateBuffLen; ++i)
 		{
-			// this->levels is a circular buffer where new samples are written in the
-			// next vector index. this->immediates is a buffer where the most recent
+			// `this->levels` is a circular buffer where new samples are written in the
+			// next vector index. `this->immediates` is a buffer where the most recent
 			// value is always in index 0.
 			const size_t levelIndex = this->nextLevelIndex >= (i + 1)
 			                            ? this->nextLevelIndex - i - 1
@@ -525,7 +507,7 @@ namespace RTC
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			auto level = this->levels[levelIndex];
 
-			if (level < minLevel)
+			if (level < minLevelThreshold)
 			{
 				level = MinLevel;
 			}
@@ -544,18 +526,18 @@ namespace RTC
 		return changed;
 	}
 
+	bool ActiveSpeakerObserver::Speaker::ComputeLongs()
+	{
+		MS_TRACE();
+
+		return computeBigs(this->mediums, this->longs, LongThreshold);
+	}
+
 	bool ActiveSpeakerObserver::Speaker::ComputeMediums()
 	{
 		MS_TRACE();
 
 		return computeBigs(this->immediates, this->mediums, MediumThreshold);
-	}
-
-	bool ActiveSpeakerObserver::Speaker::ComputeLongs()
-	{
-		MS_TRACE();
-
-		return computeBigs(this->mediums, this->longs, LongThreashold);
 	}
 
 	void ActiveSpeakerObserver::Speaker::EvalImmediateActivityScore()
@@ -629,5 +611,18 @@ namespace RTC
 				}
 			}
 		}
+	}
+
+	ActiveSpeakerObserver::ProducerSpeaker::ProducerSpeaker(SharedInterface* shared, RTC::Producer* producer)
+	  : producer(producer), speaker(std::make_unique<Speaker>(shared))
+	{
+		MS_TRACE();
+
+		this->speaker->paused = producer->IsPaused();
+	}
+
+	ActiveSpeakerObserver::ProducerSpeaker::~ProducerSpeaker()
+	{
+		MS_TRACE();
 	}
 } // namespace RTC

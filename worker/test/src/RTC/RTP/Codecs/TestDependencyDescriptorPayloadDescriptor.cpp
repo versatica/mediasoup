@@ -40,7 +40,7 @@
 namespace
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
 
 	/**
 	 * Key frame, carrying the template dependency structure of an L3T3 stream:
@@ -221,7 +221,9 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		std::memcpy(value, data, len);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR, DependencyDescriptorId, reservedLen, value }
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			 DependencyDescriptorId, reservedLen,
+			 value }
 		};
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::Auto, extensions) == true);

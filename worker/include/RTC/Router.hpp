@@ -125,7 +125,7 @@ namespace RTC
 		  RTC::Transport* transport,
 		  RTC::DataProducer* dataProducer,
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel) override;
 

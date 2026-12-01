@@ -46,6 +46,7 @@ namespace
 			else
 			{
 				T output{ 0 };
+
 				const bool forwarded = seqManager.Input(element.input, output);
 
 				if (forwarded != element.output.has_value())
@@ -55,9 +56,14 @@ namespace
 
 				// `Input()` only writes `output` when it returns true, so there is nothing
 				// to compare otherwise.
-				if (forwarded && output != element.output.value())
+				if (forwarded)
 				{
-					return std::make_pair(output, element.output.value());
+					const T expectedOutput = element.output.value();
+
+					if (output != expectedOutput)
+					{
+						return std::make_pair(output, expectedOutput);
+					}
 				}
 			}
 
@@ -77,7 +83,7 @@ namespace
 
 SCENARIO("SeqManager", "[seqmanager]")
 {
-	constexpr uint16_t MaxNumberFor15Bits = (1 << 15) - 1;
+	constexpr uint16_t MaxNumberFor15Bits = (uint32_t{ 1 } << 15) - 1;
 
 	SECTION("0 is greater than 65000")
 	{
@@ -92,7 +98,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, no sync, no drop")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output =  0 },
 			{ .input =  1, .output =  1 },
@@ -121,7 +127,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, sync, no drop")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output = 0               },
 			{ .input =  1, .output = 1               },
@@ -146,7 +152,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, sync, drop")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output =    0               },
 			{ .input =  1, .output =    1               },
@@ -176,7 +182,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered wrapped numbers")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 65533, .output = 65533 },
 			{ .input = 65534, .output = 65534 },
@@ -194,7 +200,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive sequence numbers with a big jump")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =    0, .output =    0 },
 			{ .input =    1, .output =    1 },
@@ -215,7 +221,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive out of order numbers with a big jump")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     4, .output =     4 },
 			{ .input =     3, .output =     3 },
@@ -231,7 +237,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers with a big jump, drop before jump")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =   0, .output =    0 },
 			{ .input =   1, .drop   = true },
@@ -254,7 +260,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers with a big jump, drop after jump")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =   0, .output =    0 },
 			{ .input =   1, .output =    1 },
@@ -276,7 +282,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop, receive numbers newer and older than the one dropped")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 0, .output =    0 },
 			{ .input = 2, .drop   = true },
@@ -298,7 +304,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers, sync, drop")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     0, .output =    0               },
 			{ .input =     1, .output =    1               },
@@ -354,35 +360,10 @@ SCENARIO("SeqManager", "[seqmanager]")
 		REQUIRE(actual == expected);
 	}
 
-	SECTION("receive ordered numbers, sync, no drop, increase input")
-	{
-		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
-		{
-			{ .input =  0, .output = 0               },
-			{ .input =  1, .output = 1               },
-			{ .input =  2, .output = 2               },
-			{ .input = 80, .output = 3, .sync = true },
-			{ .input = 81, .output = 4               },
-			{ .input = 82, .output = 5               },
-			{ .input = 83, .output = 6               },
-			{ .input = 84, .output = 7               }
-		};
-		// clang-format on
-
-		const auto [actual, expected] = validate(RTC::SeqManager<uint16_t>{}, inputs);
-
-		REQUIRE(actual == expected);
-
-		const auto [actual15Bits, expected15Bits] = validate(RTC::SeqManager<uint16_t, 15>{}, inputs);
-
-		REQUIRE(actual15Bits == expected15Bits);
-	}
-
 	SECTION("drop many inputs at the beginning (using uint16_t)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =   1, .output =    1 },
 			{ .input =   2, .drop   = true },
@@ -428,7 +409,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop many inputs at the beginning (using uint8_t)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint8_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint8_t>> inputs =
 		{
 			{ .input =   1, .output =    1 },
 			{ .input =   2, .drop   = true },
@@ -470,7 +451,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers, sync, drop in range 15")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     0, .output =    0               },
 			{ .input =     1, .output =    1               },
@@ -529,7 +510,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop many inputs at the beginning (using uint16_t with high values)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     1, .output =     1 },
 			{ .input =     2, .drop   =  true },
@@ -564,7 +545,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("sync and drop some input near max-value")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 65530, .output =    1, .sync = true },
 			{ .input = 65531, .output =    2               },
@@ -587,7 +568,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop many inputs at the beginning (using uint16_t range 15 with high values)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     1, .output =     1 },
 			{ .input =     2, .drop   =  true },
@@ -622,7 +603,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("sync and drop some input near max-value in a 15bit range")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 32762, .output =    1, .sync     =  true, .maxInput = 32762 },
 			{ .input = 32763, .output =    2, .maxInput = 32763                    },
@@ -649,13 +630,17 @@ SCENARIO("SeqManager", "[seqmanager]")
 		{
 			{ .input = 0, .output = 1, .sync = true, .maxInput = 0 }
 		};
-		for (uint16_t j = 0; j < 3; ++j) {
-			for (uint16_t i = 1; i < std::numeric_limits<uint16_t>::max(); ++i) {
+		// clang-format on
+
+		for (uint16_t j = 0; j < 3; ++j)
+		{
+			for (uint16_t i = 1; i < std::numeric_limits<uint16_t>::max(); ++i)
+			{
 				const uint16_t output = i + 1;
+
 				inputs.push_back({ .input = i, .output = output, .maxInput = i });
 			}
 		}
-		// clang-format on
 
 		const auto [actual, expected] = validate(RTC::SeqManager<uint16_t>{}, inputs);
 
@@ -669,13 +654,17 @@ SCENARIO("SeqManager", "[seqmanager]")
 		{
 			{ .input = 0, .output = 1, .sync = true, .maxInput = 0 }
 		};
-		for (uint16_t j = 0; j < 3; ++j) {
-			for (uint16_t i = 1; i < MaxNumberFor15Bits; ++i) {
+		// clang-format on
+
+		for (uint16_t j = 0; j < 3; ++j)
+		{
+			for (uint16_t i = 1; i < MaxNumberFor15Bits; ++i)
+			{
 				const uint16_t output = i + 1;
+
 				inputs.push_back({ .input = i, .output = output, .maxInput = i });
 			}
 		}
-		// clang-format on
 
 		const auto [actual, expected] = validate(RTC::SeqManager<uint16_t, 15>{}, inputs);
 
@@ -685,7 +674,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("should produce same output for same old input before drop (15 bits range)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 10, .output =    1, .sync = true },
 			{ .input = 11, .output =    2               },
@@ -705,7 +694,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("should properly clean previous cycle drops")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint8_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint8_t>> inputs =
 		{
 			{ .input = 1, .output =    1 },
 			{ .input = 2, .drop   = true },
@@ -729,7 +718,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("dropped inputs to be removed going out of range, 1.")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 36964, .output =        36964 },
 			{ .input = 25923, .drop   =         true },
@@ -769,7 +758,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("dropped inputs to be removed go out of range, 2.")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 36960, .output =        36960 },
 			{ .input =  3328, .drop   =         true },
@@ -789,7 +778,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("dropped inputs to be removed go out of range, 3.")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 36964, .output = 36964 },
 			{ .input = 65396, .drop   =  true },
@@ -815,7 +804,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("a newer drop does not prevent clearing a previous cycle drop (using uint8_t)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint8_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint8_t>> inputs =
 		{
 			{ .input = 190, .output =  190 },
 			{ .input = 200, .drop   = true },
@@ -839,7 +828,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("a newer drop does not prevent clearing a previous cycle drop (using uint16_t)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 48640, .output = 48640 },
 			{ .input = 51200, .drop   =  true },
@@ -857,7 +846,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, no sync, no drop (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output = 1000 },
 			{ .input =  1, .output = 1001 },
@@ -888,7 +877,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, sync, no drop (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output = 2000               },
 			{ .input =  1, .output = 2001               },
@@ -915,7 +904,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, sync, drop (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output = 3000               },
 			{ .input =  1, .output = 3001               },
@@ -947,7 +936,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered wrapped numbers (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 65533, .output =  997 },
 			{ .input = 65534, .output =  998 },
@@ -966,7 +955,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive sequence numbers with a big jump (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs1 =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs1 =
 		{
 			{ .input =    0, .output = 32000 },
 			{ .input =    1, .output = 32001 },
@@ -981,7 +970,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 		REQUIRE(actual == expected);
 
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs2 =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs2 =
 		{
 			{ .input =    0, .output = 32000 },
 			{ .input =    1, .output = 32001 },
@@ -999,7 +988,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive out of order numbers with a big jump (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     4, .output = 1004 },
 			{ .input =     3, .output = 1003 },
@@ -1016,7 +1005,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers with a big jump, drop before jump (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =   0, .output = 1000 },
 			{ .input =   1, .drop   = true },
@@ -1041,7 +1030,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers with a big jump, drop after jump (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =   0, .output = 2000 },
 			{ .input =   1, .output = 2001 },
@@ -1065,7 +1054,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop, receive numbers newer and older than the one dropped (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 0, .output = 2000 },
 			{ .input = 2, .drop   = true },
@@ -1089,7 +1078,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers, sync, drop (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     0, .output = 10000               },
 			{ .input =     1, .output = 10001               },
@@ -1149,7 +1138,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive ordered numbers, sync, no drop, increase input (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output = 1               },
 			{ .input =  1, .output = 2               },
@@ -1176,7 +1165,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop many inputs at the beginning (using uint16_t) (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =   1, .output = 1001 },
 			{ .input =   2, .drop   = true },
@@ -1224,7 +1213,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop many inputs at the beginning (using uint8_t) (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint8_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint8_t>> inputs =
 		{
 			{ .input =   1, .output =  201 },
 			{ .input =   2, .drop   = true },
@@ -1267,7 +1256,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive mixed numbers, sync, drop in range 15 (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     0, .output =  100               },
 			{ .input =     1, .output =  101               },
@@ -1327,7 +1316,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("drop many inputs at the beginning (using uint16_t with high values) (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     1, .output =   201 },
 			{ .input =     2, .drop   =  true },
@@ -1363,7 +1352,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("sync and drop some input near max-value (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 65530, .output =  201, .sync = true },
 			{ .input = 65531, .output =  202               },
@@ -1388,7 +1377,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	  "drop many inputs at the beginning (using uint16_t range 15 with high values) (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =     1, .output =   101 },
 			{ .input =     2, .drop   =  true },
@@ -1424,7 +1413,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("sync and drop some input near max-value in a 15bit range (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 32762, .output =  101, .sync     =  true, .maxInput = 32762 },
 			{ .input = 32763, .output =  102, .maxInput = 32763                    },
@@ -1458,7 +1447,8 @@ SCENARIO("SeqManager", "[seqmanager]")
 		{
 			for (uint16_t i = 1; i < std::numeric_limits<uint16_t>::max(); ++i)
 			{
-				const uint16_t output = (i + 1 + 100) & std::numeric_limits<uint16_t>::max();
+				const auto output = static_cast<uint16_t>(i + 1 + 100);
+
 				inputs.push_back({ .input = i, .output = output, .maxInput = i });
 			}
 		}
@@ -1482,7 +1472,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 		{
 			for (uint16_t i = 1; i < MaxNumberFor15Bits; ++i)
 			{
-				const uint16_t output = (i + 1 + 100) & MaxNumberFor15Bits;
+				const auto output = static_cast<uint16_t>((uint32_t{ i } + 1 + 100) & MaxNumberFor15Bits);
 
 				inputs.push_back({ .input = i, .output = output, .maxInput = i });
 			}
@@ -1498,7 +1488,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	  "should produce same output for same old input before drop (15 bits range) (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 10, .output = 10001, .sync = true },
 			{ .input = 11, .output = 10002               },
@@ -1519,7 +1509,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("should properly clean previous cycle drops (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint8_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint8_t>> inputs =
 		{
 			{ .input = 1, .output =    3 },
 			{ .input = 2, .drop   = true },
@@ -1544,7 +1534,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("dropped inputs to be removed going out of range, 1. (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 36964, .output =        46964 },
 			{ .input = 25923, .drop   =         true },
@@ -1585,7 +1575,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("dropped inputs to be removed go out of range, 2. (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 36960, .output =        37060 },
 			{ .input =  3328, .drop   =         true },
@@ -1606,7 +1596,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("dropped inputs to be removed go out of range, 3. (with initial output)")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 36964, .output = 37964 },
 			{ .input = 65396, .drop   =  true },
@@ -1624,7 +1614,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive dropped inputs out of order")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 0, .output =    0 },
 			{ .input = 2, .drop   = true },
@@ -1641,7 +1631,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive dropped inputs out of order, 2")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  0, .output =    0 },
 			{ .input =  1, .output =    1 },
@@ -1665,7 +1655,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive dropped inputs out of order, 3")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input = 1, .output =    1 },
 			{ .input = 2, .output =    2 },
@@ -1688,7 +1678,7 @@ SCENARIO("SeqManager", "[seqmanager]")
 	SECTION("receive dropped inputs out of order, 4")
 	{
 		// clang-format off
-		std::vector<TestSeqManagerInput<uint16_t>> inputs =
+		const std::vector<TestSeqManagerInput<uint16_t>> inputs =
 		{
 			{ .input =  1, .output =    1 },
 			{ .input =  2, .output =    2 },
@@ -1792,17 +1782,17 @@ SCENARIO("SeqManager", "[seqmanager]")
 			{ .input = 27, .output = 27   },
 			{ .input = 30, .output = 30   }
 		};
+		// clang-format on
 
 		for (uint16_t input{ 1 }; input <= 26; ++input)
 		{
 			inputs.push_back({ .input = input, .drop = true });
 		}
 
-		inputs.push_back({ .input = 28, .drop   = true });
-		inputs.push_back({ .input = 29, .drop   = true });
-		inputs.push_back({ .input = 32, .output = 31   });
-		inputs.push_back({ .input = 33, .output = 32   });
-		// clang-format on
+		inputs.push_back({ .input = 28, .drop = true });
+		inputs.push_back({ .input = 29, .drop = true });
+		inputs.push_back({ .input = 32, .output = 31 });
+		inputs.push_back({ .input = 33, .output = 32 });
 
 		const auto [actual, expected] = validate(RTC::SeqManager<uint16_t>{}, inputs);
 
@@ -1906,7 +1896,6 @@ SCENARIO("SeqManager", "[seqmanager]")
 
 		// Sync so the next input (1) produces the output following the last one.
 		seqManager.Sync(0);
-
 		seqManager.Drop(5);
 
 		REQUIRE(seqManager.Input(3, output));
@@ -1927,9 +1916,9 @@ SCENARIO("SeqManager", "[seqmanager]")
 
 		REQUIRE(seqManager.Input(100, output));
 
-		// Output must be 100 + initialOutput (1000) = 1100.
+		// Output must be 100 + `initialOutput` (1000) = 1100.
 		REQUIRE(output == 1100);
-		// GetMaxOutput() must report the same value as the last (and highest)
+		// `GetMaxOutput()` must report the same value as the last (and highest)
 		// output.
 		REQUIRE(seqManager.GetMaxOutput() == 1100);
 

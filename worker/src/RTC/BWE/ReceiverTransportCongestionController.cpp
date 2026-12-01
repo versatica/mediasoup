@@ -27,7 +27,7 @@ namespace RTC
 		}
 
 		void ReceiverTransportCongestionController::ReceiveRtpPacket(
-		  const RTC::RTP::Packet* packet, std::optional<RTC::Media::Kind> kind, int64_t receivedAtUs)
+		  const RTC::RTP::Packet* packet, std::optional<RTC::RTP::Media::Kind> kind, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
@@ -43,7 +43,7 @@ namespace RTC
 			// Audio packets take no part in the estimation of the incoming link, so
 			// their streams are not announced in the REMB either, and a packet whose
 			// stream is gone cannot be told apart from an audio one.
-			else if (kind.has_value() && kind.value() != RTC::Media::Kind::AUDIO)
+			else if (kind.has_value() && kind.value() != RTC::RTP::Media::Kind::AUDIO)
 			{
 				this->remoteBitrateEstimator.ReceiveRtpPacket(packet, receivedAtUs, this->shared->GetTimeUs());
 			}

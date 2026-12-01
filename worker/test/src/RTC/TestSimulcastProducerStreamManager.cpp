@@ -1,16 +1,24 @@
 #include "common.hpp"
 #include "RTC/ConsumerTypes.hpp"
+#include "RTC/ProducerStreamManager.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/ExtensionMapping.hpp"
+#include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SimulcastProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <cmath> // std::trunc()
+#include <initializer_list>
+#include <vector>
 
 SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulcast]")
 {
@@ -18,7 +26,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	constexpr uint32_t MappedSsrc1 = 2000;
 	constexpr uint32_t MappedSsrc2 = 3000;
 
-	// Milliseconds between the packets fed by feedRtpStreamRecv() below.
+	// Milliseconds between the packets fed by `feedRtpStreamRecv()` and
+	// `feedTemporalLayers()` below.
 	constexpr int64_t PacketSpacingMs{ 1 };
 
 	class MockListener : public RTC::ProducerStreamManager::Listener
@@ -110,9 +119,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	public:
 		MockPayloadDescriptorHandler()           = default;
 		~MockPayloadDescriptorHandler() override = default;
+
 		void Dump(int /*indentation*/) const override
 		{
 		}
+
 		bool Process(
 		  RTC::RTP::Codecs::EncodingContext* /*context*/,
 		  RTC::RTP::Packet* /*packet*/,
@@ -120,21 +131,26 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		{
 			return this->processResult;
 		}
+
 		void Encode(
 		  RTC::RTP::Packet* /*packet*/, RTC::RTP::Codecs::PayloadDescriptor::Encoder* /*encoder*/) override
 		{
 		}
+
 		void Restore(RTC::RTP::Packet* /*packet*/) override
 		{
 		}
+
 		uint8_t GetSpatialLayer() const override
 		{
 			return this->spatialLayer;
 		}
+
 		uint8_t GetTemporalLayer() const override
 		{
 			return this->temporalLayer;
 		}
+
 		bool IsKeyFrame() const override
 		{
 			return this->isKeyFrame;
@@ -151,7 +167,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	const std::vector<uint32_t> twoSsrcs   = { MappedSsrc0, MappedSsrc1 };
 	const std::vector<uint32_t> oneSsrc    = { MappedSsrc0 };
 
-	// RtpStreamRecvListener must outlive the RtpStreamRecv.
+	// `RtpStreamRecvListener` must outlive the `RtpStreamRecv`.
 	RtpStreamRecvListener streamRecvListener;
 
 	// Current time, which the helpers below move so that traffic spans a period
@@ -169,16 +185,18 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	                             const std::vector<uint32_t>& ssrcs,
 	                             RTC::ConsumerTypes::VideoLayers preferredLayers = { 2, 2 },
 	                             bool keyFrameSupported                          = true,
-	                             RTC::Media::Kind kind = RTC::Media::Kind::VIDEO,
+	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
 	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
 	                               nullptr) -> std::unique_ptr<RTC::SimulcastProducerStreamManager>
 	{
-		std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
+		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 
-		for (auto ssrc : ssrcs)
+		for (const auto ssrc : ssrcs)
 		{
-			RTC::RtpEncodingParameters encoding;
+			RTC::RTP::RtpEncodingParameters encoding;
+
 			encoding.ssrc = ssrc;
+
 			consumableRtpEncodings.push_back(encoding);
 		}
 
@@ -208,23 +226,25 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		RTC::RTP::RtpStream::Params params;
 
-		params.ssrc           = ssrc;
-		params.clockRate      = 90000;
-		params.temporalLayers = temporalLayers;
+		params.ssrc             = ssrc;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+		params.clockRate        = 90000;
+		params.temporalLayers   = temporalLayers;
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
 	};
 
-	// Feed packets into the RtpStreamRecv so GetBitrate() returns non-zero. They
+	// Feed packets into the `RtpStreamRecv` so `GetBitrate()` returns non-zero. They
 	// are spread in time because a bitrate is measured over the period its samples
 	// span, and samples taken all at once span none.
 	const auto feedRtpStreamRecv =
 	  [&nowUs,
 		 &shared](RTC::RTP::RtpStreamRecv* rtpStream, RTC::RTP::Packet* packet, uint16_t count) -> void
 	{
-		auto firstSeq = static_cast<uint16_t>(packet->GetSequenceNumber() + 1);
-		auto lastSeq  = static_cast<uint16_t>(firstSeq + count);
+		const auto firstSeq = static_cast<uint16_t>(packet->GetSequenceNumber() + 1);
+		const auto lastSeq  = static_cast<uint16_t>(firstSeq + count);
 
 		for (uint16_t seq = firstSeq; Utils::Number::IsLowerThan<uint16_t>(seq, lastSeq); ++seq)
 		{
@@ -234,6 +254,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 			}
 
 			packet->SetSequenceNumber(seq);
+
 			rtpStream->ReceivePacket(packet, shared.GetTimeUs());
 		}
 
@@ -251,7 +272,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		REQUIRE(rtpStream->GetBitrate(shared.GetTimeMs()) == expectedBitrate);
 	};
 
-	std::unique_ptr<RTC::RTP::Packet> packet(
+	const std::unique_ptr<RTC::RTP::Packet> packet(
 	  RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)));
 
 	packet->SetPayloadType(1);
@@ -290,7 +311,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// NOTE: Not built on `FactoryBuffer` since the packet of the SCENARIO lives
 		// there.
-		std::unique_ptr<RTC::RTP::Packet> absCaptureTimePacket(
+		const std::unique_ptr<RTC::RTP::Packet> absCaptureTimePacket(
 		  RTC::RTP::Packet::Factory(rtpCommon::CloneBuffer, sizeof(rtpCommon::CloneBuffer)));
 
 		REQUIRE(absCaptureTimePacket);
@@ -301,7 +322,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		absCaptureTimePacket->SetTimestamp(rtpTs);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
 			 AbsCaptureTimeId, /*len*/ 8,
 			 rtpCommon::DataBuffer }
 		};
@@ -343,6 +364,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 			handler->temporalLayer = temporalLayers.at(idx % temporalLayers.size());
 
 			packet->SetSequenceNumber(static_cast<uint16_t>(packet->GetSequenceNumber() + 1));
+
 			rtpStream->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 			nowUs += PacketSpacingMs * 1000;
@@ -350,11 +372,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	};
 
 	SECTION(
-	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns DROP when target temporal layer is -1")
+	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns SILENT_DROP when target layers are -1")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -364,8 +387,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
 		manager->ProcessRtpPacket(
@@ -376,7 +401,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// Packet from previous current layer should be dropped.
 		packet->SetSequenceNumber(2);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::SILENT_DROP);
@@ -386,18 +412,19 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns BUFFER when sync required and packet is from target spatial layer but not keyframe")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
-		// Set target layer to 0. This sets syncRequired since target != current.
+		// Set target layer to 0. This sets `syncRequired` since target != current.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::BUFFER);
@@ -407,9 +434,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() requires keyframe for spatial layer switch")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -425,8 +453,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto handler0        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler0 = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler0->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler0));
 
 		manager->ProcessRtpPacket(
@@ -435,13 +465,15 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Now switch target layer to 1.
 		manager->UpdateTargetLayers(1, 0);
 
-		// Send non-keyframe from layer 1 — should be buffered.
+		// Send non-keyframe from layer 1, which should be buffered.
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(1);
 
 		// Explicitly set a non-keyframe handler.
-		auto handler1        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler1 = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler1->isKeyFrame = false;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler1));
 
 		auto result = manager->ProcessRtpPacket(
@@ -449,11 +481,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::BUFFER);
 
-		// Send keyframe from layer 1 — should switch and forward.
+		// Send keyframe from layer 1, which should switch and forward.
 		packet->SetSequenceNumber(2);
 
-		auto handler2        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler2 = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler2->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler2));
 
 		result = manager->ProcessRtpPacket(
@@ -470,8 +504,9 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns SILENT_DROP for non-target and non-current spatial layer packet")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -482,8 +517,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto handler0        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler0 = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler0->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler0));
 
 		auto result = manager->ProcessRtpPacket(
@@ -491,7 +528,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
 
-		// Now send a packet from spatial layer 1 — should be silently dropped.
+		// Now send a packet from spatial layer 1, which should be silently dropped.
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(1);
 
@@ -505,21 +542,22 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns SILENT_DROP when sync required and packet is from non-target spatial layer")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
-		// Set target layer to 0. This sets syncRequired since target != current.
+		// Set target layer to 0. This sets `syncRequired` since target != current.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Send a packet from layer 1 (non-target) while sync is pending.
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(1);
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::SILENT_DROP);
@@ -529,8 +567,9 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns FORWARD with sendBufferedPackets when syncing with a keyframe")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
@@ -540,11 +579,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(seq);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
@@ -556,12 +597,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns FORWARD and completes sync when keyFrameSupported is false")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
@@ -571,7 +613,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(seq);
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
@@ -583,12 +625,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns DROP for empty payload packets on current spatial layer")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
@@ -596,13 +639,15 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Complete sync.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Send empty payload packet on current layer.
 		packet->SetSequenceNumber(2);
 		packet->RemovePayload();
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::DROP);
@@ -612,12 +657,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns SILENT_DROP for empty payload packets on non-current spatial layer")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
@@ -625,6 +671,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Complete sync on layer 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -632,7 +679,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(1);
 		packet->RemovePayload();
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::SILENT_DROP);
@@ -642,12 +690,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() returns FORWARD for current layer packets after sync")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
@@ -655,12 +704,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Complete sync with first packet.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Send a second normal packet.
 		packet->SetSequenceNumber(2);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
@@ -673,13 +724,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() forwards packets from current layer after spatial switch")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -694,16 +746,18 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(manager->GetCurrentSpatialLayer() == 0);
 
-		// Switch to layer 1 — keyFrameSupported=false so first packet syncs.
+		// Switch to layer 1. `keyFrameSupported` is false, so the first packet syncs.
 		manager->UpdateTargetLayers(1, 0);
 
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(1);
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -713,6 +767,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// Subsequent packets on layer 1 should be forwarded normally.
 		packet->SetSequenceNumber(2);
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -722,6 +777,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Packets from old layer 0 should be silently dropped.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(2);
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -731,16 +787,17 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	SECTION("SimulcastProducerStreamManager::OnTransportConnected() sets syncRequired")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ oneSsrc,
 		  /*preferredLayers*/ { 0, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
-		// Give score > 0 so RecalculateTargetLayers() keeps target at layer 0.
+		// Give score > 0 so `RecalculateTargetLayers()` keeps target at layer 0.
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 7, /*previousScore*/ 0);
 
 		// Set target and sync on layer 0.
@@ -748,22 +805,25 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Verify we are synced: normal packet is forwarded without sync flag.
 		packet->SetSequenceNumber(2);
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == false);
 
-		// Now OnTransportConnected resets syncRequired.
+		// `OnTransportConnected()` sets `syncRequired`.
 		manager->OnTransportConnected();
 
 		// Next packet should be a sync packet.
 		packet->SetSequenceNumber(3);
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -775,26 +835,38 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::OnTransportConnected() does not request keyframe when not active")
 	{
 		MockListener listener;
+
 		listener.isActive = false;
 
-		auto manager = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto manager =
+		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
 
-		// Don't wire producerRtpStream — manager is not active.
+		manager->SetBweManaged(false);
+
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
+
+		rtpStream0->ResetScore(/*score*/ 10, /*notify*/ false);
+
 		manager->OnTransportConnected();
 
 		REQUIRE(listener.keyFrameRequestCount == 0);
+		REQUIRE(manager->GetTargetLayers().spatial == -1);
+		REQUIRE(manager->GetTargetLayers().temporal == -1);
 	}
 
 	SECTION(
 	  "SimulcastProducerStreamManager::OnTransportConnected() computes target layers when not managed by BWE")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
 
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -816,9 +888,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::OnTransportConnected() leaves target layers to BWE when managed by it")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -835,23 +908,26 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::RecalculateTargetLayers() skips spatial layer without capture instant")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
-		// Set target layer to 0. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Sync on layer 0 with a keyframe so current = 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
 		manager->ProcessRtpPacket(
@@ -860,8 +936,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		REQUIRE(manager->GetCurrentSpatialLayer() == 0);
 		REQUIRE(manager->GetTargetLayers().temporal == 0);
 
-		// Give both streams score > 0. RecalculateTargetLayers() will be called
-		// but CanSwitchToSpatialLayer(1) returns false because packets of layer 0 have
+		// Give both streams score > 0. `RecalculateTargetLayers()` will be called
+		// but `CanSwitchToSpatialLayer(1)` returns false because packets of layer 0 have
 		// been forwarded, layer 1 cannot be aligned to it and layer 0 is alive.
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 7, /*previousScore*/ 0);
 
@@ -874,11 +950,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		REQUIRE(manager->GetTargetLayers().spatial == 0);
 		REQUIRE(manager->GetTargetLayers().temporal == 0);
 
-		// Verify packets on layer 0 are still forwarded with tsOffset 0.
+		// Verify packets on layer 0 are still forwarded with `tsOffset` 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(2);
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
@@ -889,23 +965,26 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::RecalculateTargetLayers() switches to preferred layer once its capture instant is known")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
-		// Set target layer to 0. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Sync on layer 0 with a keyframe so current = 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
 		manager->ProcessRtpPacket(
@@ -914,12 +993,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Target stays at 0 because the capture instant of layer 1 cannot be told.
 		REQUIRE(manager->GetTargetLayers().spatial == 0);
 
-		// Feed packets to both streams so ReceiveRtcpSenderReportPacket's UpdateScore
-		// doesn't drop the score to 0.
+		// Feed packets to both streams so the `UpdateScore()` call in
+		// `ReceiveRtcpSenderReportPacket()` doesn't drop the score to 0.
 		packet->SetSsrc(MappedSsrc0);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 
 		packet->SetSsrc(MappedSsrc1);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
 
 		// Provide Sender Reports for both streams so that they get a score. Both tell
@@ -946,11 +1027,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		rtpStream1->ReceiveRtcpSenderReportPacket(senderReportPacket1.get(), shared.GetTimeUs());
 
 		// Notify the manager about the first Sender Report for layer 1.
-		// This triggers MayChangeLayers() -> RecalculateTargetLayers().
-		// Now CanSwitchToSpatialLayer(1) returns true, so preferred layer 1 is picked.
+		// This triggers `MayChangeLayers()` -> `RecalculateTargetLayers()`.
+		// Now `CanSwitchToSpatialLayer(1)` returns true, so preferred layer 1 is
+		// picked.
 		manager->ProducerRtcpSenderReport(rtpStream1.get(), /*first*/ true);
 
-		// MayChangeLayers() asks the transport for a new round rather than applying
+		// `MayChangeLayers()` asks the transport for a new round rather than applying
 		// what it works out, so the target is moved here instead.
 		RTC::ConsumerTypes::VideoLayers newTargetLayers;
 
@@ -965,51 +1047,117 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(100);
 
-		auto handler1        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler1 = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler1->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler1));
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == true);
 		REQUIRE(result.spatialLayerSwitched == true);
-		// Both streams have the same capture instant and RTP timestamp, so tsOffset is 0.
+		// Both streams have the same capture instant and RTP timestamp, so `tsOffset`
+		// is 0.
 		REQUIRE(result.tsOffset == 0);
 		REQUIRE(manager->GetCurrentSpatialLayer() == 1);
 	}
 
 	SECTION(
-	  "SimulcastProducerStreamManager::ProcessRtpPacket() calculates tsOffset from the capture instant of both layers")
+	  "SimulcastProducerStreamManager::RecalculateTargetLayers() does not switch to a spatial layer whose capture instant is too far away to be aligned")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
-		// Set target layer to 0. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Sync on layer 0 with a keyframe so current = 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
-		auto handler        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler->isKeyFrame = true;
+
+		packet->SetPayloadDescriptorHandler(std::move(handler));
+
+		manager->ProcessRtpPacket(
+		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
+
+		REQUIRE(manager->GetCurrentSpatialLayer() == 0);
+
+		// Feed packets to both streams so that the Sender Reports below give them a
+		// score.
+		packet->SetSsrc(MappedSsrc0);
+
+		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
+
+		packet->SetSsrc(MappedSsrc1);
+
+		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
+
+		// Both layers hold RTP timestamp 1000, but the Sender Report of layer 1 tells
+		// a capture instant decades away from the one of layer 0, too far to be told
+		// in RTP timestamp units.
+		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 1000);
+		receiveSenderReport(
+		  rtpStream1.get(), /*captureAtUs*/ int64_t{ 4000000000 } * 1000 * 1000, /*rtpTs*/ 1000);
+
+		manager->ProducerRtcpSenderReport(rtpStream1.get(), /*first*/ true);
+
+		// Layer 1 cannot be aligned to the alive layer 0, so the target stays at
+		// layer 0.
+		RTC::ConsumerTypes::VideoLayers newTargetLayers;
+
+		REQUIRE(manager->RecalculateTargetLayers(newTargetLayers) == false);
+		REQUIRE(manager->GetTargetLayers().spatial == 0);
+	}
+
+	SECTION(
+	  "SimulcastProducerStreamManager::ProcessRtpPacket() calculates tsOffset from the capture instant of both layers")
+	{
+		MockListener listener;
+
+		const auto manager =
+		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+
+		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
+		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
+
+		// Set target layer to 0. This sets `tsReferenceSpatialLayer` to 0.
+		manager->UpdateTargetLayers(0, 0);
+
+		// Sync on layer 0 with a keyframe so current = 0.
+		packet->SetSsrc(MappedSsrc0);
+		packet->SetSequenceNumber(1);
+
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
+
+		handler->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler));
 
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		packet->SetSsrc(MappedSsrc0);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 
 		packet->SetSsrc(MappedSsrc1);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
 
 		// Provide Sender Reports for both streams so that they get a score. Both layers
@@ -1020,9 +1168,9 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		manager->ProducerRtcpSenderReport(rtpStream1.get(), /*first*/ true);
 
-		// MayChangeLayers() asks the transport for a new round rather than applying
+		// `MayChangeLayers()` asks the transport for a new round rather than applying
 		// what it works out, so the target is moved here, which is what this SECTION
-		// needs to measure its tsOffset.
+		// needs to measure its `tsOffset`.
 		manager->UpdateTargetLayers(1, 0);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 1);
@@ -1032,11 +1180,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		packet->SetSequenceNumber(100);
 		packet->SetTimestamp(91000);
 
-		auto handler1        = std::make_unique<MockPayloadDescriptorHandler>();
+		auto handler1 = std::make_unique<MockPayloadDescriptorHandler>();
+
 		handler1->isKeyFrame = true;
+
 		packet->SetPayloadDescriptorHandler(std::move(handler1));
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
@@ -1049,13 +1199,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() discards the packet while its spatial layer cannot tell its capture instant")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1068,12 +1219,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// but it is alive.
 		rtpStream0->ResetScore(/*score*/ 10, /*notify*/ false);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -1115,13 +1268,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() discards the packet while the TS reference spatial layer cannot tell its capture instant")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1129,11 +1283,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Only layer 1 gets a Sender Report.
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 500 * 1000, /*rtpTs*/ 1000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -1168,22 +1323,24 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() keeps forwarding the current spatial layer while waiting to be able to align the key frame of the target one")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
 		// Set target layer to 0 and sync with a key frame. This sets
-		// tsReferenceSpatialLayer = 0.
+		// `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
-		auto handler0        = std::make_unique<MockPayloadDescriptorHandler>();
-		handler0->isKeyFrame = true;
-		packet->SetPayloadDescriptorHandler(std::move(handler0));
+		auto handler0 = std::make_unique<MockPayloadDescriptorHandler>();
 
+		handler0->isKeyFrame = true;
+
+		packet->SetPayloadDescriptorHandler(std::move(handler0));
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 
@@ -1197,10 +1354,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// them can tell its capture instant, so its key frame is discarded.
 		manager->UpdateTargetLayers(1, 0);
 
-		auto handler1        = std::make_unique<MockPayloadDescriptorHandler>();
-		handler1->isKeyFrame = true;
-		packet->SetPayloadDescriptorHandler(std::move(handler1));
+		auto handler1 = std::make_unique<MockPayloadDescriptorHandler>();
 
+		handler1->isKeyFrame = true;
+
+		packet->SetPayloadDescriptorHandler(std::move(handler1));
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(100);
 
@@ -1211,10 +1369,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		REQUIRE(manager->GetCurrentSpatialLayer() == 0);
 
 		// Packets of the current layer 0 that are not key frames are still forwarded.
-		auto handler2        = std::make_unique<MockPayloadDescriptorHandler>();
-		handler2->isKeyFrame = false;
-		packet->SetPayloadDescriptorHandler(std::move(handler2));
+		auto handler2 = std::make_unique<MockPayloadDescriptorHandler>();
 
+		handler2->isKeyFrame = false;
+
+		packet->SetPayloadDescriptorHandler(std::move(handler2));
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(2);
 
@@ -1230,7 +1389,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		// Scenario based on https://github.com/versatica/mediasoup/issues/2000.
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
@@ -1240,8 +1400,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// out, which is what this case needs to see.
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1249,7 +1409,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Only layer 1 gets a Sender Report.
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 500 * 1000, /*rtpTs*/ 1000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
@@ -1270,6 +1430,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// so give it a score. Then notify the score of both layers, which makes the
 		// manager check layers.
 		rtpStream1->ResetScore(/*score*/ 10, /*notify*/ false);
+
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 10, /*previousScore*/ 0);
 		manager->ProducerRtpStreamScore(rtpStream1.get(), /*score*/ 10, /*previousScore*/ 0);
 
@@ -1311,7 +1472,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProducerRtcpSenderReport() switches to a spatial layer as soon as it and the TS reference one got a Sender Report")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
@@ -1321,13 +1483,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// out, which is what this case needs to see.
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
@@ -1397,7 +1559,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::RecalculateTargetLayers() switches away from a dead TS reference spatial layer that never got a Sender Report keeping the RTP timeline")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
@@ -1407,8 +1570,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// out, which is what this case needs to see.
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1426,7 +1589,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSequenceNumber(1);
@@ -1445,6 +1608,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Layer 0 dies, so it cannot be relied on anymore and layer 1 is picked although
 		// it cannot be aligned to it.
 		rtpStream0->ResetScore(/*score*/ 0, /*notify*/ false);
+
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 0, /*previousScore*/ 10);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 1);
@@ -1483,13 +1647,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() places the first packet of the new spatial layer right after the highest RTP timestamp sent if it was captured at the same instant whatever the frame rate")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1498,7 +1663,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Layer 0 is forwarded at 1 fps, as a static screen sharing would be, so a
@@ -1511,6 +1676,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		{
 			packet->SetSequenceNumber(seq);
 			packet->SetTimestamp(90000 + ((seq - 1) * 90000));
+
 			rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 			const auto result = manager->ProcessRtpPacket(
@@ -1543,13 +1709,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() places the first packet of the new spatial layer right after the highest RTP timestamp sent if it was captured at the same instant")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1558,12 +1725,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 		packet->SetTimestamp(90000);
+
 		rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		auto result = manager->ProcessRtpPacket(
@@ -1591,13 +1759,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() places the first packet of the new spatial layer after the highest RTP timestamp sent when they are across the wrap around")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1606,12 +1775,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 100);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 45100);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 		packet->SetTimestamp(100);
+
 		rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		auto result = manager->ProcessRtpPacket(
@@ -1639,13 +1809,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() places the first packet of the new spatial layer after the highest RTP timestamp sent when giving up on proper stream switching")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1654,12 +1825,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 		packet->SetTimestamp(90000);
+
 		rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		auto result = manager->ProcessRtpPacket(
@@ -1700,13 +1872,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() places the first packet of the new spatial layer right after the highest RTP timestamp sent although temporal layers are dropped")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1715,7 +1888,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Layer 0 is produced at 25 fps, so a frame lasts 3600 ticks, but only one out of
@@ -1728,12 +1901,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		{
 			const bool forwarded = (seq - 1) % 4 == 0;
 
-			auto handler           = std::make_unique<MockPayloadDescriptorHandler>();
-			handler->processResult = forwarded;
-			packet->SetPayloadDescriptorHandler(std::move(handler));
+			auto handler = std::make_unique<MockPayloadDescriptorHandler>();
 
+			handler->processResult = forwarded;
+
+			packet->SetPayloadDescriptorHandler(std::move(handler));
 			packet->SetSequenceNumber(seq);
 			packet->SetTimestamp(90000 + ((seq - 1) * 3600));
+
 			rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 			const auto result = manager->ProcessRtpPacket(
@@ -1757,9 +1932,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// A packet of layer 1 captured at the same instant as the last forwarded one of
 		// layer 0.
-		auto handler1 = std::make_unique<MockPayloadDescriptorHandler>();
-		packet->SetPayloadDescriptorHandler(std::move(handler1));
-
+		packet->SetPayloadDescriptorHandler(std::make_unique<MockPayloadDescriptorHandler>());
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetSequenceNumber(100);
 		packet->SetTimestamp(maxPacketTs + 45000);
@@ -1776,13 +1949,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProducerRtpStreamScore() keeps the current spatial layer when the TS reference one dies and cannot be aligned to anymore")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1791,15 +1965,17 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// of the one of layer 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetTimestamp(90000);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetTimestamp(144000);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
@@ -1832,6 +2008,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// Then layer 0 dies.
 		rtpStream0->ResetScore(/*score*/ 0, /*notify*/ false);
+
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 0, /*previousScore*/ 10);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 1);
@@ -1852,7 +2029,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProducerRtpStreamScore() switches away from the dying TS reference spatial layer when it cannot be aligned to anymore keeping the RTP timeline")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 0, 0 },
@@ -1862,8 +2040,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// out, which is what this case needs to see.
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1872,15 +2050,17 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// of the one of layer 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetTimestamp(90000);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetTimestamp(144000);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
@@ -1899,6 +2079,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// Then layer 0 dies, so layer 1 is picked although it cannot be aligned to it.
 		rtpStream0->ResetScore(/*score*/ 0, /*notify*/ false);
+
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 0, /*previousScore*/ 10);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 1);
@@ -1921,7 +2102,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() takes the new spatial layer as TS reference once switched to it if the TS reference one is dead")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
@@ -1931,9 +2113,9 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// out, which is what this case needs to see.
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
-		auto rtpStream2 = createRtpStreamRecv(MappedSsrc2);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream2 = createRtpStreamRecv(MappedSsrc2);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -1943,20 +2125,23 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// 90000 ticks ahead of the one of layer 0.
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetTimestamp(90000);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 90000);
 
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetTimestamp(144000);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 135000);
 
 		packet->SetSsrc(MappedSsrc2);
 		packet->SetTimestamp(189000);
+
 		feedRtpStreamRecv(rtpStream2.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream2.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 180000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
@@ -1971,6 +2156,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Layer 0 dies while being sent, so the preferred layer 1 is picked, which can
 		// still be aligned to it.
 		rtpStream0->ResetScore(/*score*/ 0, /*notify*/ false);
+
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 0, /*previousScore*/ 10);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 1);
@@ -2017,18 +2203,19 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() does not apply any extra offset to the first packet ever forwarded")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		// Nothing has been sent yet, so the RTP timestamp of the packet goes untouched
@@ -2049,13 +2236,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() aligns spatial layers upon 'abs-capture-time' when both of them carry it")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -2072,7 +2260,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveAbsCaptureTimePacket(
 		  rtpStream1.get(), /*seq*/ 1, /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 108000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
@@ -2103,13 +2291,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() aligns spatial layers upon Sender Reports when only one of them carries 'abs-capture-time'")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -2124,12 +2313,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveAbsCaptureTimePacket(
 		  rtpStream1.get(), /*seq*/ 1, /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 108000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
 		packet->SetTimestamp(90000);
+
 		rtpStream0->ReceivePacket(packet.get(), shared.GetTimeUs());
 
 		auto result = manager->ProcessRtpPacket(
@@ -2156,19 +2346,21 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProducerRtcpSenderReport() ignores a Sender Report that is not the first one of its stream")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
 		// Feed packets and a Sender Report to both streams so that they get a score and
-		// RecalculateTargetLayers() takes them into account.
+		// `RecalculateTargetLayers()` takes them into account.
 		for (auto* const rtpStream : { rtpStream0.get(), rtpStream1.get() })
 		{
 			packet->SetSsrc(rtpStream->GetSsrc());
+
 			feedRtpStreamRecv(rtpStream, packet.get(), 10);
 
 			const std::unique_ptr<RTC::RTCP::SenderReportPacket> senderReportPacket{
@@ -2183,7 +2375,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 			rtpStream->ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
 		}
 
-		// Set target layer to 0. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 0);
@@ -2200,23 +2392,25 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProducerRtcpSenderReport() checks layers upon a Sender Report that is not the first one of its stream if it makes a spatial layer switchable again")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetTimestamp(90000);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 10);
 		receiveSenderReport(rtpStream0.get(), /*captureAtUs*/ 20000 * 1000, /*rtpTs*/ 90000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0.
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSequenceNumber(1);
@@ -2231,6 +2425,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// be aligned to layer 0 and the target stays at layer 0.
 		packet->SetSsrc(MappedSsrc1);
 		packet->SetTimestamp(144000);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 10);
 		receiveSenderReport(
 		  rtpStream1.get(), /*captureAtUs*/ (20000 - 11000) * 1000, /*rtpTs*/ 144000 - (11 * 90000));
@@ -2261,24 +2456,26 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::ProcessRtpPacket() calculates tsOffset of the spatial layer of the packet")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 2, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
-		auto rtpStream2 = createRtpStreamRecv(MappedSsrc2);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream2 = createRtpStreamRecv(MappedSsrc2);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 		manager->ProducerRtpStream(rtpStream2.get(), MappedSsrc2);
 
 		// Feed packets to every stream so that the Sender Reports below give them a score
-		// and RecalculateTargetLayers() takes them into account.
-		for (auto* rtpStream : { rtpStream0.get(), rtpStream1.get(), rtpStream2.get() })
+		// and `RecalculateTargetLayers()` takes them into account.
+		for (auto* const rtpStream : { rtpStream0.get(), rtpStream1.get(), rtpStream2.get() })
 		{
 			packet->SetSsrc(rtpStream->GetSsrc());
+
 			feedRtpStreamRecv(rtpStream, packet.get(), 10);
 		}
 
@@ -2288,12 +2485,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		receiveSenderReport(rtpStream1.get(), /*captureAtUs*/ 1500 * 1000, /*rtpTs*/ 1000);
 		receiveSenderReport(rtpStream2.get(), /*captureAtUs*/ 1000 * 1000, /*rtpTs*/ 1000);
 
-		// Set target layer to 0 and sync. This sets tsReferenceSpatialLayer = 0, which
+		// Set target layer to 0 and sync. This sets `tsReferenceSpatialLayer` to 0, which
 		// stays there for the rest of the SECTION since packets of it are forwarded.
 		manager->UpdateTargetLayers(0, 0);
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -2314,13 +2512,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		REQUIRE(result.tsOffset == 45000);
 		REQUIRE(manager->GetCurrentSpatialLayer() == 1);
 
-		// A transport reconnection asks for a resync of whatever layer arrives first, and
-		// moves the target to the preferred layer 2.
+		// A transport reconnection asks for a resync of whatever layer arrives first.
 		manager->OnTransportConnected();
 
-		// MayChangeLayers() asks the transport for a new round rather than applying
+		// `MayChangeLayers()` asks the transport for a new round rather than applying
 		// what it works out, so the target is moved here, which is what this SECTION
-		// needs to measure its tsOffset.
+		// needs to measure its `tsOffset`.
 		manager->UpdateTargetLayers(2, 0);
 
 		REQUIRE(manager->GetTargetLayers().spatial == 2);
@@ -2341,12 +2538,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	SECTION("SimulcastProducerStreamManager::OnResumed() sets syncRequired")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
 		  /*preferredLayers*/ { 2, 2 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -2355,22 +2553,25 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		// Verify we are synced: normal packet is forwarded without sync flag.
 		packet->SetSequenceNumber(2);
+
 		auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RTC::ProducerStreamManager::RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == false);
 
-		// Call OnResumed — should set syncRequired.
+		// Call `OnResumed()`, which should set `syncRequired`.
 		manager->OnResumed();
 
-		// Prove syncRequired was set: next packet is a sync packet.
+		// Prove `syncRequired` was set: next packet is a sync packet.
 		packet->SetSequenceNumber(3);
+
 		result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -2381,15 +2582,15 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	SECTION("SimulcastProducerStreamManager::OnTransportDisconnected() resets target layers")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
-
 		manager->OnTransportDisconnected();
 
-		auto targetLayers = manager->GetTargetLayers();
+		const auto targetLayers = manager->GetTargetLayers();
 
 		REQUIRE(targetLayers.spatial == -1);
 		REQUIRE(targetLayers.temporal == -1);
@@ -2398,15 +2599,15 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	SECTION("SimulcastProducerStreamManager::OnPaused() resets target layers")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->UpdateTargetLayers(0, 0);
-
 		manager->OnPaused();
 
-		auto targetLayers = manager->GetTargetLayers();
+		const auto targetLayers = manager->GetTargetLayers();
 
 		REQUIRE(targetLayers.spatial == -1);
 		REQUIRE(targetLayers.temporal == -1);
@@ -2416,9 +2617,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::GetBitrateOptions() offers only sending nothing while no layer brings bitrate")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -2434,20 +2636,21 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::GetBitrateOptions() offers a point per spatial layer that brings bitrate")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
 		// Feed packets to spatial layer 0 only.
 		packet->SetSsrc(MappedSsrc0);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 100);
 
-		const int64_t nowMs = shared.GetTimeMs();
-
+		const int64_t nowMs       = shared.GetTimeMs();
 		const auto bitrateOptions = manager->GetBitrateOptions(nowMs);
 
 		REQUIRE(bitrateOptions.options.size() == 2);
@@ -2456,6 +2659,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		// Once the other one brings bitrate too it is a point of its own.
 		packet->SetSsrc(MappedSsrc1);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 100);
 
 		const auto newBitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
@@ -2469,11 +2673,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::GetBitrateOptions() lowers the temporal layer only within the lowest spatial layer")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs, /*preferredLayers*/ { 2, 2 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0, /*temporalLayers*/ 3);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1, /*temporalLayers*/ 3);
-		auto rtpStream2 = createRtpStreamRecv(MappedSsrc2, /*temporalLayers*/ 3);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0, /*temporalLayers*/ 3);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1, /*temporalLayers*/ 3);
+		const auto rtpStream2 = createRtpStreamRecv(MappedSsrc2, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -2510,11 +2715,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::GetBitrateOptions() offers the highest arriving temporal layer of a spatial layer above the lowest one")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs, /*preferredLayers*/ { 2, 2 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0, /*temporalLayers*/ 3);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1, /*temporalLayers*/ 3);
-		auto rtpStream2 = createRtpStreamRecv(MappedSsrc2, /*temporalLayers*/ 3);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0, /*temporalLayers*/ 3);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1, /*temporalLayers*/ 3);
+		const auto rtpStream2 = createRtpStreamRecv(MappedSsrc2, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -2527,7 +2733,6 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		feedTemporalLayers(rtpStream2.get(), { 0, 1, 2 });
 
 		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
-
 		const std::vector<RTC::ConsumerTypes::VideoLayers> expectedLayers{
 			{ 0, 0 },
       { 0, 1 },
@@ -2551,18 +2756,19 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::SetBitrateOption() moves the target layers to the given point")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
 		// Feed packets so the stream has non-zero bitrate.
 		packet->SetSsrc(MappedSsrc0);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 100);
 
-		const int64_t nowMs = shared.GetTimeMs();
-
+		const int64_t nowMs       = shared.GetTimeMs();
 		const auto bitrateOptions = manager->GetBitrateOptions(nowMs);
 
 		REQUIRE(bitrateOptions.currentOption.has_value() == false);
@@ -2580,28 +2786,31 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::GetDesiredBitrate() returns max bitrate across all producer streams")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
 
 		// Feed packets to both streams with different counts to get different bitrates.
 		packet->SetSsrc(MappedSsrc0);
+
 		feedRtpStreamRecv(rtpStream0.get(), packet.get(), 50);
 
 		packet->SetSsrc(MappedSsrc1);
+
 		feedRtpStreamRecv(rtpStream1.get(), packet.get(), 100);
 
 		const int64_t nowMs = shared.GetTimeMs();
-		auto bitrate0       = rtpStream0->GetBitrate(nowMs);
-		auto bitrate1       = rtpStream1->GetBitrate(nowMs);
+		const auto bitrate0 = rtpStream0->GetBitrate(nowMs);
+		const auto bitrate1 = rtpStream1->GetBitrate(nowMs);
 
 		REQUIRE(bitrate1 > bitrate0);
 
-		auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
+		const auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
 
 		REQUIRE(desiredBitrate == bitrate1);
 	}
@@ -2609,8 +2818,9 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	SECTION("SimulcastProducerStreamManager::GetProducerCurrentRtpStream() returns nullptr before sync")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 
@@ -2622,13 +2832,13 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::GetProducerTargetRtpStream() returns correct stream after SimulcastProducerStreamManager::UpdateTargetLayers()")
 	{
 		MockListener listener;
-		auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+
+		const auto manager    = createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
-
 		manager->UpdateTargetLayers(1, 0);
 
 		REQUIRE(manager->GetProducerTargetRtpStream() == rtpStream1.get());
@@ -2640,13 +2850,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "SimulcastProducerStreamManager::RequestKeyFrame() requests for both target and current spatial layers")
 	{
 		MockListener listener;
-		auto manager = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
 		  /*preferredLayers*/ { 1, 0 },
 		  /*keyFrameSupported*/ false);
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -2656,6 +2867,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		packet->SetSsrc(MappedSsrc0);
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 90000, /*maxPacketTs*/ 0);
 
@@ -2664,7 +2876,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		listener.keyFrameRequestCount = 0;
 
-		// RequestKeyFrame should request for both target (1) and current (0).
+		// `RequestKeyFrame()` should request for both target (1) and current (0).
 		manager->RequestKeyFrame();
 
 		REQUIRE(listener.keyFrameRequestCount == 2);
@@ -2674,13 +2886,14 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "with no bitrate allocation running, a Producer stream score applies the layers instead of asking for a round")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
 
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
@@ -2703,13 +2916,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "with no bitrate allocation running, SimulcastProducerStreamManager::OnPaused() asks for no round")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
 
 		manager->SetBweManaged(false);
-
 		manager->UpdateTargetLayers(1, 0);
-
 		manager->OnPaused();
 
 		REQUIRE(listener.needBitrateChangeCount == 0);
@@ -2720,20 +2932,19 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  "with no bitrate allocation running, SimulcastProducerStreamManager::OnResumed() applies the layers instead of asking for a round")
 	{
 		MockListener listener;
-		auto manager =
+
+		const auto manager =
 		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
 
 		manager->SetBweManaged(false);
 
-		auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
-		auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
+		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
+		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
 		manager->ProducerRtpStream(rtpStream1.get(), MappedSsrc1);
-
 		manager->ProducerRtpStreamScore(rtpStream0.get(), /*score*/ 7, /*previousScore*/ 0);
 		manager->ProducerRtpStreamScore(rtpStream1.get(), /*score*/ 7, /*previousScore*/ 0);
-
 		manager->OnPaused();
 
 		REQUIRE(manager->GetTargetLayers().spatial == -1);

@@ -64,8 +64,9 @@ namespace RTC
 		Listener* const listener;
 		SharedInterface* const shared;
 		const std::string announcedAddress;
-		bool fixedPort{ false };
-		RTC::PortManager::PortRangeKey portRangeKey;
+		// Others.
+		const bool fixedPort;
+		const RTC::PortManager::PortRangeKey portRangeKey;
 	};
 } // namespace RTC
 

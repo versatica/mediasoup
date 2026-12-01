@@ -712,7 +712,7 @@ namespace Utils
 
 		/**
 		 * Convert microseconds into the 6.18 fixed point seconds of the
-		 * `abs-send-time` RTP header extension, whose resolution is hence 1/262144
+		 * 'abs-send-time' RTP header extension, whose resolution is hence 1/262144
 		 * of a second.
 		 */
 		static uint32_t TimeUsToAbsSendTime(int64_t timeUs)
@@ -731,7 +731,7 @@ namespace Utils
 
 		/**
 		 * Convert microseconds into signed Q32.32 fixed point seconds, which is how the
-		 * `abs-capture-time` RTP header extension encodes its clock offset, being the
+		 * 'abs-capture-time' RTP header extension encodes its clock offset, being the
 		 * capture timestamp itself unsigned instead (UQ32.32).
 		 *
 		 * @returns No value if the given instant does not fit in the format, whose seconds

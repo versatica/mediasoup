@@ -14,7 +14,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SeqManager.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
@@ -93,12 +93,12 @@ namespace RTC
 		flatbuffers::Offset<FBS::Consumer::ConsumerScore> FillBufferScore(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		RTC::Media::Kind GetKind() const
+		RTC::RTP::Media::Kind GetKind() const
 		{
 			return this->kind;
 		}
 
-		const RTC::RtpParameters& GetRtpParameters() const
+		const RTC::RTP::RtpParameters& GetRtpParameters() const
 		{
 			return this->rtpParameters;
 		}
@@ -118,7 +118,7 @@ namespace RTC
 			return this->rtpExtensionMapping.dependencyDescriptor != 0;
 		}
 
-		RTC::RtpParameters::Type GetType() const
+		RTC::RTP::RtpParameters::Type GetType() const
 		{
 			return this->type;
 		}
@@ -148,6 +148,11 @@ namespace RTC
 		const std::vector<uint32_t>& GetRtxSsrcs() const
 		{
 			return this->rtxSsrcs;
+		}
+
+		const std::vector<RTC::RTP::RtpEncodingParameters>& GetConsumableRtpEncodings() const
+		{
+			return this->consumableRtpEncodings;
 		}
 
 		std::vector<RTC::RTP::RtpStreamSend*> GetRtpStreams() const
@@ -279,21 +284,6 @@ namespace RTC
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	private:
-		void EmitTraceEventRtpAndKeyFrameTypes(const RTC::RTP::Packet* packet, bool isRtx = false) const;
-
-		void EmitTraceEventRtcpPliType(uint32_t ssrc) const;
-
-		void EmitTraceEventRtcpFirType(uint32_t ssrc) const;
-
-		void EmitTraceEventRtcpNackType() const;
-
-		void EmitTraceEvent(const flatbuffers::Offset<FBS::Consumer::TraceNotification>& notification) const;
-
-		void EmitScore() const;
-
-		void EmitLayersChange() const;
-
-	private:
 		void UserOnTransportConnected();
 
 		void UserOnTransportDisconnected();
@@ -304,6 +294,21 @@ namespace RTC
 
 	private:
 		void CreateRtpStreams();
+
+	private:
+		void EmitScore() const;
+
+		void EmitLayersChange() const;
+
+		void EmitTraceEventRtpAndKeyFrameTypes(const RTC::RTP::Packet* packet, bool isRtx = false) const;
+
+		void EmitTraceEventRtcpPliType(uint32_t ssrc) const;
+
+		void EmitTraceEventRtcpFirType(uint32_t ssrc) const;
+
+		void EmitTraceEventRtcpNackType() const;
+
+		void EmitTraceEvent(const flatbuffers::Offset<FBS::Consumer::TraceNotification>& notification) const;
 
 		/* Pure virtual methods inherited from RtpStreamSend::Listener. */
 	public:
@@ -333,16 +338,16 @@ namespace RTC
 		// Passed by argument.
 		SharedInterface* const shared;
 		RTC::Consumer::Listener* const listener;
-		const RTC::Media::Kind kind;
-		RTC::RtpParameters rtpParameters;
-		RTC::RtpParameters::Type type;
-		std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings;
+		const RTC::RTP::Media::Kind kind;
+		const RTC::RTP::RtpParameters rtpParameters;
+		RTC::RTP::RtpParameters::Type type;
+		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 		RTC::RTP::ExtensionMapping rtpExtensionMapping;
-		const std::vector<uint8_t>* producerRtpStreamScores{ nullptr };
 		// Others.
+		const std::vector<uint8_t>* producerRtpStreamScores{ nullptr };
 		std::bitset<128> supportedCodecPayloadTypes;
 		int64_t lastRtcpSentAtUs{ 0 };
-		int64_t maxRtcpIntervalMs;
+		const int64_t maxRtcpIntervalMs;
 		// Whether a bitrate allocation is running for this Transport. While it is
 		// false nobody would answer a round, so this one is told nothing about
 		// bitrate and its manager applies the layers it works out.
@@ -350,7 +355,6 @@ namespace RTC
 		uint8_t priority{ 1 };
 		TraceEventTypes traceEventTypes;
 		const bool pipe;
-		// Others.
 		std::vector<std::unique_ptr<RTC::RTP::RtpStreamSend>> rtpStreams;
 		ankerl::unordered_dense::map<uint32_t, uint32_t> mapMappedSsrcSsrc;
 		ankerl::unordered_dense::map<uint32_t, RTC::RTP::RtpStreamSend*> mapSsrcRtpStream;

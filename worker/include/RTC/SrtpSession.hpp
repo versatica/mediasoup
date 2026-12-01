@@ -15,7 +15,7 @@ namespace RTC
 			AEAD_AES_256_GCM = 0,
 			AEAD_AES_128_GCM,
 			AES_CM_128_HMAC_SHA1_80,
-			AES_CM_128_HMAC_SHA1_32,
+			AES_CM_128_HMAC_SHA1_32
 		};
 
 	public:
@@ -41,13 +41,13 @@ namespace RTC
 		~SrtpSession();
 
 	public:
-		bool EncryptRtp(const uint8_t** data, size_t* len);
+		[[nodiscard]] bool EncryptRtp(const uint8_t** data, size_t* len);
 
-		bool DecryptSrtp(uint8_t* data, size_t* len);
+		[[nodiscard]] bool DecryptSrtp(uint8_t* data, size_t* len);
 
-		bool EncryptRtcp(const uint8_t** data, size_t* len);
+		[[nodiscard]] bool EncryptRtcp(const uint8_t** data, size_t* len);
 
-		bool DecryptSrtcp(uint8_t* data, size_t* len);
+		[[nodiscard]] bool DecryptSrtcp(uint8_t* data, size_t* len);
 
 		void RemoveStream(uint32_t ssrc)
 		{

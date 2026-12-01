@@ -217,6 +217,7 @@ namespace RTC
 		if (DepLibSRTP::IsError(err))
 		{
 			srtp_policy_destroy(policy);
+
 			MS_THROW_ERROR("srtp_policy_set_ssrc() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
 		}
 
@@ -226,6 +227,7 @@ namespace RTC
 		if (DepLibSRTP::IsError(err))
 		{
 			srtp_policy_destroy(policy);
+
 			MS_THROW_ERROR("srtp_policy_set_profile() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
 		}
 
@@ -249,6 +251,7 @@ namespace RTC
 		if (DepLibSRTP::IsError(err))
 		{
 			srtp_policy_destroy(policy);
+
 			MS_THROW_ERROR("srtp_policy_add_key() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
 		}
 
@@ -258,6 +261,7 @@ namespace RTC
 		if (DepLibSRTP::IsError(err))
 		{
 			srtp_policy_destroy(policy);
+
 			MS_THROW_ERROR(
 			  "srtp_policy_set_allow_repeat_tx() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
 		}
@@ -267,6 +271,7 @@ namespace RTC
 		if (DepLibSRTP::IsError(err))
 		{
 			srtp_policy_destroy(policy);
+
 			MS_THROW_ERROR(
 			  "srtp_policy_set_window_size() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
 		}

@@ -1,22 +1,15 @@
 #include "common.hpp"
 #include "RTC/PortManager.hpp"
 #include <catch2/catch_test_macros.hpp>
-#include <cstring>
 
-// Pre-fix issue #1805: The legacy `GeneratePortRangeHash()` mangled the IPv4
-// address with `(address >> 2) << 2`, so any two IPv4 addresses in the same
-// /30 block produced the same `uint64_t` hash. The downstream
-// `mapPortRanges.find(hash)` then treated them as the same PortRange and
-// merged unrelated bindings. This scenario locks down the post-fix
-// behavior: distinct tuples produce distinct keys, equal tuples produce equal
-// keys.
+// Distinct tuples produce distinct keys, and equal tuples produce equal keys.
 SCENARIO("PortManager", "[portmanager]")
 {
 	// Helper: build an IPv4 `sockaddr_storage` from a dotted-quad string + port=0.
-	const auto makeV4 = [](const char* dottedQuad)
+	const auto makeV4 = [](const char* dottedQuad) -> sockaddr_storage
 	{
 		sockaddr_storage ss{};
-		auto* in = reinterpret_cast<sockaddr_in*>(std::addressof(ss));
+		auto* const in = reinterpret_cast<sockaddr_in*>(std::addressof(ss));
 
 		in->sin_family = AF_INET;
 		in->sin_port   = 0;
@@ -27,10 +20,10 @@ SCENARIO("PortManager", "[portmanager]")
 	};
 
 	// Helper: build an IPv6 `sockaddr_storage` from a textual address + port=0.
-	const auto makeV6 = [](const char* literal)
+	const auto makeV6 = [](const char* literal) -> sockaddr_storage
 	{
 		sockaddr_storage ss{};
-		auto* in6 = reinterpret_cast<sockaddr_in6*>(std::addressof(ss));
+		auto* const in6 = reinterpret_cast<sockaddr_in6*>(std::addressof(ss));
 
 		in6->sin6_family = AF_INET6;
 		in6->sin6_port   = 0;
@@ -53,9 +46,7 @@ SCENARIO("PortManager", "[portmanager]")
 
 	SECTION("IPv4 addresses in the same /30 are NOT collapsed")
 	{
-		// 192.168.1.0 / .1 / .2 / .3 all live in 192.168.1.0/30. The old
-		// GeneratePortRangeHash dropped the bottom two bits of the address,
-		// merging all four into one bucket.
+		// 192.168.1.0 / .1 / .2 / .3 all live in 192.168.1.0/30.
 		const auto a0 = makeV4("192.168.1.0");
 		const auto a1 = makeV4("192.168.1.1");
 		const auto a2 = makeV4("192.168.1.2");
@@ -74,15 +65,12 @@ SCENARIO("PortManager", "[portmanager]")
 		REQUIRE(k2 != k3);
 	}
 
-	// The old IPv6 hash folded `a[0] ^ a[1] ^ a[2] ^ a[3]` (4 x uint32_t) into
-	// 32 bits. Any two IPv6 addresses where the four 32-bit words XOR to the
-	// same value collided. Easiest collision constructor: swap two words.
-	// ::1 = 0000:0000:0000:0000:0000:0000:0000:0001 XOR-folds the same as
-	// ::1:0:0 (just word reorder).
 	SECTION("IPv6 addresses that XOR-fold to the same value are NOT collapsed")
 	{
+		// The four 32-bit words of both addresses XOR to the same value, since
+		// `::1:0:0` holds the same words as `::1` in another order.
 		const auto a = makeV6("::1");
-		const auto b = makeV6("1::1:0:0:0");
+		const auto b = makeV6("::1:0:0");
 
 		const RTC::PortManager::PortRangeKey ka(RTC::PortManager::Protocol::UDP, a, 40000, 40099);
 		const RTC::PortManager::PortRangeKey kb(RTC::PortManager::Protocol::UDP, b, 40000, 40099);

@@ -11,7 +11,7 @@
 #include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/producer.h>
@@ -117,10 +117,6 @@ namespace RTC
 		enum class ReceiveRtpPacketResult : uint8_t
 		{
 			/**
-			 * The packet is not wanted, but the stream it came on is alive.
-			 */
-			DISCARDED,
-			/**
 			 * No stream exists for this SSRC.
 			 */
 			STREAM_NOT_FOUND,
@@ -160,12 +156,12 @@ namespace RTC
 		flatbuffers::Offset<FBS::Producer::GetStatsResponse> FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder);
 
-		RTC::Media::Kind GetKind() const
+		RTC::RTP::Media::Kind GetKind() const
 		{
 			return this->kind;
 		}
 
-		const RTC::RtpParameters& GetRtpParameters() const
+		const RTC::RTP::RtpParameters& GetRtpParameters() const
 		{
 			return this->rtpParameters;
 		}
@@ -175,7 +171,7 @@ namespace RTC
 			return this->rtpExtensionMapping;
 		}
 
-		RTC::RtpParameters::Type GetType() const
+		RTC::RTP::RtpParameters::Type GetType() const
 		{
 			return this->type;
 		}
@@ -200,6 +196,23 @@ namespace RTC
 		const ankerl::unordered_dense::map<RTC::RTP::RtpStreamRecv*, uint32_t>& GetRtpStreams() const
 		{
 			return this->mapRtpStreamMappedSsrc;
+		}
+
+		/**
+		 * @returns The mapped SSRC of every encoding of this Producer.
+		 */
+		std::vector<uint32_t> GetMappedSsrcs() const
+		{
+			std::vector<uint32_t> mappedSsrcs;
+
+			mappedSsrcs.reserve(this->rtpMapping.encodings.size());
+
+			for (const auto& encoding : this->rtpMapping.encodings)
+			{
+				mappedSsrcs.push_back(encoding.mappedSsrc);
+			}
+
+			return mappedSsrcs;
 		}
 
 		const std::vector<uint8_t>* GetRtpStreamScores() const
@@ -258,7 +271,9 @@ namespace RTC
 		RTC::RTP::RtpStreamRecv* GetRtpStream(const RTC::RTP::Packet* packet);
 
 		RTC::RTP::RtpStreamRecv* CreateRtpStream(
-		  const RTC::RTP::Packet* packet, const RTC::RtpCodecParameters& mediaCodec, size_t encodingIdx);
+		  const RTC::RTP::Packet* packet,
+		  const RTC::RTP::RtpCodecParameters& mediaCodec,
+		  size_t encodingIdx);
 
 		void NotifyNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream);
 
@@ -324,9 +339,9 @@ namespace RTC
 		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<RTC::RTP::RtpStreamRecv>> mapSsrcRtpStream;
 		const std::unique_ptr<RTC::KeyFrameRequestManager> keyFrameRequestManager;
 		// Others.
-		const RTC::Media::Kind kind;
-		RTC::RtpParameters rtpParameters;
-		RTC::RtpParameters::Type type;
+		const RTC::RTP::Media::Kind kind;
+		const RTC::RTP::RtpParameters rtpParameters;
+		RTC::RTP::RtpParameters::Type type;
 		RtpMapping rtpMapping;
 		std::vector<RTC::RTP::RtpStreamRecv*> rtpStreamByEncodingIdx;
 		std::vector<uint8_t> rtpStreamScores;
@@ -339,7 +354,7 @@ namespace RTC
 		RTC::RTP::Packet* currentRtpPacket{ nullptr };
 		// Timestamp when last RTCP was sent.
 		int64_t lastRtcpSentAtUs{ 0 };
-		int64_t maxRtcpIntervalMs;
+		const int64_t maxRtcpIntervalMs;
 		// Video orientation.
 		bool videoOrientationDetected{ false };
 		VideoOrientation videoOrientation;

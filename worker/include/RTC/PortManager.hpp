@@ -24,7 +24,7 @@ namespace RTC
 	public:
 		/**
 		 * Opaque-ish key identifying one (protocol, bind address, port range)
-		 * tuple. Issued by Bind*() and consumed by Unbind(). Callers store it as
+		 * tuple. Issued by `Bind*()` and consumed by `Unbind()`. Callers store it as
 		 * an opaque token. Equality and hashing are exact-tuple based, so distinct
 		 * tuples never collide regardless of how close their numeric
 		 * representations are.
@@ -80,7 +80,7 @@ namespace RTC
 		struct PortRangeKeyHash
 		{
 			/**
-			 * Hash function. Uses ankerl::unordered_dense per-field hashes combined
+			 * Hash function. Uses `ankerl::unordered_dense` per-field hashes combined
 			 * with the standard boost-style `hash_combine` seed mixer. We deliberately
 			 * do NOT hash the raw `sockaddr_storage` bytes (padding is
 			 * caller-controlled and would cause structurally-equal keys to hash

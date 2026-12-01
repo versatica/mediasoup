@@ -12,7 +12,7 @@ namespace RTC
 {
 	/* Static. */
 
-	static constexpr size_t MaxPacketAge{ 10000 };
+	static constexpr uint16_t MaxPacketAge{ 10000 };
 	static constexpr size_t MaxNackPackets{ 1000 };
 	static constexpr uint8_t MaxNackRetries{ 10 };
 	static constexpr int64_t TimerIntervalMs{ 40 };
@@ -33,13 +33,6 @@ namespace RTC
 		MS_TRACE();
 	}
 
-	/**
-	 * Returns true if this is a found nacked packet. False otherwise.
-	 *
-	 * @remarks
-	 * - It also returns true if packet comes via RTX and contains a sequence
-	 *   number higher than the highest seen.
-	 */
 	bool NackGenerator::ReceivePacket(const RTC::RTP::Packet* packet, bool isRecovered)
 	{
 		MS_TRACE();
@@ -84,7 +77,8 @@ namespace RTC
 				this->requestedList.insert(seq);
 
 				// Remove old ones so we don't accumulate requested packets.
-				const auto it = this->requestedList.lower_bound(this->lastSeq - MaxPacketAge);
+				const auto it =
+				  this->requestedList.lower_bound(static_cast<uint16_t>(this->lastSeq - MaxPacketAge));
 
 				if (it != this->requestedList.begin())
 				{
@@ -99,7 +93,7 @@ namespace RTC
 
 				// NOTE: Accept the packet since it was in the `nackList`, regardless
 				// the NACK requesting this packet was not sent yet (this is, if
-				// nackInfo.retries == 0) because we would request it later anyway.
+				// `nackInfo.retries == 0`) because we would request it later anyway.
 
 				return true;
 			}
@@ -126,7 +120,7 @@ namespace RTC
 
 		// Remove old keyframes.
 		{
-			const auto it = this->keyFrameList.lower_bound(seq - MaxPacketAge);
+			const auto it = this->keyFrameList.lower_bound(static_cast<uint16_t>(seq - MaxPacketAge));
 
 			if (it != this->keyFrameList.begin())
 			{
@@ -145,7 +139,7 @@ namespace RTC
 			}
 
 			// Remove old ones so we don't accumulate recovered packets.
-			const auto it = this->recoveredList.lower_bound(seq - MaxPacketAge);
+			const auto it = this->recoveredList.lower_bound(static_cast<uint16_t>(seq - MaxPacketAge));
 
 			if (it != this->recoveredList.begin())
 			{
@@ -158,7 +152,7 @@ namespace RTC
 			// the packet go through.
 		}
 
-		AddPacketsToNackList(this->lastSeq + 1, seq);
+		AddPacketsToNackList(static_cast<uint16_t>(this->lastSeq + 1), seq);
 
 		this->lastSeq = seq;
 
@@ -183,23 +177,62 @@ namespace RTC
 		return isRecovered;
 	}
 
+	void NackGenerator::UpdateRttMs(int64_t rttMs)
+	{
+		MS_TRACE();
+
+		this->rttMs = rttMs;
+	}
+
+	void NackGenerator::Reset()
+	{
+		MS_TRACE();
+
+		this->nackList.clear();
+		this->keyFrameList.clear();
+		this->recoveredList.clear();
+		this->requestedList.clear();
+		this->started = false;
+		this->lastSeq = 0;
+	}
+
+	void NackGenerator::Pause()
+	{
+		MS_TRACE();
+
+		// The packets still requested may arrive later, as retransmissions.
+		for (const auto& kv : this->nackList)
+		{
+			const auto& nackInfo = kv.second;
+
+			this->requestedList.insert(nackInfo.seq);
+		}
+
+		this->nackList.clear();
+		this->keyFrameList.clear();
+		this->recoveredList.clear();
+		this->started = false;
+		this->lastSeq = 0;
+	}
+
 	void NackGenerator::AddPacketsToNackList(uint16_t seqStart, uint16_t seqEnd)
 	{
 		MS_TRACE();
 
 		// Remove old packets.
-		const auto it = this->nackList.lower_bound(seqEnd - MaxPacketAge);
+		const auto it = this->nackList.lower_bound(static_cast<uint16_t>(seqEnd - MaxPacketAge));
 
 		this->nackList.erase(this->nackList.begin(), it);
 
-		const auto requestedIt = this->requestedList.lower_bound(seqEnd - MaxPacketAge);
+		const auto requestedIt =
+		  this->requestedList.lower_bound(static_cast<uint16_t>(seqEnd - MaxPacketAge));
 
 		this->requestedList.erase(this->requestedList.begin(), requestedIt);
 
 		// If the nack list is too large, remove packets from the nack list until
 		// the latest first packet of a keyframe. If the list is still too large,
 		// clear it and request a keyframe.
-		const uint16_t numNewNacks = seqEnd - seqStart;
+		const auto numNewNacks = static_cast<uint16_t>(seqEnd - seqStart);
 
 		if (this->nackList.size() + numNewNacks > MaxNackPackets)
 		{
@@ -238,13 +271,7 @@ namespace RTC
 				continue;
 			}
 
-			this->nackList.emplace(
-			  seq,
-			  NackInfo{
-			    this->shared->GetTimeMs(),
-			    seq,
-			    seq,
-			  });
+			this->nackList.emplace(seq, NackInfo{ this->shared->GetTimeMs(), seq, seq });
 		}
 	}
 
@@ -302,6 +329,7 @@ namespace RTC
 			if (this->sendNackDelayMs > 0 && nowMs - nackInfo.createdAtMs < this->sendNackDelayMs)
 			{
 				++it;
+
 				continue;
 			}
 
@@ -337,8 +365,8 @@ namespace RTC
 
 			if (
 			  filter == NackFilter::TIME &&
-			  (nackInfo.sentAtMs == 0 ||
-				 nowMs - nackInfo.sentAtMs >= (this->rttMs > 0 ? this->rttMs : DefaultRttMs)))
+			  (nackInfo.sentAtMs == 0 || nowMs - nackInfo.sentAtMs >=
+				                             (this->rttMs > 0 ? this->rttMs : NackGenerator::DefaultRttMs)))
 			{
 				nackBatch.emplace_back(seq);
 				nackInfo.retries++;
@@ -375,6 +403,7 @@ namespace RTC
 
 			std::ranges::copy(
 			  nackBatch.begin(), nackBatch.end() - 1, std::ostream_iterator<uint32_t>(seqsStream, ","));
+
 			seqsStream << nackBatch.back();
 
 			if (filter == NackFilter::SEQ)
@@ -391,44 +420,6 @@ namespace RTC
 		return nackBatch;
 	}
 
-	void NackGenerator::UpdateRttMs(int64_t rttMs)
-	{
-		MS_TRACE();
-
-		this->rttMs = rttMs;
-	}
-
-	void NackGenerator::Reset()
-	{
-		MS_TRACE();
-
-		this->nackList.clear();
-		this->keyFrameList.clear();
-		this->recoveredList.clear();
-		this->requestedList.clear();
-		this->started = false;
-		this->lastSeq = 0;
-	}
-
-	void NackGenerator::Pause()
-	{
-		MS_TRACE();
-
-		// The packets still requested may arrive later, as retransmissions.
-		for (const auto& kv : this->nackList)
-		{
-			const auto& nackInfo = kv.second;
-
-			this->requestedList.insert(nackInfo.seq);
-		}
-
-		this->nackList.clear();
-		this->keyFrameList.clear();
-		this->recoveredList.clear();
-		this->started = false;
-		this->lastSeq = 0;
-	}
-
 	inline void NackGenerator::MayRunTimer() const
 	{
 		MS_TRACE();
@@ -443,17 +434,20 @@ namespace RTC
 		}
 	}
 
-	inline void NackGenerator::OnTimer(TimerHandleInterface* /*timer*/)
+	inline void NackGenerator::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 
-		const std::vector<uint16_t> nackBatch = GetNackBatch(NackFilter::TIME);
-
-		if (!nackBatch.empty())
+		if (timer == this->timer.get())
 		{
-			this->listener->OnNackGeneratorNackRequired(nackBatch);
-		}
+			const std::vector<uint16_t> nackBatch = GetNackBatch(NackFilter::TIME);
 
-		MayRunTimer();
+			if (!nackBatch.empty())
+			{
+				this->listener->OnNackGeneratorNackRequired(nackBatch);
+			}
+
+			MayRunTimer();
+		}
 	}
 } // namespace RTC

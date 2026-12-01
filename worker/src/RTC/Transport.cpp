@@ -20,7 +20,7 @@
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
 #include "RTC/RTCP/packet/extendedReports/RrtExtendedReport.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SCTP/association/Association.hpp"
 #include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
@@ -212,23 +212,19 @@ namespace RTC
 		// this method.
 
 		// Close all Producers.
-		for (const auto& kv : this->mapProducers)
+		for (const auto& [producerId, producer] : this->mapProducers)
 		{
-			auto* const producer = kv.second.get();
-
 			// Notify the listener.
-			this->listener->OnTransportProducerClosed(this, producer);
+			this->listener->OnTransportProducerClosed(this, producer.get());
 		}
 
 		this->mapProducers.clear();
 
 		// Delete all Consumers.
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			auto* const consumer = kv.second.get();
-
 			// Notify the listener.
-			this->listener->OnTransportConsumerClosed(this, consumer);
+			this->listener->OnTransportConsumerClosed(this, consumer.get());
 		}
 
 		this->mapConsumers.clear();
@@ -236,23 +232,19 @@ namespace RTC
 		this->mapRtxSsrcConsumer.clear();
 
 		// Delete all DataProducers.
-		for (const auto& kv : this->mapDataProducers)
+		for (const auto& [dataProducerId, dataProducer] : this->mapDataProducers)
 		{
-			auto* const dataProducer = kv.second.get();
-
 			// Notify the listener.
-			this->listener->OnTransportDataProducerClosed(this, dataProducer);
+			this->listener->OnTransportDataProducerClosed(this, dataProducer.get());
 		}
 
 		this->mapDataProducers.clear();
 
 		// Delete all DataConsumers.
-		for (const auto& kv : this->mapDataConsumers)
+		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
 		{
-			auto* const dataConsumer = kv.second.get();
-
 			// Notify the listener.
-			this->listener->OnTransportDataConsumerClosed(this, dataConsumer);
+			this->listener->OnTransportDataConsumerClosed(this, dataConsumer.get());
 		}
 
 		this->mapDataConsumers.clear();
@@ -267,7 +259,7 @@ namespace RTC
 		this->listener->OnTransportListenServerClosed(this);
 	}
 
-	flatbuffers::Offset<FBS::Transport::Dump> Transport::FillBuffer(
+	flatbuffers::Offset<FBS::Transport::Dump> Transport::FillBufferBase(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -275,31 +267,24 @@ namespace RTC
 		// Add producerIds.
 		std::vector<flatbuffers::Offset<flatbuffers::String>> producerIds;
 
-		for (const auto& kv : this->mapProducers)
+		for (const auto& [producerId, producer] : this->mapProducers)
 		{
-			const auto& producerId = kv.first;
-
 			producerIds.emplace_back(builder.CreateString(producerId));
 		}
 
 		// Add consumerIds.
 		std::vector<flatbuffers::Offset<flatbuffers::String>> consumerIds;
 
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			const auto& consumerId = kv.first;
-
 			consumerIds.emplace_back(builder.CreateString(consumerId));
 		}
 
 		// Add mapSsrcConsumerId.
 		std::vector<flatbuffers::Offset<FBS::Common::Uint32String>> mapSsrcConsumerId;
 
-		for (const auto& kv : this->mapSsrcConsumer)
+		for (const auto& [ssrc, consumer] : this->mapSsrcConsumer)
 		{
-			const auto ssrc      = kv.first;
-			const auto* consumer = kv.second;
-
 			mapSsrcConsumerId.emplace_back(
 			  FBS::Common::CreateUint32StringDirect(builder, ssrc, consumer->id.c_str()));
 		}
@@ -307,11 +292,8 @@ namespace RTC
 		// Add mapRtxSsrcConsumerId.
 		std::vector<flatbuffers::Offset<FBS::Common::Uint32String>> mapRtxSsrcConsumerId;
 
-		for (const auto& kv : this->mapRtxSsrcConsumer)
+		for (const auto& [ssrc, consumer] : this->mapRtxSsrcConsumer)
 		{
-			const auto ssrc      = kv.first;
-			const auto* consumer = kv.second;
-
 			mapRtxSsrcConsumerId.emplace_back(
 			  FBS::Common::CreateUint32StringDirect(builder, ssrc, consumer->id.c_str()));
 		}
@@ -319,20 +301,16 @@ namespace RTC
 		// Add dataProducerIds.
 		std::vector<flatbuffers::Offset<flatbuffers::String>> dataProducerIds;
 
-		for (const auto& kv : this->mapDataProducers)
+		for (const auto& [dataProducerId, dataProducer] : this->mapDataProducers)
 		{
-			const auto& dataProducerId = kv.first;
-
 			dataProducerIds.emplace_back(builder.CreateString(dataProducerId));
 		}
 
 		// Add dataConsumerIds.
 		std::vector<flatbuffers::Offset<flatbuffers::String>> dataConsumerIds;
 
-		for (const auto& kv : this->mapDataConsumers)
+		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
 		{
-			const auto& dataConsumerId = kv.first;
-
 			dataConsumerIds.emplace_back(builder.CreateString(dataConsumerId));
 		}
 
@@ -446,7 +424,7 @@ namespace RTC
 		  std::addressof(traceEventTypes));
 	}
 
-	flatbuffers::Offset<FBS::Transport::Stats> Transport::FillBufferStats(
+	flatbuffers::Offset<FBS::Transport::Stats> Transport::FillBufferStatsBase(
 	  flatbuffers::FlatBufferBuilder& builder)
 	{
 		MS_TRACE();
@@ -456,7 +434,6 @@ namespace RTC
 		// Add sctpState.
 		FBS::SctpAssociation::SctpState sctpState{ FBS::SctpAssociation::SctpState::NEW };
 
-		// Add sctpState.
 		if (this->sctpAssociation)
 		{
 			// NOTE: There is never permanent FAILED state.
@@ -465,18 +442,21 @@ namespace RTC
 				case RTC::SCTP::Types::AssociationState::NEW:
 				{
 					sctpState = FBS::SctpAssociation::SctpState::NEW;
+
 					break;
 				}
 
 				case RTC::SCTP::Types::AssociationState::CONNECTING:
 				{
 					sctpState = FBS::SctpAssociation::SctpState::CONNECTING;
+
 					break;
 				}
 
 				case RTC::SCTP::Types::AssociationState::CONNECTED:
 				{
 					sctpState = FBS::SctpAssociation::SctpState::CONNECTED;
+
 					break;
 				}
 
@@ -484,6 +464,7 @@ namespace RTC
 				case RTC::SCTP::Types::AssociationState::CLOSED:
 				{
 					sctpState = FBS::SctpAssociation::SctpState::CLOSED;
+
 					break;
 				}
 			}
@@ -583,7 +564,8 @@ namespace RTC
 		{
 			case Channel::ChannelRequest::Method::TRANSPORT_SET_MAX_INCOMING_BITRATE:
 			{
-				const auto* body = request->data->body_as<FBS::Transport::SetMaxIncomingBitrateRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::Transport::SetMaxIncomingBitrateRequest>();
 
 				// NOTE: The API gives an unsigned 64 bits bitrate, so it is clamped here.
 				const auto maxIncomingBitrate =
@@ -623,7 +605,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_SET_MAX_OUTGOING_BITRATE:
 			{
-				const auto* body = request->data->body_as<FBS::Transport::SetMaxOutgoingBitrateRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::Transport::SetMaxOutgoingBitrateRequest>();
 
 				// NOTE: The API gives an unsigned 64 bits bitrate, so it is clamped here.
 				const auto bitrate =
@@ -649,7 +632,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_SET_MIN_OUTGOING_BITRATE:
 			{
-				const auto* body = request->data->body_as<FBS::Transport::SetMinOutgoingBitrateRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::Transport::SetMinOutgoingBitrateRequest>();
 
 				// NOTE: The API gives an unsigned 64 bits bitrate, so it is clamped here.
 				const auto bitrate =
@@ -675,8 +659,8 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_PRODUCE:
 			{
-				const auto* body      = request->data->body_as<FBS::Transport::ProduceRequest>();
-				const auto producerId = body->producerId()->str();
+				const auto* const body = request->data->body_as<FBS::Transport::ProduceRequest>();
+				const auto producerId  = body->producerId()->str();
 
 				CheckNoProducer(producerId, request->methodCStr);
 
@@ -805,9 +789,9 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_CONSUME:
 			{
-				const auto* body      = request->data->body_as<FBS::Transport::ConsumeRequest>();
-				const auto producerId = body->producerId()->str();
-				const auto consumerId = body->consumerId()->str();
+				const auto* const body = request->data->body_as<FBS::Transport::ConsumeRequest>();
+				const auto producerId  = body->producerId()->str();
+				const auto consumerId  = body->consumerId()->str();
 
 				CheckNoConsumer(consumerId, request->methodCStr);
 
@@ -905,7 +889,7 @@ namespace RTC
 					MS_THROW_ERROR("SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* body          = request->data->body_as<FBS::Transport::ProduceDataRequest>();
+				const auto* const body    = request->data->body_as<FBS::Transport::ProduceDataRequest>();
 				const auto dataProducerId = body->dataProducerId()->str();
 
 				// This may throw.
@@ -992,7 +976,7 @@ namespace RTC
 					MS_THROW_ERROR("SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* body          = request->data->body_as<FBS::Transport::ConsumeDataRequest>();
+				const auto* const body    = request->data->body_as<FBS::Transport::ConsumeDataRequest>();
 				const auto dataProducerId = body->dataProducerId()->str();
 				const auto dataConsumerId = body->dataConsumerId()->str();
 
@@ -1068,9 +1052,9 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_ENABLE_TRACE_EVENT:
 			{
-				const auto* body = request->data->body_as<FBS::Transport::EnableTraceEventRequest>();
+				const auto* const body = request->data->body_as<FBS::Transport::EnableTraceEventRequest>();
 
-				// Reset traceEventTypes.
+				// Reset `traceEventTypes`.
 				TraceEventTypes newTraceEventTypes;
 
 				for (const auto& type : *body->events())
@@ -1102,7 +1086,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_CLOSE_PRODUCER:
 			{
-				const auto* body = request->data->body_as<FBS::Transport::CloseProducerRequest>();
+				const auto* const body = request->data->body_as<FBS::Transport::CloseProducerRequest>();
 
 				// This may throw.
 				RTC::Producer* const producer =
@@ -1125,7 +1109,7 @@ namespace RTC
 					  this->mapProducers,
 					  [&cname](const std::pair<std::string, std::unique_ptr<RTC::Producer>>& kv) -> bool
 					  {
-						  const auto* otherProducer = kv.second.get();
+						  const auto* const otherProducer = kv.second.get();
 
 						  return otherProducer->GetRtpParameters().rtcp.cname == cname;
 					  });
@@ -1137,10 +1121,8 @@ namespace RTC
 				}
 
 				// Tell the child class to clear associated SSRCs.
-				for (const auto& kv : producer->GetRtpStreams())
+				for (const auto& [rtpStream, mappedSsrc] : producer->GetRtpStreams())
 				{
-					const auto* const rtpStream = kv.first;
-
 					RecvStreamClosed(rtpStream->GetSsrc());
 
 					if (this->receiverTransportCongestionController)
@@ -1171,7 +1153,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_CLOSE_CONSUMER:
 			{
-				const auto* body = request->data->body_as<FBS::Transport::CloseConsumerRequest>();
+				const auto* const body = request->data->body_as<FBS::Transport::CloseConsumerRequest>();
 
 				// This may throw.
 				RTC::Consumer* const consumer =
@@ -1224,7 +1206,7 @@ namespace RTC
 					MS_THROW_ERROR("cannot close DataProducer, SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* body = request->data->body_as<FBS::Transport::CloseDataProducerRequest>();
+				const auto* const body = request->data->body_as<FBS::Transport::CloseDataProducerRequest>();
 
 				// This may throw.
 				RTC::DataProducer* const dataProducer =
@@ -1271,7 +1253,7 @@ namespace RTC
 					MS_THROW_ERROR("cannot close DataConsumer, SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* body = request->data->body_as<FBS::Transport::CloseDataConsumerRequest>();
+				const auto* const body = request->data->body_as<FBS::Transport::CloseDataConsumerRequest>();
 
 				// This may throw.
 				RTC::DataConsumer* const dataConsumer =
@@ -1347,10 +1329,8 @@ namespace RTC
 		MayCreateReceiverTransportCongestionController();
 
 		// Tell all Consumers.
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			auto* const consumer = kv.second.get();
-
 			consumer->TransportConnected();
 		}
 
@@ -1361,21 +1341,25 @@ namespace RTC
 		// with a key frame requested on each turn.
 		//
 		// NOTE: There may be no controller, since a Transport that connects before its
-		// first Consumer gets one in HandleRequest() instead.
+		// first Consumer gets one in `HandleRequest()` instead.
 		if (this->senderTransportCongestionController)
 		{
 			DistributeAvailableOutgoingBitrate();
 			ComputeOutgoingDesiredBitrate();
 		}
 
+		// Start the RTCP timer.
+		this->rtcpTimer->Start(RTC::Consts::MaxVideoRtcpIntervalMs / 2);
+
 		// Tell the SctpAssociation.
+		// NOTE: This must be the last step, since sending the SCTP INIT may make the
+		// transport disconnect (`WebRtcTransport::OnDtlsTransportClosed()` calls
+		// `Transport::Disconnected()` if the DTLS session fails while sending it),
+		// which must undo everything done above.
 		if (this->sctpAssociation)
 		{
 			this->sctpAssociation->MayConnect();
 		}
-
-		// Start the RTCP timer.
-		this->rtcpTimer->Start(RTC::Consts::MaxVideoRtcpIntervalMs / 2);
 	}
 
 	void Transport::Disconnected()
@@ -1383,10 +1367,8 @@ namespace RTC
 		MS_TRACE();
 
 		// Tell all Consumers.
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			auto* const consumer = kv.second.get();
-
 			consumer->TransportDisconnected();
 		}
 
@@ -1443,7 +1425,7 @@ namespace RTC
 		{
 			this->receiverTransportCongestionController->ReceiveRtpPacket(
 			  packet,
-			  producer ? std::optional<RTC::Media::Kind>(producer->GetKind()) : std::nullopt,
+			  producer ? std::optional<RTC::RTP::Media::Kind>(producer->GetKind()) : std::nullopt,
 			  receivedAtUs);
 		}
 
@@ -1492,13 +1474,15 @@ namespace RTC
 
 			case RTC::Producer::ReceiveRtpPacketResult::STREAM_NOT_FOUND:
 			{
+				// Forget this SSRC if it was just learned from the MID or RID of the
+				// packet, so that a peer cannot make the table grow without bound.
+				this->rtpListener.RemoveSsrc(packet->GetSsrc());
+
 				// Tell the child class to remove this SSRC.
 				RecvStreamClosed(packet->GetSsrc());
 
 				break;
 			}
-
-			default:;
 		}
 	}
 
@@ -1509,7 +1493,7 @@ namespace RTC
 		// Handle each RTCP packet.
 		for (auto it = compoundPacket->PacketsBegin(); it != compoundPacket->PacketsEnd(); ++it)
 		{
-			const RTC::RTCP::Packet* packet = *it;
+			const RTC::RTCP::Packet* const packet = *it;
 
 			HandleRtcpPacket(packet, receivedAtUs);
 		}
@@ -1794,7 +1778,7 @@ namespace RTC
 		{
 			case RTC::RTCP::Packet::PacketType::RR:
 			{
-				const auto* receiverReportPacket =
+				const auto* const receiverReportPacket =
 				  static_cast<const RTC::RTCP::ReceiverReportPacket*>(packet);
 
 				HandleRtcpReportBlocks(receiverReportPacket, receivedAtUs);
@@ -1804,7 +1788,7 @@ namespace RTC
 
 			case RTC::RTCP::Packet::PacketType::PSFB:
 			{
-				const auto* feedback =
+				const auto* const feedback =
 				  static_cast<const RTC::RTCP::AnyPayloadSpecificFeedbackPacket*>(packet);
 
 				switch (feedback->GetMessageType())
@@ -1845,7 +1829,7 @@ namespace RTC
 
 					case RTC::RTCP::AnyPayloadSpecificFeedbackPacket::MessageType::FIR:
 					{
-						const auto* firPacket = static_cast<const RTC::RTCP::FirPacket*>(feedback);
+						const auto* const firPacket = static_cast<const RTC::RTCP::FirPacket*>(feedback);
 
 						// Must iterate FIR items.
 						for (const auto& item : firPacket->GetItems())
@@ -1889,7 +1873,7 @@ namespace RTC
 						{
 							if (this->sendSupportsRemb && this->senderTransportCongestionController)
 							{
-								const auto* rembPacket = static_cast<const RTC::RTCP::RembPacket*>(feedback);
+								const auto* const rembPacket = static_cast<const RTC::RTCP::RembPacket*>(feedback);
 
 								this->senderTransportCongestionController->ReceiveEstimatedBitrate(
 								  rembPacket->GetBitrate());
@@ -1927,7 +1911,8 @@ namespace RTC
 
 			case RTC::RTCP::Packet::PacketType::RTPFB:
 			{
-				const auto* feedback = static_cast<const RTC::RTCP::AnyTransportLayerFeedbackPacket*>(packet);
+				const auto* const feedback =
+				  static_cast<const RTC::RTCP::AnyTransportLayerFeedbackPacket*>(packet);
 				auto* const consumer = GetConsumerByMediaSsrc(feedback->GetMediaSsrc());
 
 				// If no Consumer is found and this is neither a Transport Feedback nor a
@@ -1957,7 +1942,7 @@ namespace RTC
 							break;
 						}
 
-						const auto* nackPacket = static_cast<const RTC::RTCP::NackPacket*>(feedback);
+						const auto* const nackPacket = static_cast<const RTC::RTCP::NackPacket*>(feedback);
 
 						consumer->ReceiveRtcpNackPacket(nackPacket);
 
@@ -1966,7 +1951,7 @@ namespace RTC
 
 					case RTC::RTCP::AnyTransportLayerFeedbackPacket::MessageType::TCC:
 					{
-						const auto* transportWideCcPacket =
+						const auto* const transportWideCcPacket =
 						  static_cast<const RTC::RTCP::TransportWideCcPacket*>(feedback);
 
 						if (this->sendSupportsTransportCc && this->senderTransportCongestionController)
@@ -1995,7 +1980,8 @@ namespace RTC
 
 			case RTC::RTCP::Packet::PacketType::SR:
 			{
-				const auto* senderReportPacket = static_cast<const RTC::RTCP::SenderReportPacket*>(packet);
+				const auto* const senderReportPacket =
+				  static_cast<const RTC::RTCP::SenderReportPacket*>(packet);
 				auto* const producer = this->rtpListener.GetProducer(senderReportPacket->GetSsrc());
 
 				if (!producer)
@@ -2034,7 +2020,7 @@ namespace RTC
 
 			case RTC::RTCP::Packet::PacketType::BYE:
 			{
-				const auto* byePacket = static_cast<const RTC::RTCP::ByePacket*>(packet);
+				const auto* const byePacket = static_cast<const RTC::RTCP::ByePacket*>(packet);
 
 				// A source that leaves expects no answer to its Receiver Reference Time.
 				for (const auto ssrc : byePacket->GetSsrcs())
@@ -2047,17 +2033,17 @@ namespace RTC
 
 			case RTC::RTCP::Packet::PacketType::XR:
 			{
-				const auto* xrPacket = static_cast<const RTC::RTCP::XrPacket*>(packet);
+				const auto* const xrPacket = static_cast<const RTC::RTCP::XrPacket*>(packet);
 
 				for (auto it = xrPacket->ExtendedReportsBegin(); it != xrPacket->ExtendedReportsEnd(); ++it)
 				{
-					const RTC::RTCP::ExtendedReport* extendedReport = *it;
+					const RTC::RTCP::ExtendedReport* const extendedReport = *it;
 
 					switch (extendedReport->GetType())
 					{
 						case RTC::RTCP::ExtendedReport::BlockType::DLRR:
 						{
-							const auto* dlrrExtendedReport =
+							const auto* const dlrrExtendedReport =
 							  static_cast<const RTC::RTCP::DlrrExtendedReport*>(extendedReport);
 
 							for (const RTC::RTCP::DlrrExtendedReport::SubBlock& subBlock :
@@ -2111,7 +2097,7 @@ namespace RTC
 
 						case RTC::RTCP::ExtendedReport::BlockType::RRT:
 						{
-							const auto* rrtExtendedReport =
+							const auto* const rrtExtendedReport =
 							  static_cast<const RTC::RTCP::RrtExtendedReport*>(extendedReport);
 							const uint32_t ssrc = xrPacket->GetSsrc();
 
@@ -2345,6 +2331,7 @@ namespace RTC
 			// The XR packet goes whenever there is a report block, whose Receiver
 			// Reference Time it carries, or some DLRR sub-block to send.
 			const bool withXrPacket = hasReceiverReports || numDlrrSubBlocks > 0;
+
 			// The Receiver Report and XR packets are sent with the RTCP SSRC of this
 			// Transport, whose CNAME must then be in the SDES packet.
 			const bool withOwnSdesChunk = hasReceiverReportPacket || withXrPacket;
@@ -2409,6 +2396,7 @@ namespace RTC
 
 						// Get delay in microseconds.
 						const int64_t delayUs = nowUs - receivedReceiverReferenceTime.receivedAtUs;
+
 						// Express delay in units of 1/65536 seconds.
 						auto dlrr = static_cast<uint32_t>(static_cast<uint64_t>(delayUs / 1000000) << 16);
 
@@ -2506,10 +2494,8 @@ namespace RTC
 
 		startCompoundPacket();
 
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			auto* const consumer = kv.second.get();
-
 			if (!consumer->IsRtcpDue(nowUs))
 			{
 				continue;
@@ -2527,6 +2513,7 @@ namespace RTC
 				}
 
 				const size_t sdesChunkLength = rtpStream->GetRtcpSdesChunkLength();
+
 				// The Sender Report, and the packets that follow the reports with the
 				// SDES chunk of this stream.
 				const size_t requiredLength =
@@ -2556,10 +2543,8 @@ namespace RTC
 			}
 		}
 
-		for (const auto& kv : this->mapProducers)
+		for (const auto& [producerId, producer] : this->mapProducers)
 		{
-			auto* const producer = kv.second.get();
-
 			if (!producer->IsRtcpDue(nowUs))
 			{
 				continue;
@@ -2569,10 +2554,8 @@ namespace RTC
 
 			producer->SetRtcpSentAtUs(nowUs);
 
-			for (const auto& rtpStreamKv : producer->GetRtpStreams())
+			for (const auto& [rtpStream, mappedSsrc] : producer->GetRtpStreams())
 			{
-				auto* const rtpStream = rtpStreamKv.first;
-
 				if (rtpStream->HasRtcpReportBlock(nowUs))
 				{
 					addReportBlock(rtpStream, /*rtx*/ false);
@@ -2633,10 +2616,8 @@ namespace RTC
 			created = true;
 
 			// From now on the Consumers ask for bitrate instead of helping themselves.
-			for (const auto& kv : this->mapConsumers)
+			for (const auto& [consumerId, consumer] : this->mapConsumers)
 			{
-				auto* const consumer = kv.second.get();
-
 				consumer->SetBweManaged(true);
 			}
 		}
@@ -2745,11 +2726,9 @@ namespace RTC
 
 		candidates.reserve(this->mapConsumers.size());
 
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			auto* const consumer = kv.second.get();
-
-			candidates.push_back(consumer);
+			candidates.push_back(consumer.get());
 		}
 
 		const int64_t availableBitrate = this->senderTransportCongestionController->GetAvailableBitrate();
@@ -2767,10 +2746,8 @@ namespace RTC
 
 		int64_t totalDesiredBitrate{ 0 };
 
-		for (const auto& kv : this->mapConsumers)
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
 		{
-			const auto* const consumer = kv.second.get();
-
 			totalDesiredBitrate += consumer->GetDesiredBitrate();
 		}
 
@@ -2992,7 +2969,7 @@ namespace RTC
 		if (this->senderTransportCongestionController)
 		{
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
-			  packet, { .isAudio = consumer->GetKind() == RTC::Media::Kind::AUDIO });
+			  packet, { .isAudio = consumer->GetKind() == RTC::RTP::Media::Kind::AUDIO });
 
 			const size_t size = packet->GetLength();
 
@@ -3048,7 +3025,7 @@ namespace RTC
 			// which is how a retransmission without RTX is told apart.
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
 			  packet,
-			  { .isAudio          = consumer->GetKind() == RTC::Media::Kind::AUDIO,
+			  { .isAudio          = consumer->GetKind() == RTC::RTP::Media::Kind::AUDIO,
 				  .isRetransmission = true,
 				  .originalSsrc     = packet->GetMediaSsrc() });
 
@@ -3151,7 +3128,7 @@ namespace RTC
 	void Transport::OnDataProducerMessageReceived(
 	  RTC::DataProducer* dataProducer,
 	  RTC::SCTP::Message message,
-	  std::vector<uint16_t>& subchannels,
+	  const std::vector<uint16_t>& subchannels,
 	  std::optional<uint16_t> requiredSubchannel,
 	  std::optional<uint16_t> ignoredSubchannel)
 	{
@@ -3268,10 +3245,10 @@ namespace RTC
 		// Ignore if destroying.
 		// NOTE: This is because when the child class (i.e. WebRtcTransport) is deleted,
 		// its destructor is called first and then the parent Transport's destructor,
-		// and we would end here calling SendData() which is an abstract method.
+		// and we would end here calling `SendData()` which is an abstract method.
 		if (this->isDestroying)
 		{
-			MS_WARN_DEV("ignoring sending data because Transport is being destroying");
+			MS_WARN_DEV("ignoring sending data because Transport is being destroyed");
 
 			return false;
 		}
@@ -3363,10 +3340,8 @@ namespace RTC
 		}
 
 		// Tell all DataConsumers.
-		for (const auto& kv : this->mapDataConsumers)
+		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
 		{
-			auto* const dataConsumer = kv.second.get();
-
 			if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
 			{
 				dataConsumer->SctpAssociationClosed();
@@ -3412,10 +3387,8 @@ namespace RTC
 		}
 
 		// Tell all DataConsumers.
-		for (const auto& kv : this->mapDataConsumers)
+		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
 		{
-			auto* const dataConsumer = kv.second.get();
-
 			if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
 			{
 				dataConsumer->SctpAssociationClosed();
@@ -3598,7 +3571,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* dataConsumer = GetSctpDataConsumerByStreamId(streamId);
+		const auto* const dataConsumer = GetSctpDataConsumerByStreamId(streamId);
 
 		if (!dataConsumer)
 		{
@@ -3639,10 +3612,8 @@ namespace RTC
 
 		// Whatever stream it was measured on, it is the round trip time of the
 		// path every stream received on this Transport goes through.
-		for (const auto& kv : this->mapProducers)
+		for (const auto& [producerId, producer] : this->mapProducers)
 		{
-			auto* const producer = kv.second.get();
-
 			producer->UpdateRttMs(maxRttMs);
 		}
 
@@ -3681,7 +3652,7 @@ namespace RTC
 
 		// NOTE: The probe packet already carries both extensions written and comes
 		// with the sequence number it was given, if any, so it must not be handed to
-		// OnRtpPacketToBeSent() again.
+		// `OnRtpPacketToBeSent()` again.
 
 #ifdef MS_RTC_LOGGER_SEND_BURST
 		this->sendBurstLogger.Sent(
@@ -3745,16 +3716,13 @@ namespace RTC
 		// RTCP timer.
 		if (timer == this->rtcpTimer.get())
 		{
-			int64_t intervalMs = RTC::Consts::MaxVideoRtcpIntervalMs;
-
 			SendRtcp(this->shared->GetTimeUs());
 
-			/*
-			 * The interval between RTCP packets is varied randomly over the range
-			 * [1.0, 1.5] times the calculated interval to avoid unintended
-			 * synchronization of all participants.
-			 */
-			intervalMs = (intervalMs * Utils::Crypto::GetRandomUInt<uint16_t>(10, 15)) / 10;
+			// The interval between RTCP packets is varied randomly over the range
+			// [1.0, 1.5] times the calculated interval to avoid unintended
+			// synchronization of all participants.
+			const int64_t intervalMs =
+			  (RTC::Consts::MaxVideoRtcpIntervalMs * Utils::Crypto::GetRandomUInt<uint16_t>(10, 15)) / 10;
 
 			this->rtcpTimer->Start(intervalMs);
 		}

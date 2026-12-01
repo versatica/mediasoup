@@ -41,10 +41,9 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 	SECTION("nothing is said and nothing wakes up until something is measured")
 	{
 		TestRttCalculatorListener listener;
-
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		const auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 		REQUIRE(!timer->IsActive());
@@ -67,9 +66,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		rttCalculator.AddRtt(100, shared.GetTimeMs());
 
 		REQUIRE(listener.avgRttsMs == std::vector<int64_t>{ 100 });
-
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-		REQUIRE(rttCalculator.GetAvgRttMs().value() == 100);
+		REQUIRE(rttCalculator.GetAvgRttMs() == 100);
 	}
 
 	SECTION("measurements age out of the window and the average follows them down")
@@ -77,7 +74,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -109,7 +106,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -139,7 +136,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -183,7 +180,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 

@@ -24,11 +24,11 @@ namespace RTC
 		~DirectTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::DirectTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
-
 		flatbuffers::Offset<FBS::DirectTransport::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		flatbuffers::Offset<FBS::DirectTransport::GetStatsResponse> FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder);
 
 	private:
 		bool IsCongestionControlSupported() const override

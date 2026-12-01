@@ -9,10 +9,10 @@ namespace RTC
 	/* Instance methods. */
 
 	SimpleProducerStreamManager::SimpleProducerStreamManager(
-	  const std::vector<RTC::RtpEncodingParameters>& consumableRtpEncodings,
+	  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
 	  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-	  RTC::Media::Kind kind,
+	  RTC::RTP::Media::Kind kind,
 	  bool keyFrameSupported,
 	  Listener* listener,
 	  SharedInterface* shared)
@@ -182,7 +182,7 @@ namespace RTC
 			return result;
 		}
 
-		// Preserve the original marker bit. ProcessPayload may update it.
+		// Preserve the original marker bit. `ProcessPayload()` may update it.
 		bool marker{ packet->HasMarker() };
 
 		// Process the payload if needed. Drop packet if necessary.
@@ -226,7 +226,7 @@ namespace RTC
 			}
 
 			result.isSyncPacket = true;
-			result.syncSeqValue = packet->GetSequenceNumber() - 1;
+			result.syncSeqValue = static_cast<uint16_t>(packet->GetSequenceNumber() - 1);
 
 			this->syncRequired = false;
 		}
@@ -251,7 +251,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->kind != RTC::Media::Kind::VIDEO)
+		if (this->kind != RTC::RTP::Media::Kind::VIDEO)
 		{
 			return;
 		}
@@ -339,5 +339,4 @@ namespace RTC
 			}
 		}
 	}
-
 } // namespace RTC

@@ -13,7 +13,7 @@
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
@@ -28,8 +28,6 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 	constexpr uint32_t RtcpSsrc{ 11223344 };
 	constexpr int64_t NowUs{ 10 * 1000 * 1000 };
-	// As long as the CNAME of a real Transport.
-	const std::string rtcpCname{ "abcdefghijklmnopqrs" };
 
 	class TestRtpStreamSendListener : public RTC::RTP::RtpStreamSend::Listener
 	{
@@ -80,9 +78,19 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 	struct ReceivedReceiverReferenceTime
 	{
+		/**
+		 * Middle 32 bits of its NTP timestamp, which the DLRR sub-block returns
+		 * as LRR.
+		 */
 		uint32_t compactNtp;
+		/**
+		 * Instant at which it was received.
+		 */
 		int64_t receivedAtUs;
 	};
+
+	// As long as the CNAME of a real Transport.
+	const std::string rtcpCname{ "abcdefghijklmnopqrs" };
 
 	mocks::MockShared shared(/*getTimeUs*/
 	                         []() -> int64_t
@@ -92,9 +100,11 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 	TestRtpStreamSendListener rtpStreamSendListener;
 	TestRtpStreamRecvListener rtpStreamRecvListener;
+
 	// RTCP Receiver Reference Times received and not yet answered, keyed by the
 	// SSRC of the XR packet that carried each one.
 	ankerl::unordered_dense::map<uint32_t, ReceivedReceiverReferenceTime> receivedReceiverReferenceTimes;
+
 	// Bytes of every compound packet sent.
 	std::vector<std::vector<uint8_t>> sentCompoundPackets;
 	alignas(4) uint8_t rtcpCompoundPacketBuffer[RTC::Consts::OutgoingRtcpPacketMaxSize];
@@ -109,10 +119,10 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 		params.ssrc          = ssrc;
 		params.clockRate     = 90000;
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 		params.cname         = cname;
 
-		std::string mid;
+		const std::string mid;
 
 		auto rtpStream = std::make_unique<RTC::RTP::RtpStreamSend>(
 		  std::addressof(rtpStreamSendListener), std::addressof(shared), params, mid);
@@ -141,7 +151,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 		params.ssrc          = ssrc;
 		params.clockRate     = 90000;
-		params.mimeType.type = RTC::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 
 		auto rtpStream = std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(rtpStreamRecvListener),
@@ -198,25 +208,33 @@ SCENARIO("Transport", "[rtcp][transport]")
 		const auto ntp = Utils::Time::TimeUsToNtp(nowUs + shared.GetNtpOffsetUs());
 
 		std::unique_ptr<RTC::RTCP::CompoundPacket> compoundPacket;
+
 		// Send streams whose Sender Report is in the compound packet. Their SDES
 		// chunks go in the SDES packet that follows the reports.
 		std::vector<RTC::RTP::RtpStreamSend*> senderReportRtpStreams;
+
 		// Length of the SDES chunks of those streams.
 		size_t sdesChunksLength{ 0 };
+
 		// Number of DLRR sub-blocks in the XR packet that follows the reports, one
 		// per received Receiver Reference Time it answers.
 		size_t numDlrrSubBlocks{ 0 };
+
 		// Receiver Report packet being built, if any.
 		RTC::RTCP::ReceiverReportPacket* receiverReportPacket{ nullptr };
+
 		// Whether some report block is in a Receiver Report of the compound
 		// packet, which makes the XR packet carry a Receiver Reference Time.
 		bool hasReceiverReports{ false };
+
 		// Whether there is a Receiver Report packet in the compound packet, even
 		// one with no report block.
 		bool hasReceiverReportPacket{ false };
+
 		// Whether some Consumer or Producer is due to report, which is what makes
 		// an empty Receiver Report go out when there is nothing to report.
 		bool rtcpDue{ false };
+
 		// Length of the SDES chunk of this Transport, which goes in every compound
 		// packet carrying a Receiver Report or an XR packet, since both are sent
 		// with its RTCP SSRC.
@@ -321,6 +339,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 			// The XR packet goes whenever there is a report block, whose Receiver
 			// Reference Time it carries, or some DLRR sub-block to send.
 			const bool withXrPacket = hasReceiverReports || numDlrrSubBlocks > 0;
+
 			// The Receiver Report and XR packets are sent with the RTCP SSRC of this
 			// Transport, whose CNAME must then be in the SDES packet.
 			const bool withOwnSdesChunk = hasReceiverReportPacket || withXrPacket;
@@ -337,7 +356,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 					sdesPacket->AddItem(RTC::RTCP::SdesPacket::ItemType::CNAME, rtcpCname);
 				}
 
-				for (auto* const rtpStream : senderReportRtpStreams)
+				for (const auto* const rtpStream : senderReportRtpStreams)
 				{
 					const bool added = rtpStream->AddRtcpSdesChunk(sdesPacket);
 
@@ -373,19 +392,18 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 					answeredSsrcs.reserve(numDlrrSubBlocks);
 
-					for (const auto& kv : receivedReceiverReferenceTimes)
+					for (const auto& [ssrc, receivedReceiverReferenceTime] : receivedReceiverReferenceTimes)
 					{
 						if (answeredSsrcs.size() == numDlrrSubBlocks)
 						{
 							break;
 						}
 
-						const uint32_t ssrc                                                = kv.first;
-						const ReceivedReceiverReferenceTime& receivedReceiverReferenceTime = kv.second;
 						// Get delay in microseconds.
 						const int64_t delayUs = nowUs - receivedReceiverReferenceTime.receivedAtUs;
+
 						// Express delay in units of 1/65536 seconds.
-						auto dlrr = static_cast<uint32_t>((delayUs / 1000000) << 16);
+						auto dlrr = static_cast<uint32_t>(static_cast<uint64_t>(delayUs / 1000000) << 16);
 
 						dlrr |= static_cast<uint32_t>(((delayUs % 1000000) * 65536) / 1000000);
 
@@ -404,7 +422,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 					dlrrExtendedReport->Consolidate();
 
-					for (const uint32_t ssrc : answeredSsrcs)
+					for (const auto ssrc : answeredSsrcs)
 					{
 						receivedReceiverReferenceTimes.erase(ssrc);
 					}
@@ -492,6 +510,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 				}
 
 				const size_t sdesChunkLength = rtpStream->GetRtcpSdesChunkLength();
+
 				// The Sender Report, and the packets that follow the reports with the
 				// SDES chunk of this stream.
 				const size_t requiredLength =
@@ -782,9 +801,11 @@ SCENARIO("Transport", "[rtcp][transport]")
 	SECTION("Sender Reports that do not fit in the length of a compound packet go in another one")
 	{
 		const std::string cname{ "a-long-stream-cname" };
+
 		// What each stream takes: its Sender Report and its SDES chunk.
 		const size_t streamLength = RTC::RTCP::SenderReportPacket::ComputeLengthFor(0) +
 		                            RTC::RTCP::SdesPacket::ComputeChunkLengthFor({ cname.size() });
+
 		// Sender Reports that fit along with the SDES packet that carries their
 		// chunks.
 		const size_t maxSenderReports =

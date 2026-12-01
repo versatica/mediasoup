@@ -4,7 +4,7 @@
 #include "RTC/RTP/RtpStreamSend.hpp"
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include <cmath>  // std::pow(), std::round()
 #include <limits> // std::numeric_limits
 
@@ -35,7 +35,7 @@ namespace RTC
 		    retransmissionBuffer(
 		      params.useNack ? std::make_unique<RTP::RetransmissionBuffer>(
 		                         RetransmissionBufferMaxItems,
-		                         params.mimeType.type == RTC::RtpCodecMimeType::Type::VIDEO
+		                         params.mimeType.type == RTC::RTP::RtpCodecMimeType::Type::VIDEO
 		                           ? RtpStreamSend::MaxRetransmissionDelayForVideoMs
 															 : RtpStreamSend::MaxRetransmissionDelayForAudioMs,
 		                         params.clockRate)

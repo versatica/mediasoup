@@ -5,7 +5,7 @@
 #include "Channel/ChannelRequest.hpp"
 #include "Channel/ChannelSocket.hpp"
 #include "RTC/SCTP/public/Message.hpp"
-#include "RTC/SctpDictionaries.hpp"
+#include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/dataProducer.h>
 #include <FBS/transport.h>
@@ -24,12 +24,12 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnDataProducerReceiveData(RTC::DataProducer* producer, size_t len) = 0;
+			virtual void OnDataProducerReceiveData(RTC::DataProducer* dataProducer, size_t len) = 0;
 
 			virtual void OnDataProducerMessageReceived(
 			  RTC::DataProducer* dataProducer,
 			  RTC::SCTP::Message message,
-			  std::vector<uint16_t>& subchannels,
+			  const std::vector<uint16_t>& subchannels,
 			  std::optional<uint16_t> requiredSubchannel,
 			  std::optional<uint16_t> ignoredSubchannel) = 0;
 
@@ -67,7 +67,7 @@ namespace RTC
 			return this->type;
 		}
 
-		const RTC::SctpStreamParameters& GetSctpStreamParameters() const
+		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
 		{
 			return this->sctpStreamParameters;
 		}
@@ -79,7 +79,7 @@ namespace RTC
 
 		void ReceiveMessage(
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel);
 
@@ -102,9 +102,9 @@ namespace RTC
 		RTC::DataProducer::Listener* const listener;
 		// Others.
 		Type type;
-		RTC::SctpStreamParameters sctpStreamParameters;
-		std::string label;
-		std::string protocol;
+		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
+		const std::string label;
+		const std::string protocol;
 		bool paused;
 		size_t messagesReceived{ 0 };
 		size_t bytesReceived{ 0 };

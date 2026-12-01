@@ -18,8 +18,6 @@ namespace RTC
 			{
 			}
 
-			VideoLayers(const VideoLayers& other) = default;
-
 			bool operator==(const VideoLayers& other) const
 			{
 				return this->spatial == other.spatial && this->temporal == other.temporal;

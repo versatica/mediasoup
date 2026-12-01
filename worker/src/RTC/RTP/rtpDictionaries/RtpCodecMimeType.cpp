@@ -1,16 +1,18 @@
-#define MS_CLASS "RTC::RtpCodecMimeType"
+#define MS_CLASS "RTC::RTP::RtpCodecMimeType"
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 
 namespace RTC
 {
-	/* Class variables. */
+	namespace RTP
+	{
+		/* Class variables. */
 
-	// clang-format off
+		// clang-format off
 	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 	const ankerl::unordered_dense::map<std::string, RtpCodecMimeType::Type> RtpCodecMimeType::String2Type =
 	{
@@ -77,67 +79,68 @@ namespace RTC
 		{ RtpCodecMimeType::Subtype::X_ULPFECUC,      "x-ulpfecuc"      },
 		{ RtpCodecMimeType::Subtype::RED,             "red"             }
 	};
-	// clang-format on
+		// clang-format on
 
-	/* Instance methods. */
+		/* Instance methods. */
 
-	void RtpCodecMimeType::SetMimeType(const std::string& mimeType)
-	{
-		MS_TRACE();
-
-		const auto slashPos = mimeType.find('/');
-
-		if (slashPos == std::string::npos || slashPos == 0 || slashPos == mimeType.length() - 1)
+		void RtpCodecMimeType::SetMimeType(const std::string& mimeType)
 		{
-			MS_THROW_TYPE_ERROR("wrong codec MIME");
-		}
+			MS_TRACE();
 
-		std::string type    = mimeType.substr(0, slashPos);
-		std::string subtype = mimeType.substr(slashPos + 1);
+			const auto slashPos = mimeType.find('/');
 
-		// Force lowcase names.
-		Utils::String::ToLowerCase(type);
-		Utils::String::ToLowerCase(subtype);
-
-		// Set MIME type.
-		{
-			const auto it = RtpCodecMimeType::String2Type.find(type);
-
-			if (it == RtpCodecMimeType::String2Type.end())
+			if (slashPos == std::string::npos || slashPos == 0 || slashPos == mimeType.length() - 1)
 			{
-				MS_THROW_TYPE_ERROR("unknown codec MIME type '%s'", type.c_str());
+				MS_THROW_TYPE_ERROR("wrong codec MIME");
 			}
 
-			const auto& [typeString, typeValue] = *it;
+			std::string type    = mimeType.substr(0, slashPos);
+			std::string subtype = mimeType.substr(slashPos + 1);
 
-			this->type = typeValue;
-		}
+			// Force lowercase names.
+			Utils::String::ToLowerCase(type);
+			Utils::String::ToLowerCase(subtype);
 
-		// Set MIME subtype.
-		{
-			const auto it = RtpCodecMimeType::String2Subtype.find(subtype);
-
-			if (it == RtpCodecMimeType::String2Subtype.end())
+			// Set MIME type.
 			{
-				MS_THROW_TYPE_ERROR("unknown codec MIME subtype '%s'", subtype.c_str());
+				const auto it = RtpCodecMimeType::String2Type.find(type);
+
+				if (it == RtpCodecMimeType::String2Type.end())
+				{
+					MS_THROW_TYPE_ERROR("unknown codec MIME type '%s'", type.c_str());
+				}
+
+				const auto& [typeString, typeValue] = *it;
+
+				this->type = typeValue;
 			}
 
-			const auto& [subtypeString, subtypeValue] = *it;
+			// Set MIME subtype.
+			{
+				const auto it = RtpCodecMimeType::String2Subtype.find(subtype);
 
-			this->subtype = subtypeValue;
+				if (it == RtpCodecMimeType::String2Subtype.end())
+				{
+					MS_THROW_TYPE_ERROR("unknown codec MIME subtype '%s'", subtype.c_str());
+				}
+
+				const auto& [subtypeString, subtypeValue] = *it;
+
+				this->subtype = subtypeValue;
+			}
+
+			// Set `mimeType`.
+			this->mimeType = RtpCodecMimeType::Type2String.at(this->type) + "/" +
+			                 RtpCodecMimeType::Subtype2String.at(this->subtype);
 		}
 
-		// Set mimeType.
-		this->mimeType = RtpCodecMimeType::Type2String.at(this->type) + "/" +
-		                 RtpCodecMimeType::Subtype2String.at(this->subtype);
-	}
+		void RtpCodecMimeType::UpdateMimeType()
+		{
+			MS_TRACE();
 
-	void RtpCodecMimeType::UpdateMimeType()
-	{
-		MS_TRACE();
-
-		// Set mimeType.
-		this->mimeType = RtpCodecMimeType::Type2String.at(this->type) + "/" +
-		                 RtpCodecMimeType::Subtype2String.at(this->subtype);
-	}
+			// Set `mimeType`.
+			this->mimeType = RtpCodecMimeType::Type2String.at(this->type) + "/" +
+			                 RtpCodecMimeType::Subtype2String.at(this->subtype);
+		}
+	} // namespace RTP
 } // namespace RTC

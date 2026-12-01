@@ -36,7 +36,7 @@ namespace RTC
 		 * @param bufferLength - Buffer length.
 		 *
 		 * @remarks
-		 * - In same cases, `bufferLength` is the exact length of the Serializable
+		 * - In some cases, `bufferLength` is the exact length of the Serializable
 		 *   and in other cases `bufferLength` is the maximum length that the
 		 *   Serializable can take.
 		 * - Always use `GetLength()` to obtain the exact length of the

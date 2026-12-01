@@ -10,7 +10,7 @@
 #include "RTC/RTP/Codecs/VP8.hpp"
 #include "RTC/RTP/Codecs/VP9.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 
 namespace RTC
 {
@@ -21,18 +21,18 @@ namespace RTC
 			class Tools
 			{
 			public:
-				static bool CanBeKeyFrame(const RTC::RtpCodecMimeType& mimeType)
+				static bool CanBeKeyFrame(const RTC::RTP::RtpCodecMimeType& mimeType)
 				{
 					switch (mimeType.type)
 					{
-						case RTC::RtpCodecMimeType::Type::VIDEO:
+						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
 						{
 							switch (mimeType.subtype)
 							{
-								case RTC::RtpCodecMimeType::Subtype::VP8:
-								case RTC::RtpCodecMimeType::Subtype::VP9:
-								case RTC::RtpCodecMimeType::Subtype::H264:
-								case RTC::RtpCodecMimeType::Subtype::AV1:
+								case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
+								case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
+								case RTC::RTP::RtpCodecMimeType::Subtype::H264:
+								case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
 								{
 									return true;
 								}
@@ -65,34 +65,34 @@ namespace RTC
 				 */
 				[[nodiscard]] static bool ProcessRtpPacket(
 				  RTP::Packet* packet,
-				  const RTC::RtpCodecMimeType& mimeType,
+				  const RTC::RTP::RtpCodecMimeType& mimeType,
 				  Codecs::DependencyDescriptor::Context& dependencyDescriptorContext,
 				  Codecs::PictureIdUnwrapper& pictureIdUnwrapper)
 				{
 					switch (mimeType.type)
 					{
-						case RTC::RtpCodecMimeType::Type::VIDEO:
+						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
 						{
 							switch (mimeType.subtype)
 							{
-								case RTC::RtpCodecMimeType::Subtype::VP8:
+								case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
 								{
 									return Codecs::VP8::ProcessRtpPacket(
 									  packet, dependencyDescriptorContext, pictureIdUnwrapper);
 								}
 
-								case RTC::RtpCodecMimeType::Subtype::VP9:
+								case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
 								{
 									return Codecs::VP9::ProcessRtpPacket(
 									  packet, dependencyDescriptorContext, pictureIdUnwrapper);
 								}
 
-								case RTC::RtpCodecMimeType::Subtype::H264:
+								case RTC::RTP::RtpCodecMimeType::Subtype::H264:
 								{
 									return Codecs::H264::ProcessRtpPacket(packet, dependencyDescriptorContext);
 								}
 
-								case RTC::RtpCodecMimeType::Subtype::AV1:
+								case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
 								{
 									return Codecs::AV1::ProcessRtpPacket(packet, dependencyDescriptorContext);
 								}
@@ -103,12 +103,12 @@ namespace RTC
 							break;
 						}
 
-						case RTC::RtpCodecMimeType::Type::AUDIO:
+						case RTC::RTP::RtpCodecMimeType::Type::AUDIO:
 						{
 							switch (mimeType.subtype)
 							{
-								case RTC::RtpCodecMimeType::Subtype::OPUS:
-								case RTC::RtpCodecMimeType::Subtype::MULTIOPUS:
+								case RTC::RTP::RtpCodecMimeType::Subtype::OPUS:
+								case RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS:
 								{
 									Codecs::Opus::ProcessRtpPacket(packet);
 
@@ -128,27 +128,27 @@ namespace RTC
 				}
 
 				static bool IsValidTypeForCodec(
-				  RTC::RtpParameters::Type type, const RTC::RtpCodecMimeType& mimeType)
+				  RTC::RTP::RtpParameters::Type type, const RTC::RTP::RtpCodecMimeType& mimeType)
 				{
 					switch (type)
 					{
-						case RTC::RtpParameters::Type::SIMPLE:
+						case RTC::RTP::RtpParameters::Type::SIMPLE:
 						{
 							return true;
 						}
 
-						case RTC::RtpParameters::Type::SIMULCAST:
+						case RTC::RTP::RtpParameters::Type::SIMULCAST:
 						{
 							switch (mimeType.type)
 							{
-								case RTC::RtpCodecMimeType::Type::VIDEO:
+								case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
 								{
 									switch (mimeType.subtype)
 									{
-										case RTC::RtpCodecMimeType::Subtype::VP8:
-										case RTC::RtpCodecMimeType::Subtype::VP9:
-										case RTC::RtpCodecMimeType::Subtype::H264:
-										case RTC::RtpCodecMimeType::Subtype::AV1:
+										case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
+										case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
+										case RTC::RTP::RtpCodecMimeType::Subtype::H264:
+										case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
 										{
 											return true;
 										}
@@ -167,18 +167,18 @@ namespace RTC
 							}
 						}
 
-						case RTC::RtpParameters::Type::SVC:
+						case RTC::RTP::RtpParameters::Type::SVC:
 						{
 							switch (mimeType.type)
 							{
-								case RTC::RtpCodecMimeType::Type::VIDEO:
+								case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
 								{
 									switch (mimeType.subtype)
 									{
-										case RTC::RtpCodecMimeType::Subtype::VP8:
-										case RTC::RtpCodecMimeType::Subtype::VP9:
-										case RTC::RtpCodecMimeType::Subtype::H264:
-										case RTC::RtpCodecMimeType::Subtype::AV1:
+										case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
+										case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
+										case RTC::RTP::RtpCodecMimeType::Subtype::H264:
+										case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
 										{
 											return true;
 										}
@@ -197,7 +197,7 @@ namespace RTC
 							}
 						}
 
-						case RTC::RtpParameters::Type::PIPE:
+						case RTC::RTP::RtpParameters::Type::PIPE:
 						{
 							return true;
 						}
@@ -207,30 +207,30 @@ namespace RTC
 				}
 
 				static EncodingContext* GetEncodingContext(
-				  const RTC::RtpCodecMimeType& mimeType, const Codecs::EncodingContext::Params& params)
+				  const RTC::RTP::RtpCodecMimeType& mimeType, const Codecs::EncodingContext::Params& params)
 				{
 					switch (mimeType.type)
 					{
-						case RTC::RtpCodecMimeType::Type::VIDEO:
+						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
 						{
 							switch (mimeType.subtype)
 							{
-								case RTC::RtpCodecMimeType::Subtype::VP8:
+								case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
 								{
 									return new Codecs::VP8::EncodingContext(params);
 								}
 
-								case RTC::RtpCodecMimeType::Subtype::VP9:
+								case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
 								{
 									return new Codecs::VP9::EncodingContext(params);
 								}
 
-								case RTC::RtpCodecMimeType::Subtype::AV1:
+								case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
 								{
 									return new Codecs::AV1::EncodingContext(params);
 								}
 
-								case RTC::RtpCodecMimeType::Subtype::H264:
+								case RTC::RTP::RtpCodecMimeType::Subtype::H264:
 								{
 									return new Codecs::H264::EncodingContext(params);
 								}
@@ -242,12 +242,12 @@ namespace RTC
 							}
 						}
 
-						case RTC::RtpCodecMimeType::Type::AUDIO:
+						case RTC::RTP::RtpCodecMimeType::Type::AUDIO:
 						{
 							switch (mimeType.subtype)
 							{
-								case RTC::RtpCodecMimeType::Subtype::OPUS:
-								case RTC::RtpCodecMimeType::Subtype::MULTIOPUS:
+								case RTC::RTP::RtpCodecMimeType::Subtype::OPUS:
+								case RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS:
 								{
 									return new Codecs::Opus::EncodingContext(params);
 								}

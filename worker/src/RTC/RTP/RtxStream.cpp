@@ -18,7 +18,7 @@ namespace RTC
 			MS_TRACE();
 
 			MS_ASSERT(
-			  params.mimeType.subtype == RTC::RtpCodecMimeType::Subtype::RTX,
+			  params.mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::RTX,
 			  "mimeType.subtype is not RTX");
 		}
 

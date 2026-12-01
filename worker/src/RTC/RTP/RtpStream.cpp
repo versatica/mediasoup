@@ -56,7 +56,7 @@ namespace RTC
 			MS_TRACE();
 
 			const int64_t nowMs  = this->shared->GetTimeMs();
-			const auto mediaKind = this->params.mimeType.type == RTC::RtpCodecMimeType::Type::AUDIO
+			const auto mediaKind = this->params.mimeType.type == RTC::RTP::RtpCodecMimeType::Type::AUDIO
 			                         ? FBS::RtpParameters::MediaKind::AUDIO
 			                         : FBS::RtpParameters::MediaKind::VIDEO;
 
@@ -105,7 +105,7 @@ namespace RTC
 			params.ssrc             = ssrc;
 			params.payloadType      = payloadType;
 			params.mimeType.type    = GetMimeType().type;
-			params.mimeType.subtype = RTC::RtpCodecMimeType::Subtype::RTX;
+			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::RTX;
 			params.clockRate        = GetClockRate();
 			params.rrid             = GetRid();
 			params.cname            = GetCname();
