@@ -538,11 +538,11 @@ def tidy_setup(ctx):
 @task(pre=[tidy_setup])
 def tidy_normalize_compile_commands(ctx):
     """
-    Rewrite the paths of the compile_commands.json that `tidy` uses so that
-    third party clang-tidy runners can resolve them
+    Make the include paths of the compile_commands.json that `tidy` uses
+    absolute and add an entry for each header
 
-    NOTE: Just needed by CI, since it doesn't run `tidy` but its own clang-tidy
-    over the files of the pull request.
+    NOTE: Just needed by CI, since it doesn't run `tidy` (which already does it)
+    but its own clang-tidy over the files of the pull request.
     """
 
     with cd_worker():
