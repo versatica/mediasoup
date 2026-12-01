@@ -77,8 +77,6 @@ private:
 	// Others.
 
 	bool closed{ false };
-	// TODO: Temporary, to make clang-tidy report a warning.
-	void* tidyTest{ 0 };
 };
 
 #endif
