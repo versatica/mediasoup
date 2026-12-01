@@ -11,7 +11,7 @@
 
 static std::once_flag GlobalInitOnce;
 
-/* Static methods. */
+/* Class methods. */
 
 void DepOpenSSL::ClassInit()
 {

@@ -39,34 +39,43 @@ private:
 
 	void CheckNoRouter(const std::string& routerId, const std::string& method) const;
 
-	/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 public:
+	// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 	void HandleRequest(Channel::ChannelRequest* request) override;
 
 	void HandleNotification(Channel::ChannelNotification* notification) override;
 
-	/* Methods inherited from Channel::ChannelSocket::Listener. */
 public:
+	// Methods inherited from Channel::ChannelSocket::Listener.
+
 	void OnChannelClosed(Channel::ChannelSocket* channel) override;
 
-	/* Methods inherited from SignalHandle::Listener. */
 public:
+	// Methods inherited from SignalHandle::Listener.
+
 	void OnSignal(SignalHandle* signalHandle, int signum) override;
 
-	/* Pure virtual methods inherited from RTC::Router::Listener. */
 public:
+	// Pure virtual methods inherited from RTC::Router::Listener.
+
 	RTC::WebRtcServer* OnRouterNeedWebRtcServer(
 	  RTC::Router* router, const std::string& webRtcServerId) override;
 
 private:
 	// Passed by argument.
+
 	Channel::ChannelSocket* const channel;
 	SharedInterface* const shared;
+
 	// Allocated by this.
+
 	std::unique_ptr<SignalHandle> signalHandle;
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::WebRtcServer>> mapWebRtcServers;
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::Router>> mapRouters;
+
 	// Others.
+
 	bool closed{ false };
 };
 

@@ -10,14 +10,14 @@
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onSignal(uv_signal_t* handle, int signum)
+static void onSignal(uv_signal_t* handle, int signum)
 {
 	MS_TRACE();
 
 	static_cast<SignalHandle*>(handle->data)->OnUvSignal(signum);
 }
 
-inline static void onCloseSignal(uv_handle_t* handle)
+static void onCloseSignal(uv_handle_t* handle)
 {
 	MS_TRACE();
 
@@ -50,13 +50,11 @@ void SignalHandle::AddSignal(int signum, const std::string& name)
 		MS_THROW_ERROR("closed");
 	}
 
-	int err;
-
 	auto* const uvHandle = new uv_signal_t;
 
 	uvHandle->data = static_cast<void*>(this);
 
-	err = uv_signal_init(DepLibUV::GetLoop(), uvHandle);
+	int err = uv_signal_init(DepLibUV::GetLoop(), uvHandle);
 
 	if (err != 0)
 	{

@@ -2,6 +2,7 @@
 #define MS_RTC_RTP_CODECS_DEPENDENCY_DESCRIPTOR_PAYLOAD_DESCRIPTOR_HPP
 
 #include "common.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
 
@@ -48,7 +49,8 @@ namespace RTC
 				explicit DependencyDescriptorPayloadDescriptor(
 				  std::unique_ptr<Codecs::DependencyDescriptor> dependencyDescriptor);
 
-				/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
+				// Pure virtual methods inherited from Codecs::PayloadDescriptor.
+
 				~DependencyDescriptorPayloadDescriptor() override = default;
 
 				void Dump(int indentation = 0) const override;
@@ -57,7 +59,7 @@ namespace RTC
 
 				uint8_t GetDependencyDescriptorMaxLength() const
 				{
-					return this->dependencyDescriptor ? this->dependencyDescriptor->GetMaxLength() : 0;
+					return this->dependencyDescriptor->GetMaxLength();
 				}
 
 				/**
@@ -65,15 +67,12 @@ namespace RTC
 				 */
 				uint32_t GetSpatialLayers() const
 				{
-					return this->dependencyDescriptor
-					         ? this->dependencyDescriptor->templateDependencyStructure->spatialLayers
-									 : 0;
+					return this->dependencyDescriptor->templateDependencyStructure->spatialLayers;
 				}
 
 				bool IsPresentInDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const
 				{
-					return !this->dependencyDescriptor ||
-					       this->dependencyDescriptor->IsPresentInDecodeTarget(spatialLayer, temporalLayer);
+					return this->dependencyDescriptor->IsPresentInDecodeTarget(spatialLayer, temporalLayer);
 				}
 
 				bool IsDecodeTargetActive(
@@ -82,21 +81,18 @@ namespace RTC
 				  uint8_t forwardedSpatialLayer,
 				  uint8_t forwardedTemporalLayer) const
 				{
-					return this->dependencyDescriptor &&
-					       this->dependencyDescriptor->IsDecodeTargetActive(
-					         spatialLayer, temporalLayer, forwardedSpatialLayer, forwardedTemporalLayer);
+					return this->dependencyDescriptor->IsDecodeTargetActive(
+					  spatialLayer, temporalLayer, forwardedSpatialLayer, forwardedTemporalLayer);
 				}
 
 				bool IsSwitchPointForDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const
 				{
-					return this->dependencyDescriptor &&
-					       this->dependencyDescriptor->IsSwitchPointForDecodeTarget(spatialLayer, temporalLayer);
+					return this->dependencyDescriptor->IsSwitchPointForDecodeTarget(spatialLayer, temporalLayer);
 				}
 
 				bool IsSwitchPointForTemporalLayer(uint8_t temporalLayer) const
 				{
-					return this->dependencyDescriptor &&
-					       this->dependencyDescriptor->IsSwitchPointForTemporalLayer(temporalLayer);
+					return this->dependencyDescriptor->IsSwitchPointForTemporalLayer(temporalLayer);
 				}
 
 				/**
@@ -111,12 +107,15 @@ namespace RTC
 				bool Rewrite(const Codecs::DependencyDescriptor::RewriteParams& params, RTP::Packet* packet);
 
 				// Fields in the Dependency Descriptor extension.
+
 				const bool endOfFrame;
 				const uint16_t frameNumber;
 				const uint8_t spatialLayer;
 				const uint8_t temporalLayer;
 				const std::unique_ptr<Codecs::DependencyDescriptor> dependencyDescriptor;
+
 				// Parsed values.
+
 				const bool isKeyFrame;
 			};
 
@@ -125,6 +124,7 @@ namespace RTC
 			public:
 				explicit DependencyDescriptorPayloadDescriptorHandler(
 				  std::unique_ptr<DependencyDescriptorPayloadDescriptor> payloadDescriptor);
+
 				~DependencyDescriptorPayloadDescriptorHandler() override = default;
 
 			public:
@@ -160,7 +160,7 @@ namespace RTC
 				}
 
 			private:
-				std::unique_ptr<DependencyDescriptorPayloadDescriptor> payloadDescriptor;
+				const std::unique_ptr<DependencyDescriptorPayloadDescriptor> payloadDescriptor;
 			};
 		} // namespace Codecs
 	} // namespace RTP

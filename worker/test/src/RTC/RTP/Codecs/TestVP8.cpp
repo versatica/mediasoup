@@ -4,28 +4,27 @@
 #include "RTC/RTP/Codecs/VP8.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/testHelpers.hpp"
 #include <catch2/catch_test_macros.hpp>
-#include <cstring> // std::memcmp(), std::memcpy()
+#include <cstring> // std::memcpy()
 
 SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 {
 	SECTION("parse payload descriptor")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 1 = X bit: Extended control bits present (I L T K)
-		 * 1 = R bit: Reserved for future use (Error should be zero)
-		 * 0 = N bit: Reference frame
-		 * 1 = S bit: Start of VP8 partition
-		 * Part Id: 0
-		 * 1 = I bit: Picture ID byte present
-		 * 0 = L bit: TL0PICIDX byte not present
-		 * 0 = T bit: TID (temporal layer index) byte not present
-		 * 0 = K bit: TID/KEYIDX byte not present
-		 * 0000 = Reserved A: 0
-		 * 0001 0001 = Picture Id: 17
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 1 = X bit: Extended control bits present (I L T K)
+		// 1 = R bit: Reserved for future use (Error should be zero)
+		// 0 = N bit: Reference frame
+		// 1 = S bit: Start of VP8 partition
+		// Part Id: 0
+		// 1 = I bit: Picture ID byte present
+		// 0 = L bit: TL0PICIDX byte not present
+		// 0 = T bit: TID (temporal layer index) byte not present
+		// 0 = K bit: TID/KEYIDX byte not present
+		// 0000 = Reserved A: 0
+		// 0001 0001 = Picture Id: 17
 
 		// clang-format off
 		const uint8_t originalBuffer[] =
@@ -68,6 +67,9 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 		REQUIRE(payloadDescriptor->hasTwoBytesPictureId == false);
 		REQUIRE(payloadDescriptor->hasTl0PictureIndex == false);
 		REQUIRE(payloadDescriptor->hasTlIndex == false);
+		REQUIRE(
+		  helpers::AreBuffersEqual(buffer, sizeof(buffer), originalBuffer, sizeof(originalBuffer)) ==
+		  true);
 	}
 
 	// `hasTwoBytesPictureId` tells how wide the sender made the pictureId, which
@@ -75,16 +77,14 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 	// the packet and leaves the flag alone, so `Encode()` always writes 15 bits.
 	SECTION("parse and encode a two bytes pictureId")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 1 = X bit: Extended control bits present (I L T K)
-		 * 1 = S bit: Start of VP8 partition
-		 * Part Id: 0
-		 * 1 = I bit: Picture ID byte present
-		 * 1 = M bit: Picture ID is 15 bits long
-		 * Picture Id: 300
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 1 = X bit: Extended control bits present (I L T K)
+		// 1 = S bit: Start of VP8 partition
+		// Part Id: 0
+		// 1 = I bit: Picture ID byte present
+		// 1 = M bit: Picture ID is 15 bits long
+		// Picture Id: 300
 
 		// clang-format off
 		const uint8_t originalBuffer[] =
@@ -115,30 +115,30 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 			SECTION("compare encoded payload descriptor with original buffer")
 			{
-				REQUIRE(std::memcmp(buffer, originalBuffer, sizeof(buffer)) == 0);
+				REQUIRE(
+				  helpers::AreBuffersEqual(buffer, sizeof(buffer), originalBuffer, sizeof(originalBuffer)) ==
+				  true);
 			}
 		}
 	}
 
 	SECTION("parse payload descriptor 2")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 1 = X bit: Extended control bits present (I L T K)
-		 * 0 = R bit: Reserved for future use
-		 * 0 = N bit: Reference frame
-		 * 0 = S bit: Continuation of VP8 partition
-		 * 000 = Part Id: 0
-		 * 0 = I bit: No Picture byte ID
-		 * 0 = L bit: TL0PICIDX byte not present
-		 * 1 = T bit: TID (temporal layer index) byte present
-		 * 1 = K bit: TID/KEYIDX byte present
-		 * 1110 = Reserved A: 14
-		 * 11 = Temporal layer Index (TID): 3
-		 * 1 = 1 Lay Sync Bit (Y): True
-		 * ...0 0100 = Temporal Key Frame Index (KEYIDX): 4
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 1 = X bit: Extended control bits present (I L T K)
+		// 0 = R bit: Reserved for future use
+		// 0 = N bit: Reference frame
+		// 0 = S bit: Continuation of VP8 partition
+		// 000 = Part Id: 0
+		// 0 = I bit: No Picture byte ID
+		// 0 = L bit: TL0PICIDX byte not present
+		// 1 = T bit: TID (temporal layer index) byte present
+		// 1 = K bit: TID/KEYIDX byte present
+		// 1110 = Reserved A: 14
+		// 11 = Temporal layer Index (TID): 3
+		// 1 = 1 Lay Sync Bit (Y): True
+		// ...0 0100 = Temporal Key Frame Index (KEYIDX): 4
 
 		// clang-format off
 		const uint8_t originalBuffer[] =
@@ -190,33 +190,33 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 			SECTION("compare encoded payloadDescriptor with original buffer")
 			{
-				REQUIRE(std::memcmp(buffer, originalBuffer, sizeof(buffer)) == 0);
+				REQUIRE(
+				  helpers::AreBuffersEqual(buffer, sizeof(buffer), originalBuffer, sizeof(originalBuffer)) ==
+				  true);
 			}
 		}
 	}
 
 	SECTION("parse payload descriptor, encode")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 1 = X bit: Extended control bits present (I L T K)
-		 * 1 = R bit: Reserved for future use (Error should be zero)
-		 * 0 = N bit: Reference frame
-		 * 1 = S bit: Start of VP8 partition
-		 * Part Id: 0
-		 * 1 = I bit: Picture ID byte present
-		 * 1 = L bit: TL0PICIDX byte present
-		 * 0 = T bit: TID (temporal layer index) byte not present
-		 * 0 = K bit: TID/KEYIDX byte not present
-		 * 1 = M bit: Picture ID is 15 bits long
-		 * Picture Id: 17
-		 * 0000 0011 = TL0PICIDX: 3
-		 *
-		 * NOTE: The pictureId takes two bytes, which is the only width
-		 * `Encode()` ever writes and the one `ProcessRtpPacket()` has given the
-		 * field by the time any Consumer rewrites the packet.
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 1 = X bit: Extended control bits present (I L T K)
+		// 1 = R bit: Reserved for future use (Error should be zero)
+		// 0 = N bit: Reference frame
+		// 1 = S bit: Start of VP8 partition
+		// Part Id: 0
+		// 1 = I bit: Picture ID byte present
+		// 1 = L bit: TL0PICIDX byte present
+		// 0 = T bit: TID (temporal layer index) byte not present
+		// 0 = K bit: TID/KEYIDX byte not present
+		// 1 = M bit: Picture ID is 15 bits long
+		// Picture Id: 17
+		// 0000 0011 = TL0PICIDX: 3
+		//
+		// NOTE: The pictureId takes two bytes, which is the only width
+		// `Encode()` ever writes and the one `ProcessRtpPacket()` has given the
+		// field by the time any Consumer rewrites the packet.
 
 		// clang-format off
 		const uint8_t originalBuffer[] =
@@ -268,20 +268,18 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 	SECTION("parse payload descriptor, I flag set but no space for pictureId")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 1 = X bit: Extended control bits present (I L T K)
-		 * 1 = R bit: Reserved for future use (Error should be zero)
-		 * 0 = N bit: Reference frame
-		 * 1 = S bit: Start of VP8 partition
-		 * Part Id: 0
-		 * 1 = I bit: Picture ID byte present
-		 * 0 = L bit: TL0PICIDX byte not present
-		 * 0 = T bit: TID (temporal layer index) byte not present
-		 * 0 = K bit: TID/KEYIDX byte not present
-		 * 0000 = Reserved A: 0
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 1 = X bit: Extended control bits present (I L T K)
+		// 1 = R bit: Reserved for future use (Error should be zero)
+		// 0 = N bit: Reference frame
+		// 1 = S bit: Start of VP8 partition
+		// Part Id: 0
+		// 1 = I bit: Picture ID byte present
+		// 0 = L bit: TL0PICIDX byte not present
+		// 0 = T bit: TID (temporal layer index) byte not present
+		// 0 = K bit: TID/KEYIDX byte not present
+		// 0000 = Reserved A: 0
 
 		// clang-format off
 		const uint8_t buffer[] =
@@ -295,17 +293,15 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 	SECTION("parse payload descriptor, X flag is not set, no keyframe")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 0 = X bit: Extended control bits present (I L T K)
-		 * 1 = R bit: Reserved for future use (Error should be zero)
-		 * 0 = N bit: Reference frame
-		 * 1 = S bit: Start of VP8 partition
-		 * Part Id: 0
-		 * 000000 = Size0 | H | VER
-		 * 1 = P bit: Inverse Keyframe
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 0 = X bit: Extended control bits present (I L T K)
+		// 1 = R bit: Reserved for future use (Error should be zero)
+		// 0 = N bit: Reference frame
+		// 1 = S bit: Start of VP8 partition
+		// Part Id: 0
+		// 000000 = Size0 | H | VER
+		// 1 = P bit: Inverse Keyframe
 
 		// clang-format off
 		const uint8_t buffer[] =
@@ -347,17 +343,15 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 	SECTION("parse payload descriptor, X flag is not set, keyframe")
 	{
-		/**
-		 * VP8 Payload Descriptor
-		 *
-		 * 0 = X bit: Extended control bits present (I L T K)
-		 * 1 = R bit: Reserved for future use (Error should be zero)
-		 * 0 = N bit: Reference frame
-		 * 1 = S bit: Start of VP8 partition
-		 * Part Id: 0
-		 * 000000 = Size0 | H | VER
-		 * 0 = P bit: Inverse Keyframe
-		 */
+		// VP8 Payload Descriptor
+		//
+		// 0 = X bit: Extended control bits present (I L T K)
+		// 1 = R bit: Reserved for future use (Error should be zero)
+		// 0 = N bit: Reference frame
+		// 1 = S bit: Start of VP8 partition
+		// Part Id: 0
+		// 000000 = Size0 | H | VER
+		// 0 = P bit: Inverse Keyframe
 
 		// clang-format off
 		const uint8_t buffer[] =
@@ -400,7 +394,7 @@ SCENARIO("VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 {
-	constexpr uint16_t MaxPictureId = (1 << 15) - 1;
+	constexpr uint16_t MaxPictureId = (uint32_t{ 1 } << 15) - 1;
 
 	const auto createVP8PayloadDescriptor = [](
 	                                          uint8_t* buffer,
@@ -416,7 +410,7 @@ SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 		std::memcpy(buffer + 2, std::addressof(netPictureId), 2);
 		buffer[2] |= 0x80;
 		buffer[4] = tl0PictureIndex;
-		buffer[5] = tlIndex << 6;
+		buffer[5] = static_cast<uint8_t>(uint32_t{ tlIndex } << 6);
 
 		if (layerSync)
 		{
@@ -604,26 +598,24 @@ SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 SCENARIO("encode VP8 payload descriptor", "[rtp][codecs][vp8]")
 {
-	/**
-	 * VP8 Payload Descriptor
-	 *
-	 * 1 = X bit: Extended control bits present (I L T K)
-	 * 0 = R bit: Reserved for future use
-	 * 0 = N bit: Reference frame
-	 * 0 = S bit: Continuation of VP8 partition
-	 * 000 = Part Id: 0
-	 * 1 = I bit: Picture byte ID
-	 * 1 = L bit: TL0PICIDX byte present
-	 * 1 = T bit: TID (temporal layer index) byte present
-	 * 0 = K bit: TID/KEYIDX byte present
-	 * 0000 = Reserved A: 14
-	 * 1 = M bit: Picture ID is 15 bits long
-	 * PictureId: 1
-	 *
-	 * NOTE: The pictureId takes two bytes, which is the width
-	 * `VP8::ProcessRtpPacket()` gives the field before any Consumer rewrites
-	 * the packet, and hence the only one `Encode()` ever writes.
-	 */
+	// VP8 Payload Descriptor
+	//
+	// 1 = X bit: Extended control bits present (I L T K)
+	// 0 = R bit: Reserved for future use
+	// 0 = N bit: Reference frame
+	// 0 = S bit: Continuation of VP8 partition
+	// 000 = Part Id: 0
+	// 1 = I bit: Picture byte ID
+	// 1 = L bit: TL0PICIDX byte present
+	// 1 = T bit: TID (temporal layer index) byte present
+	// 0 = K bit: TID/KEYIDX byte present
+	// 0000 = Reserved A: 14
+	// 1 = M bit: Picture ID is 15 bits long
+	// PictureId: 1
+	//
+	// NOTE: The pictureId takes two bytes, which is the width
+	// `VP8::ProcessRtpPacket()` gives the field before any Consumer rewrites
+	// the packet, and hence the only one `Encode()` ever writes.
 
 	// clang-format off
 	const uint8_t payload[] =
@@ -751,9 +743,8 @@ SCENARIO("encode VP8 payload descriptor", "[rtp][codecs][vp8]")
 			// tlIndex and the layer sync bit.
 			payload[4] = static_cast<uint8_t>((uint32_t{ tlIndex } << 6) | (uint32_t{ 1 } << 5));
 
-			const std::unique_ptr<RTC::RTP::Packet> packet{
-				RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)),
-			};
+			const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
+				rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
 			REQUIRE(packet);
 
@@ -784,8 +775,8 @@ SCENARIO("encode VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 1, .temporalLayers = 2 };
 
-		// Held by the Producer stream, so every packet of it is extended with the
-		// same unwrapper.
+		// One per Producer stream, so every packet of it is extended with the same
+		// unwrapper.
 		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
 		RTC::RTP::Codecs::PictureIdUnwrapper pictureIdUnwrapper;
 

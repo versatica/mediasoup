@@ -23,24 +23,22 @@ static std::mutex GlobalSyncMutex;
 /* Class variables. */
 
 thread_local Settings::Configuration Settings::configuration;
-// clang-format off
+
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-const ankerl::unordered_dense::map<std::string, LogLevel> Settings::String2LogLevel =
-{
+const ankerl::unordered_dense::map<std::string, LogLevel> Settings::String2LogLevel = {
 	{ "debug", LogLevel::LOG_DEBUG },
 	{ "warn",  LogLevel::LOG_WARN  },
 	{ "error", LogLevel::LOG_ERROR },
 	{ "none",  LogLevel::LOG_NONE  }
 };
+
 // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-const ankerl::unordered_dense::map<LogLevel, std::string> Settings::LogLevel2String =
-{
+const ankerl::unordered_dense::map<LogLevel, std::string> Settings::LogLevel2String = {
 	{ LogLevel::LOG_DEBUG, "debug" },
 	{ LogLevel::LOG_WARN,  "warn"  },
 	{ LogLevel::LOG_ERROR, "error" },
 	{ LogLevel::LOG_NONE,  "none"  }
 };
-// clang-format on
 
 /* Class methods. */
 
@@ -48,20 +46,16 @@ void Settings::SetConfiguration(int argc, char* argv[])
 {
 	MS_TRACE();
 
-	/* Variables for getopt. */
-
-	// clang-format off
-	const option options[] =
-	{
-		{ .name="logLevel",             .has_arg=optional_argument, .flag=nullptr, .val='l' },
-		{ .name="logTags",              .has_arg=optional_argument, .flag=nullptr, .val='t' },
-		{ .name="rtcMinPort",           .has_arg=optional_argument, .flag=nullptr, .val='m' },
-		{ .name="rtcMaxPort",           .has_arg=optional_argument, .flag=nullptr, .val='M' },
-		{ .name="dtlsCertificateFile",  .has_arg=optional_argument, .flag=nullptr, .val='c' },
-		{ .name="dtlsPrivateKeyFile",   .has_arg=optional_argument, .flag=nullptr, .val='p' },
-		{ .name=nullptr,                .has_arg=0,                 .flag=nullptr,  .val=0  }
+	// Variables for `getopt_long_only()`.
+	const option options[] = {
+		{ .name = "logLevel",            .has_arg = optional_argument, .flag = nullptr, .val = 'l' },
+		{ .name = "logTags",             .has_arg = optional_argument, .flag = nullptr, .val = 't' },
+		{ .name = "rtcMinPort",          .has_arg = optional_argument, .flag = nullptr, .val = 'm' },
+		{ .name = "rtcMaxPort",          .has_arg = optional_argument, .flag = nullptr, .val = 'M' },
+		{ .name = "dtlsCertificateFile", .has_arg = optional_argument, .flag = nullptr, .val = 'c' },
+		{ .name = "dtlsPrivateKeyFile",  .has_arg = optional_argument, .flag = nullptr, .val = 'p' },
+		{ .name = nullptr,               .has_arg = 0,                 .flag = nullptr, .val = 0   }
 	};
-	// clang-format on
 
 	// Parse a port given by command line, which must fit in 16 bits and cannot
 	// be 0.
@@ -90,18 +84,18 @@ void Settings::SetConfiguration(int argc, char* argv[])
 	int optionIdx{ 0 };
 	std::vector<std::string> logTags;
 
-	/* Parse command line options. */
+	// Parse command line options.
 
-	// getopt_long_only() is not thread-safe
+	// `getopt_long_only()` is not thread-safe.
 	const std::scoped_lock lock(GlobalSyncMutex);
 
 	optind = 1; // Set explicitly, otherwise subsequent runs will fail.
-	opterr = 0; // Don't allow getopt to print error messages.
+	opterr = 0; // Don't allow `getopt_long_only()` to print error messages.
 
 	while ((c = getopt_long_only(argc, argv, "", options, std::addressof(optionIdx))) != -1)
 	{
-		// NOTE: getopt also leaves optarg unset for an invalid option, which must
-		// be reported as such.
+		// NOTE: `getopt_long_only()` also leaves `optarg` unset for an invalid
+		// option, which must be reported as such.
 		if (!optarg && c != '?')
 		{
 			MS_THROW_TYPE_ERROR("missing value in command line argument in option '%c'", c);
@@ -166,7 +160,7 @@ void Settings::SetConfiguration(int argc, char* argv[])
 				}
 			}
 
-			// Valid option, but it requires and argument that is not given.
+			// Valid option, but it requires an argument that is not given.
 			case ':':
 			{
 				MS_THROW_TYPE_ERROR("option '%c' requires an argument", static_cast<char>(optopt));
@@ -180,9 +174,9 @@ void Settings::SetConfiguration(int argc, char* argv[])
 		}
 	}
 
-	/* Post configuration. */
+	// Post configuration.
 
-	// Set logTags.
+	// Set `logTags`.
 	if (!logTags.empty())
 	{
 		Settings::SetLogTags(logTags);
@@ -199,7 +193,7 @@ void Settings::SetConfiguration(int argc, char* argv[])
 		MS_THROW_TYPE_ERROR("rtcMaxPort cannot be less than rtcMinPort");
 	}
 
-	// Set DTLS certificate files (if provided),
+	// Set DTLS certificate files (if provided).
 	Settings::SetDtlsCertificateAndPrivateKeyFiles();
 }
 
@@ -226,7 +220,7 @@ void Settings::SetLogTags(const std::vector<std::string>& tags)
 {
 	MS_TRACE();
 
-	// Reset logTags.
+	// Reset `logTags`.
 	LogTags logTags;
 
 	for (const auto& tag : tags)
@@ -401,7 +395,7 @@ void Settings::HandleRequest(Channel::ChannelRequest* request)
 				Settings::SetLogLevel(logLevel);
 			}
 
-			// Update logTags if requested.
+			// Update `logTags` if requested.
 			if (flatbuffers::IsFieldPresent(body, FBS::Worker::UpdateSettingsRequest::VT_LOGTAGS))
 			{
 				std::vector<std::string> logTags;

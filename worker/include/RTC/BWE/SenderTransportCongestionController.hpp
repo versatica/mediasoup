@@ -254,15 +254,17 @@ namespace RTC
 			 */
 			int64_t GetAvailableBitrate() const;
 
-			/* Pure virtual methods inherited from ProbingScheduler::Listener. */
 		public:
+			// Pure virtual methods inherited from ProbingScheduler::Listener.
+
 			void OnProbingSchedulerSendRtpPacket(
 			  ProbingScheduler* probingScheduler,
 			  RTC::RTP::Packet* packet,
 			  const Types::ProbeCluster& probeCluster) override;
 
-			/* Pure virtual methods inherited from RTC::TimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from RTC::TimerHandleInterface::Listener.
+
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:

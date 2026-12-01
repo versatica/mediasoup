@@ -101,8 +101,9 @@ namespace bweHelpers
 
 		void TestWrappingHelper(uint32_t silenceTimeS);
 
-		/* Pure virtual methods inherited from RemoteBitrateEstimatorAbsSendTime::Listener. */
 	public:
+		// Pure virtual methods inherited from RemoteBitrateEstimatorAbsSendTime::Listener.
+
 		void OnRemoteBitrateEstimatorAbsSendTimeBitrateChanged(
 		  RTC::BWE::RemoteBitrateEstimatorAbsSendTime* remoteBitrateEstimator,
 		  const std::vector<uint32_t>& ssrcs,

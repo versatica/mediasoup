@@ -34,12 +34,14 @@ namespace RTC
 		flatbuffers::Offset<FBS::PlainTransport::GetStatsResponse> FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder);
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
-		/* Methods inherited from Channel::ChannelSocket::NotificationHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
+
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	private:
@@ -102,8 +104,9 @@ namespace RTC
 
 		void EmitRtcpTuple() const;
 
-		/* Pure virtual methods inherited from RTC::UdpSocket::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::UdpSocket::Listener.
+
 		void OnUdpSocketPacketReceived(
 		  RTC::UdpSocket* socket,
 		  const uint8_t* data,

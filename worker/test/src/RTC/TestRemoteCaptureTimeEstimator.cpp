@@ -20,8 +20,10 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 	// Wall clock of the remote sender when it generates its first Sender Report
 	// (seconds since 1900).
 	constexpr uint32_t RemoteBaseNtpSec{ 3976000000 };
+
 	// RTP timestamp that first Sender Report reports about.
 	constexpr uint32_t RemoteBaseTs{ 1000000 };
+
 	// Our own monotonic clock when that first Sender Report arrives.
 	constexpr int64_t LocalBaseUs{ 1000000 * 1000 };
 	constexpr uint32_t ClockRate{ 90000 };

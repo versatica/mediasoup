@@ -228,12 +228,14 @@ namespace RTC
 		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStatsBase(
 		  flatbuffers::FlatBufferBuilder& builder);
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
-		/* Methods inherited from Channel::ChannelSocket::NotificationHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
+
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	protected:
@@ -386,8 +388,9 @@ namespace RTC
 
 		virtual void EmitTraceEventBweType() const final;
 
-		/* Pure virtual methods inherited from RTC::Producer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::Producer::Listener.
+
 		void OnProducerReceiveData(RTC::Producer* /*producer*/, size_t len) override
 		{
 			DataReceived(len);
@@ -432,8 +435,9 @@ namespace RTC
 
 		std::optional<int64_t> OnProducerNeedRemoteClockOffsetUs(const RTC::Producer* producer) override;
 
-		/* Pure virtual methods inherited from RTC::Consumer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::Consumer::Listener.
+
 		void OnConsumerSendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) override;
 
 		void OnConsumerRetransmitRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) override;
@@ -444,8 +448,9 @@ namespace RTC
 
 		void OnConsumerProducerClosed(RTC::Consumer* consumer) override;
 
-		/* Pure virtual methods inherited from RTC::DataProducer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::DataProducer::Listener.
+
 		void OnDataProducerReceiveData(RTC::DataProducer* /*dataProducer*/, size_t len) override
 		{
 			DataReceived(len);
@@ -462,8 +467,9 @@ namespace RTC
 
 		void OnDataProducerResumed(RTC::DataProducer* dataProducer) override;
 
-		/* Pure virtual methods inherited from RTC::DataConsumer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::DataConsumer::Listener.
+
 		void OnDataConsumerSendMessage(
 		  RTC::DataConsumer* dataConsumer, RTC::SCTP::Message message, onMessageQueuedCallback cb) override;
 
@@ -478,8 +484,9 @@ namespace RTC
 
 		void OnDataConsumerDataProducerClosed(RTC::DataConsumer* dataConsumer) override;
 
-		/* Pure virtual methods inherited from RTC::SCTP::AssociationListenerInterface. */
 	public:
+		// Pure virtual methods inherited from RTC::SCTP::AssociationListenerInterface.
+
 		bool OnAssociationSendData(const uint8_t* data, size_t len) override;
 
 		void OnAssociationConnecting() override;
@@ -509,13 +516,15 @@ namespace RTC
 
 		bool OnAssociationIsTransportReadyForSctp() override;
 
-		/* Pure virtual methods inherited from RTC::RttCalculator::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::RttCalculator::Listener.
+
 		void OnRttCalculatorRttUpdated(
 		  RTC::RttCalculator* rttCalculator, int64_t avgRttMs, int64_t maxRttMs) override;
 
-		/* Pure virtual methods inherited from RTC::BWE::SenderTransportCongestionController::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::BWE::SenderTransportCongestionController::Listener.
+
 		void OnSenderTransportCongestionControllerTargetBitrate(
 		  RTC::BWE::SenderTransportCongestionController* senderTransportCongestionController,
 		  int64_t targetBitrate) override;
@@ -525,14 +534,16 @@ namespace RTC
 		  RTC::RTP::Packet* packet,
 		  std::optional<int64_t> sequenceNumber) override;
 
-		/* Pure virtual methods inherited from RTC::BWE::ReceiverTransportCongestionController::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::BWE::ReceiverTransportCongestionController::Listener.
+
 		void OnReceiverTransportCongestionControllerSendRtcpPacket(
 		  RTC::BWE::ReceiverTransportCongestionController* receiverTransportCongestionController,
 		  const RTC::RTCP::Packet* packet) override;
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	public:

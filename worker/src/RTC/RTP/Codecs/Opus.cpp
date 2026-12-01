@@ -23,11 +23,11 @@ namespace RTC
 					return nullptr;
 				}
 
-				auto payloadDescriptor = std::make_unique<PayloadDescriptor>();
-
 				const uint8_t byte = data[0];
 
-				payloadDescriptor->stereo = (byte >> 2) & 0x01;
+				auto payloadDescriptor = std::make_unique<PayloadDescriptor>();
+
+				payloadDescriptor->stereo = (uint32_t{ byte } >> 2) & 0x01;
 				payloadDescriptor->code   = byte & 0x03;
 
 				switch (payloadDescriptor->code)
@@ -91,10 +91,9 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto* data = packet->GetPayload();
-				auto len   = packet->GetPayloadLength();
-
-				PayloadDescriptor* payloadDescriptor = Opus::Parse(data, len);
+				const auto* const data        = packet->GetPayload();
+				const auto len                = packet->GetPayloadLength();
+				auto* const payloadDescriptor = Opus::Parse(data, len);
 
 				if (!payloadDescriptor)
 				{
@@ -119,10 +118,9 @@ namespace RTC
 			}
 
 			Opus::PayloadDescriptorHandler::PayloadDescriptorHandler(Opus::PayloadDescriptor* payloadDescriptor)
+			  : payloadDescriptor(payloadDescriptor)
 			{
 				MS_TRACE();
-
-				this->payloadDescriptor.reset(payloadDescriptor);
 			}
 
 			bool Opus::PayloadDescriptorHandler::Process(
@@ -130,10 +128,11 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto* context = static_cast<Codecs::Opus::EncodingContext*>(encodingContext);
+				const auto* const context =
+				  static_cast<const Codecs::Opus::EncodingContext*>(encodingContext);
 
-				return !(this->payloadDescriptor->isDtx && context->GetIgnoreDtx());
-			};
+				return !(this->payloadDescriptor->isDtx && context->IsDtxIgnored());
+			}
 		} // namespace Codecs
 	} // namespace RTP
 } // namespace RTC

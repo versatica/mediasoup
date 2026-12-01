@@ -137,14 +137,11 @@ namespace RTC
 
 		static bool IsDtls(const uint8_t* data, size_t len)
 		{
-			// clang-format off
 			return (
-				// Minimum DTLS record length is 13 bytes.
-				(len >= 13) &&
-				// @see RFC 7983.
-				(data[0] > 19 && data[0] < 64)
-			);
-			// clang-format on
+			  // Minimum DTLS record length is 13 bytes.
+			  (len >= 13) &&
+			  // @see RFC 7983.
+			  (data[0] > 19 && data[0] < 64));
 		}
 
 		static const std::vector<Fingerprint>& GetLocalFingerprints()
@@ -246,12 +243,14 @@ namespace RTC
 
 		std::optional<RTC::SrtpSession::CryptoSuite> GetNegotiatedSrtpCryptoSuite() const;
 
-		/* Callbacks fired by OpenSSL events. */
 	public:
+		// Callbacks fired by OpenSSL events.
+
 		void OnSslInfo(int where, int ret);
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:

@@ -18,15 +18,18 @@ namespace RTC
 
 		static constexpr int64_t InactivityCheckIntervalMs{ 1500 };
 		static constexpr int64_t InactivityCheckIntervalWithDtxMs{ 5000 };
+
 		// How often the spatial layers of a stream are checked for traffic.
 		// NOTE: A layer that stops doesn't report zero bitrate until the window of
 		// its counter has fully elapsed, so this interval just adds to that
 		// unavoidable detection delay.
 		static constexpr int64_t SpatialLayersActivityCheckIntervalMs{ 1500 };
+
 		// Smallest difference between the transit times of two packets (in RTP
 		// timestamp units) that is left out of the jitter, which is 5 seconds at 90
 		// kHz.
 		static constexpr int64_t MinIgnoredJitterTransitDifference{ 5 * 90000 };
+
 		// Buffer in which the RTCP feedback packets to send are built.
 		// NOTE: Every packet built in it is handed to the listener, which sends it
 		// right away, before the buffer is used again.
@@ -332,7 +335,7 @@ namespace RTC
 
 			// A requested retransmission that arrives this late is not forwarded, since
 			// the streams of the Consumers would take it as invalid, but the
-			// NackGenerator is told so that it stops requesting it.
+			// `NackGenerator` is told so that it stops requesting it.
 			if (IsTooOldToForward(packet))
 			{
 				if (this->params.useNack)
@@ -354,7 +357,7 @@ namespace RTC
 				}
 
 				// A packet the codec cannot process is not forwarded.
-				// Tell about it to NackGenerator so that it stops requesting it.
+				// Tell about it to `NackGenerator` so that it stops requesting it.
 				if (!RTP::Codecs::Tools::ProcessRtpPacket(
 				      packet, GetMimeType(), this->dependencyDescriptorContext, this->pictureIdUnwrapper))
 				{
@@ -376,15 +379,15 @@ namespace RTC
 				static_cast<RTP::RtpStreamRecv::Listener*>(this->listener)->OnRtpStreamRestarted(this, packet);
 			}
 
-			// Pass the packet to the NackGenerator.
+			// Pass the packet to the `NackGenerator`.
 			if (this->params.useNack)
 			{
-				// If there is RTX just provide the NackGenerator with the packet.
+				// If there is RTX just provide the `NackGenerator` with the packet.
 				if (HasRtx())
 				{
 					this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false);
 				}
-				// If there is no RTX and NackGenerator returns true it means that it
+				// If there is no RTX and `NackGenerator` returns true it means that it
 				// was a NACKed packet.
 				else if (this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false))
 				{
@@ -460,7 +463,7 @@ namespace RTC
 				ResetScore(10, /*notify*/ true);
 			}
 
-			// Restart the inactivityCheckPeriodicTimer.
+			// Restart the `inactivityCheckPeriodicTimer`.
 			if (this->inactivityCheckPeriodicTimer)
 			{
 				this->inactivityCheckPeriodicTimer->Restart();
@@ -545,7 +548,7 @@ namespace RTC
 
 			// A requested retransmission that arrives this late is not forwarded, since
 			// the streams of the Consumers would take it as invalid, but the
-			// NackGenerator is told so that it stops requesting it.
+			// `NackGenerator` is told so that it stops requesting it.
 			if (IsTooOldToForward(packet))
 			{
 				this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ true);
@@ -554,7 +557,7 @@ namespace RTC
 			}
 
 			// Process the packet at codec level. A packet the codec cannot process is
-			// not forwarded. Tell about it to NackGenerator so that it stops
+			// not forwarded. Tell about it to `NackGenerator` so that it stops
 			// requesting it.
 			if (
 			  packet->GetPayloadType() == GetPayloadType() &&
@@ -569,7 +572,7 @@ namespace RTC
 			// Mark the packet as retransmitted.
 			RTP::RtpStream::PacketRetransmitted(packet);
 
-			// Pass the packet to the NackGenerator and return true just if this was a
+			// Pass the packet to the `NackGenerator` and return true just if this was a
 			// NACKed packet or a RTX packet containing a non yet seen original RTP
 			// packet.
 			if (this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ true))
@@ -594,7 +597,7 @@ namespace RTC
 					ResetScore(10, /*notify*/ true);
 				}
 
-				// Restart the inactivityCheckPeriodicTimer.
+				// Restart the `inactivityCheckPeriodicTimer`.
 				if (this->inactivityCheckPeriodicTimer)
 				{
 					this->inactivityCheckPeriodicTimer->Restart();
@@ -637,9 +640,9 @@ namespace RTC
 				MS_DEBUG_TAG(rtcp, "using worst remote fraction lost:%" PRIu8, worstRemoteFractionLost);
 			}
 
-			RTC::RTCP::AnyReportPacket::ReportBlock reportBlock{ .ssrc = GetSsrc() };
-
 			const int32_t prevPacketsLost = this->packetsLost;
+
+			RTC::RTCP::AnyReportPacket::ReportBlock reportBlock{ .ssrc = GetSsrc() };
 
 			// Calculate packets expected and lost.
 			const auto expectedPackets = GetExpectedPackets();
@@ -705,7 +708,7 @@ namespace RTC
 				const auto newLostInterval = static_cast<uint32_t>(
 				  (static_cast<uint64_t>(worstRemoteFractionLost) *
 					 static_cast<uint64_t>(std::max<int64_t>(expectedInterval, 0))) >>
-				  8U);
+				  8);
 
 				this->reportedPacketsLost += newLostInterval;
 
@@ -725,7 +728,7 @@ namespace RTC
 				const int64_t delayUs = nowUs - senderReportTiming.receivedAtUs;
 
 				// Express delay in units of 1/65536 seconds.
-				auto dlsr = static_cast<uint32_t>(delayUs / 1000000) << 16U;
+				auto dlsr = static_cast<uint32_t>(delayUs / 1000000) << 16;
 
 				dlsr |= static_cast<uint32_t>(((delayUs % 1000000) * 65536) / 1000000);
 
@@ -798,7 +801,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			/* Calculate RTT. */
+			// Calculate RTT.
 
 			const uint32_t lastRr = subBlock.lastReceiverReport;
 			const uint32_t dlrr   = subBlock.delaySinceLastReceiverReport;
@@ -890,6 +893,7 @@ namespace RTC
 			// Distance in RTP timestamp units, taking wrap around into account.
 			const auto distanceTs    = static_cast<int64_t>(static_cast<int32_t>(ts - referenceTs));
 			const int64_t distanceUs = (distanceTs * 1000000) / static_cast<int64_t>(clockRate);
+
 			// NOTE: The negation is safe since `distanceUs` comes from a 32 bits
 			// distance scaled down by the clock rate.
 			const int64_t absDistanceUs = distanceUs < 0 ? -distanceUs : distanceUs;
@@ -969,7 +973,7 @@ namespace RTC
 
 			// Reset jitter.
 			this->transit = 0;
-			this->jitter  = 0;
+			this->jitter  = 0.0F;
 		}
 
 		void RtpStreamRecv::Resume()
@@ -1042,7 +1046,7 @@ namespace RTC
 				return;
 			}
 
-			this->jitter += (1. / 16.) * (static_cast<float>(d) - this->jitter);
+			this->jitter += (1.0F / 16.0F) * (static_cast<float>(d) - this->jitter);
 		}
 
 		void RtpStreamRecv::UpdateScore()

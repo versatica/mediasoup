@@ -31,6 +31,12 @@ namespace RTC
 		{
 		public:
 			/**
+			 * Minimum size (in bytes) of the RTP Fixed Header (without CSRC fields).
+			 */
+			static constexpr size_t FixedHeaderMinLength{ 12 };
+
+		public:
+			/**
 			 * RTP Fixed Header.
 			 *
 			 * @see RFC 3550.
@@ -173,7 +179,8 @@ namespace RTC
 			 */
 			struct Extension
 			{
-				Extension(RTC::RTP::RtpHeaderExtensionUri::Type type, uint8_t id, uint8_t len, uint8_t* value)
+				Extension(
+				  RTC::RTP::RtpHeaderExtensionUri::Type type, uint8_t id, uint8_t len, const uint8_t* value)
 				  : type(type), id(id), len(len), value(value)
 				{
 				}
@@ -181,15 +188,10 @@ namespace RTC
 				RTC::RTP::RtpHeaderExtensionUri::Type type;
 				uint8_t id;
 				uint8_t len;
-				uint8_t* value;
+				const uint8_t* value;
 			};
 
 		public:
-			/**
-			 * Minimum size (in bytes) of the RTP Fixed Header (without CSRC fields).
-			 */
-			static constexpr size_t FixedHeaderMinLength{ 12 };
-
 			/**
 			 * Whether given buffer could be a valid RTP packet.
 			 *
@@ -236,7 +238,7 @@ namespace RTC
 		private:
 			/**
 			 * Constructor is private because we only want to create packet instances
-			 * via Parse() and Factory().
+			 * via `Parse()` and `Factory()`.
 			 */
 			Packet(uint8_t* buffer, size_t bufferLength);
 
@@ -320,7 +322,7 @@ namespace RTC
 
 			/**
 			 * Pointer to the header extension value or `nullptr` if there is no
-			 * header extension or its has no value.
+			 * header extension or it has no value.
 			 *
 			 * @remarks
 			 * - This method doesn't validate whether there is indeed space for the
@@ -413,6 +415,7 @@ namespace RTC
 
 					// `-1` because we have 14 elements total 0..13 and `id` is in the
 					// range 1..14.
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					const auto offset = this->oneByteExtensions[id - 1];
 
 					return offset != -1;
@@ -454,6 +457,7 @@ namespace RTC
 
 					// `-1` because we have 14 elements total 0..13 and `id` is in the
 					// range 1..14.
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					const auto offset = this->oneByteExtensions[id - 1];
 
 					if (offset == -1)
@@ -504,7 +508,7 @@ namespace RTC
 			 *
 			 * @see RFC 8285.
 			 *
-			 * @return `false` if the packet buffer has no room for given extensions,
+			 * @returns `false` if the packet buffer has no room for given extensions,
 			 *   in which case the packet is not modified.
 			 *
 			 * @throw MediaSoupTypeError - If given extensions are invalid/wrong.
@@ -648,7 +652,7 @@ namespace RTC
 			 */
 			uint8_t* GetPayload() const
 			{
-				thread_local size_t len;
+				size_t len;
 
 				return GetPayload(len);
 			}
@@ -801,7 +805,7 @@ namespace RTC
 			/**
 			 * Decode the RTX packet into a regular RTP packet.
 			 *
-			 * @return `true` if RTX decoding was done.
+			 * @returns `true` if RTX decoding was done.
 			 *
 			 * @remarks
 			 * - This method removes existing padding (if any).
@@ -857,7 +861,7 @@ namespace RTC
 			 */
 			bool IsKeyFrame() const
 			{
-				auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
+				const auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
 
 				if (!payloadDescriptorHandler)
 				{
@@ -872,7 +876,7 @@ namespace RTC
 			 */
 			uint8_t GetSpatialLayer() const
 			{
-				auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
+				const auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
 
 				if (!payloadDescriptorHandler)
 				{
@@ -887,7 +891,7 @@ namespace RTC
 			 */
 			uint8_t GetTemporalLayer() const
 			{
-				auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
+				const auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
 
 				if (!payloadDescriptorHandler)
 				{
@@ -903,7 +907,7 @@ namespace RTC
 			 */
 			uint8_t GetDependencyDescriptorMaxLength() const
 			{
-				auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
+				const auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(true);
 
 				if (!payloadDescriptorHandler)
 				{
@@ -1022,13 +1026,13 @@ namespace RTC
 				return reinterpret_cast<uint8_t*>(GetHeaderExtensionPointer()) + GetHeaderExtensionLength();
 			}
 
+#ifdef MS_TEST
+		public:
+#endif
 			/**
 			 * Validates whether the packet is valid. It also stores internal
 			 * containers holding extensions if `storeExtensions` is `true`.
 			 */
-#ifdef MS_TEST
-		public:
-#endif
 			bool Validate(bool storeExtensions);
 #ifdef MS_TEST
 		private:
@@ -1059,28 +1063,38 @@ namespace RTC
 #endif
 
 		private:
-			// Array of One Byte Extensions. Index is the id - 1 of the extension,
-			// each entry is the offset (in bytes) from the beginning of the header
-			// extension value to the beginning of the extension.
+			/**
+			 * Array of One Byte Extensions. Index is the id - 1 of the extension,
+			 * each entry is the offset (in bytes) from the beginning of the header
+			 * extension value to the beginning of the extension.
+			 */
 			std::array<ssize_t, 14> oneByteExtensions{ -1, -1, -1, -1, -1, -1, -1,
 			                                           -1, -1, -1, -1, -1, -1, -1 };
-			// Ordered map of Two-Byte Extensions. Key is the id 1 of the extension,
-			// each entry is the offset (in bytes) from the beginning of the header
-			// extension value to the beginning of the extension.
+			/**
+			 * Ordered map of Two-Byte Extensions. Key is the id of the extension,
+			 * each entry is the offset (in bytes) from the beginning of the header
+			 * extension value to the beginning of the extension.
+			 */
 			std::map<uint8_t, ssize_t> twoByteExtensions;
-			// Extension ids.
+			/**
+			 * Extension ids.
+			 */
 			RTP::ExtensionMapping extensionMapping;
-			// Codec related.
 			std::shared_ptr<Codecs::PayloadDescriptorHandler> payloadDescriptorHandler;
 			/**
-			 * Both are kept because the packet is handed to every Consumer of the
-			 * Producer, and whether the Dependency Descriptor may be used is a
-			 * property of each of them rather than of the packet.
+			 * Kept apart from `payloadDescriptorHandler` because the packet is handed
+			 * to every Consumer of the Producer, and whether the Dependency
+			 * Descriptor may be used is a property of each of them rather than of
+			 * the packet.
 			 */
 			std::shared_ptr<Codecs::PayloadDescriptorHandler> dependencyDescriptorPayloadDescriptorHandler;
-			// Capture time of the packet.
+			/**
+			 * Capture time of the packet.
+			 */
 			std::optional<int64_t> captureAtUs;
-			// SSRC of the media stream while the packet is RTX encoded.
+			/**
+			 * SSRC of the media stream while the packet is RTX encoded.
+			 */
 			std::optional<uint32_t> mediaSsrc;
 		};
 	} // namespace RTP

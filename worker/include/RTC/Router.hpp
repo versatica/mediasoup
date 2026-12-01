@@ -45,8 +45,9 @@ namespace RTC
 		flatbuffers::Offset<FBS::Router::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	private:
@@ -60,8 +61,9 @@ namespace RTC
 
 		void CheckNoRtpObserver(const std::string& rtpObserverId, const std::string& method) const;
 
-		/* Pure virtual methods inherited from RTC::Transport::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::Transport::Listener.
+
 		void OnTransportNewProducer(RTC::Transport* transport, RTC::Producer* producer) override;
 
 		void OnTransportProducerClosed(RTC::Transport* transport, RTC::Producer* producer) override;
@@ -141,8 +143,9 @@ namespace RTC
 
 		void OnTransportListenServerClosed(RTC::Transport* transport) override;
 
-		/* Pure virtual methods inherited from RTC::RtpObserver::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::RtpObserver::Listener.
+
 		RTC::Producer* RtpObserverGetProducer(RTC::RtpObserver* rtpObserver, const std::string& id) override;
 
 		void OnRtpObserverAddProducer(RTC::RtpObserver* rtpObserver, RTC::Producer* producer) override;

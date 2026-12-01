@@ -291,13 +291,15 @@ namespace RTC
 
 			void OnDelayedAckTimer(int64_t& baseTimeoutMs, bool& stop);
 
-			/* Pure virtual methods inherited from RetransmissionQueue::Listener. */
 		public:
+			// Pure virtual methods inherited from RetransmissionQueue::Listener.
+
 			void OnRetransmissionQueueNewRttUs(int64_t newRttUs) override;
 			void OnRetransmissionQueueClearRetransmissionCounter() override;
 
-			/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from BackoffTimerHandleInterface::Listener.
+
 			void OnBackoffTimer(
 			  BackoffTimerHandleInterface* backoffTimer, int64_t& baseTimeoutMs, bool& stop) override;
 

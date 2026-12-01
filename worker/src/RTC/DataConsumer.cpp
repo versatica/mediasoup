@@ -250,7 +250,7 @@ namespace RTC
 					MS_THROW_TYPE_ERROR("invalid DataConsumer type");
 				}
 
-				const auto* body =
+				const auto* const body =
 				  request->data->body_as<FBS::DataConsumer::SetBufferedAmountLowThresholdRequest>();
 				const uint32_t bufferedAmountLowThreshold = body->threshold();
 
@@ -268,9 +268,9 @@ namespace RTC
 					MS_THROW_TYPE_ERROR("invalid DataConsumer type");
 				}
 
-				const auto* body    = request->data->body_as<FBS::DataConsumer::SendRequest>();
-				const uint8_t* data = body->data()->Data();
-				const size_t len    = body->data()->size();
+				const auto* const body    = request->data->body_as<FBS::DataConsumer::SendRequest>();
+				const uint8_t* const data = body->data()->Data();
+				const size_t len          = body->data()->size();
 
 				if (len > this->maxMessageSize)
 				{
@@ -317,7 +317,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DATACONSUMER_SET_SUBCHANNELS:
 			{
-				const auto* body = request->data->body_as<FBS::DataConsumer::SetSubchannelsRequest>();
+				const auto* const body = request->data->body_as<FBS::DataConsumer::SetSubchannelsRequest>();
 
 				this->subchannels.clear();
 
@@ -346,7 +346,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DATACONSUMER_ADD_SUBCHANNEL:
 			{
-				const auto* body = request->data->body_as<FBS::DataConsumer::AddSubchannelRequest>();
+				const auto* const body = request->data->body_as<FBS::DataConsumer::AddSubchannelRequest>();
 
 				this->subchannels.insert(body->subchannel());
 
@@ -370,7 +370,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DATACONSUMER_REMOVE_SUBCHANNEL:
 			{
-				const auto* body = request->data->body_as<FBS::DataConsumer::RemoveSubchannelRequest>();
+				const auto* const body = request->data->body_as<FBS::DataConsumer::RemoveSubchannelRequest>();
 
 				this->subchannels.erase(body->subchannel());
 

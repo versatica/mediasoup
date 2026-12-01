@@ -97,12 +97,14 @@ namespace RTC
 
 		void RemoveTuple(RTC::TransportTuple* tuple);
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
-		/* Methods inherited from Channel::ChannelSocket::NotificationHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
+
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	private:
@@ -162,8 +164,9 @@ namespace RTC
 		void OnRtcpDataReceived(
 		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
 
-		/* Pure virtual methods inherited from RTC::UdpSocket::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::UdpSocket::Listener.
+
 		void OnUdpSocketPacketReceived(
 		  RTC::UdpSocket* socket,
 		  const uint8_t* data,
@@ -172,12 +175,14 @@ namespace RTC
 		  const sockaddr* remoteAddr,
 		  int64_t receivedAtUs) override;
 
-		/* Pure virtual methods inherited from RTC::TcpServer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpServer::Listener.
+
 		void OnRtcTcpConnectionClosed(RTC::TcpServer* tcpServer, RTC::TcpConnection* connection) override;
 
-		/* Pure virtual methods inherited from RTC::TcpConnection::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpConnection::Listener.
+
 		void OnTcpConnectionPacketReceived(
 		  RTC::TcpConnection* connection,
 		  const uint8_t* data,
@@ -185,8 +190,9 @@ namespace RTC
 		  size_t bufferLen,
 		  int64_t receivedAtUs) override;
 
-		/* Pure virtual methods inherited from RTC::ICE::IceServer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::ICE::IceServer::Listener.
+
 		void OnIceServerSendStunPacket(
 		  RTC::ICE::IceServer* iceServer,
 		  const RTC::ICE::StunPacket* packet,
@@ -211,8 +217,9 @@ namespace RTC
 
 		void OnIceServerDisconnected(RTC::ICE::IceServer* iceServer) override;
 
-		/* Pure virtual methods inherited from RTC::DtlsTransport::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::DtlsTransport::Listener.
+
 		void OnDtlsTransportConnecting(RTC::DtlsTransport* dtlsTransport) override;
 
 		void OnDtlsTransportConnected(

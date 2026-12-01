@@ -70,7 +70,7 @@ namespace RTC
 			struct Loss
 			{
 				/**
-				 * Packets lost, held at zero and at the packets expected. A hole that a
+				 * Packets lost, clamped between zero and the packets expected. A hole that a
 				 * previous report already counted and that a late packet has filled in
 				 * since may well be one the uplink of the sender lost and that was never
 				 * charged to this link, so giving it back would tell about a path other
@@ -217,10 +217,19 @@ namespace RTC
 			}
 
 		private:
+			/**
+			 * Take pending retransmissions from the front of the queue and retransmit
+			 * their packets until `MaxRetransmittedPacketsPerIteration` packets have
+			 * been retransmitted or the queue is empty. Pending retransmissions whose
+			 * packet is not retransmitted don't count.
+			 *
+			 * @remarks
+			 * - If RTX is used the stored packet is RTX encoded now.
+			 */
 			void RetransmitPendingPackets();
 
 			/**
-			 * @param loss What the latest Receiver Report measured, or no value if it
+			 * @param loss - What the latest Receiver Report measured, or no value if it
 			 *   measured nothing.
 			 */
 			void UpdateScore(const std::optional<Loss>& loss);
@@ -241,7 +250,7 @@ namespace RTC
 			 *
 			 * @remarks
 			 * - What it returns, and what it takes note of in `fractionLost` and
-			 *   `packetsLost`, is held at zero and at the packets expected, since none
+			 *   `packetsLost`, is clamped between zero and the packets expected, since none
 			 *   of them may go backwards.
 			 */
 			std::optional<Loss> UpdateSendLoss(const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock);
@@ -251,53 +260,78 @@ namespace RTC
 			 */
 			void ResetSendLoss();
 
-			/* Pure virtual methods inherited from RTP::RtpStream. */
-		public:
+		protected:
+			// Pure virtual methods inherited from RTP::RtpStream.
+
 			void UserOnSequenceNumberReset() override;
 
-			/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:
-			// Packets sent at last interval for score calculation.
-			// NOTE: As wide as the counter it snapshots, which does not wrap, so that
-			// the difference against it stays exact however long the stream runs.
+			/**
+			 * Packets sent at last interval for score calculation.
+			 *
+			 * NOTE: As wide as the counter it snapshots, which does not wrap, so that
+			 * the difference against it stays exact however long the stream runs.
+			 */
 			uint64_t sentPriorScore{ 0 };
 			const std::string mid;
 			uint16_t rtxSeq{ 0 };
 			RTC::RtpDataCounter transmissionCounter;
-			// Payload bytes of everything sent, leaving out RTP headers and padding,
-			// which is what the octet count of a Sender Report tells.
+			/**
+			 * Payload bytes of everything sent, leaving out RTP headers and padding,
+			 * which is what the octet count of a Sender Report tells.
+			 */
 			uint64_t sentPayloadBytes{ 0 };
-			// Only created if NACK is enabled.
+			/**
+			 * Only created if NACK is enabled.
+			 */
 			const std::unique_ptr<RTP::RetransmissionBuffer> retransmissionBuffer;
-			// Sequence numbers requested by received NACKs and not retransmitted yet,
-			// in the order they were requested.
+			/**
+			 * Sequence numbers requested by received NACKs and not retransmitted yet,
+			 * in the order they were requested.
+			 */
 			std::deque<uint16_t> pendingRetransmissionsQueue;
-			// Same sequence numbers as in pendingRetransmissionsQueue, to tell whether
-			// a requested one is already pending.
+			/**
+			 * Same sequence numbers as in `pendingRetransmissionsQueue`, to tell
+			 * whether a requested one is already pending.
+			 */
 			ankerl::unordered_dense::set<uint16_t> pendingRetransmissionsSet;
-			// Timer to retransmit the pending retransmissions spaced in time. Only
-			// created if NACK is enabled.
+			/**
+			 * Timer to retransmit the pending retransmissions spaced in time. Only
+			 * created if NACK is enabled.
+			 */
 			const std::unique_ptr<TimerHandleInterface> retransmissionTimer;
-			// Unwraps the sequence numbers of what is sent, so that comparing them
-			// against the ones a Receiver Report names needs no wrapping arithmetic.
+			/**
+			 * Unwraps the sequence numbers of what is sent, so that comparing them
+			 * against the ones a Receiver Report names needs no wrapping arithmetic.
+			 */
 			Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper seqUnwrapper;
-			// Sequence numbers that were skipped and will never be sent, which is what
-			// the uplink of the Producer lost, unwrapped.
+			/**
+			 * Sequence numbers that were skipped and will never be sent, which is what
+			 * the uplink of the Producer lost, unwrapped.
+			 */
 			std::set<int64_t> unsentSeqs;
-			// Highest sequence number sent so far, unwrapped.
+			/**
+			 * Highest sequence number sent so far, unwrapped.
+			 */
 			std::optional<int64_t> highestSentSeq;
-			// Highest sequence number the previous Receiver Report had seen, unwrapped
-			// into our own numbering, which is where the interval of the next one
-			// starts. Seeded one below the first sequence number sent, so that the
-			// first report measures from that one onwards.
+			/**
+			 * Highest sequence number the previous Receiver Report had seen, unwrapped
+			 * into our own numbering, which is where the interval of the next one
+			 * starts. Seeded one below the first sequence number sent, so that the
+			 * first report measures from that one onwards.
+			 */
 			std::optional<int64_t> lastRrSeq;
-			// What the previous Receiver Report reported as lost in total. Left without
-			// a value when the numbering is reset, since the remote endpoint counts
-			// over the whole session and does not reset along with us, so the next
-			// report can only be taken as a new mark.
+			/**
+			 * What the previous Receiver Report reported as lost in total. Left without
+			 * a value when the numbering is reset, since the remote endpoint counts
+			 * over the whole session and does not reset along with us, so the next
+			 * report can only be taken as a new mark.
+			 */
 			std::optional<int32_t> lastRrTotalLost{ 0 };
 		};
 	} // namespace RTP

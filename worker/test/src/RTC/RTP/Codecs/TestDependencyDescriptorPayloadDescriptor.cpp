@@ -1,68 +1,67 @@
 #include "common.hpp"
+#include "RTC/Consts.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptorPayloadDescriptor.hpp"
+#include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy()
 #include <vector>
 
-/**
- * The Dependency Descriptor payload descriptor is codec agnostic, so what is
- * tested here is the dependency structure of the stream rather than the codec
- * that produced it. The captures below happen to come from AV1, and the very
- * same expectations hold for any other codec whose packets carry the
- * extension.
- *
- * The Dependency Descriptors below are REAL bytes captured from Chrome
- * producing AV1 with `scalabilityMode: 'L3T3_KEY'`, this is, K-SVC.
- *
- * An equivalent capture can be taken and dumped with:
- *
- *   tshark -i <interface> -f "udp portrange <rtcMinPort>-<rtcMaxPort>" -s 0 \
- *     -w capture.pcapng
- *
- *   tshark -r capture.pcapng -o rtp.heuristic_rtp:TRUE \
- *     -Y "rtp.p_type==<av1 payload type>" -T fields \
- *     -e rtp.seq -e rtp.marker \
- *     -e rtp.ext.rfc5285.id -e rtp.ext.rfc5285.len -e rtp.ext.rfc5285.data
- *
- * The Dependency Descriptor is the extension whose value is ~90 bytes long in
- * the first packet of a key frame and 3 bytes long everywhere else.
- *
- * @remarks
- * - K-SVC matters here. Inter layer prediction only happens at key frames, so
- *   the delta frames of a spatial layer are not referenced by the higher ones
- *   and their decode target indications say so with a "-" (not present). A
- *   Consumer given the top spatial layer is hence sent that layer alone.
- */
+// The Dependency Descriptor payload descriptor is codec agnostic, so what is
+// tested here is the dependency structure of the stream rather than the codec
+// that produced it. The captures below happen to come from AV1, and the very
+// same expectations hold for any other codec whose packets carry the
+// extension.
+//
+// The Dependency Descriptors below are REAL bytes captured from Chrome
+// producing AV1 with `scalabilityMode: 'L3T3_KEY'`, that is, K-SVC.
+//
+// An equivalent capture can be taken and dumped with:
+//
+//   tshark -i <interface> -f "udp portrange <rtcMinPort>-<rtcMaxPort>" -s 0
+//     -w capture.pcapng
+//
+//   tshark -r capture.pcapng -o rtp.heuristic_rtp:TRUE
+//     -Y "rtp.p_type==<av1 payload type>" -T fields
+//     -e rtp.seq -e rtp.marker
+//     -e rtp.ext.rfc5285.id -e rtp.ext.rfc5285.len -e rtp.ext.rfc5285.data
+//
+// The Dependency Descriptor is the extension whose value is ~90 bytes long in
+// the first packet of a key frame and 3 bytes long everywhere else.
+//
+// NOTE: K-SVC matters here. Inter layer prediction only happens at key frames,
+// so the delta frames of a spatial layer are not referenced by the higher ones
+// and their decode target indications say so with a "-" (not present). A
+// Consumer given the top spatial layer is hence sent that layer alone.
 
-namespace
+SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-descriptor]")
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
 		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
 
-	/**
-	 * Key frame, carrying the template dependency structure of an L3T3 stream:
-	 * 9 decode targets and 15 templates. These are the ones used below, with
-	 * their spatial and temporal layers and their decode target indications:
-	 *
-	 *   id  sId  tId  decodeTargetIndications
-	 *    1    0    0  SSS------
-	 *    2    0    1  -DS------
-	 *    3    0    2  --D------
-	 *    4    0    2  --D------
-	 *    6    1    0  ---SSS---
-	 *    7    1    1  ----DS---
-	 *    8    1    2  -----D---
-	 *    9    1    2  -----D---
-	 *   11    2    0  ------SSS
-	 *   12    2    1  -------DS
-	 *   13    2    2  --------D
-	 *   14    2    2  --------D
-	 */
+	// Key frame, carrying the template dependency structure of an L3T3 stream:
+	// 9 decode targets and 15 templates. These are the ones used below, with
+	// their spatial and temporal layers and their decode target indications:
+	//
+	//   id  sId  tId  decodeTargetIndications
+	//    1    0    0  SSS------
+	//    2    0    1  -DS------
+	//    3    0    2  --D------
+	//    4    0    2  --D------
+	//    6    1    0  ---SSS---
+	//    7    1    1  ----DS---
+	//    8    1    2  -----D---
+	//    9    1    2  -----D---
+	//   11    2    0  ------SSS
+	//   12    2    1  -------DS
+	//   13    2    2  --------D
+	//   14    2    2  --------D
+	//
 	// clang-format off
-	const uint8_t KeyFrameData[] =
+	constexpr uint8_t KeyFrameData[] =
 	{
 		0xc0, 0x00, 0x4f, 0x80, 0x08, 0x14, 0x85, 0x21, 0x4e, 0xaa, 0xaa, 0xa8,
 		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x10, 0x00, 0x02, 0xaa, 0x80, 0xa8,
@@ -75,19 +74,69 @@ namespace
 	};
 	// clang-format on
 
-	/**
-	 * One full repetition of the layers pattern that follows the key frame:
-	 * 4 pictures of 3 spatial layers each, with temporal layers T2, T1, T2, T0.
-	 *
-	 * @remarks
-	 * - All of them are end of frame packets, which is what `Process()` requires
-	 *   to switch the temporal layer down and to set the marker bit. Frames that
-	 *   the capture sent in several packets are hence represented by their last
-	 *   one.
-	 */
+	// Indexes into `DeltaFrames` of the frames some tests act upon.
+	constexpr size_t FrameS0T1Index{ 3 };
+	constexpr size_t FrameS0T2Index{ 6 };
+	constexpr size_t FrameS1T2Index{ 7 };
+	constexpr size_t FrameS2T2Index{ 8 };
+	constexpr size_t FrameS0T0Index{ 9 };
+	constexpr size_t FrameS1T0Index{ 10 };
+
+	// Decode targets of the L3T3 structure above: 3 spatial layers by 3 temporal
+	// ones.
+	constexpr uint8_t DecodeTargetCount{ 9 };
+
+	// The same stream as above but with `scalabilityMode: 'L3T3'`, that is, full
+	// SVC, also captured from Chrome.
+	//
+	// Here inter layer prediction happens in every picture, so the delta frames
+	// of a spatial layer are needed by the higher ones and their decode target
+	// indications say so with an "R" (required) rather than a "-". Nothing is
+	// filtered out, which is what tells this apart from the K-SVC stream above.
+	//
+	//   id  sId  tId  decodeTargetIndications
+	//    0    0    0  SSSRRRRRR
+	//    2    0    1  -DS-RR-RR
+	//    3    0    2  --D--R--R
+	//    4    0    2  --D--R--R
+	//    5    1    0  ---SSSRRR
+	//    7    1    1  ----DS-RR
+	//    8    1    2  -----D--R
+	//    9    1    2  -----D--R
+	//   10    2    0  ------SSS
+	//   12    2    1  -------DS
+	//   13    2    2  --------D
+	//   14    2    2  --------D
+	//
 	// clang-format off
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const std::vector<std::vector<uint8_t>> DeltaFrames =
+	constexpr uint8_t FullSvcKeyFrameData[] =
+	{
+		0xc1, 0x00, 0x01, 0x80, 0x08, 0x14, 0x85, 0x21, 0x4e, 0xaf, 0xff, 0xaa,
+		0xaa, 0x86, 0x3c, 0xf0, 0x43, 0x0c, 0x10, 0xc3, 0x02, 0xaf, 0xc0, 0xaa,
+		0xa0, 0x06, 0x3c, 0x00, 0x43, 0x00, 0x10, 0xc0, 0x02, 0xa0, 0x00, 0xa8,
+		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x1d, 0x95, 0x49, 0x26, 0xe0, 0x82,
+		0xb0, 0x4a, 0x09, 0x41, 0xb8, 0x20, 0xac, 0x12, 0x82, 0x50, 0x31, 0x57,
+		0xf9, 0x74, 0x00, 0x0c, 0xa8, 0x64, 0x33, 0x0e, 0x22, 0x22, 0x22, 0xec,
+		0xa8, 0x65, 0x53, 0x04, 0x22, 0x42, 0x30, 0xec, 0xa8, 0x77, 0x53, 0x01,
+		0x3f, 0x00, 0xb3, 0x02, 0x7f, 0x01, 0x67, 0x04, 0xff, 0x02, 0xcf
+	};
+	// clang-format on
+
+	// Indexes into `FullSvcDeltaFrames` of the frames some tests act upon.
+	constexpr size_t FullSvcFrameS0T2Index{ 6 };
+	constexpr size_t FullSvcFrameS2T2Index{ 8 };
+	constexpr size_t FullSvcFrameS0T0Index{ 9 };
+
+	// One full repetition of the layers pattern that follows the key frame:
+	// 4 pictures of 3 spatial layers each, with temporal layers T2, T1, T2, T0.
+	//
+	// NOTE: All of them are end of frame packets, which is what `Process()`
+	// requires to switch the temporal layer down and to set the marker bit.
+	// Frames that the capture sent in several packets are hence represented by
+	// their last one.
+	//
+	// clang-format off
+	static const std::vector<std::vector<uint8_t>> DeltaFrames =
 	{
 		{ 0xc3, 0x00, 0x5e }, // frame  94, template  3, S0T2
 		{ 0xc8, 0x00, 0x5f }, // frame  95, template  8, S1T2
@@ -102,79 +151,10 @@ namespace
 		{ 0xc6, 0x00, 0x68 }, // frame 104, template  6, S1T0
 		{ 0x4b, 0x00, 0x69 } // frame 105, template 11, S2T0
 	};
-	// clang-format on
-
-	// Indexes into `DeltaFrames` of the frames some tests act upon.
-	constexpr size_t FrameS0T1Index{ 3 };
-	constexpr size_t FrameS0T2Index{ 6 };
-	constexpr size_t FrameS1T2Index{ 7 };
-	constexpr size_t FrameS2T2Index{ 8 };
-	constexpr size_t FrameS0T0Index{ 9 };
-	constexpr size_t FrameS1T0Index{ 10 };
-
-	// Decode targets of the L3T3 structure above: 3 spatial layers × 3 temporal.
-	constexpr uint8_t DecodeTargetCount{ 9 };
-
-	struct ProcessResult
-	{
-		bool forwarded{ false };
-		bool marker{ false };
-		uint8_t spatialLayer{ 0 };
-		uint8_t temporalLayer{ 0 };
-		/**
-		 * The `active_decode_targets_bitmask` the packet ends up carrying, this
-		 * is, the decode targets the endpoint is told to expect. Empty when the
-		 * packet was not forwarded or when nothing was written into it.
-		 */
-		std::optional<uint32_t> announced;
-		/**
-		 * The frame number the packet ends up carrying, which is not the one it
-		 * came with once the frames of the Consumer have been moved past those of
-		 * a stream it was given before.
-		 */
-		std::optional<uint16_t> forwardedFrameNumber;
-	};
-
-	/**
-	 * The same stream as above but with `scalabilityMode: 'L3T3'`, this is, full
-	 * SVC, also captured from Chrome.
-	 *
-	 * Here inter layer prediction happens in every picture, so the delta frames
-	 * of a spatial layer are needed by the higher ones and their decode target
-	 * indications say so with an "R" (required) rather than a "-". Nothing is
-	 * filtered out, which is what tells this apart from the K-SVC stream above.
-	 *
-	 *   id  sId  tId  decodeTargetIndications
-	 *    0    0    0  SSSRRRRRR
-	 *    2    0    1  -DS-RR-RR
-	 *    3    0    2  --D--R--R
-	 *    4    0    2  --D--R--R
-	 *    5    1    0  ---SSSRRR
-	 *    7    1    1  ----DS-RR
-	 *    8    1    2  -----D--R
-	 *    9    1    2  -----D--R
-	 *   10    2    0  ------SSS
-	 *   12    2    1  -------DS
-	 *   13    2    2  --------D
-	 *   14    2    2  --------D
-	 */
-	// clang-format off
-	const uint8_t FullSvcKeyFrameData[] =
-	{
-		0xc1, 0x00, 0x01, 0x80, 0x08, 0x14, 0x85, 0x21, 0x4e, 0xaf, 0xff, 0xaa,
-		0xaa, 0x86, 0x3c, 0xf0, 0x43, 0x0c, 0x10, 0xc3, 0x02, 0xaf, 0xc0, 0xaa,
-		0xa0, 0x06, 0x3c, 0x00, 0x43, 0x00, 0x10, 0xc0, 0x02, 0xa0, 0x00, 0xa8,
-		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x1d, 0x95, 0x49, 0x26, 0xe0, 0x82,
-		0xb0, 0x4a, 0x09, 0x41, 0xb8, 0x20, 0xac, 0x12, 0x82, 0x50, 0x31, 0x57,
-		0xf9, 0x74, 0x00, 0x0c, 0xa8, 0x64, 0x33, 0x0e, 0x22, 0x22, 0x22, 0xec,
-		0xa8, 0x65, 0x53, 0x04, 0x22, 0x42, 0x30, 0xec, 0xa8, 0x77, 0x53, 0x01,
-		0x3f, 0x00, 0xb3, 0x02, 0x7f, 0x01, 0x67, 0x04, 0xff, 0x02, 0xcf
-	};
 
 	// One full repetition of the layers pattern that follows the key frame, with
 	// the same shape as the K-SVC one above.
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const std::vector<std::vector<uint8_t>> FullSvcDeltaFrames =
+	static const std::vector<std::vector<uint8_t>> FullSvcDeltaFrames =
 	{
 		{ 0xc3, 0x00, 0x04 }, // frame  4, template  3, S0T2
 		{ 0xc8, 0x00, 0x05 }, // frame  5, template  8, S1T2
@@ -191,14 +171,26 @@ namespace
 	};
 	// clang-format on
 
-	// Indexes into `FullSvcDeltaFrames` of the frames some tests act upon.
-	constexpr size_t FullSvcFrameS0T2Index{ 6 };
-	constexpr size_t FullSvcFrameS2T2Index{ 8 };
-	constexpr size_t FullSvcFrameS0T0Index{ 9 };
-} // namespace
+	struct ProcessResult
+	{
+		bool forwarded{ false };
+		bool marker{ false };
+		uint8_t spatialLayer{ 0 };
+		uint8_t temporalLayer{ 0 };
+		/**
+		 * The `active_decode_targets_bitmask` the packet ends up carrying, that
+		 * is, the decode targets the endpoint is told to expect. Empty when the
+		 * packet was not forwarded or when nothing was written into it.
+		 */
+		std::optional<uint32_t> announced;
+		/**
+		 * The frame number the packet ends up carrying, which is not the one it
+		 * came with once the frames of the Consumer have been moved past those of
+		 * a stream it was given before.
+		 */
+		std::optional<uint16_t> forwardedFrameNumber;
+	};
 
-SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-descriptor]")
-{
 	// Creates a packet carrying the given descriptor in a Dependency Descriptor
 	// RTP header extension `reservedLen` bytes long, just as the Producer does:
 	// the room a Consumer may need to rewrite the descriptor is reserved, and the
@@ -232,13 +224,13 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		return packet;
 	};
 
-	// The bytes of the Dependency Descriptor the packet carries, this is, what
+	// The bytes of the Dependency Descriptor the packet carries, that is, what
 	// the endpoint is given.
 	const auto getDependencyDescriptor = [](const RTC::RTP::Packet* packet) -> std::vector<uint8_t>
 	{
 		uint8_t len;
 
-		const uint8_t* value = packet->GetExtensionValue(DependencyDescriptorId, len);
+		const uint8_t* const value = packet->GetExtensionValue(DependencyDescriptorId, len);
 
 		REQUIRE(value);
 
@@ -319,7 +311,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 
 			if (frameNumber != 0)
 			{
-				data[1] = static_cast<uint8_t>(frameNumber >> 8);
+				data[1] = static_cast<uint8_t>(uint32_t{ frameNumber } >> 8);
 				data[2] = static_cast<uint8_t>(frameNumber & 0xff);
 			}
 
@@ -353,7 +345,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		};
 
 		// Whether the given delta frame is part of the decode target of the given
-		// layers, this is, whether announcing that decode target active promises
+		// layers, that is, whether announcing that decode target active promises
 		// that frame to the endpoint.
 		const auto isPresentInDecodeTargetFor =
 		  [&](size_t index, uint8_t spatialLayer, uint8_t temporalLayer) -> bool
@@ -374,7 +366,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		// The forward/announce invariant: a decode target told active must be one
 		// whose frames really are forwarded. Announcing more than is sent leaves the
 		// endpoint waiting for frames that never come, which it can only take for
-		// loss; sending more than is announced wastes the bandwidth the filter was
+		// loss. Sending more than is announced wastes the bandwidth the filter was
 		// meant to save.
 		const auto requireAnnouncedIsForwarded =
 		  [&](const ProcessResult& keyFrame, const std::vector<ProcessResult>& results) -> void
@@ -624,7 +616,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 
 		// Upgrading the temporal layer is only safe in a frame the Dependency
 		// Descriptor marks as a switch point for the decode target being moved into,
-		// this is, with a "S" indication for it.
+		// that is, with a "S" indication for it.
 		//
 		// Switching up anywhere else would forward frames that depend on frames
 		// already dropped, which the endpoint cannot decode.
@@ -815,7 +807,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 			// it is not active. That costs the bytes of one frame.
 			//
 			// NOTE: The alternative costs more. Judging the bitmask by its own frame
-			// would announce every decode target of the stream, this is, spatial
+			// would announce every decode target of the stream, that is, spatial
 			// layers that are no longer forwarded, which is what makes an endpoint ask
 			// for a key frame.
 			REQUIRE(reordered.announced.has_value());
@@ -856,7 +848,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		}
 	}
 
-	// Frame ids wrap where the descriptor that numbered the frames says, this is,
+	// Frame ids wrap where the descriptor that numbered the frames says, that is,
 	// at the 16 bits of the Dependency Descriptor rather than at the fewer bits a
 	// codec numbers its own pictures with. Both the layer changes recorded against
 	// them and the comparison that tells reordered packets apart are made in that
@@ -905,6 +897,12 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 
 	SECTION("forward the Dependency Descriptor of a simulcast Consumer across stream switches")
 	{
+		// The captured key frame is frame 79 and the delta frames that follow it are
+		// frames 94 to 105, so replaying the capture against a fresh context is a
+		// stream whose encoder numbers its frames well below the ones already sent.
+		constexpr uint16_t KeyFrameNumber{ 79 };
+		constexpr uint16_t LastDeltaFrameNumber{ 105 };
+
 		// A simulcast Consumer is given one of several streams, so its spatial layer
 		// is chosen by picking the stream and its target spatial layer is never set.
 		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers  = 3,
@@ -918,16 +916,10 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		context.SetCurrentTemporalLayer(2);
 
 		// Each stream of a simulcast Producer is a separate encoder, so each one is
-		// parsed with a context of its own, just as `RtpStreamRecv` holds one per
+		// parsed with a context of its own, just as `RtpStreamRecv` keeps one per
 		// incoming SSRC.
 		RTC::RTP::Codecs::DependencyDescriptor::Context streamA;
 		RTC::RTP::Codecs::DependencyDescriptor::Context streamB;
-
-		// The captured key frame is frame 79 and the delta frames that follow it are
-		// frames 94 to 105, so replaying the capture against a fresh context is a
-		// stream whose encoder numbers its frames well below the ones already sent.
-		constexpr uint16_t KeyFrameNumber{ 79 };
-		constexpr uint16_t LastDeltaFrameNumber{ 105 };
 
 		const auto processKeyFrame =
 		  [&](RTC::RTP::Codecs::DependencyDescriptor::Context& streamContext) -> ProcessResult
@@ -1002,7 +994,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 
 			// And is then switched to stream B, which starts over at a key frame the
 			// endpoint would drop for being older than the one that brought the
-			// structure it holds.
+			// structure it uses.
 			context.SyncRequired();
 
 			result = processKeyFrame(streamB);

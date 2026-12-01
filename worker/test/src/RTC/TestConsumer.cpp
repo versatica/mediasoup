@@ -177,6 +177,7 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 	};
 
 	const std::vector<uint8_t> scores{ 10 };
+
 	RtpStreamRecvListener streamRecvListener;
 	ConsumerListener listener;
 
@@ -433,8 +434,9 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 		                             return nowUs;
 	                             });
 
-	RtpStreamRecvListener streamRecvListener;
 	const std::vector<uint8_t> scores{ 10 };
+
+	RtpStreamRecvListener streamRecvListener;
 	ConsumerListener listener;
 
 	RTC::RTP::RtpStream::Params params;

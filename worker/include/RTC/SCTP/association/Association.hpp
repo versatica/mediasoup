@@ -567,17 +567,20 @@ namespace RTC
 
 			void AssertIsConsistent() const;
 
-			/* Pure virtual methods inherited from PacketSender::Listener. */
 		public:
+			// Pure virtual methods inherited from PacketSender::Listener.
+
 			void OnPacketSenderPacketSent(PacketSender* packetSender, const Packet* packet, bool sent) override;
 
-			/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from BackoffTimerHandleInterface::Listener.
+
 			void OnBackoffTimer(
 			  BackoffTimerHandleInterface* backoffTimer, int64_t& baseTimeoutMs, bool& stop) override;
 
-			/* Pure virtual methods inherited from TransmissionControlBlockContextInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from TransmissionControlBlockContextInterface::Listener.
+
 			void OnTransmissionControlBlockTooManyTxErrors() override;
 
 		private:

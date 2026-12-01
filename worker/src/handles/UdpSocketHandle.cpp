@@ -12,6 +12,7 @@
 /* Static. */
 
 static constexpr size_t ReadBufferSize{ 65536 };
+
 // NOTE: Buffer must be 4-byte aligned since RTP/RTCP/STUN packet parsing casts
 // it to structs (e.g. RTP::Packet::FixedHeader) that require 4-byte alignment.
 // Without this, accessing multi-byte fields would be undefined behavior on
@@ -22,7 +23,7 @@ alignas(4) static thread_local uint8_t ReadBuffer[ReadBufferSize];
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buf)
+static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buf)
 {
 	MS_TRACE();
 
@@ -35,7 +36,7 @@ inline static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* 
 }
 
 // libuv imposes the callback signature.
-inline static void onRecv(
+static void onRecv(
   // NOLINTNEXTLINE(misc-const-correctness)
   uv_udp_t* handle,
   ssize_t nread,
@@ -55,7 +56,7 @@ inline static void onRecv(
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onSend(uv_udp_send_t* req, int status)
+static void onSend(uv_udp_send_t* req, int status)
 {
 	MS_TRACE();
 
@@ -72,7 +73,7 @@ inline static void onSend(uv_udp_send_t* req, int status)
 	delete sendData;
 }
 
-inline static void onCloseUdp(uv_handle_t* handle)
+static void onCloseUdp(uv_handle_t* handle)
 {
 	MS_TRACE();
 
@@ -117,7 +118,7 @@ UdpSocketHandle::~UdpSocketHandle()
 		{
 			InternalClose();
 		}
-		// NOTE: MS_ABORT() throws in the lib build, and an exception cannot leave
+		// NOTE: `MS_ABORT()` throws in the lib build, and an exception cannot leave
 		// a destructor.
 		catch (const std::exception&)
 		{
@@ -161,8 +162,8 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 		return;
 	}
 
-	// First try uv_udp_try_send(). In case it can not directly send the datagram
-	// then build a uv_req_t and use uv_udp_send().
+	// First try `uv_udp_try_send()`. In case it can not directly send the
+	// datagram then build a `uv_req_t` and use `uv_udp_send()`.
 
 	uv_buf_t buffer = uv_buf_init(reinterpret_cast<char*>(const_cast<uint8_t*>(data)), len);
 
@@ -195,7 +196,7 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 
 		return;
 	}
-	// Any error but legit EAGAIN. Use uv_udp_send().
+	// Any error but legit EAGAIN. Use `uv_udp_send()`.
 	else if (sent != UV_EAGAIN)
 	{
 		MS_WARN_DEV("uv_udp_try_send() failed, trying uv_udp_send(): %s", uv_strerror(sent));
@@ -219,7 +220,7 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 
 	if (err != 0)
 	{
-		// NOTE: uv_udp_send() returns error if a wrong INET family is given
+		// NOTE: `uv_udp_send()` returns error if a wrong INET family is given
 		// (IPv6 destination on a IPv4 binded socket), so be ready.
 		MS_WARN_DEV("uv_udp_send() failed: %s", uv_strerror(err));
 

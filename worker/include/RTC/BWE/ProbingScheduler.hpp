@@ -135,13 +135,15 @@ namespace RTC
 				return this->bitrateProber.IsProbing();
 			}
 
-			/* Pure virtual methods inherited from RTC::BWE::ProbePacketGenerator::Listener. */
 		public:
+			// Pure virtual methods inherited from RTC::BWE::ProbePacketGenerator::Listener.
+
 			void OnProbePacketGeneratorSendRtpPacket(
 			  ProbePacketGenerator* probePacketGenerator, RTC::RTP::Packet* packet) override;
 
-			/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:

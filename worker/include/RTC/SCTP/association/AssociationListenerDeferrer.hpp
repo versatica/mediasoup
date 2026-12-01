@@ -57,7 +57,8 @@ namespace RTC
 			void TriggerDeferredCallbacks();
 
 		public:
-			/* Pure virtual methods inherited from RTC::SCTP::AssociationListenerInterface. */
+			// Pure virtual methods inherited from RTC::SCTP::AssociationListenerInterface.
+
 			bool OnAssociationSendData(const uint8_t* data, size_t len) override;
 
 			void OnAssociationConnecting() override;

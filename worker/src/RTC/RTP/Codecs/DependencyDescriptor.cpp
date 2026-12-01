@@ -1,13 +1,12 @@
-#define MS_CLASS "RTC::Codecs::DependencyDescriptor"
+#define MS_CLASS "RTC::RTP::Codecs::DependencyDescriptor"
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "Logger.hpp"
+#include "RTC/Consts.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include <bitset>
 #include <cstring> // std::memset()
-#include <string>
-#include <vector>
 
 namespace RTC
 {
@@ -17,24 +16,22 @@ namespace RTC
 		{
 			/* Static. */
 
-			// Bit offset of the template dependency structure, this is, right after the
+			// Bit offset of the template dependency structure, that is, right after the
 			// mandatory descriptor fields and the extended descriptor field flags.
 			static constexpr uint32_t TemplateDependencyStructureOffset{ 29 };
 			// Where a rewritten descriptor is built before being written into the packet.
 			static thread_local uint8_t RewriteBuffer[Consts::TwoByteRtpExtensionMaxLength];
 
-			/* Static members. */
+			/* Class variables. */
 
-			// clang-format off
-			// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-			const ankerl::unordered_dense::map<DependencyDescriptor::DecodeTargetIndication, std::string> DependencyDescriptor::Dti2String =
-			{
-				{ DependencyDescriptor::DecodeTargetIndication::NOT_PRESENT, "-" },
-				{ DependencyDescriptor::DecodeTargetIndication::DISCARDABLE, "D" },
-				{ DependencyDescriptor::DecodeTargetIndication::SWITCH,      "S" },
-				{ DependencyDescriptor::DecodeTargetIndication::REQUIRED,    "R" }
+			const ankerl::unordered_dense::map<DependencyDescriptor::DecodeTargetIndication, std::string>
+			  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+			  DependencyDescriptor::Dti2String = {
+				  { DependencyDescriptor::DecodeTargetIndication::NOT_PRESENT, "-" },
+				  { DependencyDescriptor::DecodeTargetIndication::DISCARDABLE, "D" },
+				  { DependencyDescriptor::DecodeTargetIndication::SWITCH,      "S" },
+				  { DependencyDescriptor::DecodeTargetIndication::REQUIRED,    "R" }
 			};
-			// clang-format on
 
 			/* Class methods. */
 
@@ -71,14 +68,11 @@ namespace RTC
 					return nullptr;
 				}
 
-				if (len > 3)
+				if (len > 3 && !dependencyDescriptor->ReadExtendedDescriptorFields())
 				{
-					if (!dependencyDescriptor->ReadExtendedDescriptorFields())
-					{
-						MS_WARN_DEV("failed to read extended fields");
+					MS_WARN_DEV("failed to read extended fields");
 
-						return nullptr;
-					}
+					return nullptr;
 				}
 
 				if (!dependencyDescriptor->ReadFrameDependencyDefinition())
@@ -140,20 +134,6 @@ namespace RTC
 				MS_TRACE();
 			}
 
-			uint8_t DependencyDescriptor::GetSpatialLayer() const
-			{
-				MS_TRACE();
-
-				return this->templateDependencyStructure->templateLayers[this->templateId].spatialLayer;
-			}
-
-			uint8_t DependencyDescriptor::GetTemporalLayer() const
-			{
-				MS_TRACE();
-
-				return this->templateDependencyStructure->templateLayers[this->templateId].temporalLayer;
-			}
-
 			void DependencyDescriptor::Dump(int indentation) const
 			{
 				MS_TRACE();
@@ -183,18 +163,24 @@ namespace RTC
 					  "  decodeTargetCount: %u",
 					  this->templateDependencyStructure->decodeTargetCount);
 					MS_DUMP_CLEAN(indentation + 2, "<TemplateLayers>");
+
 					for (const auto& layer : this->templateDependencyStructure->templateLayers)
 					{
 						MS_DUMP_CLEAN(indentation + 3, "<FrameDependencyTemplate>");
 						MS_DUMP_CLEAN(indentation + 3, "  spatialLayerId: %u", layer.spatialLayer);
 						MS_DUMP_CLEAN(indentation + 3, "  temporalLayerId: %u", layer.temporalLayer);
+
 						std::string dtis;
+
 						for (const auto& dti : layer.decodeTargetIndications)
 						{
 							dtis += DependencyDescriptor::Dti2String.at(dti);
 						}
+
 						MS_DUMP_CLEAN(indentation + 3, "  decodeTargetIndications: %s", dtis.c_str());
+
 						std::string fdiffs;
+
 						for (const auto& fdiff : layer.frameDiffs)
 						{
 							if (!fdiffs.empty())
@@ -204,8 +190,11 @@ namespace RTC
 
 							fdiffs += std::to_string(fdiff);
 						}
+
 						MS_DUMP_CLEAN(indentation + 3, "  frameDiffs: %s", fdiffs.c_str());
+
 						std::string fdiffChains;
+
 						for (const auto& fdiffChain : layer.frameDiffChains)
 						{
 							if (!fdiffChains.empty())
@@ -215,9 +204,11 @@ namespace RTC
 
 							fdiffChains += std::to_string(fdiffChain);
 						}
+
 						MS_DUMP_CLEAN(indentation + 3, "  frameDiffChains: %s", fdiffChains.c_str());
 						MS_DUMP_CLEAN(indentation + 3, "</FrameDependencyTemplate>");
 					}
+
 					MS_DUMP_CLEAN(indentation + 2, "</TemplateLayers>");
 					MS_DUMP_CLEAN(indentation + 1, "</TemplateDependencyStructure>");
 				}
@@ -229,7 +220,341 @@ namespace RTC
 					  "activeDecodeTargetsBitmask: %s",
 					  std::bitset<32>(this->activeDecodeTargetsBitmask.value()).to_string().c_str());
 				}
+
 				MS_DUMP_CLEAN(indentation, "</DependencyDescriptor>");
+			}
+
+			bool DependencyDescriptor::Rewrite(const RewriteParams& params, RTP::Packet* packet)
+			{
+				MS_TRACE();
+
+				// Nothing to change, so the endpoint is given the descriptor just as it
+				// was received, undoing a previous rewrite if any.
+				if (
+				  (!params.frameNumber.has_value() || params.frameNumber == this->frameNumber) &&
+				  (!params.activeDecodeTargetsBitmask.has_value() ||
+					 (this->activeDecodeTargetsPresent &&
+					  this->activeDecodeTargetsBitmask == params.activeDecodeTargetsBitmask)))
+				{
+					Restore(packet);
+
+					return true;
+				}
+
+				// NOTE: The buffer is reused across calls. `Write()` zeroes the bytes it
+				// fills and only those are read back, so nothing is left over from a
+				// previous one.
+				auto len = Write(params, RewriteBuffer);
+
+				// NOTE: Marked as rewritten only once it's written, since the packet
+				// refuses a descriptor that doesn't fit and then keeps the one it had.
+				if (len != 0 && packet->UpdateDependencyDescriptor(RewriteBuffer, len))
+				{
+					this->rewritten = true;
+
+					return true;
+				}
+
+				// It did not fit, which only the active decode targets bitmask can cause
+				// since everything else is rewritten in place. Drop it and keep the frame
+				// numbers going on, which the endpoint needs to decode anything at all,
+				// rather than lose both.
+				if (
+				  params.activeDecodeTargetsBitmask.has_value() && params.frameNumber.has_value() &&
+				  params.frameNumber != this->frameNumber)
+				{
+					auto paramsWithoutBitmask = params;
+
+					paramsWithoutBitmask.activeDecodeTargetsBitmask.reset();
+
+					len = Write(paramsWithoutBitmask, RewriteBuffer);
+
+					if (len != 0 && packet->UpdateDependencyDescriptor(RewriteBuffer, len))
+					{
+						MS_WARN_TAG(
+						  codec,
+						  "no room for the active decode targets bitmask, so only the frame numbers are rewritten");
+
+						this->rewritten = true;
+
+						return true;
+					}
+				}
+
+				return false;
+			}
+
+			void DependencyDescriptor::Restore(RTP::Packet* packet)
+			{
+				MS_TRACE();
+
+				// Never rewritten, so there is nothing to undo.
+				if (!this->rewritten)
+				{
+					return;
+				}
+
+				// The RTP header extension is shrunk back to the received length, which
+				// leaves the room the Producer made for the rewrite as padding behind
+				// it. The next Consumer sharing this packet grows into that padding
+				// again when it writes its own, possibly longer, descriptor.
+
+				// NOTE: It stays marked as rewritten if it could not be written back,
+				// since that's what the packet still carries.
+				if (!packet->UpdateDependencyDescriptor(this->bitReader.GetData(), this->length))
+				{
+					return;
+				}
+
+				this->rewritten = false;
+			}
+
+			uint32_t DependencyDescriptor::GetDecodeTargetsBitmask(
+			  uint8_t maxSpatialLayer, uint8_t maxTemporalLayer) const
+			{
+				MS_TRACE();
+
+				const auto& decodeTargetLayers   = this->templateDependencyStructure->decodeTargetLayers;
+				const auto forwardedDecodeTarget = GetDecodeTarget(maxSpatialLayer, maxTemporalLayer);
+
+				uint32_t bitmask{ 0 };
+
+				for (size_t decodeTarget{ 0 }; decodeTarget < decodeTargetLayers.size(); ++decodeTarget)
+				{
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					const auto& decodeTargetLayer = decodeTargetLayers[decodeTarget];
+
+					if (decodeTargetLayer.spatialLayer > maxSpatialLayer || decodeTargetLayer.temporalLayer > maxTemporalLayer)
+					{
+						continue;
+					}
+
+					// NOTE: In full SVC every lower decode target needs a subset of the
+					// frames of the higher ones, so all of them stay active. In K-SVC the
+					// lower spatial layers are not needed and hence not sent, so their
+					// decode targets are dropped from the bitmask.
+					if (!IsDecodeTargetActive(decodeTarget, forwardedDecodeTarget))
+					{
+						continue;
+					}
+
+					bitmask |= (uint32_t{ 1 } << decodeTarget);
+				}
+
+				return bitmask;
+			}
+
+			uint8_t DependencyDescriptor::GetMaxLength() const
+			{
+				MS_TRACE();
+
+				const auto bitCount = GetRewrittenBitCount(/*withActiveDecodeTargets*/ true);
+
+				// The rewritten descriptor would not fit in the RTP header extension, so
+				// `Write()` will refuse to produce it and the descriptor will be forwarded
+				// just as it was received, telling the endpoint that decode targets being
+				// filtered out are active.
+				if (bitCount > Consts::TwoByteRtpExtensionMaxLength * 8)
+				{
+					MS_WARN_TAG(
+					  codec,
+					  "rewritten descriptor does not fit so it will be forwarded as received [bitCount:%" PRIu32
+					  "]",
+					  bitCount);
+
+					return this->length;
+				}
+
+				// NOTE: The descriptor is bit packed and zero padded up to the next byte
+				// boundary, hence the rounding up.
+				return static_cast<uint8_t>((bitCount + 7) / 8);
+			}
+
+			uint8_t DependencyDescriptor::Write(const RewriteParams& params, uint8_t* buffer) const
+			{
+				MS_TRACE();
+
+				const auto* data                   = this->bitReader.GetData();
+				const bool withActiveDecodeTargets = params.activeDecodeTargetsBitmask.has_value();
+				const uint32_t bitCount            = GetRewrittenBitCount(withActiveDecodeTargets);
+
+				if (bitCount > Consts::TwoByteRtpExtensionMaxLength * 8)
+				{
+					MS_WARN_DEV("rewritten descriptor does not fit [bitCount:%" PRIu32 "]", bitCount);
+
+					return 0;
+				}
+
+				const auto len = static_cast<uint8_t>((bitCount + 7) / 8);
+
+				std::memset(buffer, 0, len);
+
+				Utils::BitWriter writer(buffer, len);
+
+				// Mandatory descriptor fields, with the frame number as told and the rest
+				// just as they came.
+				writer.PutBitRange(data, this->length, 0, 8);
+				writer.PutBits(16, params.frameNumber.value_or(this->frameNumber));
+
+				// Extended descriptor field flags, only written if the descriptor came
+				// with them or the active decode targets bitmask needs them.
+				if (this->extendedDescriptorFieldsPresent || withActiveDecodeTargets)
+				{
+					writer.PutBit(this->templateDependencyStructurePresent ? 1 : 0);
+					writer.PutBit(withActiveDecodeTargets ? 1 : 0);
+					writer.PutBit(this->customDecodeTargetIndicationsPresent ? 1 : 0);
+					writer.PutBit(this->customFrameDiffsPresent ? 1 : 0);
+					writer.PutBit(this->customChainsPresent ? 1 : 0);
+
+					// Template dependency structure, unchanged.
+					if (this->templateDependencyStructurePresent)
+					{
+						writer.PutBitRange(
+						  data,
+						  this->length,
+						  TemplateDependencyStructureOffset,
+						  this->templateDependencyStructureEndOffset);
+					}
+
+					if (withActiveDecodeTargets)
+					{
+						writer.PutBits(
+						  this->templateDependencyStructure->decodeTargetCount,
+						  params.activeDecodeTargetsBitmask.value());
+					}
+				}
+
+				// Custom frame dependency fields, unchanged.
+				writer.PutBitRange(
+				  data,
+				  this->length,
+				  this->frameDependencyDefinitionOffset,
+				  this->frameDependencyDefinitionEndOffset);
+
+				MS_ASSERT(writer.GetOffset() == bitCount, "wrong number of written bits");
+
+				return len;
+			}
+
+			bool DependencyDescriptor::IsSwitchPointForDecodeTarget(
+			  uint8_t spatialLayer, uint8_t temporalLayer) const
+			{
+				MS_TRACE();
+
+				const auto decodeTarget = GetDecodeTarget(spatialLayer, temporalLayer);
+				const auto& decodeTargetIndications =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				  this->templateDependencyStructure->templateLayers[this->templateId].decodeTargetIndications;
+
+				// The stream has no such decode target, so there is nothing to switch
+				// into.
+				if (decodeTarget >= decodeTargetIndications.size())
+				{
+					return false;
+				}
+
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				return decodeTargetIndications[decodeTarget] == DecodeTargetIndication::SWITCH;
+			}
+
+			bool DependencyDescriptor::IsSwitchPointForTemporalLayer(uint8_t temporalLayer) const
+			{
+				MS_TRACE();
+
+				return IsSwitchPointForDecodeTarget(static_cast<uint8_t>(this->spatialLayer), temporalLayer);
+			}
+
+			bool DependencyDescriptor::IsPresentInDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const
+			{
+				MS_TRACE();
+
+				const auto decodeTarget = GetDecodeTarget(spatialLayer, temporalLayer);
+				const auto& decodeTargetIndications =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				  this->templateDependencyStructure->templateLayers[this->templateId].decodeTargetIndications;
+
+				// The stream has no such decode target, so nothing can be told about this
+				// frame and it is kept.
+				if (decodeTarget >= decodeTargetIndications.size())
+				{
+					return true;
+				}
+
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				return decodeTargetIndications[decodeTarget] != DecodeTargetIndication::NOT_PRESENT;
+			}
+
+			bool DependencyDescriptor::IsDecodeTargetActive(
+			  uint8_t spatialLayer,
+			  uint8_t temporalLayer,
+			  uint8_t forwardedSpatialLayer,
+			  uint8_t forwardedTemporalLayer) const
+			{
+				MS_TRACE();
+
+				return IsDecodeTargetActive(
+				  GetDecodeTarget(spatialLayer, temporalLayer),
+				  GetDecodeTarget(forwardedSpatialLayer, forwardedTemporalLayer));
+			}
+
+			size_t DependencyDescriptor::GetDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const
+			{
+				MS_TRACE();
+
+				const auto& decodeTargetLayers = this->templateDependencyStructure->decodeTargetLayers;
+
+				for (size_t decodeTarget{ 0 }; decodeTarget < decodeTargetLayers.size(); ++decodeTarget)
+				{
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					const auto& decodeTargetLayer = decodeTargetLayers[decodeTarget];
+
+					if (decodeTargetLayer.spatialLayer == spatialLayer && decodeTargetLayer.temporalLayer == temporalLayer)
+					{
+						return decodeTarget;
+					}
+				}
+
+				return decodeTargetLayers.size();
+			}
+
+			bool DependencyDescriptor::IsDecodeTargetActive(
+			  size_t decodeTarget, size_t forwardedDecodeTarget) const
+			{
+				MS_TRACE();
+
+				const auto& templateLayers = this->templateDependencyStructure->templateLayers;
+
+				// Nothing is known about a decode target the stream does not have, so no
+				// decode target is dropped from the bitmask.
+				if (forwardedDecodeTarget >= this->templateDependencyStructure->decodeTargetCount)
+				{
+					return true;
+				}
+
+				return std::ranges::all_of(
+				  templateLayers,
+				  [decodeTarget, forwardedDecodeTarget](const FrameDependencyTemplate& templateLayer) -> bool
+				  {
+					  const auto& decodeTargetIndications = templateLayer.decodeTargetIndications;
+
+					  // Nothing is known about a decode target this template does not tell
+					  // about, so it does not rule the given one out.
+					  if (
+					    decodeTarget >= decodeTargetIndications.size() ||
+					    forwardedDecodeTarget >= decodeTargetIndications.size())
+					  {
+						  return true;
+					  }
+
+					  const bool needed =
+					    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					    decodeTargetIndications[decodeTarget] != DecodeTargetIndication::NOT_PRESENT;
+					  const bool sent =
+					    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					    decodeTargetIndications[forwardedDecodeTarget] != DecodeTargetIndication::NOT_PRESENT;
+
+					  return !needed || sent;
+				  });
 			}
 
 			bool DependencyDescriptor::ReadMandatoryDescriptorFields()
@@ -346,72 +671,6 @@ namespace RTC
 				return true;
 			}
 
-			/**
-			 * The render resolutions are not used, but they must be consumed so that
-			 * whatever follows the template dependency structure is read at the right
-			 * bit offset.
-			 */
-			bool DependencyDescriptor::ReadRenderResolutions()
-			{
-				MS_TRACE();
-
-				if (this->bitReader.GetLeftBits() < 1)
-				{
-					return false;
-				}
-
-				if (!this->bitReader.GetBit())
-				{
-					return true;
-				}
-
-				// Render width and height, 16 bits each, of every spatial layer.
-				const uint32_t bitCount = (this->templateDependencyStructure->spatialLayers + 1) * 32;
-
-				if (this->bitReader.GetLeftBits() < bitCount)
-				{
-					return false;
-				}
-
-				this->bitReader.SkipBits(bitCount);
-
-				return true;
-			}
-
-			/**
-			 * Tells the spatial and temporal layer of every decode target, this is, the
-			 * highest ones among the templates that are part of it.
-			 */
-			void DependencyDescriptor::ComputeDecodeTargetLayers() const
-			{
-				MS_TRACE();
-
-				const auto& templateLayers = this->templateDependencyStructure->templateLayers;
-
-				auto& decodeTargetLayers = this->templateDependencyStructure->decodeTargetLayers;
-
-				decodeTargetLayers.clear();
-
-				for (uint8_t dtIndex{ 0 }; dtIndex < this->templateDependencyStructure->decodeTargetCount;
-				     ++dtIndex)
-				{
-					DecodeTargetLayer decodeTargetLayer;
-
-					for (const auto& templateLayer : templateLayers)
-					{
-						if (templateLayer.decodeTargetIndications[dtIndex] != DecodeTargetIndication::NOT_PRESENT)
-						{
-							decodeTargetLayer.spatialLayer = std::max<uint8_t>(
-							  decodeTargetLayer.spatialLayer, static_cast<uint8_t>(templateLayer.spatialLayer));
-							decodeTargetLayer.temporalLayer = std::max<uint8_t>(
-							  decodeTargetLayer.temporalLayer, static_cast<uint8_t>(templateLayer.temporalLayer));
-						}
-					}
-
-					decodeTargetLayers.push_back(decodeTargetLayer);
-				}
-			}
-
 			bool DependencyDescriptor::ReadTemplateLayers()
 			{
 				MS_TRACE();
@@ -485,9 +744,7 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto templateCount = this->templateDependencyStructure->templateLayers.size();
-
-				for (size_t templateIndex = 0; templateIndex < templateCount; ++templateIndex)
+				for (auto& templateLayer : this->templateDependencyStructure->templateLayers)
 				{
 					for (uint8_t dtIndex = 0; dtIndex < this->templateDependencyStructure->decodeTargetCount;
 					     ++dtIndex)
@@ -497,9 +754,8 @@ namespace RTC
 							return false;
 						}
 
-						this->templateDependencyStructure->templateLayers[templateIndex]
-						  .decodeTargetIndications.push_back(
-						    static_cast<DecodeTargetIndication>(this->bitReader.GetBits(2)));
+						templateLayer.decodeTargetIndications.push_back(
+						  static_cast<DecodeTargetIndication>(this->bitReader.GetBits(2)));
 					}
 				}
 
@@ -510,9 +766,7 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto templateCount = this->templateDependencyStructure->templateLayers.size();
-
-				for (size_t templateIndex = 0; templateIndex < templateCount; ++templateIndex)
+				for (auto& templateLayer : this->templateDependencyStructure->templateLayers)
 				{
 					if (this->bitReader.GetLeftBits() < 1)
 					{
@@ -530,8 +784,7 @@ namespace RTC
 
 						const uint8_t fdiff = this->bitReader.GetBits(4) + 1;
 
-						this->templateDependencyStructure->templateLayers[templateIndex].frameDiffs.push_back(
-						  fdiff);
+						templateLayer.frameDiffs.push_back(fdiff);
 
 						followsFlag = this->bitReader.GetBit();
 					}
@@ -544,7 +797,7 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto chainCount =
+				const auto chainCount =
 				  this->bitReader.ReadNs(this->templateDependencyStructure->decodeTargetCount + 1);
 
 				if (!chainCount.has_value())
@@ -554,7 +807,7 @@ namespace RTC
 
 				this->templateDependencyStructure->chainCount = chainCount.value();
 
-				if (chainCount == 0)
+				if (chainCount.value() == 0)
 				{
 					return true;
 				}
@@ -562,7 +815,7 @@ namespace RTC
 				for (uint8_t dtIndex = 0; dtIndex < this->templateDependencyStructure->decodeTargetCount;
 				     ++dtIndex)
 				{
-					auto chain = this->bitReader.ReadNs(chainCount.value());
+					const auto chain = this->bitReader.ReadNs(chainCount.value());
 
 					if (!chain.has_value())
 					{
@@ -572,21 +825,45 @@ namespace RTC
 					this->decodeTargetProtectedBy.push_back(chain.value());
 				}
 
-				auto templateCount = this->templateDependencyStructure->templateLayers.size();
-
-				for (size_t templateIndex = 0; templateIndex < templateCount; ++templateIndex)
+				for (auto& templateLayer : this->templateDependencyStructure->templateLayers)
 				{
-					for (uint32_t chainIndex = 0; chainIndex < chainCount; ++chainIndex)
+					for (uint32_t chainIndex = 0; chainIndex < chainCount.value(); ++chainIndex)
 					{
 						if (this->bitReader.GetLeftBits() < 4)
 						{
 							return false;
 						}
 
-						this->templateDependencyStructure->templateLayers[templateIndex].frameDiffChains.push_back(
-						  this->bitReader.GetBits(4));
+						templateLayer.frameDiffChains.push_back(this->bitReader.GetBits(4));
 					}
 				}
+
+				return true;
+			}
+
+			bool DependencyDescriptor::ReadRenderResolutions()
+			{
+				MS_TRACE();
+
+				if (this->bitReader.GetLeftBits() < 1)
+				{
+					return false;
+				}
+
+				if (!this->bitReader.GetBit())
+				{
+					return true;
+				}
+
+				// Render width and height, 16 bits each, of every spatial layer.
+				const uint32_t bitCount = (this->templateDependencyStructure->spatialLayers + 1) * 32;
+
+				if (this->bitReader.GetLeftBits() < bitCount)
+				{
+					return false;
+				}
+
+				this->bitReader.SkipBits(bitCount);
 
 				return true;
 			}
@@ -610,10 +887,12 @@ namespace RTC
 				this->templateId = templateIndex;
 
 				// Retrieve spatial and temporal layers.
-				this->spatialLayer =
-				  this->templateDependencyStructure->templateLayers[this->templateId].spatialLayer;
-				this->temporalLayer =
-				  this->templateDependencyStructure->templateLayers[this->templateId].temporalLayer;
+				const auto& templateLayer =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				  this->templateDependencyStructure->templateLayers[this->templateId];
+
+				this->spatialLayer  = templateLayer.spatialLayer;
+				this->temporalLayer = templateLayer.temporalLayer;
 
 				// The custom frame dependency fields are not used, but they must be
 				// delimited so that they can be copied over verbatim when rewriting.
@@ -698,6 +977,37 @@ namespace RTC
 				return true;
 			}
 
+			void DependencyDescriptor::ComputeDecodeTargetLayers() const
+			{
+				MS_TRACE();
+
+				const auto& templateLayers = this->templateDependencyStructure->templateLayers;
+
+				auto& decodeTargetLayers = this->templateDependencyStructure->decodeTargetLayers;
+
+				decodeTargetLayers.clear();
+
+				for (uint8_t dtIndex{ 0 }; dtIndex < this->templateDependencyStructure->decodeTargetCount;
+				     ++dtIndex)
+				{
+					DecodeTargetLayer decodeTargetLayer;
+
+					for (const auto& templateLayer : templateLayers)
+					{
+						// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+						if (templateLayer.decodeTargetIndications[dtIndex] != DecodeTargetIndication::NOT_PRESENT)
+						{
+							decodeTargetLayer.spatialLayer = std::max<uint8_t>(
+							  decodeTargetLayer.spatialLayer, static_cast<uint8_t>(templateLayer.spatialLayer));
+							decodeTargetLayer.temporalLayer = std::max<uint8_t>(
+							  decodeTargetLayer.temporalLayer, static_cast<uint8_t>(templateLayer.temporalLayer));
+						}
+					}
+
+					decodeTargetLayers.push_back(decodeTargetLayer);
+				}
+			}
+
 			uint32_t DependencyDescriptor::GetRewrittenBitCount(bool withActiveDecodeTargets) const
 			{
 				MS_TRACE();
@@ -727,340 +1037,6 @@ namespace RTC
 				bitCount += this->frameDependencyDefinitionEndOffset - this->frameDependencyDefinitionOffset;
 
 				return bitCount;
-			}
-
-			uint8_t DependencyDescriptor::GetMaxLength() const
-			{
-				MS_TRACE();
-
-				const auto bitCount = GetRewrittenBitCount(/*withActiveDecodeTargets*/ true);
-
-				// The rewritten descriptor would not fit in the RTP header extension, so
-				// `Write()` will refuse to produce it and the descriptor will be forwarded
-				// just as it was received, telling the endpoint that decode targets being
-				// filtered out are active.
-				if (bitCount > Consts::TwoByteRtpExtensionMaxLength * 8)
-				{
-					MS_WARN_TAG(
-					  codec,
-					  "rewritten descriptor does not fit so it will be forwarded as received [bitCount:%" PRIu32
-					  "]",
-					  bitCount);
-
-					return this->length;
-				}
-
-				// NOTE: The descriptor is bit packed and zero padded up to the next byte
-				// boundary, hence the rounding up.
-				return static_cast<uint8_t>((bitCount + 7) / 8);
-			}
-
-			uint8_t DependencyDescriptor::Write(const RewriteParams& params, uint8_t* buffer) const
-			{
-				MS_TRACE();
-
-				const auto* data                   = this->bitReader.GetData();
-				const bool withActiveDecodeTargets = params.activeDecodeTargetsBitmask.has_value();
-				const uint32_t bitCount            = GetRewrittenBitCount(withActiveDecodeTargets);
-
-				if (bitCount > Consts::TwoByteRtpExtensionMaxLength * 8)
-				{
-					MS_WARN_DEV("rewritten descriptor does not fit [bitCount:%" PRIu32 "]", bitCount);
-
-					return 0;
-				}
-
-				const auto len = static_cast<uint8_t>((bitCount + 7) / 8);
-
-				std::memset(buffer, 0, len);
-
-				Utils::BitWriter writer(buffer, len);
-
-				// Mandatory descriptor fields, with the frame number as told and the rest
-				// just as they came.
-				writer.PutBitRange(data, this->length, 0, 8);
-				writer.PutBits(16, params.frameNumber.value_or(this->frameNumber));
-
-				// Extended descriptor field flags, only written if the descriptor came
-				// with them or the active decode targets bitmask needs them.
-				if (this->extendedDescriptorFieldsPresent || withActiveDecodeTargets)
-				{
-					writer.PutBit(this->templateDependencyStructurePresent ? 1 : 0);
-					writer.PutBit(withActiveDecodeTargets ? 1 : 0);
-					writer.PutBit(this->customDecodeTargetIndicationsPresent ? 1 : 0);
-					writer.PutBit(this->customFrameDiffsPresent ? 1 : 0);
-					writer.PutBit(this->customChainsPresent ? 1 : 0);
-
-					// Template dependency structure, unchanged.
-					if (this->templateDependencyStructurePresent)
-					{
-						writer.PutBitRange(
-						  data,
-						  this->length,
-						  TemplateDependencyStructureOffset,
-						  this->templateDependencyStructureEndOffset);
-					}
-
-					if (withActiveDecodeTargets)
-					{
-						writer.PutBits(
-						  this->templateDependencyStructure->decodeTargetCount,
-						  params.activeDecodeTargetsBitmask.value());
-					}
-				}
-
-				// Custom frame dependency fields, unchanged.
-				writer.PutBitRange(
-				  data,
-				  this->length,
-				  this->frameDependencyDefinitionOffset,
-				  this->frameDependencyDefinitionEndOffset);
-
-				MS_ASSERT(writer.GetOffset() == bitCount, "wrong number of written bits");
-
-				return len;
-			}
-
-			void DependencyDescriptor::Restore(RTP::Packet* packet)
-			{
-				MS_TRACE();
-
-				// Never rewritten, so there is nothing to undo.
-				if (!this->rewritten)
-				{
-					return;
-				}
-
-				// The RTP header extension is shrunk back to the received length, which
-				// leaves the room the Producer made for the rewrite as padding behind
-				// it. The next Consumer sharing this packet grows into that padding
-				// again when it writes its own, possibly longer, descriptor.
-
-				// NOTE: It stays marked as rewritten if it could not be written back,
-				// since that's what the packet still carries.
-				if (!packet->UpdateDependencyDescriptor(this->bitReader.GetData(), this->length))
-				{
-					return;
-				}
-
-				this->rewritten = false;
-			}
-
-			uint32_t DependencyDescriptor::GetDecodeTargetsBitmask(
-			  uint8_t maxSpatialLayer, uint8_t maxTemporalLayer) const
-			{
-				MS_TRACE();
-
-				const auto& decodeTargetLayers   = this->templateDependencyStructure->decodeTargetLayers;
-				const auto forwardedDecodeTarget = GetDecodeTarget(maxSpatialLayer, maxTemporalLayer);
-
-				uint32_t bitmask{ 0 };
-
-				for (size_t decodeTarget{ 0 }; decodeTarget < decodeTargetLayers.size(); ++decodeTarget)
-				{
-					const auto& decodeTargetLayer = decodeTargetLayers[decodeTarget];
-
-					if (decodeTargetLayer.spatialLayer > maxSpatialLayer || decodeTargetLayer.temporalLayer > maxTemporalLayer)
-					{
-						continue;
-					}
-
-					// NOTE: In full SVC every lower decode target needs a subset of the
-					// frames of the higher ones, so all of them stay active. In K-SVC the
-					// lower spatial layers are not needed and hence not sent, so their
-					// decode targets are dropped from the bitmask.
-					if (!IsDecodeTargetActive(decodeTarget, forwardedDecodeTarget))
-					{
-						continue;
-					}
-
-					bitmask |= (uint32_t{ 1 } << decodeTarget);
-				}
-
-				return bitmask;
-			}
-
-			/**
-			 * Index of the decode target formed by the given spatial and temporal
-			 * layer, or the decode target count if the stream has no such one.
-			 */
-			size_t DependencyDescriptor::GetDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const
-			{
-				MS_TRACE();
-
-				const auto& decodeTargetLayers = this->templateDependencyStructure->decodeTargetLayers;
-
-				for (size_t decodeTarget{ 0 }; decodeTarget < decodeTargetLayers.size(); ++decodeTarget)
-				{
-					const auto& decodeTargetLayer = decodeTargetLayers[decodeTarget];
-
-					if (decodeTargetLayer.spatialLayer == spatialLayer && decodeTargetLayer.temporalLayer == temporalLayer)
-					{
-						return decodeTarget;
-					}
-				}
-
-				return decodeTargetLayers.size();
-			}
-
-			/**
-			 * Whether the given decode target is still being sent when only the frames
-			 * of the forwarded one are, this is, whether every frame it needs is also
-			 * needed by that one.
-			 */
-			bool DependencyDescriptor::IsDecodeTargetActive(
-			  size_t decodeTarget, size_t forwardedDecodeTarget) const
-			{
-				MS_TRACE();
-
-				const auto& templateLayers = this->templateDependencyStructure->templateLayers;
-
-				// Nothing is known about a decode target the stream does not have, so no
-				// decode target is dropped from the bitmask.
-				if (forwardedDecodeTarget >= this->templateDependencyStructure->decodeTargetCount)
-				{
-					return true;
-				}
-
-				return std::ranges::all_of(
-				  templateLayers,
-				  [decodeTarget, forwardedDecodeTarget](const FrameDependencyTemplate& templateLayer) -> bool
-				  {
-					  const auto& decodeTargetIndications = templateLayer.decodeTargetIndications;
-
-					  // Nothing is known about a decode target this template does not tell
-					  // about, so it does not rule the given one out.
-					  if (
-					    decodeTarget >= decodeTargetIndications.size() ||
-					    forwardedDecodeTarget >= decodeTargetIndications.size())
-					  {
-						  return true;
-					  }
-
-					  const bool needed =
-					    decodeTargetIndications[decodeTarget] != DecodeTargetIndication::NOT_PRESENT;
-					  const bool sent =
-					    decodeTargetIndications[forwardedDecodeTarget] != DecodeTargetIndication::NOT_PRESENT;
-
-					  return !needed || sent;
-				  });
-			}
-
-			bool DependencyDescriptor::IsPresentInDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const
-			{
-				MS_TRACE();
-
-				const auto decodeTarget = GetDecodeTarget(spatialLayer, temporalLayer);
-				const auto& decodeTargetIndications =
-				  this->templateDependencyStructure->templateLayers[this->templateId].decodeTargetIndications;
-
-				// The stream has no such decode target, so nothing can be told about this
-				// frame and it is kept.
-				if (decodeTarget >= decodeTargetIndications.size())
-				{
-					return true;
-				}
-
-				return decodeTargetIndications[decodeTarget] != DecodeTargetIndication::NOT_PRESENT;
-			}
-
-			bool DependencyDescriptor::IsDecodeTargetActive(
-			  uint8_t spatialLayer,
-			  uint8_t temporalLayer,
-			  uint8_t forwardedSpatialLayer,
-			  uint8_t forwardedTemporalLayer) const
-			{
-				MS_TRACE();
-
-				return IsDecodeTargetActive(
-				  GetDecodeTarget(spatialLayer, temporalLayer),
-				  GetDecodeTarget(forwardedSpatialLayer, forwardedTemporalLayer));
-			}
-
-			bool DependencyDescriptor::IsSwitchPointForDecodeTarget(
-			  uint8_t spatialLayer, uint8_t temporalLayer) const
-			{
-				MS_TRACE();
-
-				const auto decodeTarget = GetDecodeTarget(spatialLayer, temporalLayer);
-				const auto& decodeTargetIndications =
-				  this->templateDependencyStructure->templateLayers[this->templateId].decodeTargetIndications;
-
-				// The stream has no such decode target, so there is nothing to switch
-				// into.
-				if (decodeTarget >= decodeTargetIndications.size())
-				{
-					return false;
-				}
-
-				return decodeTargetIndications[decodeTarget] == DecodeTargetIndication::SWITCH;
-			}
-
-			bool DependencyDescriptor::IsSwitchPointForTemporalLayer(uint8_t temporalLayer) const
-			{
-				MS_TRACE();
-
-				return IsSwitchPointForDecodeTarget(static_cast<uint8_t>(this->spatialLayer), temporalLayer);
-			}
-
-			bool DependencyDescriptor::Rewrite(const RewriteParams& params, RTP::Packet* packet)
-			{
-				MS_TRACE();
-
-				// Nothing to change, so the endpoint is given the descriptor just as it
-				// was received, undoing a previous rewrite if any.
-				if (
-				  (!params.frameNumber.has_value() || params.frameNumber == this->frameNumber) &&
-				  (!params.activeDecodeTargetsBitmask.has_value() ||
-					 (this->activeDecodeTargetsPresent &&
-					  this->activeDecodeTargetsBitmask == params.activeDecodeTargetsBitmask)))
-				{
-					Restore(packet);
-
-					return true;
-				}
-
-				// NOTE: The buffer is reused across calls. `Write()` zeroes the bytes it
-				// fills and only those are read back, so nothing is left over from a
-				// previous one.
-				auto len = Write(params, RewriteBuffer);
-
-				// NOTE: Marked as rewritten only once it's written, since the packet
-				// refuses a descriptor that doesn't fit and then keeps the one it had.
-				if (len != 0 && packet->UpdateDependencyDescriptor(RewriteBuffer, len))
-				{
-					this->rewritten = true;
-
-					return true;
-				}
-
-				// It did not fit, which only the active decode targets bitmask can cause
-				// since everything else is rewritten in place. Drop it and keep the frame
-				// numbers going on, which the endpoint needs to decode anything at all,
-				// rather than lose both.
-				if (
-				  params.activeDecodeTargetsBitmask.has_value() && params.frameNumber.has_value() &&
-				  params.frameNumber != this->frameNumber)
-				{
-					auto paramsWithoutBitmask = params;
-
-					paramsWithoutBitmask.activeDecodeTargetsBitmask.reset();
-
-					len = Write(paramsWithoutBitmask, RewriteBuffer);
-
-					if (len != 0 && packet->UpdateDependencyDescriptor(RewriteBuffer, len))
-					{
-						MS_WARN_TAG(
-						  codec,
-						  "no room for the active decode targets bitmask, so only the frame numbers are rewritten");
-
-						this->rewritten = true;
-
-						return true;
-					}
-				}
-
-				return false;
 			}
 		} // namespace Codecs
 	} // namespace RTP

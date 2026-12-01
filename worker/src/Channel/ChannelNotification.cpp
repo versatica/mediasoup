@@ -10,16 +10,13 @@ namespace Channel
 {
 	/* Static. */
 
-	// clang-format off
 	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	static const ankerl::unordered_dense::map<FBS::Notification::Event, const char*> Event2String =
-	{
+	static const ankerl::unordered_dense::map<FBS::Notification::Event, const char*> Event2String = {
 		{ FBS::Notification::Event::WORKER_CLOSE,        "worker.close"       },
 		{ FBS::Notification::Event::TRANSPORT_SEND_RTCP, "transport.sendRtcp" },
 		{ FBS::Notification::Event::PRODUCER_SEND,       "producer.send"      },
 		{ FBS::Notification::Event::DATAPRODUCER_SEND,   "dataProducer.send"  }
 	};
-	// clang-format on
 
 	/* Instance methods. */
 

@@ -16,7 +16,9 @@ namespace RTC
 
 		namespace Codecs
 		{
-			// Codec payload descriptor.
+			/**
+			 * Codec payload descriptor.
+			 */
 			struct PayloadDescriptor
 			{
 				struct Encoder
@@ -30,22 +32,19 @@ namespace RTC
 					bool preferDependencyDescriptor{ false };
 				};
 
-				virtual ~PayloadDescriptor()                 = default;
+				virtual ~PayloadDescriptor() = default;
+
 				virtual void Dump(int indentation = 0) const = 0;
 			};
 
 			class FrameIdList
 			{
+			private:
 				static constexpr uint16_t MaxCurrentLayerFrameIdNum{ 1000 };
 
 			public:
 				explicit FrameIdList(uint8_t frameIdLength) : frameIdLength(frameIdLength)
 				{
-				}
-
-				~FrameIdList()
-				{
-					this->layerChanges.clear();
 				}
 
 				void Push(uint16_t frameId, int16_t layer)
@@ -59,7 +58,7 @@ namespace RTC
 						// Frames between the oldest layer change and this one, considering the possible wrap.
 						const auto diff = static_cast<uint16_t>((uint32_t{ frameId } - front) & GetMaxFrameId());
 
-						if (diff <= MaxCurrentLayerFrameIdNum)
+						if (diff <= FrameIdList::MaxCurrentLayerFrameIdNum)
 						{
 							break;
 						}
@@ -72,17 +71,16 @@ namespace RTC
 
 				int16_t GetLayer(uint16_t frameId) const
 				{
-					if (this->layerChanges.size() <= 1)
-					{
-						return -1;
-					}
+					std::optional<int16_t> previousLayer;
 
-					for (auto it = std::next(this->layerChanges.begin()); it != this->layerChanges.end(); ++it)
+					for (const auto& [changeFrameId, layer] : this->layerChanges)
 					{
-						if (IsFrameIdHigherThan(it->first, frameId))
+						if (previousLayer.has_value() && IsFrameIdHigherThan(changeFrameId, frameId))
 						{
-							return std::prev(it)->second;
+							return previousLayer.value();
 						}
+
+						previousLayer = layer;
 					}
 
 					return -1;
@@ -105,13 +103,17 @@ namespace RTC
 
 			private:
 				const uint8_t frameIdLength;
-				// List populated with the spatial/temporal layer changes
-				// indexed by the corresponding frameId.
+				/**
+				 * List populated with the spatial/temporal layer changes indexed by the
+				 * corresponding frame id.
+				 */
 				std::deque<std::pair<uint16_t, int16_t>> layerChanges;
 			};
 
-			// Encoding context used by PayloadDescriptorHandler to properly rewrite the
-			// PayloadDescriptor.
+			/**
+			 * Encoding context used by `PayloadDescriptorHandler` to properly rewrite
+			 * the `PayloadDescriptor`.
+			 */
 			class EncodingContext
 			{
 			public:
@@ -128,7 +130,7 @@ namespace RTC
 					bool simulcast{ false };
 					/**
 					 * Whether the Consumer negotiated the Dependency Descriptor header
-					 * extension, this is, whether it is going to receive it at all.
+					 * extension, that is, whether it is going to receive it at all.
 					 */
 					bool preferDependencyDescriptor{ false };
 				};
@@ -149,6 +151,7 @@ namespace RTC
 				    temporalLayerFrameIdList(this->frameIdLength)
 				{
 				}
+
 				virtual ~EncodingContext() = default;
 
 			public:
@@ -156,14 +159,17 @@ namespace RTC
 				{
 					return this->params.spatialLayers;
 				}
+
 				uint8_t GetTemporalLayers() const
 				{
 					return this->params.temporalLayers;
 				}
+
 				bool IsKSvc() const
 				{
 					return this->params.ksvc;
 				}
+
 				/**
 				 * Whether the spatial layer is chosen by picking the stream to forward,
 				 * in which case the target spatial layer of this context is never set
@@ -173,6 +179,7 @@ namespace RTC
 				{
 					return this->params.simulcast;
 				}
+
 				/**
 				 * Whether the Consumer is given the Dependency Descriptor. The layers of
 				 * a frame can only be told from it by an endpoint that receives it, so a
@@ -188,52 +195,64 @@ namespace RTC
 				{
 					return this->targetLayers.spatial;
 				}
+
 				int16_t GetTargetTemporalLayer() const
 				{
 					return this->targetLayers.temporal;
 				}
+
 				const RTC::ConsumerTypes::VideoLayers& GetTargetLayers() const
 				{
 					return this->targetLayers;
 				}
+
 				int16_t GetCurrentSpatialLayer() const
 				{
 					return this->currentLayers.spatial;
 				}
+
 				int16_t GetCurrentTemporalLayer() const
 				{
 					return this->currentLayers.temporal;
 				}
+
 				const RTC::ConsumerTypes::VideoLayers& GetCurrentLayers() const
 				{
 					return this->currentLayers;
 				}
-				bool GetIgnoreDtx() const
+
+				bool IsDtxIgnored() const
 				{
 					return this->ignoreDtx;
 				}
+
 				void SetTargetSpatialLayer(int16_t spatialLayer)
 				{
 					this->targetLayers.spatial = spatialLayer;
 				}
+
 				void SetTargetTemporalLayer(int16_t temporalLayer)
 				{
 					this->targetLayers.temporal = temporalLayer;
 				}
+
 				void SetCurrentSpatialLayer(int16_t spatialLayer)
 				{
 					this->currentLayers.spatial = spatialLayer;
 				}
+
 				void SetCurrentTemporalLayer(int16_t temporalLayer)
 				{
 					this->currentLayers.temporal = temporalLayer;
 				}
+
 				void SetIgnoreDtx(bool ignoreDtx)
 				{
 					this->ignoreDtx = ignoreDtx;
 				}
+
 				/**
-				 * Tells that the packet flow of the Consumer restarts here, this is, that
+				 * Tells that the packet flow of the Consumer restarts here, that is, that
 				 * it begins, resumes or is given another stream, so that what is known
 				 * about the packets seen so far no longer holds.
 				 */
@@ -245,6 +264,7 @@ namespace RTC
 
 					this->syncRequired = true;
 				}
+
 				void SetCurrentSpatialLayer(int16_t spatialLayer, uint16_t frameId)
 				{
 					if (this->currentLayers.spatial == spatialLayer)
@@ -255,6 +275,7 @@ namespace RTC
 					this->spatialLayerFrameIdList.Push(frameId, spatialLayer);
 					this->currentLayers.spatial = spatialLayer;
 				}
+
 				void SetCurrentTemporalLayer(int16_t temporalLayer, uint16_t frameId)
 				{
 					if (this->currentLayers.temporal == temporalLayer)
@@ -265,9 +286,10 @@ namespace RTC
 					this->temporalLayerFrameIdList.Push(frameId, temporalLayer);
 					this->currentLayers.temporal = temporalLayer;
 				}
+
 				int16_t GetSpatialLayerForFrameId(uint16_t frameId) const
 				{
-					int16_t layer = this->spatialLayerFrameIdList.GetLayer(frameId);
+					const int16_t layer = this->spatialLayerFrameIdList.GetLayer(frameId);
 
 					if (layer > -1)
 					{
@@ -276,9 +298,10 @@ namespace RTC
 
 					return this->currentLayers.spatial;
 				}
+
 				int16_t GetTemporalLayerForFrameId(uint16_t frameId) const
 				{
-					int16_t layer = this->temporalLayerFrameIdList.GetLayer(frameId);
+					const int16_t layer = this->temporalLayerFrameIdList.GetLayer(frameId);
 
 					if (layer > -1)
 					{
@@ -287,8 +310,9 @@ namespace RTC
 
 					return this->currentLayers.temporal;
 				}
+
 				/**
-				 * Whether the given frame id is older than the newest one seen, this is,
+				 * Whether the given frame id is older than the newest one seen, that is,
 				 * whether the packet carrying it was reordered and the current layers are
 				 * no longer the ones its frame was judged against.
 				 *
@@ -302,6 +326,7 @@ namespace RTC
 					return this->maxFrameId.has_value() &&
 					       IsFrameIdLowerThan(frameId, this->maxFrameId.value());
 				}
+
 				void UpdateMaxFrameId(uint16_t frameId)
 				{
 					if (!this->maxFrameId.has_value() || IsFrameIdHigherThan(frameId, this->maxFrameId.value()))
@@ -341,7 +366,7 @@ namespace RTC
 				 * - It belongs here rather than to the packet, which is given to every
 				 *   Consumer of the Producer and rewritten by each of them its own way.
 				 */
-				std::unique_ptr<PayloadDescriptor::Encoder> encoder{ nullptr };
+				std::unique_ptr<PayloadDescriptor::Encoder> encoder;
 				/**
 				 * Maps the frame ids of the stream being processed to the ones being
 				 * forwarded, so that they never go back across a stream switch.
@@ -351,7 +376,7 @@ namespace RTC
 				 *   diffs of a descriptor are distances to other frame ids, so closing a
 				 *   gap would point them at the wrong frames and leave them undecodable.
 				 * - For the same reason it may only be synced at a frame that references
-				 *   none, this is, a key frame.
+				 *   none, that is, a key frame.
 				 */
 				SeqManager<uint16_t> forwardedFrameIdManager;
 
@@ -367,9 +392,8 @@ namespace RTC
 				std::optional<uint16_t> maxFrameId;
 
 			private:
-				/**
-				 * List of spatial/temporal layer changes indexed by the corresponding frameId.
-				 */
+				// Spatial/temporal layer changes indexed by the corresponding frame id.
+
 				FrameIdList spatialLayerFrameIdList;
 				FrameIdList temporalLayerFrameIdList;
 			};
@@ -380,13 +404,20 @@ namespace RTC
 				virtual ~PayloadDescriptorHandler() = default;
 
 			public:
-				virtual void Dump(int indentation = 0) const                                      = 0;
+				virtual void Dump(int indentation = 0) const = 0;
+
 				virtual bool Process(EncodingContext* context, RTP::Packet* packet, bool& marker) = 0;
-				virtual void Encode(RTP::Packet* packet, PayloadDescriptor::Encoder* encoder)     = 0;
-				virtual void Restore(RTP::Packet* packet)                                         = 0;
-				virtual uint8_t GetSpatialLayer() const                                           = 0;
-				virtual uint8_t GetTemporalLayer() const                                          = 0;
-				virtual bool IsKeyFrame() const                                                   = 0;
+
+				virtual void Encode(RTP::Packet* packet, PayloadDescriptor::Encoder* encoder) = 0;
+
+				virtual void Restore(RTP::Packet* packet) = 0;
+
+				virtual uint8_t GetSpatialLayer() const = 0;
+
+				virtual uint8_t GetTemporalLayer() const = 0;
+
+				virtual bool IsKeyFrame() const = 0;
+
 				/**
 				 * Bytes the Dependency Descriptor of this packet may take once rewritten,
 				 * or 0 if this codec never rewrites it.

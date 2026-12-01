@@ -42,8 +42,9 @@ namespace RTC
 			this->timer->Restart();
 		}
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
@@ -82,8 +83,9 @@ namespace RTC
 
 		void SetKeyFrameRequested(bool keyFrameRequested);
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
@@ -117,12 +119,14 @@ namespace RTC
 
 		void KeyFrameReceived(uint32_t ssrc);
 
-		/* Pure virtual methods inherited from PendingKeyFrameInfo::Listener. */
 	public:
+		// Pure virtual methods inherited from PendingKeyFrameInfo::Listener.
+
 		void OnKeyFrameRequestTimeout(PendingKeyFrameInfo* pendingKeyFrameInfo) override;
 
-		/* Pure virtual methods inherited from KeyFrameRequestDelayer::Listener. */
 	public:
+		// Pure virtual methods inherited from KeyFrameRequestDelayer::Listener.
+
 		void OnKeyFrameDelayTimeout(KeyFrameRequestDelayer* keyFrameRequestDelayer) override;
 
 	private:

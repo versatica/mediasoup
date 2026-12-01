@@ -179,7 +179,6 @@ namespace RTC
 					// NOTE: clang-tidy doesn't understand that this is guaranteed to have
 					// a value: the method returns above when it has none, and nothing
 					// takes it away afterwards, since this loop only ever assigns one.
-					//
 					// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 					uint16_t baseSequenceNumber = this->feedbackWideSeqNumStart.value();
 

@@ -92,8 +92,9 @@ namespace mocks
 
 				bool SendPacket(::RTC::SCTP::Packet* packet) override;
 
-				// Methods for testing.
 			public:
+				// Methods for testing.
+
 				void SetAssociationEstablished(bool associationEstablished)
 				{
 					this->associationEstablished = associationEstablished;
@@ -180,23 +181,28 @@ namespace mocks
 
 			private:
 				// Passed by argument.
+
 				::RTC::SCTP::AssociationListenerInterface& associationListener;
 				const ::RTC::SCTP::SctpOptions sctpOptions;
 
 				// `ObserveRttUs()`.
+
 				size_t observeRttUsCallCount{ 0 };
 				std::optional<size_t> expectedObserveRttUsCallCount;
 				std::optional<int64_t> observeRttUsCalledWith;
 				std::optional<int64_t> expectedObserveRttUsCalledWith;
 
 				// `GetCurrentRtoUs()`.
+
 				mutable std::queue<GetCurrentRtoUsAction> getCurrentRtoUsOnceActions;
 
 				// `IncrementTxErrorCounter()`.
+
 				size_t incrementTxErrorCounterCallCount{ 0 };
 				std::optional<size_t> expectedIncrementTxErrorCounterCallCount;
 
 				// Others.
+
 				bool associationEstablished{ false };
 			};
 		} // namespace SCTP

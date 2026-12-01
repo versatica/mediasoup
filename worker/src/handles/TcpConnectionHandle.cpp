@@ -15,7 +15,7 @@
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buf)
+static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buf)
 {
 	MS_TRACE();
 
@@ -29,7 +29,7 @@ inline static void onAlloc(uv_handle_t* handle, size_t suggestedSize, uv_buf_t* 
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onRead(uv_stream_t* handle, ssize_t nread, const uv_buf_t* buf)
+static void onRead(uv_stream_t* handle, ssize_t nread, const uv_buf_t* buf)
 {
 	MS_TRACE();
 
@@ -43,7 +43,7 @@ inline static void onRead(uv_stream_t* handle, ssize_t nread, const uv_buf_t* bu
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onWrite(uv_write_t* req, int status)
+static void onWrite(uv_write_t* req, int status)
 {
 	MS_TRACE();
 
@@ -60,9 +60,9 @@ inline static void onWrite(uv_write_t* req, int status)
 	delete writeData;
 }
 
-// NOTE: We have different onCloseXxx() callbacks to avoid an ASAN warning by
+// NOTE: We have different `onCloseXxx()` callbacks to avoid an ASAN warning by
 // ensuring that we call `delete xxx` with same type as `new xxx` before.
-inline static void onCloseTcp(uv_handle_t* handle)
+static void onCloseTcp(uv_handle_t* handle)
 {
 	MS_TRACE();
 
@@ -71,7 +71,7 @@ inline static void onCloseTcp(uv_handle_t* handle)
 
 // libuv imposes the callback signature.
 // NOLINTNEXTLINE(misc-const-correctness)
-inline static void onShutdown(uv_shutdown_t* req, int /*status*/)
+static void onShutdown(uv_shutdown_t* req, int /*status*/)
 {
 	MS_TRACE();
 
@@ -93,7 +93,7 @@ TcpConnectionHandle::TcpConnectionHandle(size_t bufferSize)
 
 	this->uvHandle->data = static_cast<void*>(this);
 
-	// NOTE: Don't allocate the buffer here. Instead wait for the first uv_alloc_cb().
+	// NOTE: Don't allocate the buffer here. Instead wait for the first `uv_alloc_cb()`.
 }
 
 TcpConnectionHandle::~TcpConnectionHandle()
@@ -106,7 +106,7 @@ TcpConnectionHandle::~TcpConnectionHandle()
 		{
 			InternalClose();
 		}
-		// NOTE: MS_ABORT() throws in the lib build, and an exception cannot leave
+		// NOTE: `MS_ABORT()` throws in the lib build, and an exception cannot leave
 		// a destructor.
 		catch (const std::exception&)
 		{
@@ -224,8 +224,8 @@ void TcpConnectionHandle::Write(
 		return;
 	}
 
-	// First try uv_try_write(). In case it can not directly write all the given
-	// data then build a uv_req_t and use uv_write().
+	// First try `uv_try_write()`. In case it can not directly write all the given
+	// data then build a `uv_req_t` and use `uv_write()`.
 
 	const size_t totalLen = len1 + len2;
 	const std::array<uv_buf_t, 2> buffers{
@@ -248,7 +248,7 @@ void TcpConnectionHandle::Write(
 
 		return;
 	}
-	// Cannot write any data at first time. Use uv_write().
+	// Cannot write any data at first time. Use `uv_write()`.
 	else if (written == UV_EAGAIN || written == UV_ENOSYS)
 	{
 		// Set written to 0 so pendingLen can be properly calculated.
@@ -263,7 +263,7 @@ void TcpConnectionHandle::Write(
 		written = 0;
 	}
 
-	// Update sent bytes with the data that uv_try_write() already wrote.
+	// Update sent bytes with the data that `uv_try_write()` already wrote.
 	this->sentBytes += written;
 
 	const size_t pendingLen = totalLen - written;
@@ -340,13 +340,13 @@ void TcpConnectionHandle::InternalClose()
 
 	this->closed = true;
 
-	// There is no UV handle if Setup() failed.
+	// There is no UV handle if `Setup()` failed.
 	if (!this->uvHandle)
 	{
 		return;
 	}
 
-	// Tell the UV handle that the TcpConnectionHandle has been closed.
+	// Tell the UV handle that the `TcpConnectionHandle` has been closed.
 	this->uvHandle->data = nullptr;
 
 	// Don't read more.
@@ -360,7 +360,7 @@ void TcpConnectionHandle::InternalClose()
 	// If there is no error and the peer didn't close its connection side then close gracefully.
 	if (!this->hasError && !this->isClosedByPeer)
 	{
-		// Use uv_shutdown() so pending data to be written will be sent to the peer
+		// Use `uv_shutdown()` so pending data to be written will be sent to the peer
 		// before closing.
 		auto* const req = new uv_shutdown_t;
 
@@ -416,7 +416,7 @@ inline void TcpConnectionHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_buf_
 {
 	MS_TRACE();
 
-	// If this is the first call to onUvReadAlloc() then allocate the receiving
+	// If this is the first call to `OnUvReadAlloc()` then allocate the receiving
 	// buffer now.
 	if (!this->buffer)
 	{

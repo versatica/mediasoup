@@ -19,20 +19,17 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
 		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<SdesPacket::ItemType, std::string> SdesPacket::ItemType2String =
-		{
+		const ankerl::unordered_dense::map<SdesPacket::ItemType, std::string> SdesPacket::ItemType2String = {
 			{ SdesPacket::ItemType::CNAME, "CNAME" },
-			{ SdesPacket::ItemType::NAME,  "NAME"  },
+      { SdesPacket::ItemType::NAME,  "NAME"  },
 			{ SdesPacket::ItemType::EMAIL, "EMAIL" },
-			{ SdesPacket::ItemType::PHONE, "PHONE" },
+      { SdesPacket::ItemType::PHONE, "PHONE" },
 			{ SdesPacket::ItemType::LOC,   "LOC"   },
-			{ SdesPacket::ItemType::TOOL,  "TOOL"  },
+      { SdesPacket::ItemType::TOOL,  "TOOL"  },
 			{ SdesPacket::ItemType::NOTE,  "NOTE"  },
-			{ SdesPacket::ItemType::PRIV,  "PRIV"  }
+      { SdesPacket::ItemType::PRIV,  "PRIV"  }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

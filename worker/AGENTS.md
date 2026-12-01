@@ -33,7 +33,7 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 
 ## Ownership
 
-- New code avoids manual memory management: no `new`/`delete` on raw pointers. Whatever is allocated, or returned as an owning raw pointer by a factory (`Parse()`, `Clone()`, `Factory()`...), goes straight into a `std::unique_ptr` (`const` unless it is later `reset()`), created with `std::make_unique()` when it is our own allocation. This applies everywhere: classes, functions, tests and fuzzers.
+- New code avoids manual memory management: no `new`/`delete` on raw pointers. The exception is the static factories of a class (`Parse()`, `ParseStrict()`, `Factory()`), which create the object with `new` and return it as an owning raw pointer, as every parser and builder of RTP, RTCP, SCTP, ICE and the codecs does. Whatever is allocated, or returned as an owning raw pointer by a factory (`Parse()`, `ParseStrict()`, `Clone()`, `Factory()`...), goes straight into a `std::unique_ptr` (`const` unless it is later `reset()`), created with `std::make_unique()` when it is our own allocation. This applies everywhere: classes, functions, tests and fuzzers.
 - A `Xxx::Parse()` or `Xxx::Factory()` call that is expected to fail and return `nullptr` is checked directly, never stored in a `std::unique_ptr`, since nothing was allocated: `REQUIRE(!RTC::SCTP::SackChunk::Parse(buffer, sizeof(buffer)));`.
 - An object owned by a class is held in a `std::unique_ptr`, never as a raw pointer with `new`/`delete`.
 - If it is created once in the constructor and never replaced, the `std::unique_ptr` is `const` and is created in the initializer list (a ternary is fine when it is optional and the condition is known at construction).
@@ -69,21 +69,58 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 - Class constants (`static constexpr` members) go at the very top of the class body. Nested types (`struct`, `class`, `enum`, `using`) go right after them, before any method, under their own access specifier. A class constant whose type uses a nested type goes after that nested type.
 - Static methods, `public` and `private` alike, go right after the nested types, before the constructors and every instance method, each group under its own access specifier, never sharing a block with instance methods. In the `.cpp` they go in a `/* Class methods. */` block before the `/* Instance methods. */` one.
 - `static const` members (`Logger::Pid`, lookup tables such as `ChunkType2String`...) are not class constants for this rule: they go together with the rest of the static data members, in the block right after the static methods.
-- A block of `static constexpr` members always starts with its own `public:` or `private:` line, even when the previous block has the same access.
-- The public data members of a struct, whether or not it has constructors or methods (`SctpOptions`, `BackoffTimerHandleOptions`, `SendQueueInterface::DataToSend`...), are always documented with multiline `/** ... */` comments, never `//`. The members that are not methods of a class (data members and `static constexpr` constants), and the non-public data members of a struct, are documented with `//` comments, never with `/** ... */`.
-- Public methods are documented with `/** ... */`. Parameter docs take a dash: `@param nowMs - Current time.`. The result takes `@returns`, never `@return`. Continuation lines of either are indented three spaces.
+- In the declaration of a class, every block of methods and every block of members that are not methods (`static constexpr` and `static const` constants, static and instance data members) starts with its own `public:`, `protected:` or `private:` line, even when the previous block has the same access. Methods and members that are not methods never share a block. That line has a blank line above it, unless it is the first line of the class body.
+- A struct is public by default, so its public blocks take no `public:` line, neither the first one nor the ones after it: they are just separated by a blank line. As in a class, methods and members that are not methods never share a block. Only its `protected` and `private` blocks start with their `protected:` or `private:` line, and a public block that comes after one of them starts with `public:`, since it would not be public otherwise.
+- A doc comment in the declaration of a class or a struct, of a method or of a member that is not a method, is always a multiline `/** ... */` comment: `/**` alone on its line, each line of text starting with ` * `, and `*/` alone on its line, even for a single sentence. It is never `//`. Not every method or member needs one.
+- Methods (`public`, `protected` or `private`, static or not): each declaration, documented or not, is separated from the next one by a blank line. A doc is glued to the declaration it documents, so that blank line goes above the `/**` of the next method. Parameter docs take a dash: `@param nowMs - Current time.`. The result takes `@returns`, never `@return`. Continuation lines of either are indented three spaces.
+- Members that are not methods (`public`, `protected` or `private`, `static constexpr` and `static const` constants, static and instance data members): they follow one another with no blank line between them, documented or not, except around a comment that applies to several members (see below).
+
+  ```cpp
+  	private:
+  		/**
+  		 * Length of the descriptor as received.
+  		 */
+  		const uint8_t length;
+  		/**
+  		 * Whether the descriptor in the packet no longer is the one received.
+  		 */
+  		bool rewritten{ false };
+  		bool extendedDescriptorFieldsPresent{ false };
+  ```
+
+- A comment that applies to several members (`// Passed by argument.`, `// Allocated by this.`, `// Others.`, `// Parsed values.`...) is a single `// Xxxx.` line, starting with an uppercase letter and ending with a period, with a blank line above it (none when it goes right after the `public:`, `protected:` or `private:` line, or is the first line of the body) and a blank line below it. These are the only blank lines allowed between members that are not methods. Any other comment above a member is glued to it, documents that member alone, and is a `/** ... */` doc.
+
+  ```cpp
+  	public:
+  		// Fields in the Dependency Descriptor extension.
+
+  		const bool endOfFrame;
+  		const uint16_t frameNumber;
+
+  		// Parsed values.
+
+  		const bool isKeyFrame;
+  ```
+- A comment that applies to a whole block of methods, such as the ones inherited from a base class or a listener, or the callbacks fired by libuv, follows the same shape: a single `// Xxxx.` line right after the `public:`, `protected:` or `private:` line that opens the block, with a blank line below it. It is never a `/* ... */` comment, and never goes above the access specifier line.
+
+  ```cpp
+  	public:
+  		// Pure virtual methods inherited from RTC::Producer::Listener.
+
+  		void OnProducerReceiveData(RTC::Producer* producer, size_t len) override;
+  ```
+
 - `@remarks` goes alone on its line (no colon, no text after it), and its content goes on the following lines as dash items (`- `), with continuation lines indented two spaces.
-- Storage and constants private to a `.cpp` (buffers, `static constexpr`, `static const` and `thread_local` objects) go at the top of the file, in a `/* Static. */` block inside the namespace of the code that uses them, or at file scope if that code has no namespace. They are named in `UpperCamelCase` and are never declared as `static` locals inside a function or method. The only exception is `fuzzer/`, whose `Fuzz()` methods keep them as `static` locals because some of them are objects with constructors that should not run at program startup. That exception is a leftover rather than a real need: the same happens in `src/` and `test/`, which follow the rule anyway.
+- Storage and constants private to a `.cpp` (buffers, `static constexpr`, `static const` and `thread_local` objects) go at the top of the file, in a `/* Static. */` block inside the namespace of the code that uses them, or at file scope if that code has no namespace. All of them, constants (`static constexpr`, `static const`, `thread_local const`) and non-const storage (`static`, `static thread_local`) alike, are named in `UpperCamelCase`, as `.clang-tidy` requires (`GlobalConstantCase`, `GlobalVariableCase`): `static std::mutex GlobalSyncMutex;`. Only the static data members of a class are `camelBack` (`ClassMemberCase`): `thread_local uint32_t Packet::nextMediasoupPacketId`. None of them is ever declared as a `static` local inside a function or method. The only exception is `fuzzer/`, whose `Fuzz()` methods keep them as `static` locals because some of them are objects with constructors that should not run at program startup. That exception is a leftover rather than a real need: the same happens in `src/` and `test/`, which follow the rule anyway.
 
 ## Functions and statements
 
 - Every function and method defined in a `.cpp` starts with `MS_TRACE()` (`MS_TRACE_STD()` in the `Channel` classes and other code that uses the `_STD` variants). This does not apply to the fuzzers (`fuzzer/`).
-- Local declarations inside a function or at file scope: `constexpr` first, then `const`, then non-const, with a blank line between the `const` and the non-const groups. A declaration that starts with `const` belongs to the `const` group, even if only its pointee is `const` (`const uint8_t* ptr`). This also applies when a line is made `const`: it moves up into the `const` group. The only exception is a real reason, logical or aesthetic, to declare a non-const first: the "parent" is declared first and then the "children" that are put into it or assigned to it, and a declaration that only makes sense next to the one it relates to stays there.
-- None of the above applies to the private/protected members of a class in the `.hpp`: there members go in the order that makes sense to whoever reads the class, grouped by what they are under their group comment, and a `const` member stays in its place with `const` added and nothing else. It is not moved up, not separated with a blank line and not taken out of its group.
+- Local declarations inside a function or at file scope: `constexpr` first, then `const`, then non-const, with a blank line between the `const` and the non-const groups. A declaration that starts with `const` belongs to the `const` group, even if only its pointee is `const` (`const uint8_t* ptr`). So does a `const` pointer, even though the declaration does not start with `const` (`T* const ptr`, `auto* const ptr`). This also applies when a line is made `const`: it moves up into the `const` group. The only exception is a real reason, logical or aesthetic, to declare a non-const first: the "parent" is declared first and then the "children" that are put into it or assigned to it, and a declaration that only makes sense next to the one it relates to stays there.
+- None of the above applies to the members of a class or a struct in the `.hpp`: there members go in the order that makes sense to whoever reads the class, and a `const` member stays in its place with `const` added and nothing else. It is not moved up and not separated with a blank line.
 
   ```cpp
   	private:
-  		// Bounds in force.
   		int64_t minBitrate{ 0 };
   		const int64_t startBitrate;
   		int64_t maxBitrate{ Types::BitrateInfinite };
@@ -92,8 +129,9 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 - Code is split into paragraphs with blank lines, one per step: a declaration is not glued to the first thing done with it, an action is not glued to the assert/`REQUIRE` that checks it, and a check is not glued to the next action. Whatever belongs to the same step stays together, for example several consecutive calls on the same object, the assignments that fill its fields, or several consecutive `REQUIRE`s.
 - Consecutive statements are grouped without a blank line only when they act on the same thing: calls on the same object (`manager->ProducerRtpStream(...);` then `manager->UpdateTargetLayers(...);`), assignments to members of the same object or struct (`params.ssrc = ...;` then `params.clockRate = ...;`), calls to the same or a similar function (`receiveSenderReport(rtpStream0.get(), ...);` then `receiveSenderReport(rtpStream1.get(), ...);`), or similar assignments to different variables, such as several assignments that together record one result (`newDominantC2 = c2;` then `newDominantId = id;`). Statements on different objects are separated by a blank line (`listener.keyFrameRequestCount = 0;`, blank line, `manager->RequestKeyFrame();`), and so are a call to a function and a call to a method of an instance (`packet->SetSsrc(...);`, blank line, `feedRtpStreamRecv(...);`).
 - A declaration, `const` or not, is separated by a blank line from whatever is done with it afterwards, including the assignments that fill its fields: `Params params;`, blank line, then `params.ssrc = ...;`.
+- Every `case` (and every `default` that does something) of a `switch` opens its own braced block: the label on its own line, then `{`, its statements and `}` on lines of their own, also when it holds a single statement. A `default` that does nothing is written `default:;`.
 - A statement that leaves the block (`return`, `break`, `continue`, `throw`, and any macro that throws or leaves it, such as `MS_THROW_ERROR()`, `MS_THROW_TYPE_ERROR()`, `MS_THROW_NOT_FOUND_ERROR()` and their `_STD` variants) always has a blank line before it, unless it is the first statement of its block.
-- A comment above a declaration starts a new paragraph: the blank line goes above the comment, never below the declaration it documents. The declarations that follow without a comment of their own stay glued to it.
+- Inside a function body or at file scope, a comment above a declaration starts a new paragraph: the blank line goes above the comment, never below the declaration it documents. The declarations that follow without a comment of their own stay glued to it. This does not apply to the members of a class or a struct, which follow the "Class layout" rules.
 - Everything that can be `const` is `const`, including `const auto` locals and `const T&` parameters.
 - A pointer parameter whose pointee the function does not modify is `const T*`. The pointer itself is never made `const` in a parameter (`T* const`): that `const` is not part of the signature and tells the caller nothing.
 - In a listener callback, the pointer to the object emitting it, and to any entity that the listeners manage (`RTC::Producer`, `RTC::Consumer`, `RTC::TcpConnection`...), is never `const T*`: `OnDataProducerPaused(RTC::DataProducer* dataProducer)`, `OnTransportProducerClosed(RTC::Transport* transport, RTC::Producer* producer)`. The emitter cannot assume what the listener, usually its parent and owner, wants to do with it, which may be something non-const, such as closing the object because the event is wrong in its current state. The only exception is a callback that just queries the listener for a value (`OnDataConsumerNeedBufferedAmount()`) and is invoked from a const method of the emitter, which takes `const T*`.
@@ -119,11 +157,10 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 - Bitwise operations (`<<`, `>>`, `&`, `|`, `^`, `~`) work on unsigned operands, including operands that only become signed through integer promotion (a `uint8_t` or `uint16_t` shifted becomes an `int`). Make the operand unsigned at no runtime cost: `uint32_t{ byte } << 8`, `(uint32_t{ chunk } >> 13) & 0x03`, or test a bit with a mask instead of shifting it down (`(buffer[0] & 0x20) == 0`, not `((buffer[0] >> 5) & 0x01) == 0`). If the result must be signed, shift unsigned and convert the result: `static_cast<int64_t>(uint64_t{ 0x3FB93 } << 30)`. This applies even when the value is provably non-negative and there is no real bug: it is fixed this way, never silenced with `NOLINT(bugprone-signed-bitwise)`. The only exception is an operation that needs signed semantics on purpose (an arithmetic right shift of a possibly negative value), which keeps its `NOLINTNEXTLINE` with a comment saying why.
 - A `NOLINT` only goes on code that is already correct, and that is proven before adding it. For `cppcoreguidelines-pro-bounds-avoid-unchecked-container-access`, find what bounds each index: a size check, an `MS_ASSERT`, a `REQUIRE()`, the loop condition, a `std::min()`. If nothing does (for example a test helper doing `items[0]` or `items.front()` without checking that `items` is not empty), the guard is missing and gets added (a `REQUIRE()` in tests; in production code, ask first), it is not silenced.
 - `NOLINTNEXTLINE(<check>)` goes right above each physical line that is flagged, also inside a statement split across several lines. `NOLINTBEGIN(<check>)` / `NOLINTEND(<check>)` is only for a run of consecutive lines that all make the flagged access, such as a group of `REQUIRE()`s on `items[0]`, `items[1]`..., placed after the `REQUIRE(items.size() == N)` that guarantees them, with a blank line in between. It never wraps a loop, a whole block or lines that do something else.
-- A `NOLINTNEXTLINE(<check>)` that goes right after a comment is separated from it by an empty `//` line:
+- A `NOLINTNEXTLINE(<check>)` with no other comment above it has a blank line above it. One that goes right after a comment is glued to it, with nothing in between (no blank line and no empty `//` line):
 
   ```cpp
   // the first outstanding DATA chunk sent to that address."
-  //
   // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
   if (toBeSent[0].first == ...)
   ```
@@ -155,7 +192,7 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 ## Comments and logs
 
 - All code text is in English.
-- A comment inside a function body is always written with `//`, also when it spans several lines or quotes a diagram or an RFC excerpt. `/* */` and `/** */` are never used there: `/** */` is only for the documentation of declarations, and `/* */` only for the section markers of a `.cpp` (`/* Static. */`, `/* Instance methods. */`...) and for argument names in calls (`/*isRtx*/ false`).
+- A comment inside a function body is always written with `//`, also when it spans several lines or quotes a diagram or an RFC excerpt. `/* */` and `/** */` are never used there: `/** */` is only for the documentation of declarations, and `/* */` only for the section markers of a `.cpp` (`/* Static. */`, `/* Instance methods. */`...), for argument names in calls (`/*isRtx*/ false`) and, in tests, for the single `/* Xxxx. */` line that opens each stage of a test (`/* Serialize it. */`, `/* Clone it. */`, `/* Parse itself and compare. */`...). Those stage markers stay as `/* */`, and the comments inside each stage are `//` as anywhere else.
 - A comment must help whoever reads the file cold. Do not write comments that only record a discussion, and do not add references to projects the code may have been ported from. References already in the code stay.
 - Never turn a point raised while working on a change into a comment: why a header was chosen over another, why something is measured one way and not another, what an earlier version did wrong. If the code is right, it needs no note defending it.
 - No semicolons in log messages or comments: use a comma in logs and split into sentences in comments.
@@ -168,7 +205,7 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 - Everything a test needs is defined inside the `SCENARIO` body, never at file level, neither `static` nor inside an anonymous `namespace`: helpers are lambdas, mock listeners and other helper types are local classes, and constants are local `constexpr`. Something goes at file level only if several `SCENARIO`s in the same file share it.
 - Inside the `SCENARIO` body, the local `constexpr` constants go first, then the local classes, then the objects and the helper lambdas, the same order as in a class body. The only thing that goes before all of them is the call that resets the shared test buffers (`rtpCommon::ResetBuffers()`, `sctpCommon::ResetBuffers()`...), since any of those declarations may already use the buffers.
 - Inside a `SECTION` (or a `SCENARIO` without them), the object under test (the instance of the class the test file is about) is declared right after the local `constexpr` constants, before any `const` local, even though it is not `const`. It is what the section is about, so it leads.
-- A constant or a helper lambda that a local class uses is declared `static` and goes with the constants, before the classes: a local class cannot odr-use the automatic variables of the enclosing function. A constant is `static constexpr`, a lambda is `static const`. The same goes for a constant that a lambda without captures uses by reference (calling a method on it, passing it to a `const T&` parameter, comparing it inside a `REQUIRE()`, whose operands Catch2 takes by `const T&`): that odr-uses it, which a lambda can only do with a variable it captures or one that is `static`.
+- A constant or a helper lambda that a local class uses is declared `static` and goes with the constants, before the classes: a local class cannot odr-use the automatic variables of the enclosing function. A constant is `static constexpr`, a lambda is `static const`. The same goes for a constant that a lambda without captures uses by reference (calling a method on it, passing it to a `const T&` parameter, comparing it inside a `REQUIRE()`, whose operands Catch2 takes by `const T&`): that odr-uses it, which a lambda can only do with a variable it captures or one that is `static`. The `static` ones go before the ones that are not, as static members go before instance ones in a class: a constant made `static` moves up above the non-`static` ones, with its comment.
 - A default argument, of a lambda or of a method or constructor of a local class, never names a variable declared in the `SCENARIO` body, not even a `static constexpr` one. GCC rejects any block-scope variable there, `static` or not (`local variable 'X' may not appear in this context`), even though clang accepts it, so a clean clang build proves nothing. Such a parameter takes no default and every call passes the value, or, in a method or constructor of a local class, an overload without that parameter calls the one taking it.
 - A lambda is never declared `constexpr`, anywhere in the worker: it is a function, not a compile-time value, and a lambda without captures is constant-initialized anyway. The only exception is a lambda that really is called in a constant expression (a `static_assert`, a template argument, the initializer of another `constexpr`).
 - Never `using namespace RTC;`: fully qualify names.

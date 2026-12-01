@@ -16,7 +16,10 @@ public:
 		{
 		}
 
-		// Disable copy constructor because of the dynamically allocated data (store).
+		/**
+		 * Disable copy constructor because of the dynamically allocated data
+		 * (`store`).
+		 */
 		UvWriteData(const UvWriteData&) = delete;
 
 		~UvWriteData()
@@ -62,35 +65,45 @@ public:
 
 	void SetRecvBufferSize(uint32_t size);
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvReadAlloc(size_t suggestedSize, uv_buf_t* buf);
 
 	void OnUvRead(ssize_t nread, const uv_buf_t* buf);
 
 	void OnUvWriteError(int error);
 
-	/* Pure virtual methods that must be implemented by the subclass. */
 protected:
+	// Pure virtual methods that must be implemented by the subclass.
+
 	virtual void UserOnUnixStreamRead() = 0;
 
 	virtual void UserOnUnixStreamSocketClosed() = 0;
 
 private:
 	// Allocated by this.
+
 	uv_pipe_t* uvHandle;
+
 	// Others.
+
 	bool closed{ false };
 	bool isClosedByPeer{ false };
 	bool hasError{ false };
 
 protected:
 	// Passed by argument.
+
 	const size_t bufferSize;
 	const UnixStreamSocketHandle::Role role;
+
 	// Allocated by this.
+
 	uint8_t* buffer{ nullptr };
+
 	// Others.
+
 	size_t bufferDataLen{ 0 };
 };
 

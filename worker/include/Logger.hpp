@@ -2,38 +2,39 @@
  * Logger facility.
  *
  * This include file defines logging macros for source files (.cpp). Each
- * source file including Logger.hpp MUST define its own MS_CLASS macro. Include
- * files (.hpp) MUST NOT include Logger.hpp.
+ * source file including Logger.hpp MUST define its own `MS_CLASS` macro.
+ * Include files (.hpp) MUST NOT include Logger.hpp.
  *
- * All the logging macros use the same format as printf(). The XXX_STD() version
- * of a macro logs to stdout/stderr instead of using the ChannelSocket instance.
- * However some macros such as MS_ABORT() and MS_ASSERT() always log to stderr.
+ * All the logging macros use the same format as `printf()`. The `XXX_STD()`
+ * version of a macro logs to stdout/stderr instead of using the `ChannelSocket`
+ * instance. However some macros such as `MS_ABORT()` and `MS_ASSERT()` always
+ * log to stderr.
  *
- * If the macro MS_LOG_STD is defined, all the macros log to stdout/stderr.
+ * If the macro `MS_LOG_STD` is defined, all the macros log to stdout/stderr.
  *
- * If the macro MS_LOG_FILE_LINE is defined, all the logging macros print more
+ * If the macro `MS_LOG_FILE_LINE` is defined, all the logging macros print more
  * verbose information, including current file and line.
  *
- * MS_TRACE()
+ * `MS_TRACE()`
  *
- *   Logs the current method/function if MS_LOG_TRACE macro is defined and the
- *   current log level is "debug".
+ *   Logs the current method/function if `MS_LOG_TRACE` macro is defined and the
+ *   current log level is 'debug'.
  *
- * MS_HAS_DEBUG_TAG(tag)
- * MS_HAS_WARN_TAG(tag)
+ * `MS_HAS_DEBUG_TAG(tag)`
+ * `MS_HAS_WARN_TAG(tag)`
  *
  *   True if the current log level is satisfied and the given tag is enabled.
  *
- * MS_DEBUG_TAG(tag, ...)
- * MS_WARN_TAG(tag, ...)
+ * `MS_DEBUG_TAG(tag, ...)`
+ * `MS_WARN_TAG(tag, ...)`
  *
  *   Logs if the current log level is satisfied and the given tag is enabled.
  *
  *   Example:
  *     MS_WARN_TAG(ice, "ICE failed");
  *
- * MS_DEBUG_2TAGS(tag1, tag2, ...)
- * MS_WARN_2TAGS(tag1, tag2, ...)
+ * `MS_DEBUG_2TAGS(tag1, tag2, ...)`
+ * `MS_WARN_2TAGS(tag1, tag2, ...)`
  *
  *   Logs if the current log level is satisfied and any of the given two tags
  *   is enabled.
@@ -41,55 +42,55 @@
  *   Example:
  *     MS_DEBUG_2TAGS(ice, dtls, "media connection established");
  *
- * MS_DEBUG_DEV(...)
+ * `MS_DEBUG_DEV(...)`
  *
- * 	 Logs if the current source file defines the MS_LOG_DEV_LEVEL macro with
- * 	 value 3.
+ *   Logs if the current source file defines the `MS_LOG_DEV_LEVEL` macro with
+ *   value 3.
  *
- * 	 Example:
- * 	   MS_DEBUG_DEV("foo:%" PRIu32, foo);
+ *   Example:
+ *     MS_DEBUG_DEV("foo:%" PRIu32, foo);
  *
- * MS_WARN_DEV(...)
+ * `MS_WARN_DEV(...)`
  *
- * 	 Logs if the current source file defines the MS_LOG_DEV_LEVEL macro with
- * 	 value >= 2.
+ *   Logs if the current source file defines the `MS_LOG_DEV_LEVEL` macro with
+ *   value >= 2.
  *
- * 	 Example:
- * 	   MS_WARN_DEV("foo:%" PRIu32, foo);
+ *   Example:
+ *     MS_WARN_DEV("foo:%" PRIu32, foo);
  *
- * MS_DUMP(...)
+ * `MS_DUMP(...)`
  *
- * 	 Logs always. Useful for temporal debugging. Do not use it for Dump()
- * 	 methods, use MS_DUMP_CLEAN() instead.
+ *   Logs always. Useful for temporary debugging. Do not use it for `Dump()`
+ *   methods, use `MS_DUMP_CLEAN()` instead.
  *
- * 	 Example:
- * 	   MS_DUMP("foo");
+ *   Example:
+ *     MS_DUMP("foo");
  *
- * MS_DUMP_CLEAN(indentation, ...)
+ * `MS_DUMP_CLEAN(indentation, ...)`
  *
- *   Log always. Useful for Dump() methods in packets. It doesn't print the
+ *   Logs always. Useful for `Dump()` methods in packets. It doesn't print the
  *   class and method names.
  *   `indentation` mandatory argument must be 0, 1, 2 or 3, and it affects the
  *   output by adding indentation at the start of the string.
  *
- * MS_DUMP_DATA(const uint8_t* data, size_t len)
+ * `MS_DUMP_DATA(const uint8_t* data, size_t len)`
  *
  *   Logs always. Prints the given data in hexadecimal format (Wireshark
  *   friendly).
  *
- * MS_ERROR(...)
+ * `MS_ERROR(...)`
  *
  *   Logs an error if the current log level is satisfied (or if the current
- *   source file defines the MS_LOG_DEV_LEVEL macro with value >= 1). Must just
+ *   source file defines the `MS_LOG_DEV_LEVEL` macro with value >= 1). Must just
  *   be used for internal errors that should not happen.
  *
- * MS_ABORT(...)
+ * `MS_ABORT(...)`
  *
  *   Logs the given error to stderr and aborts the process.
  *
- * MS_ASSERT(condition, ...)
+ * `MS_ASSERT(condition, ...)`
  *
- *   If the condition is not satisfied, it calls MS_ABORT().
+ *   If the condition is not satisfied, it calls `MS_ABORT()`.
  */
 
 #ifndef MS_LOGGER_HPP
@@ -114,7 +115,7 @@
 	(Settings::configuration.logTags.tag1 || Settings::configuration.logTags.tag2)
 // NOLINTEND
 
-// A source file that doesn't define MS_LOG_DEV_LEVEL gets the one given to the
+// A source file that doesn't define `MS_LOG_DEV_LEVEL` gets the one given to the
 // whole build with the `ms_log_dev_level` Meson option, if any.
 #ifndef MS_LOG_DEV_LEVEL
 #ifdef MS_LOG_DEV_LEVEL_DEFAULT
@@ -132,20 +133,35 @@
 //   MS_DEBUG_DEV("Leading text "MS_UINT16_TO_BINARY_PATTERN, MS_UINT16_TO_BINARY(value));
 #define MS_UINT16_TO_BINARY_PATTERN "%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c%c"
 #define MS_UINT16_TO_BINARY(value)                                                                 \
-	((value & 0x8000) ? '1' : '0'), ((value & 0x4000) ? '1' : '0'), ((value & 0x2000) ? '1' : '0'),  \
-	  ((value & 0x1000) ? '1' : '0'), ((value & 0x800) ? '1' : '0'), ((value & 0x400) ? '1' : '0'),  \
-	  ((value & 0x200) ? '1' : '0'), ((value & 0x100) ? '1' : '0'), ((value & 0x80) ? '1' : '0'),    \
-	  ((value & 0x40) ? '1' : '0'), ((value & 0x20) ? '1' : '0'), ((value & 0x10) ? '1' : '0'),      \
-	  ((value & 0x08) ? '1' : '0'), ((value & 0x04) ? '1' : '0'), ((value & 0x02) ? '1' : '0'),      \
-	  ((value & 0x01) ? '1' : '0')
+	((static_cast<uint32_t>(value) & 0x8000) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x4000) ? '1' : '0'),                                         \
+	  ((static_cast<uint32_t>(value) & 0x2000) ? '1' : '0'),                                         \
+	  ((static_cast<uint32_t>(value) & 0x1000) ? '1' : '0'),                                         \
+	  ((static_cast<uint32_t>(value) & 0x800) ? '1' : '0'),                                          \
+	  ((static_cast<uint32_t>(value) & 0x400) ? '1' : '0'),                                          \
+	  ((static_cast<uint32_t>(value) & 0x200) ? '1' : '0'),                                          \
+	  ((static_cast<uint32_t>(value) & 0x100) ? '1' : '0'),                                          \
+	  ((static_cast<uint32_t>(value) & 0x80) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x40) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x20) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x10) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x08) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x04) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x02) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x01) ? '1' : '0')
 
 // Usage:
 //   MS_DEBUG_DEV("Leading text "MS_UINT8_TO_BINARY_PATTERN, MS_UINT8_TO_BINARY(value));
 #define MS_UINT8_TO_BINARY_PATTERN "%c%c%c%c%c%c%c%c"
 #define MS_UINT8_TO_BINARY(value)                                                                  \
-	((value & 0x80) ? '1' : '0'), ((value & 0x40) ? '1' : '0'), ((value & 0x20) ? '1' : '0'),        \
-	  ((value & 0x10) ? '1' : '0'), ((value & 0x08) ? '1' : '0'), ((value & 0x04) ? '1' : '0'),      \
-	  ((value & 0x02) ? '1' : '0'), ((value & 0x01) ? '1' : '0')
+	((static_cast<uint32_t>(value) & 0x80) ? '1' : '0'),                                             \
+	  ((static_cast<uint32_t>(value) & 0x40) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x20) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x10) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x08) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x04) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x02) ? '1' : '0'),                                           \
+	  ((static_cast<uint32_t>(value) & 0x01) ? '1' : '0')
 
 class Logger
 {
@@ -422,7 +438,7 @@ public:
 				  "X%06X ",                                                                                \
 				  static_cast<unsigned int>(i));                                                           \
                                                                                                    \
-				bufferDataLen += offsetWritten;                                                            \
+				bufferDataLen += static_cast<size_t>(offsetWritten);                                       \
 			}                                                                                            \
                                                                                                    \
 			const int byteWritten = std::snprintf(                                                       \
@@ -431,7 +447,7 @@ public:
 			  "%02X ",                                                                                   \
 			  static_cast<unsigned char>((data)[i]));                                                    \
                                                                                                    \
-			bufferDataLen += byteWritten;                                                                \
+			bufferDataLen += static_cast<size_t>(byteWritten);                                           \
 		}                                                                                              \
                                                                                                    \
 		if (bufferDataLen != 0)                                                                        \
@@ -464,7 +480,7 @@ public:
 				  "\n%06X ",                                                                               \
 				  static_cast<unsigned int>(i));                                                           \
                                                                                                    \
-				bufferDataLen += offsetWritten;                                                            \
+				bufferDataLen += static_cast<size_t>(offsetWritten);                                       \
 			}                                                                                            \
                                                                                                    \
 			const int byteWritten = std::snprintf(                                                       \
@@ -473,7 +489,7 @@ public:
 			  "%02X ",                                                                                   \
 			  static_cast<unsigned char>((data)[i]));                                                    \
                                                                                                    \
-			bufferDataLen += byteWritten;                                                                \
+			bufferDataLen += static_cast<size_t>(byteWritten);                                           \
 		}                                                                                              \
                                                                                                    \
 		if (bufferDataLen != 0)                                                                        \

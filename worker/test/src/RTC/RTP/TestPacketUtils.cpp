@@ -49,14 +49,14 @@ SCENARIO("RTP PacketUtils", "[rtp][packetutils]")
 
 	SECTION("clone packet and copy constructor")
 	{
-		// Create sharedPacket1 holding a clone of packetA.
+		// Create `sharedPacket1` with a clone of `packetA`.
 		std::shared_ptr<RTC::RTP::Packet> sharedPacket1 =
 		  RTC::RTP::PacketUtils::ClonePacket(packetA.get());
 
 		REQUIRE(sharedPacket1);
 		compareRtpPackets(sharedPacket1.get(), packetA.get());
 
-		// Create sharedPacket2 using copy constructor.
+		// Create `sharedPacket2` using copy constructor.
 		const std::shared_ptr<RTC::RTP::Packet> sharedPacket2(sharedPacket1);
 
 		REQUIRE(sharedPacket2);
@@ -84,7 +84,7 @@ SCENARIO("RTP PacketUtils", "[rtp][packetutils]")
 
 		std::shared_ptr<RTC::RTP::Packet> sharedPacket2;
 
-		// Fill sharedPacket2 using copy assignment operator.
+		// Fill `sharedPacket2` using copy assignment operator.
 		sharedPacket2 = sharedPacket1;
 
 		REQUIRE(sharedPacket2);

@@ -18,19 +18,16 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
 		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<Packet::PacketType, std::string> Packet::PacketType2String =
-		{
+		const ankerl::unordered_dense::map<Packet::PacketType, std::string> Packet::PacketType2String = {
 			{ Packet::PacketType::SR,    "SR"    },
-			{ Packet::PacketType::RR,    "RR"    },
+      { Packet::PacketType::RR,    "RR"    },
 			{ Packet::PacketType::SDES,  "SDES"  },
-			{ Packet::PacketType::BYE,   "BYE"   },
+      { Packet::PacketType::BYE,   "BYE"   },
 			{ Packet::PacketType::RTPFB, "RTPFB" },
-			{ Packet::PacketType::PSFB,  "PSFB"  },
+      { Packet::PacketType::PSFB,  "PSFB"  },
 			{ Packet::PacketType::XR,    "XR"    }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

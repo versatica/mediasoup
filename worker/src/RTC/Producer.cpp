@@ -36,10 +36,10 @@ namespace RTC
 	    listener(listener),
 	    rtcpSsrc(rtcpSsrc),
 	    keyFrameRequestManager(
-	      RTC::RTP::Media::Kind(data->kind()) == RTC::RTP::Media::Kind::VIDEO
+	      static_cast<RTC::RTP::Media::Kind>(data->kind()) == RTC::RTP::Media::Kind::VIDEO
 	        ? std::make_unique<RTC::KeyFrameRequestManager>(this, shared, data->keyFrameRequestDelay())
 					: nullptr),
-	    kind(RTC::RTP::Media::Kind(data->kind())),
+	    kind(static_cast<RTC::RTP::Media::Kind>(data->kind())),
 	    // This may throw.
 	    rtpParameters(data->rtpParameters()),
 	    paused(data->paused()),
@@ -1300,12 +1300,14 @@ namespace RTC
 					if (remoteClockOffsetQ32x32.has_value())
 					{
 						const auto absCaptureTimestamp = Utils::Byte::Get8Bytes(extenValue, 0);
+
 						// Offset between the clock of the capture system and the clock of the sender
 						// of this stream, as told by that sender. There is none when the extension
 						// comes in its shortened form, which is what a sender that captures its own
 						// media sends.
 						const int64_t incomingCaptureClockOffset =
 						  extenLen == 16 ? static_cast<int64_t>(Utils::Byte::Get8Bytes(extenValue, 8)) : 0;
+
 						// NOTE: The estimator gives our own clock minus the one of the sender, so
 						// subtracting it adds the offset of the sender against ours.
 						const auto captureClockOffset = static_cast<int64_t>(

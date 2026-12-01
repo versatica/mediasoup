@@ -12,74 +12,73 @@ namespace RTC
 	{
 		/* Class variables. */
 
-		// clang-format off
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const ankerl::unordered_dense::map<std::string, RtpCodecMimeType::Type> RtpCodecMimeType::String2Type =
-	{
-		{ "audio", RtpCodecMimeType::Type::AUDIO },
-		{ "video", RtpCodecMimeType::Type::VIDEO }
-	};
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const ankerl::unordered_dense::map<RtpCodecMimeType::Type, std::string> RtpCodecMimeType::Type2String =
-	{
-		{ RtpCodecMimeType::Type::AUDIO, "audio" },
-		{ RtpCodecMimeType::Type::VIDEO, "video" }
-	};
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const ankerl::unordered_dense::map<std::string, RtpCodecMimeType::Subtype> RtpCodecMimeType::String2Subtype =
-	{
-		// Audio codecs:
-		{ "opus",            RtpCodecMimeType::Subtype::OPUS            },
-		{ "multiopus",       RtpCodecMimeType::Subtype::MULTIOPUS       },
-		{ "pcma",            RtpCodecMimeType::Subtype::PCMA            },
-		{ "pcmu",            RtpCodecMimeType::Subtype::PCMU            },
-		{ "isac",            RtpCodecMimeType::Subtype::ISAC            },
-		{ "g722",            RtpCodecMimeType::Subtype::G722            },
-		{ "ilbc",            RtpCodecMimeType::Subtype::ILBC            },
-		{ "silk",            RtpCodecMimeType::Subtype::SILK            },
-		// Video codecs:
-		{ "vp8",             RtpCodecMimeType::Subtype::VP8             },
-		{ "vp9",             RtpCodecMimeType::Subtype::VP9             },
-		{ "h264",            RtpCodecMimeType::Subtype::H264            },
-		{ "av1",             RtpCodecMimeType::Subtype::AV1             },
-		// Complementary codecs:
-		{ "cn",              RtpCodecMimeType::Subtype::CN              },
-		{ "telephone-event", RtpCodecMimeType::Subtype::TELEPHONE_EVENT },
-		// Feature codecs:
-		{ "rtx",             RtpCodecMimeType::Subtype::RTX             },
-		{ "ulpfec",          RtpCodecMimeType::Subtype::ULPFEC          },
-		{ "flexfec",         RtpCodecMimeType::Subtype::FLEXFEC         },
-		{ "x-ulpfecuc",      RtpCodecMimeType::Subtype::X_ULPFECUC      },
-		{ "red",             RtpCodecMimeType::Subtype::RED             }
-	};
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const ankerl::unordered_dense::map<RtpCodecMimeType::Subtype, std::string> RtpCodecMimeType::Subtype2String =
-	{
-		// Audio codecs:
-		{ RtpCodecMimeType::Subtype::OPUS,            "opus"            },
-		{ RtpCodecMimeType::Subtype::MULTIOPUS,       "multiopus"       },
-		{ RtpCodecMimeType::Subtype::PCMA,            "PCMA"            },
-		{ RtpCodecMimeType::Subtype::PCMU,            "PCMU"            },
-		{ RtpCodecMimeType::Subtype::ISAC,            "ISAC"            },
-		{ RtpCodecMimeType::Subtype::G722,            "G722"            },
-		{ RtpCodecMimeType::Subtype::ILBC,            "iLBC"            },
-		{ RtpCodecMimeType::Subtype::SILK,            "SILK"            },
-		// Video codecs:
-		{ RtpCodecMimeType::Subtype::VP8,             "VP8"             },
-		{ RtpCodecMimeType::Subtype::VP9,             "VP9"             },
-		{ RtpCodecMimeType::Subtype::H264,            "H264"            },
-		{ RtpCodecMimeType::Subtype::AV1,             "AV1"             },
-		// Complementary codecs:
-		{ RtpCodecMimeType::Subtype::CN,              "CN"              },
-		{ RtpCodecMimeType::Subtype::TELEPHONE_EVENT, "telephone-event" },
-		// Feature codecs:
-		{ RtpCodecMimeType::Subtype::RTX,             "rtx"             },
-		{ RtpCodecMimeType::Subtype::ULPFEC,          "ulpfec"          },
-		{ RtpCodecMimeType::Subtype::FLEXFEC,         "flexfec"         },
-		{ RtpCodecMimeType::Subtype::X_ULPFECUC,      "x-ulpfecuc"      },
-		{ RtpCodecMimeType::Subtype::RED,             "red"             }
-	};
-		// clang-format on
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		const ankerl::unordered_dense::map<std::string, RtpCodecMimeType::Type> RtpCodecMimeType::String2Type = {
+			{ "audio", RtpCodecMimeType::Type::AUDIO },
+      { "video", RtpCodecMimeType::Type::VIDEO }
+		};
+
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		const ankerl::unordered_dense::map<RtpCodecMimeType::Type, std::string> RtpCodecMimeType::Type2String = {
+			{ RtpCodecMimeType::Type::AUDIO, "audio" },
+      { RtpCodecMimeType::Type::VIDEO, "video" }
+		};
+
+		const ankerl::unordered_dense::map<std::string, RtpCodecMimeType::Subtype>
+		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		  RtpCodecMimeType::String2Subtype = {
+			  // Audio codecs:
+			  { "opus",            RtpCodecMimeType::Subtype::OPUS            },
+			  { "multiopus",       RtpCodecMimeType::Subtype::MULTIOPUS       },
+			  { "pcma",            RtpCodecMimeType::Subtype::PCMA            },
+			  { "pcmu",            RtpCodecMimeType::Subtype::PCMU            },
+			  { "isac",            RtpCodecMimeType::Subtype::ISAC            },
+			  { "g722",            RtpCodecMimeType::Subtype::G722            },
+			  { "ilbc",            RtpCodecMimeType::Subtype::ILBC            },
+			  { "silk",            RtpCodecMimeType::Subtype::SILK            },
+			  // Video codecs:
+			  { "vp8",             RtpCodecMimeType::Subtype::VP8             },
+			  { "vp9",             RtpCodecMimeType::Subtype::VP9             },
+			  { "h264",            RtpCodecMimeType::Subtype::H264            },
+			  { "av1",             RtpCodecMimeType::Subtype::AV1             },
+			  // Complementary codecs:
+			  { "cn",              RtpCodecMimeType::Subtype::CN              },
+			  { "telephone-event", RtpCodecMimeType::Subtype::TELEPHONE_EVENT },
+			  // Feature codecs:
+			  { "rtx",             RtpCodecMimeType::Subtype::RTX             },
+			  { "ulpfec",          RtpCodecMimeType::Subtype::ULPFEC          },
+			  { "flexfec",         RtpCodecMimeType::Subtype::FLEXFEC         },
+			  { "x-ulpfecuc",      RtpCodecMimeType::Subtype::X_ULPFECUC      },
+			  { "red",             RtpCodecMimeType::Subtype::RED             }
+		};
+
+		const ankerl::unordered_dense::map<RtpCodecMimeType::Subtype, std::string>
+		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		  RtpCodecMimeType::Subtype2String = {
+			  // Audio codecs:
+			  { RtpCodecMimeType::Subtype::OPUS,            "opus"            },
+			  { RtpCodecMimeType::Subtype::MULTIOPUS,       "multiopus"       },
+			  { RtpCodecMimeType::Subtype::PCMA,            "PCMA"            },
+			  { RtpCodecMimeType::Subtype::PCMU,            "PCMU"            },
+			  { RtpCodecMimeType::Subtype::ISAC,            "ISAC"            },
+			  { RtpCodecMimeType::Subtype::G722,            "G722"            },
+			  { RtpCodecMimeType::Subtype::ILBC,            "iLBC"            },
+			  { RtpCodecMimeType::Subtype::SILK,            "SILK"            },
+			  // Video codecs:
+			  { RtpCodecMimeType::Subtype::VP8,             "VP8"             },
+			  { RtpCodecMimeType::Subtype::VP9,             "VP9"             },
+			  { RtpCodecMimeType::Subtype::H264,            "H264"            },
+			  { RtpCodecMimeType::Subtype::AV1,             "AV1"             },
+			  // Complementary codecs:
+			  { RtpCodecMimeType::Subtype::CN,              "CN"              },
+			  { RtpCodecMimeType::Subtype::TELEPHONE_EVENT, "telephone-event" },
+			  // Feature codecs:
+			  { RtpCodecMimeType::Subtype::RTX,             "rtx"             },
+			  { RtpCodecMimeType::Subtype::ULPFEC,          "ulpfec"          },
+			  { RtpCodecMimeType::Subtype::FLEXFEC,         "flexfec"         },
+			  { RtpCodecMimeType::Subtype::X_ULPFECUC,      "x-ulpfecuc"      },
+			  { RtpCodecMimeType::Subtype::RED,             "red"             }
+		};
 
 		/* Instance methods. */
 

@@ -71,7 +71,7 @@ namespace RTC
 	    producerId(producerId),
 	    shared(shared),
 	    listener(listener),
-	    kind(RTC::RTP::Media::Kind(data->kind())),
+	    kind(static_cast<RTC::RTP::Media::Kind>(data->kind())),
 	    // This may throw.
 	    rtpParameters(data->rtpParameters()),
 	    maxRtcpIntervalMs(
@@ -246,7 +246,7 @@ namespace RTC
 		const auto& encoding = this->rtpParameters.encodings[0];
 
 		// Determine keyFrameSupported.
-		const auto* mediaCodec       = this->rtpParameters.GetCodecForEncoding(encoding);
+		const auto* const mediaCodec = this->rtpParameters.GetCodecForEncoding(encoding);
 		const bool keyFrameSupported = RTC::RTP::Codecs::Tools::CanBeKeyFrame(mediaCodec->mimeType);
 
 		// Build preferred layers from FBS data.
@@ -295,7 +295,7 @@ namespace RTC
 					                                                          PrefersDependencyDescriptor() };
 
 					encodingContext.reset(
-					  RTC::RTP::Codecs::Tools::GetEncodingContext(mediaCodec->mimeType, params));
+					  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
 
 					// ignoreDtx is set to false by default.
 					encodingContext->SetIgnoreDtx(data->ignoreDtx());
@@ -328,7 +328,7 @@ namespace RTC
 				// Set preferredLayers.
 				if (flatbuffers::IsFieldPresent(data, FBS::Transport::ConsumeRequest::VT_PREFERREDLAYERS))
 				{
-					const auto* fbsPreferredLayers = data->preferredLayers();
+					const auto* const fbsPreferredLayers = data->preferredLayers();
 
 					preferredLayers.spatial = fbsPreferredLayers->spatialLayer();
 
@@ -376,7 +376,7 @@ namespace RTC
 				};
 
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext(
-				  RTC::RTP::Codecs::Tools::GetEncodingContext(mediaCodec->mimeType, params));
+				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
 
 				MS_ASSERT(encodingContext, "no encoding context for this codec");
 
@@ -456,7 +456,7 @@ namespace RTC
 				};
 
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext(
-				  RTC::RTP::Codecs::Tools::GetEncodingContext(mediaCodec->mimeType, params));
+				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
 
 				MS_ASSERT(encodingContext, "no encoding context for this codec");
 
@@ -653,7 +653,8 @@ namespace RTC
 		}
 
 		const auto& [ssrc, rtpStream] = *this->mapSsrcRtpStream.begin();
-		const auto* producerCurrentRtpStream = this->producerStreamManager->GetProducerCurrentRtpStream();
+		const auto* const producerCurrentRtpStream =
+		  this->producerStreamManager->GetProducerCurrentRtpStream();
 
 		uint8_t producerScore{ 0 };
 
@@ -724,8 +725,8 @@ namespace RTC
 
 				const auto& [ssrc, rtpStream]      = *this->mapSsrcRtpStream.begin();
 				const auto previousPreferredLayers = this->producerStreamManager->GetPreferredLayers();
-				const auto* body = request->data->body_as<FBS::Consumer::SetPreferredLayersRequest>();
-				const auto* preferredLayers = body->preferredLayers();
+				const auto* const body = request->data->body_as<FBS::Consumer::SetPreferredLayersRequest>();
+				const auto* const preferredLayers = body->preferredLayers();
 
 				RTC::ConsumerTypes::VideoLayers newPreferredLayers;
 
@@ -840,7 +841,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::CONSUMER_SET_PRIORITY:
 			{
-				const auto* body = request->data->body_as<FBS::Consumer::SetPriorityRequest>();
+				const auto* const body = request->data->body_as<FBS::Consumer::SetPriorityRequest>();
 
 				if (body->priority() < 1)
 				{
@@ -869,7 +870,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::CONSUMER_ENABLE_TRACE_EVENT:
 			{
-				const auto* body = request->data->body_as<FBS::Consumer::EnableTraceEventRequest>();
+				const auto* const body = request->data->body_as<FBS::Consumer::EnableTraceEventRequest>();
 
 				// Reset `traceEventTypes`.
 				TraceEventTypes newTraceEventTypes;
@@ -1701,8 +1702,9 @@ namespace RTC
 		for (size_t idx{ 0 }; idx < numStreams; ++idx)
 		{
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-			const auto& encoding   = this->rtpParameters.encodings[idx];
-			const auto* mediaCodec = this->rtpParameters.GetCodecForEncoding(encoding);
+			const auto& encoding         = this->rtpParameters.encodings[idx];
+			const auto* const mediaCodec = this->rtpParameters.GetCodecForEncoding(encoding);
+
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			const auto& consumableEncoding = this->consumableRtpEncodings[idx];
 
@@ -1776,7 +1778,7 @@ namespace RTC
 				rtpStream->Pause();
 			}
 
-			const auto* rtxCodec = this->rtpParameters.GetRtxCodecForEncoding(encoding);
+			const auto* const rtxCodec = this->rtpParameters.GetRtxCodecForEncoding(encoding);
 
 			if (rtxCodec && encoding.hasRtx)
 			{

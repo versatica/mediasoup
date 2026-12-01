@@ -64,7 +64,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	// around it.
 	SECTION("no rate until there is something to measure")
 	{
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		// Not a single sample.
 		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
@@ -89,7 +89,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	// would report 32 bps for a link carrying 16 kbps.
 	SECTION("rate is measured over the period the samples span")
 	{
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		rate.Update(1000, NowMs);
 		rate.Update(1000, NowMs + 999);
@@ -105,7 +105,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("a lone sample is measured once the window has filled around it")
 	{
 		// window: 500ms, items: 500 (granularity: 1ms)
-		RTC::RateCalculator rate(500, 8000, 500);
+		RTC::RateCalculator rate(500, 8000.0F, 500);
 
 		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
@@ -130,7 +130,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("samples of size zero are measured as no data rather than no rate")
 	{
 		// window: 500ms, items: 500 (granularity: 1ms)
-		RTC::RateCalculator rate(500, 8000, 500);
+		RTC::RateCalculator rate(500, 8000.0F, 500);
 
 		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
@@ -150,7 +150,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("a quiet period is measured as no data until it empties the window")
 	{
 		// window: 500ms, items: 500 (granularity: 1ms)
-		RTC::RateCalculator rate(500, 8000, 500);
+		RTC::RateCalculator rate(500, 8000.0F, 500);
 
 		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
@@ -175,7 +175,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("silence longer than the window starts a new period")
 	{
 		// window: 500ms, items: 500 (granularity: 1ms)
-		RTC::RateCalculator rate(500, 8000, 500);
+		RTC::RateCalculator rate(500, 8000.0F, 500);
 
 		// 1000 bytes per millisecond until the window has filled, which must not make
 		// the estimation error grow as the measured period is extended.
@@ -227,7 +227,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("a sample older than the whole window still counts")
 	{
 		// window: 1000ms, items: 1000 (granularity: 1ms)
-		RTC::RateCalculator rate(1000, 8000, 1000);
+		RTC::RateCalculator rate(1000, 8000.0F, 1000);
 
 		rate.Update(1000, NowMs);
 		rate.Update(1000, NowMs + 500);
@@ -250,7 +250,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("a stream sending as often as the window is still measured")
 	{
 		// window: 1000ms, items: 1000 (granularity: 1ms), counting frames
-		RTC::RateCalculator rate(1000, 1000, 1000);
+		RTC::RateCalculator rate(1000, 1000.0F, 1000);
 
 		REQUIRE(rate.GetRate(NowMs) == std::nullopt);
 
@@ -318,7 +318,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 
 	SECTION("receive item every 1000 ms")
 	{
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		// Each sample expires the previous one, but they come close enough together
 		// for the measured period to be kept, so each of them is measured over the
@@ -337,7 +337,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 
 	SECTION("slide")
 	{
-		RTC::RateCalculator rate(1000, 8000, 1000);
+		RTC::RateCalculator rate(1000, 8000.0F, 1000);
 
 		// From the second sample on the period is already the whole window, so every
 		// rate below is the bytes left within it times 8.
@@ -359,7 +359,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 
 	SECTION("slide with 100 items")
 	{
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		// clang-format off
 		const std::vector<TestRateCalculatorData> input =
@@ -384,7 +384,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("wrap")
 	{
 		// window: 1000ms, items: 5 (granularity: 200ms)
-		RTC::RateCalculator rate(1000, 8000, 5);
+		RTC::RateCalculator rate(1000, 8000.0F, 5);
 
 		// A byte every 200ms is 40 bps, and that is what comes out from the second
 		// sample on: leaving out the one that starts the period is what makes the
@@ -413,7 +413,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("buffer overflow should not crash")
 	{
 		// window: 1000ms, items: 3 (granularity: 334ms)
-		RTC::RateCalculator rate(1000, 8000, 3);
+		RTC::RateCalculator rate(1000, 8000.0F, 3);
 
 		// clang-format off
 		const std::vector<TestRateCalculatorData> input =
@@ -439,7 +439,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("item boundaries do not drift with traffic timing")
 	{
 		// window: 1000ms, items: 100 (granularity: 10ms)
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		// 11ms spacing, deliberately not a multiple of the 10ms granularity.
 		for (int64_t i{ 0 }; i <= 100; ++i)
@@ -456,7 +456,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	// totals. Keying it on the time alone would return a stale rate.
 	SECTION("rate is recalculated after RateCalculator::Update() with the same now")
 	{
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		// Two samples apart in time, so that there is a period to measure over and
 		// the reads below are not rejected for lack of one.
@@ -487,7 +487,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	SECTION("window not divisible by items spans the window size")
 	{
 		// window: 1000ms, items: 3 (granularity: 334ms)
-		RTC::RateCalculator rate(1000, 8000, 3);
+		RTC::RateCalculator rate(1000, 8000.0F, 3);
 
 		// Feed way past the ring size, so that any extra span accumulates.
 		for (int64_t i{ 0 }; i < 100; ++i)
@@ -504,7 +504,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	// neither a stale hit nor a miss returning something else than no rate at all.
 	SECTION("rate at time 0 on a fresh and on a reset calculator")
 	{
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		REQUIRE(rate.GetRate(0) == std::nullopt);
 
@@ -529,9 +529,9 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	// divide by zero, and a zero window size to leave an empty buffer.
 	SECTION("degenerate constructor arguments are clamped")
 	{
-		RTC::RateCalculator noItems(1000, 8000, 0);
-		RTC::RateCalculator oneItem(1000, 8000, 1);
-		RTC::RateCalculator noWindow(0, 8000, 100);
+		RTC::RateCalculator noItems(1000, 8000.0F, 0);
+		RTC::RateCalculator oneItem(1000, 8000.0F, 1);
+		RTC::RateCalculator noWindow(0, 8000.0F, 100);
 
 		noItems.Update(5, NowMs);
 		oneItem.Update(5, NowMs);
@@ -558,7 +558,7 @@ SCENARIO("RateCalculator", "[rate-calculator]")
 	  "the item holding the sample that starts the period expires before the period reaches the window size")
 	{
 		// window: 1000ms, items: 100 (granularity: 10ms)
-		RTC::RateCalculator rate(1000, 8000, 100);
+		RTC::RateCalculator rate(1000, 8000.0F, 100);
 
 		rate.Update(1, NowMs);
 

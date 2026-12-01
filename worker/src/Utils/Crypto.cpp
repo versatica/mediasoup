@@ -31,7 +31,7 @@ namespace Utils
 	thread_local EVP_MAC_CTX* Crypto::hmacSha1Ctx{ nullptr };
 	thread_local uint8_t Crypto::hmacSha1Buffer[SHA_DIGEST_LENGTH];
 
-	/* Static methods. */
+	/* Class methods. */
 
 	/**
 	 * Builds the slice-by-8 lookup tables from the polynomial at compile time, in the same way as

@@ -68,8 +68,9 @@ namespace mocks
 			return 0;
 		}
 
-		// Methods for testing.
 	public:
+		// Methods for testing.
+
 		MockTimerHandle* GetTimer(const std::string_view label) const
 		{
 			const auto it = this->timers.find(std::string(label));
@@ -104,8 +105,11 @@ namespace mocks
 
 	private:
 		// Passed by argument.
+
 		const std::function<int64_t()> getTimeUs;
+
 		// Others.
+
 		const std::unique_ptr<::Channel::ChannelSocket> channelSocket;
 		const std::unique_ptr<mocks::Channel::MockChannelMessageRegistrator> channelMessageRegistrator;
 		const std::unique_ptr<::Channel::ChannelNotifier> channelNotifier;

@@ -29,16 +29,6 @@
 
 static void ignoreSignals();
 
-/**
- * Initializes everything and creates an instance of Worker class.
- *
- * @return
- * - 0 if the Worker terminated properly.
- * - 42 if given settings are wrong/invalid.
- * - 40 if an uncaught MediasoupError happens (only in non executable mode).
- * - 134 when any other uncaught C++ exception happens (only in non executable
- *   mode).
- */
 // NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int mediasoup_worker_run(
   int argc,
@@ -51,7 +41,7 @@ extern "C" int mediasoup_worker_run(
   ChannelWriteFn channelWriteFn,
   ChannelWriteCtx channelWriteCtx)
 {
-	// Must use MS_TRACE_STD() since the Channel is not yet created.
+	// Must use `MS_TRACE_STD()` since the Channel is not yet created.
 	MS_TRACE_STD();
 
 	// Initialize libuv stuff (we need it for the Channel).
@@ -106,6 +96,7 @@ extern "C" int mediasoup_worker_run(
 		MS_ERROR_STD("settings error: %s", error.what());
 
 		channel->Close();
+
 		DepLibUV::RunLoop();
 		DepLibUV::ClassDestroy();
 
@@ -118,6 +109,7 @@ extern "C" int mediasoup_worker_run(
 		MS_ERROR_STD("unexpected settings error: %s", error.what());
 
 		channel->Close();
+
 		DepLibUV::RunLoop();
 		DepLibUV::ClassDestroy();
 
@@ -153,8 +145,8 @@ extern "C" int mediasoup_worker_run(
 	DepLibUV::PrintVersion();
 
 #ifndef MS_EXECUTABLE
-	// NOTE: DepLibSRTP::ClassDestroy() must only be called if
-	// DepLibSRTP::ClassInit() succeeded, since it decrements a counter shared by
+	// NOTE: `DepLibSRTP::ClassDestroy()` must only be called if
+	// `DepLibSRTP::ClassInit()` succeeded, since it decrements a counter shared by
 	// every Worker in the process.
 	bool depLibSrtpInitialized{ false };
 
@@ -197,6 +189,7 @@ extern "C" int mediasoup_worker_run(
 		// Free everything initialized above, since other Workers keep running in
 		// this same process.
 		channel->Close();
+
 		DepLibUV::RunLoop();
 
 		if (depLibSrtpInitialized)
@@ -225,16 +218,13 @@ static void ignoreSignals()
 
 #ifdef MS_EXECUTABLE
 #ifndef _WIN32
-	// clang-format off
-	const ankerl::unordered_dense::map<std::string, int> ignoredSignals =
-	{
+	const ankerl::unordered_dense::map<std::string, int> ignoredSignals = {
 		{ "PIPE", SIGPIPE },
-		{ "HUP",  SIGHUP  },
-		{ "ALRM", SIGALRM },
-		{ "USR1", SIGUSR1 },
-		{ "USR2", SIGUSR2 }
+    { "HUP",  SIGHUP  },
+    { "ALRM", SIGALRM },
+    { "USR1", SIGUSR1 },
+    { "USR2", SIGUSR2 }
 	};
-	// clang-format on
 
 	// NOTE: The `struct` keyword is required since the POSIX function of the same
 	// name hides the type.

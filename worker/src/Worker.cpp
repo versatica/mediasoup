@@ -136,37 +136,37 @@ flatbuffers::Offset<FBS::Worker::ResourceUsageResponse> Worker::FillBufferResour
 
 	return FBS::Worker::CreateResourceUsageResponse(
 	  builder,
-	  // Add ru_utime (uv_timeval_t, user CPU time used, converted to ms).
+	  // Add `ru_utime` (`uv_timeval_t`, user CPU time used, converted to ms).
 	  (uvRusage.ru_utime.tv_sec * static_cast<uint64_t>(1000)) + (uvRusage.ru_utime.tv_usec / 1000),
-	  // Add ru_stime (uv_timeval_t, system CPU time used, converted to ms).
+	  // Add `ru_stime` (`uv_timeval_t`, system CPU time used, converted to ms).
 	  (uvRusage.ru_stime.tv_sec * static_cast<uint64_t>(1000)) + (uvRusage.ru_stime.tv_usec / 1000),
-	  // Add ru_maxrss (uint64_t, maximum resident set size).
+	  // Add `ru_maxrss` (`uint64_t`, maximum resident set size).
 	  uvRusage.ru_maxrss,
-	  // Add ru_ixrss (uint64_t, integral shared memory size).
+	  // Add `ru_ixrss` (`uint64_t`, integral shared memory size).
 	  uvRusage.ru_ixrss,
-	  // Add ru_idrss (uint64_t, integral unshared data size).
+	  // Add `ru_idrss` (`uint64_t`, integral unshared data size).
 	  uvRusage.ru_idrss,
-	  // Add ru_isrss (uint64_t, integral unshared stack size).
+	  // Add `ru_isrss` (`uint64_t`, integral unshared stack size).
 	  uvRusage.ru_isrss,
-	  // Add ru_minflt (uint64_t, page reclaims, soft page faults).
+	  // Add `ru_minflt` (`uint64_t`, page reclaims, soft page faults).
 	  uvRusage.ru_minflt,
-	  // Add ru_majflt (uint64_t, page faults, hard page faults).
+	  // Add `ru_majflt` (`uint64_t`, page faults, hard page faults).
 	  uvRusage.ru_majflt,
-	  // Add ru_nswap (uint64_t, swaps).
+	  // Add `ru_nswap` (`uint64_t`, swaps).
 	  uvRusage.ru_nswap,
-	  // Add ru_inblock (uint64_t, block input operations).
+	  // Add `ru_inblock` (`uint64_t`, block input operations).
 	  uvRusage.ru_inblock,
-	  // Add ru_oublock (uint64_t, block output operations).
+	  // Add `ru_oublock` (`uint64_t`, block output operations).
 	  uvRusage.ru_oublock,
-	  // Add ru_msgsnd (uint64_t, IPC messages sent).
+	  // Add `ru_msgsnd` (`uint64_t`, IPC messages sent).
 	  uvRusage.ru_msgsnd,
-	  // Add ru_msgrcv (uint64_t, IPC messages received).
+	  // Add `ru_msgrcv` (`uint64_t`, IPC messages received).
 	  uvRusage.ru_msgrcv,
-	  // Add ru_nsignals (uint64_t, signals received).
+	  // Add `ru_nsignals` (`uint64_t`, signals received).
 	  uvRusage.ru_nsignals,
-	  // Add ru_nvcsw (uint64_t, voluntary context switches).
+	  // Add `ru_nvcsw` (`uint64_t`, voluntary context switches).
 	  uvRusage.ru_nvcsw,
-	  // Add ru_nivcsw (uint64_t, involuntary context switches).
+	  // Add `ru_nivcsw` (`uint64_t`, involuntary context switches).
 	  uvRusage.ru_nivcsw);
 }
 
@@ -182,9 +182,9 @@ RTC::WebRtcServer* Worker::AssertAndGetWebRtcServerById(
 		MS_THROW_NOT_FOUND_ERROR("WebRtcServer not found [method:%s]", method.c_str());
 	}
 
-	auto* const webRtcServer = it->second.get();
+	const auto& webRtcServer = it->second;
 
-	return webRtcServer;
+	return webRtcServer.get();
 }
 
 RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, const std::string& method) const
@@ -198,9 +198,9 @@ RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, const s
 		MS_THROW_NOT_FOUND_ERROR("Router not found [method:%s]", method.c_str());
 	}
 
-	auto* const router = it->second.get();
+	const auto& router = it->second;
 
-	return router;
+	return router.get();
 }
 
 void Worker::CheckNoWebRtcServer(const std::string& webRtcServerId, const std::string& method) const
@@ -444,7 +444,7 @@ RTC::WebRtcServer* Worker::OnRouterNeedWebRtcServer(
 		return nullptr;
 	}
 
-	auto* const webRtcServer = it->second.get();
+	const auto& webRtcServer = it->second;
 
-	return webRtcServer;
+	return webRtcServer.get();
 }

@@ -204,7 +204,6 @@ namespace RTC
 			  this->delayHist.size());
 
 			// The least delayed sample of the beginning of the window.
-			//
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			PacketTiming early = this->delayHist[0];
 
@@ -221,7 +220,6 @@ namespace RTC
 			const size_t lateStart = this->delayHist.size() - this->options.endPackets;
 
 			// The least delayed sample of the end of the window.
-			//
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			PacketTiming late = this->delayHist[lateStart];
 

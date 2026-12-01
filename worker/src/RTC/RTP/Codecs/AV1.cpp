@@ -107,10 +107,9 @@ namespace RTC
 			}
 
 			AV1::PayloadDescriptorHandler::PayloadDescriptorHandler(AV1::PayloadDescriptor* payloadDescriptor)
+			  : payloadDescriptor(payloadDescriptor)
 			{
 				MS_TRACE();
-
-				this->payloadDescriptor.reset(payloadDescriptor);
 			}
 
 			bool AV1::PayloadDescriptorHandler::Process(

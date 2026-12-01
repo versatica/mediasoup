@@ -53,8 +53,9 @@ namespace RTC
 
 		virtual void ProducerResumed(RTC::Producer* producer) = 0;
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	protected:

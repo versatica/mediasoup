@@ -1,57 +1,27 @@
 #include "common.hpp"
+#include "RTC/Consts.hpp"
 #include "RTC/RTP/Codecs/AV1.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
+#include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy()
 #include <vector>
 
-/**
- * How the Dependency Descriptor payload descriptor behaves once installed is
- * tested in TestDependencyDescriptorPayloadDescriptor.cpp, since every codec
- * shares it. What is tested here is only what AV1 itself does, this is, handing
- * its packets over to it.
- */
-
-namespace
-{
-	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
-
-	/**
-	 * Key frame of an L3T3_KEY stream captured from Chrome. Its contents do not
-	 * matter here beyond being a descriptor that parses.
-	 */
-	// clang-format off
-	const uint8_t KeyFrameData[] =
-	{
-		0xc0, 0x00, 0x4f, 0x80, 0x08, 0x14, 0x85, 0x21, 0x4e, 0xaa, 0xaa, 0xa8,
-		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x10, 0x00, 0x02, 0xaa, 0x80, 0xa8,
-		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x10, 0x00, 0x02, 0xa0, 0x00, 0xa8,
-		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x16, 0xd5, 0x49, 0x24, 0x1b, 0x55,
-		0x24, 0x90, 0x6d, 0x54, 0x92, 0x31, 0x57, 0xe0, 0x01, 0x97, 0x4c, 0xa8,
-		0x64, 0x33, 0x0e, 0x22, 0x23, 0x96, 0xec, 0xa8, 0x65, 0x53, 0x04, 0x22,
-		0x43, 0x90, 0xec, 0xa8, 0x77, 0x53, 0x01, 0x3f, 0x00, 0xb3, 0x02, 0x7f,
-		0x01, 0x67, 0x04, 0xff, 0x02, 0xcf
-	};
-	// clang-format on
-} // namespace
-
 SCENARIO("AV1 payload descriptor", "[rtp][codecs][av1]")
 {
 	SECTION("parse the aggregation header")
 	{
-		/**
-		 * AV1 Aggregation Header
-		 *
-		 * 0 = Z bit: The first OBU element does not continue one from the
-		 *     previous packet
-		 * 1 = Y bit: The last OBU element continues in the next packet
-		 * 10 = W: Two OBU elements, the last one with no length field
-		 * 1 = N bit: First packet of a coded video sequence
-		 */
+		// AV1 Aggregation Header
+		//
+		// 0 = Z bit: The first OBU element does not continue one from the
+		//     previous packet
+		// 1 = Y bit: The last OBU element continues in the next packet
+		// 10 = W: Two OBU elements, the last one with no length field
+		// 1 = N bit: First packet of a coded video sequence
 
 		// clang-format off
 		const uint8_t payload[] =
@@ -121,12 +91,32 @@ SCENARIO("AV1 payload descriptor", "[rtp][codecs][av1]")
 
 SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 {
-	RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
+	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
+		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+
+	// Key frame of an L3T3_KEY stream captured from Chrome. Its contents do not
+	// matter here beyond being a descriptor that parses.
+	//
+	// clang-format off
+	constexpr uint8_t KeyFrameData[] =
+	{
+		0xc0, 0x00, 0x4f, 0x80, 0x08, 0x14, 0x85, 0x21, 0x4e, 0xaa, 0xaa, 0xa8,
+		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x10, 0x00, 0x02, 0xaa, 0x80, 0xa8,
+		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x10, 0x00, 0x02, 0xa0, 0x00, 0xa8,
+		0x00, 0x06, 0x00, 0x00, 0x40, 0x00, 0x16, 0xd5, 0x49, 0x24, 0x1b, 0x55,
+		0x24, 0x90, 0x6d, 0x54, 0x92, 0x31, 0x57, 0xe0, 0x01, 0x97, 0x4c, 0xa8,
+		0x64, 0x33, 0x0e, 0x22, 0x23, 0x96, 0xec, 0xa8, 0x65, 0x53, 0x04, 0x22,
+		0x43, 0x90, 0xec, 0xa8, 0x77, 0x53, 0x01, 0x3f, 0x00, 0xb3, 0x02, 0x7f,
+		0x01, 0x67, 0x04, 0xff, 0x02, 0xcf
+	};
+	// clang-format on
 
 	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
 		rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
 	REQUIRE(packet);
+
+	RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
 
 	SECTION("a packet carrying a Dependency Descriptor gets a payload descriptor")
 	{
@@ -182,11 +172,9 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 		REQUIRE(packet->GetTemporalLayer() == 0);
 	}
 
-	/**
-	 * A simulcast Consumer is given one of several streams rather than the layers
-	 * of a single one, so the stream the ProducerStreamManager picks is what
-	 * chooses its spatial layer and its target spatial layer is never set.
-	 */
+	// A simulcast Consumer is given one of several streams rather than the layers
+	// of a single one, so the stream the `ProducerStreamManager` picks is what
+	// chooses its spatial layer and its target spatial layer is never set.
 	SECTION("a simulcast Consumer filters no spatial layer")
 	{
 		RTC::RTP::RtpCodecMimeType mimeType;
@@ -221,7 +209,7 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 		context.SetCurrentTemporalLayer(0);
 		context.SetTargetTemporalLayer(0);
 
-		// As the SimulcastProducerStreamManager leaves it.
+		// As the `SimulcastProducerStreamManager` leaves it.
 		REQUIRE(context.GetTargetSpatialLayer() == -1);
 
 		// The packet is given to the Dependency Descriptor handler, which AV1

@@ -34,6 +34,7 @@ void FuzzerRtcRtpStreamSend::Fuzz(const uint8_t* data, size_t len)
 		.ssrc = 1111, .mimeType = mimeType, .clockRate = 90000, .useNack = true
 	};
 	const std::string mid;
+
 	TestRtpStreamListener testRtpStreamListener;
 
 	packet->SetSsrc(params.ssrc);

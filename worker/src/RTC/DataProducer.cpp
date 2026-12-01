@@ -197,9 +197,9 @@ namespace RTC
 		{
 			case Channel::ChannelNotification::Event::DATAPRODUCER_SEND:
 			{
-				const auto* body    = notification->data->body_as<FBS::DataProducer::SendNotification>();
-				const uint8_t* data = body->data()->Data();
-				const size_t len    = body->data()->size();
+				const auto* const body = notification->data->body_as<FBS::DataProducer::SendNotification>();
+				const uint8_t* const data = body->data()->Data();
+				const size_t len          = body->data()->size();
 
 				if (len > this->maxMessageSize)
 				{

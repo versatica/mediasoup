@@ -16,19 +16,19 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<ReconfigurationResponseParameter::Result, std::string> ReconfigurationResponseParameter::Result2String =
-		{
-			{ ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO,             "SUCCESS_NOTHING_TO_DO"             },
-			{ ReconfigurationResponseParameter::Result::SUCCESS_PERFORMED,                 "SUCCESS_PERFORMED"                 },
-			{ ReconfigurationResponseParameter::Result::DENIED,                            "DENIED"                            },
-			{ ReconfigurationResponseParameter::Result::ERROR_WRONG_SSN,                   "ERROR_WRONG_SSN"                   },
-			{ ReconfigurationResponseParameter::Result::ERROR_REQUEST_ALREADY_IN_PROGRESS, "ERROR_REQUEST_ALREADY_IN_PROGRESS" },
-			{ ReconfigurationResponseParameter::Result::ERROR_BAD_SEQUENCE_NUMBER,         "ERROR_BAD_SEQUENCE_NUMBER"         },
-			{ ReconfigurationResponseParameter::Result::IN_PROGRESS,                       "IN_PROGRESS"                       }
+		const ankerl::unordered_dense::map<ReconfigurationResponseParameter::Result, std::string>
+		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		  ReconfigurationResponseParameter::Result2String = {
+			  { ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO,             "SUCCESS_NOTHING_TO_DO" },
+			  { ReconfigurationResponseParameter::Result::SUCCESS_PERFORMED,                 "SUCCESS_PERFORMED"     },
+			  { ReconfigurationResponseParameter::Result::DENIED,                            "DENIED"                },
+			  { ReconfigurationResponseParameter::Result::ERROR_WRONG_SSN,                   "ERROR_WRONG_SSN"       },
+			  { ReconfigurationResponseParameter::Result::ERROR_REQUEST_ALREADY_IN_PROGRESS,
+				 "ERROR_REQUEST_ALREADY_IN_PROGRESS"                                                                   },
+			  { ReconfigurationResponseParameter::Result::ERROR_BAD_SEQUENCE_NUMBER,
+				 "ERROR_BAD_SEQUENCE_NUMBER"                                                                           },
+			  { ReconfigurationResponseParameter::Result::IN_PROGRESS,                       "IN_PROGRESS"           }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

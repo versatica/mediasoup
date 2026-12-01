@@ -34,8 +34,9 @@ namespace Channel
 
 		~ConsumerSocket() override;
 
-		/* Pure virtual methods inherited from UnixStreamSocketHandle. */
-	public:
+	protected:
+		// Pure virtual methods inherited from UnixStreamSocketHandle.
+
 		void UserOnUnixStreamRead() override;
 
 		void UserOnUnixStreamSocketClosed() override;
@@ -50,8 +51,9 @@ namespace Channel
 	public:
 		ProducerSocket(int fd, size_t bufferSize);
 
-		/* Pure virtual methods inherited from UnixStreamSocketHandle. */
-	public:
+	protected:
+		// Pure virtual methods inherited from UnixStreamSocketHandle.
+
 		void UserOnUnixStreamRead() override
 		{
 		}
@@ -127,8 +129,9 @@ namespace Channel
 	private:
 		void SendImpl(const uint8_t* payload, uint32_t payloadLen);
 
-		/* Pure virtual methods inherited from ConsumerSocket::Listener. */
 	public:
+		// Pure virtual methods inherited from ConsumerSocket::Listener.
+
 		void OnConsumerSocketMessage(ConsumerSocket* consumerSocket, const char* msg, size_t msgLen) override;
 
 		void OnConsumerSocketClosed(ConsumerSocket* consumerSocket) override;

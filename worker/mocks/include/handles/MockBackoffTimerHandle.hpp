@@ -78,8 +78,9 @@ namespace mocks
 			return this->expirationCount;
 		}
 
-		// Methods for testing.
 	public:
+		// Methods for testing.
+
 		int64_t GetExpiresAtMs() const
 		{
 			return this->expiresAtMs;
@@ -137,6 +138,7 @@ namespace mocks
 
 	private:
 		// Passed by argument.
+
 		BackoffTimerHandleInterface::Listener* const listener;
 		const std::string label;
 		int64_t baseTimeoutMs;
@@ -145,7 +147,9 @@ namespace mocks
 		const std::optional<size_t> maxRestarts;
 		const std::function<int64_t()> getTimeMs;
 		const std::function<void()> onDelete;
+
 		// Others.
+
 		bool running{ false };
 		size_t expirationCount{ 0 };
 		int64_t expiresAtMs{ std::numeric_limits<int64_t>::max() };

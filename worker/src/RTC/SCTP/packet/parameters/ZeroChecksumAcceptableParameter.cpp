@@ -16,15 +16,15 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod, std::string> ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String =
-		{
-			{ ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE,            "NONE"            },
-			{ ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::SCTP_OVER_DTLS,  "SCTP_OVER_DTLS"  },
-			{ ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::TRUSTED_NETWORK, "TRUSTED_NETWORK" }
+		const ankerl::unordered_dense::map<ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod, std::string>
+		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String = {
+			  { ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE,            "NONE" },
+			  { ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::SCTP_OVER_DTLS,
+				 "SCTP_OVER_DTLS"                                                                         },
+			  { ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::TRUSTED_NETWORK,
+				 "TRUSTED_NETWORK"                                                                        }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

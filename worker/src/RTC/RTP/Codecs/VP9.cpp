@@ -29,13 +29,13 @@ namespace RTC
 				size_t offset{ 0 };
 				uint8_t byte = data[offset];
 
-				payloadDescriptor->i = (byte >> 7) & 0x01;
-				payloadDescriptor->p = (byte >> 6) & 0x01;
-				payloadDescriptor->l = (byte >> 5) & 0x01;
-				payloadDescriptor->f = (byte >> 4) & 0x01;
-				payloadDescriptor->b = (byte >> 3) & 0x01;
-				payloadDescriptor->e = (byte >> 2) & 0x01;
-				payloadDescriptor->v = (byte >> 1) & 0x01;
+				payloadDescriptor->i = (uint32_t{ byte } >> 7) & 0x01;
+				payloadDescriptor->p = (uint32_t{ byte } >> 6) & 0x01;
+				payloadDescriptor->l = (uint32_t{ byte } >> 5) & 0x01;
+				payloadDescriptor->f = (uint32_t{ byte } >> 4) & 0x01;
+				payloadDescriptor->b = (uint32_t{ byte } >> 3) & 0x01;
+				payloadDescriptor->e = (uint32_t{ byte } >> 2) & 0x01;
+				payloadDescriptor->v = (uint32_t{ byte } >> 1) & 0x01;
 
 				if (payloadDescriptor->i)
 				{
@@ -48,7 +48,7 @@ namespace RTC
 
 					byte = data[offset];
 
-					if (byte >> 7 & 0x01)
+					if ((byte & 0x80) != 0)
 					{
 						if (len < ++offset + 1)
 						{
@@ -57,7 +57,7 @@ namespace RTC
 							return nullptr;
 						}
 
-						payloadDescriptor->pictureId = (byte & 0x7F) << 8;
+						payloadDescriptor->pictureId = (uint32_t{ byte } & 0x7F) << 8;
 						payloadDescriptor->pictureId += data[offset];
 						payloadDescriptor->hasTwoBytesPictureId = true;
 					}
@@ -81,9 +81,9 @@ namespace RTC
 					byte = data[offset];
 
 					payloadDescriptor->interLayerDependency = byte & 0x01;
-					payloadDescriptor->switchingUpPoint     = byte >> 4 & 0x01;
-					payloadDescriptor->slIndex              = byte >> 1 & 0x07;
-					payloadDescriptor->tlIndex              = byte >> 5 & 0x07;
+					payloadDescriptor->switchingUpPoint     = (uint32_t{ byte } >> 4) & 0x01;
+					payloadDescriptor->slIndex              = (uint32_t{ byte } >> 1) & 0x07;
+					payloadDescriptor->tlIndex              = (uint32_t{ byte } >> 5) & 0x07;
 					payloadDescriptor->hasSlIndex           = true;
 					payloadDescriptor->hasTlIndex           = true;
 
@@ -137,10 +137,9 @@ namespace RTC
 					    std::move(dependencyDescriptorPayloadDescriptor)));
 				}
 
-				auto* data = packet->GetPayload();
-				auto len   = packet->GetPayloadLength();
-
-				PayloadDescriptor* payloadDescriptor = VP9::Parse(data, len);
+				const auto* const data        = packet->GetPayload();
+				const auto len                = packet->GetPayloadLength();
+				auto* const payloadDescriptor = VP9::Parse(data, len);
 
 				if (!payloadDescriptor)
 				{
@@ -163,8 +162,8 @@ namespace RTC
 				{
 					MS_DEBUG_DEV(
 					  "key frame [spatialLayer:%" PRIu8 ", temporalLayer:%" PRIu8 "]",
-					  packet->GetSpatialLayer(),
-					  packet->GetTemporalLayer());
+					  payloadDescriptor->slIndex,
+					  payloadDescriptor->tlIndex);
 				}
 
 				packet->SetPayloadDescriptorHandler(
@@ -208,10 +207,9 @@ namespace RTC
 			}
 
 			VP9::PayloadDescriptorHandler::PayloadDescriptorHandler(VP9::PayloadDescriptor* payloadDescriptor)
+			  : payloadDescriptor(payloadDescriptor)
 			{
 				MS_TRACE();
-
-				this->payloadDescriptor.reset(payloadDescriptor);
 			}
 
 			bool VP9::PayloadDescriptorHandler::Process(
@@ -219,10 +217,10 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				auto* context = static_cast<Codecs::VP9::EncodingContext*>(encodingContext);
+				auto* const context = static_cast<Codecs::VP9::EncodingContext*>(encodingContext);
 
 				// The spatial layer of a simulcast Consumer is chosen by picking the
-				// stream to forward, which the ProducerStreamManager does, so its target
+				// stream to forward, which the `ProducerStreamManager` does, so its target
 				// spatial layer is never set and there is nothing to filter here.
 				const bool filterSpatialLayers = !context->IsSimulcast();
 
@@ -231,10 +229,11 @@ namespace RTC
 				  "target spatial layer cannot be -1");
 				MS_ASSERT(context->GetTargetTemporalLayer() >= 0, "target temporal layer cannot be -1");
 
-				auto packetSpatialLayer  = GetSpatialLayer();
-				auto packetTemporalLayer = GetTemporalLayer();
-				auto tmpSpatialLayer     = context->GetCurrentSpatialLayer();
-				auto tmpTemporalLayer    = context->GetCurrentTemporalLayer();
+				const auto packetSpatialLayer  = GetSpatialLayer();
+				const auto packetTemporalLayer = GetTemporalLayer();
+
+				auto tmpSpatialLayer  = context->GetCurrentSpatialLayer();
+				auto tmpTemporalLayer = context->GetCurrentTemporalLayer();
 
 				// If packet temporal layer is higher than the maximum announced one, drop
 				// the packet.
@@ -278,7 +277,7 @@ namespace RTC
 						if (this->payloadDescriptor->isKeyFrame)
 						{
 							MS_DEBUG_DEV(
-							  "upgrading tmpSpatialLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+							  "upgrading tmpSpatialLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 							  ":%" PRIu8 ")",
 							  context->GetCurrentSpatialLayer(),
 							  context->GetTargetSpatialLayer(),
@@ -298,7 +297,7 @@ namespace RTC
 							if (this->payloadDescriptor->isKeyFrame)
 							{
 								MS_DEBUG_DEV(
-								  "downgrading tmpSpatialLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+								  "downgrading tmpSpatialLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 								  ":%" PRIu8 ") after keyframe (K-SVC)",
 								  context->GetCurrentSpatialLayer(),
 								  context->GetTargetSpatialLayer(),
@@ -317,7 +316,7 @@ namespace RTC
 							  this->payloadDescriptor->e)
 							{
 								MS_DEBUG_DEV(
-								  "downgrading tmpSpatialLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+								  "downgrading tmpSpatialLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 								  ":%" PRIu8 ") without keyframe (full SVC)",
 								  context->GetCurrentSpatialLayer(),
 								  context->GetTargetSpatialLayer(),
@@ -335,14 +334,14 @@ namespace RTC
 				// * higher than current one
 				// * different than the current one when KSVC is enabled and this is not a keyframe
 				// (interframe p bit = 1)
-				const uint16_t spatialLayerForFrameId =
+				const int16_t spatialLayerForFrameId =
 				  isOldPacket ? context->GetSpatialLayerForFrameId(this->payloadDescriptor->pictureId)
 					            : tmpSpatialLayer;
 
 				if (
-				  filterSpatialLayers && (packetSpatialLayer > spatialLayerForFrameId ||
+				  filterSpatialLayers && (std::cmp_greater(packetSpatialLayer, spatialLayerForFrameId) ||
 					                        (context->IsKSvc() && this->payloadDescriptor->p &&
-					                         packetSpatialLayer != spatialLayerForFrameId)))
+					                         std::cmp_not_equal(packetSpatialLayer, spatialLayerForFrameId))))
 				{
 					return false;
 				}
@@ -359,7 +358,7 @@ namespace RTC
 						  this->payloadDescriptor->b)
 						{
 							MS_DEBUG_DEV(
-							  "upgrading tmpTemporalLayer from %" PRIu16 " to %" PRIu8 " (packet:%" PRIu8
+							  "upgrading tmpTemporalLayer from %" PRIi16 " to %" PRIu8 " (packet:%" PRIu8
 							  ":%" PRIu8 ")",
 							  context->GetCurrentTemporalLayer(),
 							  packetTemporalLayer,
@@ -370,31 +369,29 @@ namespace RTC
 						}
 					}
 					// Downgrade current temporal layer if needed.
-					else if (context->GetTargetTemporalLayer() < context->GetCurrentTemporalLayer())
+					else if (
+					  context->GetTargetTemporalLayer() < context->GetCurrentTemporalLayer() &&
+					  std::cmp_equal(packetTemporalLayer, context->GetTargetTemporalLayer()) &&
+					  this->payloadDescriptor->e)
 					{
-						if (
-						  std::cmp_equal(packetTemporalLayer, context->GetTargetTemporalLayer()) &&
-						  this->payloadDescriptor->e)
-						{
-							MS_DEBUG_DEV(
-							  "downgrading tmpTemporalLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
-							  ":%" PRIu8 ")",
-							  context->GetCurrentTemporalLayer(),
-							  context->GetTargetTemporalLayer(),
-							  packetSpatialLayer,
-							  packetTemporalLayer);
+						MS_DEBUG_DEV(
+						  "downgrading tmpTemporalLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
+						  ":%" PRIu8 ")",
+						  context->GetCurrentTemporalLayer(),
+						  context->GetTargetTemporalLayer(),
+						  packetSpatialLayer,
+						  packetTemporalLayer);
 
-							tmpTemporalLayer = context->GetTargetTemporalLayer();
-						}
+						tmpTemporalLayer = context->GetTargetTemporalLayer();
 					}
 				}
 
 				// Filter temporal layers higher than current one.
-				const uint16_t temporalLayerForFrameId =
+				const int16_t temporalLayerForFrameId =
 				  isOldPacket ? context->GetTemporalLayerForFrameId(this->payloadDescriptor->pictureId)
 					            : tmpTemporalLayer;
 
-				if (packetTemporalLayer > temporalLayerForFrameId)
+				if (std::cmp_greater(packetTemporalLayer, temporalLayerForFrameId))
 				{
 					return false;
 				}

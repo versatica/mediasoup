@@ -17,8 +17,10 @@ namespace RTC
 		// Limit max number of items in the retransmission buffer.
 		static constexpr uint16_t RetransmissionBufferMaxItems{ 3000 };
 		static constexpr int64_t DefaultRttMs{ 100 };
+
 		// Interval between consecutive iterations of pending retransmissions.
 		static constexpr int64_t RetransmissionIntervalMs{ 10 };
+
 		// Maximum number of packets retransmitted in each iteration.
 		static constexpr size_t MaxRetransmittedPacketsPerIteration{ 2 };
 
@@ -218,11 +220,12 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			/* Calculate RTT. */
+			// Calculate RTT.
 
 			// Get the NTP representation of the time at which the Receiver Report
 			// arrived, which is what the round trip is measured against.
 			const auto ntp = Utils::Time::TimeUsToNtp(receivedAtUs + this->shared->GetNtpOffsetUs());
+
 			// Get the compact NTP representation of the arrival time.
 			const uint32_t compactNtp = Utils::Time::NtpToCompactNtp(ntp);
 			const uint32_t lastSr     = reportBlock.lastSenderReport;
@@ -274,6 +277,7 @@ namespace RTC
 			// without disturbing what the unwrapper knows.
 			const int64_t rrSeq =
 			  this->seqUnwrapper.PeekUnwrap(static_cast<uint16_t>(reportBlock.extendedHighestSeq)).GetValue();
+
 			// NOTE: It is signed and may go down, since a duplicate counts as a packet
 			// received twice.
 			const int32_t totalLost = std::max<int32_t>(reportBlock.totalLost, 0);
@@ -306,19 +310,21 @@ namespace RTC
 			}
 
 			const int64_t expectedPackets = (rrSeq - this->lastRrSeq.value()) - unsentSeqCount;
+
 			// A hole already counted by a previous report and filled in since makes
 			// the remote endpoint report fewer lost packets than before, so the
 			// difference may well come out negative.
 			const int64_t lostPackets =
 			  int64_t{ totalLost } - this->lastRrTotalLost.value() - unsentSeqCount;
-			// What is reported cannot go backwards, so it takes the count held between
+
+			// What is reported cannot go backwards, so it clamps the count between
 			// nothing lost and everything expected lost.
 			const int64_t reportedLostPackets = std::clamp<int64_t>(lostPackets, 0, expectedPackets);
 
 			this->lastRrSeq       = rrSeq;
 			this->lastRrTotalLost = totalLost;
 
-			// NOTE: It is a count over the whole life of the stream, so it is held below
+			// NOTE: It is a count over the whole life of the stream, so it is capped at
 			// the maximum of its type rather than let overflow.
 			this->packetsLost = static_cast<int32_t>(std::min<int64_t>(
 			  int64_t{ this->packetsLost } + reportedLostPackets, std::numeric_limits<int32_t>::max()));
@@ -351,9 +357,10 @@ namespace RTC
 			  compoundPacket->BuildPacketInPlace<RTC::RTCP::SenderReportPacket>();
 
 			// Calculate TS difference between now and the instant at which the media in the
-			// packet holding the highest RTP timestamp was captured, falling back to the
+			// packet with the highest RTP timestamp was captured, falling back to the
 			// instant that packet was seen while the capture instant cannot be told.
 			const int64_t referenceUs = this->maxPacketCaptureAtUs.value_or(this->maxPacketAtUs);
+
 			// NOTE: The capture instant is an estimation, so it may land ahead of now.
 			const int64_t diffUs = nowUs > referenceUs ? nowUs - referenceUs : 0;
 			const int64_t diffTs = (diffUs * GetClockRate()) / 1000000;
@@ -492,12 +499,6 @@ namespace RTC
 			}
 		}
 
-		// This method takes pending retransmissions from the front of the queue and
-		// retransmits their packets until MaxRetransmittedPacketsPerIteration packets
-		// have been retransmitted or the queue is empty. Pending retransmissions whose
-		// packet is not retransmitted don't count.
-		//
-		// If RTX is used the stored packet will be RTX encoded now.
 		void RtpStreamSend::RetransmitPendingPackets()
 		{
 			MS_TRACE();

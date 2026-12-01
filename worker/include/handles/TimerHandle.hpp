@@ -12,7 +12,7 @@ class BackoffTimerHandle;
 
 class TimerHandle : public TimerHandleInterface
 {
-	// Only Shared and BackoffTimerHandle classes can invoke the constructor.
+	// Only `Shared` and `BackoffTimerHandle` classes can invoke the constructor.
 	friend class Shared;
 	friend class BackoffTimerHandle;
 
@@ -58,17 +58,23 @@ public:
 private:
 	void InternalClose();
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvTimer();
 
 private:
 	// Passed by argument.
+
 	TimerHandleInterface::Listener* const listener;
 	const std::string label;
+
 	// Allocated by this.
+
 	uv_timer_t* uvHandle;
+
 	// Others.
+
 	bool closed{ false };
 	int64_t timeoutMs{ 0 };
 	int64_t repeatMs{ 0 };

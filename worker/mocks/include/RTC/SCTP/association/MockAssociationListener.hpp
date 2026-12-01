@@ -152,8 +152,9 @@ namespace mocks
 					this->onAssociationLifecycleMessageEndCalls.insert(lifecycleId);
 				}
 
-				// Methods for testing.
 			public:
+				// Methods for testing.
+
 				bool IsConnecting() const
 				{
 					return this->connecting;
@@ -359,6 +360,7 @@ namespace mocks
 
 			private:
 				// Observable state for tests.
+
 				size_t onAssociationConnectingCalls{ 0 };
 				bool connecting{ false };
 				size_t onAssociationConnectedCalls{ 0 };

@@ -80,14 +80,9 @@ namespace RTC
 		{
 			// It's active if DataConsumer and DataProducer are not paused and the SCTP
 			// association (if any) is not closed.
-			// clang-format off
 			return (
-				(this->type == DataConsumer::Type::DIRECT || !this->sctpAssociationClosed) &&
-				!this->paused &&
-				!this->dataProducerPaused &&
-				!this->dataProducerClosed
-			);
-			// clang-format on
+			  (this->type == DataConsumer::Type::DIRECT || !this->sctpAssociationClosed) &&
+			  !this->paused && !this->dataProducerPaused && !this->dataProducerClosed);
 		}
 
 		bool IsPaused() const
@@ -132,8 +127,9 @@ namespace RTC
 		  std::optional<uint16_t> ignoredSubchannel,
 		  onMessageQueuedCallback cb = {});
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	public:

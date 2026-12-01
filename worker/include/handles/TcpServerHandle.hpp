@@ -11,7 +11,7 @@ class TcpServerHandle : public TcpConnectionHandle::Listener
 {
 public:
 	/**
-	 * uvHandle must be an already initialized and bound uv_tcp_t pointer.
+	 * `uvHandle` must be an already initialized and bound `uv_tcp_t` pointer.
 	 */
 	explicit TcpServerHandle(uv_tcp_t* uvHandle);
 
@@ -61,18 +61,21 @@ private:
 
 	bool SetLocalAddress();
 
-	/* Pure virtual methods that must be implemented by the subclass. */
 public:
+	// Pure virtual methods that must be implemented by the subclass.
+
 	virtual void UserOnTcpConnectionAlloc() = 0;
 
 	virtual void UserOnTcpConnectionClosed(TcpConnectionHandle* connection) = 0;
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvConnection(int status);
 
-	/* Methods inherited from TcpConnectionHandle::Listener. */
 public:
+	// Methods inherited from TcpConnectionHandle::Listener.
+
 	void OnTcpConnectionClosed(TcpConnectionHandle* connection) override;
 
 protected:
@@ -82,8 +85,11 @@ protected:
 
 private:
 	// Allocated by this (may be passed by argument).
+
 	uv_tcp_t* const uvHandle;
+
 	// Others.
+
 	ankerl::unordered_dense::map<TcpConnectionHandle*, std::unique_ptr<TcpConnectionHandle>> connections;
 	bool closed{ false };
 };

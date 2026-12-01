@@ -15,14 +15,12 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<AnyTransportLayerFeedbackPacket::MessageType, std::string> AnyTransportLayerFeedbackPacket::MessageType2String =
-		{
-			{ AnyTransportLayerFeedbackPacket::MessageType::NACK, "NACK" },
-			{ AnyTransportLayerFeedbackPacket::MessageType::TCC,  "TCC"  }
+		const ankerl::unordered_dense::map<AnyTransportLayerFeedbackPacket::MessageType, std::string>
+		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		  AnyTransportLayerFeedbackPacket::MessageType2String = {
+			  { AnyTransportLayerFeedbackPacket::MessageType::NACK, "NACK" },
+			  { AnyTransportLayerFeedbackPacket::MessageType::TCC,  "TCC"  }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

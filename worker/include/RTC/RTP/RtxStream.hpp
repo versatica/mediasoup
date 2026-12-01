@@ -148,40 +148,77 @@ namespace RTC
 
 		protected:
 			// Given as argument.
+
 			SharedInterface* const shared;
 			const Params params;
-			// Others.
-			//   https://tools.ietf.org/html/rfc3550#appendix-A.1 stuff.
-			uint16_t maxSeq{ 0 };  // Highest seq. number seen.
-			uint32_t cycles{ 0 };  // Shifted count of seq. number cycles.
-			uint32_t baseSeq{ 0 }; // Base seq number.
-			// Packets expected before the last sequence number re-sync, so the count
-			// goes on across it.
-			// NOTE: As wide as GetExpectedPackets(), which wraps along with it.
+
+			// Sequence number state, as in RFC 3550 appendix A.1.
+
+			/**
+			 * Highest seq. number seen.
+			 */
+			uint16_t maxSeq{ 0 };
+			/**
+			 * Shifted count of seq. number cycles.
+			 */
+			uint32_t cycles{ 0 };
+			/**
+			 * Base seq number.
+			 */
+			uint32_t baseSeq{ 0 };
+			/**
+			 * Packets expected before the last sequence number re-sync, so the count
+			 * goes on across it.
+			 *
+			 * NOTE: As wide as `GetExpectedPackets()`, which wraps along with it.
+			 */
 			uint32_t expectedPacketsBeforeSeqReset{ 0 };
-			uint32_t badSeq{ 0 };      // Last 'bad' seq number + 1.
-			uint32_t maxPacketTs{ 0 }; // Highest timestamp seen.
+			/**
+			 * Last 'bad' seq number + 1.
+			 */
+			uint32_t badSeq{ 0 };
+
+			// Others.
+
+			/**
+			 * Highest timestamp seen.
+			 */
+			uint32_t maxPacketTs{ 0 };
 			int32_t packetsLost{ 0 };
 			uint8_t fractionLost{ 0 };
-			// NOTE: These counters are never reset and nothing bounds them, so they are
-			// as wide as the stats fields they end up in rather than as wide as a
-			// pointer.
+
+			// Counters never reset nor bounded, so as wide as their stats fields.
+
 			uint64_t packetsDiscarded{ 0 };
 			uint64_t packetsCount{ 0 };
 
 		private:
-			// Whether at least a RTP packet has been received.
+			/**
+			 * Whether at least a RTP packet has been received.
+			 */
 			bool started{ false };
+
 			// Fields for generating Receiver Reports.
-			// NOTE: Each one is as wide as the counter it snapshots, so that the
-			// expected one follows the wrap of the sequence number while the received
-			// one, which does not wrap, stays exact however long the stream runs.
+
+			/**
+			 * Packets expected at last interval. As wide as `GetExpectedPackets()`,
+			 * so that it follows the wrap of the sequence number.
+			 */
 			uint32_t expectedPrior{ 0 };
+			/**
+			 * Packets received at last interval. As wide as the counter it snapshots,
+			 * which does not wrap, so that it stays exact however long the stream
+			 * runs.
+			 */
 			uint64_t receivedPrior{ 0 };
-			// Timing data of the most recent Sender Report received.
+			/**
+			 * Timing data of the most recent Sender Report received.
+			 */
 			std::optional<SenderReportTiming> lastSenderReportTiming;
 			int32_t reportedPacketsLost{ 0 };
-			// Local time at which the last valid RTP packet arrived.
+			/**
+			 * Local time at which the last valid RTP packet arrived.
+			 */
 			std::optional<int64_t> lastPacketReceivedAtUs;
 		};
 	} // namespace RTP
