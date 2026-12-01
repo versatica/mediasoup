@@ -2,8 +2,8 @@
 #define MS_RTC_CONSUMER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelRequest.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "RTC/BWE/BitrateAllocator.hpp"
 #include "RTC/ConsumerTypes.hpp"
 #include "RTC/ProducerStreamManager.hpp"

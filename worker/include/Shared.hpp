@@ -2,8 +2,8 @@
 #define MS_SHARED_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelMessageRegistrator.hpp"
-#include "Channel/ChannelNotifier.hpp"
+#include "channel/ChannelMessageRegistrator.hpp"
+#include "channel/ChannelNotifier.hpp"
 #include "DepLibUV.hpp"
 #include "SharedInterface.hpp"
 #include <string>

@@ -2,8 +2,8 @@
 #define MS_WORKER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelRequest.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "handles/SignalHandle.hpp"
 #include "RTC/Router.hpp"
 #include "RTC/WebRtcServer.hpp"

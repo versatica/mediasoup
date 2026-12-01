@@ -199,9 +199,10 @@ namespace RTC
 			 */
 			void AddItem(ItemType type, std::string_view value);
 
-		private:
+		protected:
 			SdesPacket* SoftClone(const uint8_t* buffer) const final;
 
+		private:
 			/**
 			 * Pointer to the null octet that terminates the list of items of the
 			 * last chunk.

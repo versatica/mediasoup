@@ -160,9 +160,10 @@ namespace RTC
 			 */
 			void AddSsrc(uint32_t ssrc);
 
-		private:
+		protected:
 			RembPacket* SoftClone(const uint8_t* buffer) const final;
 
+		private:
 			uint8_t* GetSsrcsPointer() const
 			{
 				return const_cast<uint8_t*>(GetBuffer()) + RembPacket::RembHeaderLength;

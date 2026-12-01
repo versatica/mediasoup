@@ -2,9 +2,9 @@
 #define MS_RTC_TRANSPORT_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelNotification.hpp"
-#include "Channel/ChannelRequest.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelNotification.hpp"
+#include "channel/ChannelRequest.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "handles/SendCallbacks.hpp"
 #include "handles/TimerHandleInterface.hpp"
 #include "RTC/BWE/BitrateAllocator.hpp"

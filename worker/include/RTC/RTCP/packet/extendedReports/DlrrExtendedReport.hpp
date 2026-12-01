@@ -138,7 +138,7 @@ namespace RTC
 			 */
 			void AddSubBlock(const SubBlock& subBlock);
 
-		private:
+		protected:
 			DlrrExtendedReport* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace RTCP

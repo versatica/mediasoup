@@ -2,7 +2,7 @@
 #define MS_CHANNEL_NOTIFIER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelSocket.hpp"
 #include <FBS/message.h>
 #include <FBS/notification.h>
 #include <flatbuffers/flatbuffer_builder.h>

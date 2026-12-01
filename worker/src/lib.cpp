@@ -2,9 +2,9 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "lib.hpp"
-#include "Channel/ChannelMessageRegistrator.hpp"
-#include "Channel/ChannelNotifier.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelMessageRegistrator.hpp"
+#include "channel/ChannelNotifier.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "DepLibSRTP.hpp"
 #include "DepLibUV.hpp"
 #include "DepOpenSSL.hpp"

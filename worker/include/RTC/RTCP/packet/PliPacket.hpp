@@ -76,7 +76,7 @@ namespace RTC
 
 			PliPacket* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-		private:
+		protected:
 			PliPacket* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace RTCP

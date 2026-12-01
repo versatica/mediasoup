@@ -130,9 +130,10 @@ namespace RTC
 			 */
 			void AddItem(uint32_t ssrc, uint8_t sequenceNumber);
 
-		private:
+		protected:
 			FirPacket* SoftClone(const uint8_t* buffer) const final;
 
+		private:
 			uint8_t* GetItemsPointer() const
 			{
 				return const_cast<uint8_t*>(GetBuffer()) + AnyFeedbackPacket::FeedbackHeaderLength;

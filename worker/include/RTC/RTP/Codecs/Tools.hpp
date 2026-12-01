@@ -23,6 +23,8 @@ namespace RTC
 			public:
 				static bool CanBeKeyFrame(const RTC::RTP::RtpCodecMimeType& mimeType)
 				{
+					// NOTE: We want a switch here, as in every other check per media type.
+					// NOLINTNEXTLINE(readability-trivial-switch)
 					switch (mimeType.type)
 					{
 						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
@@ -139,6 +141,8 @@ namespace RTC
 
 						case RTC::RTP::RtpParameters::Type::SIMULCAST:
 						{
+							// NOTE: We want a switch here, as in every other check per media type.
+							// NOLINTNEXTLINE(readability-trivial-switch)
 							switch (mimeType.type)
 							{
 								case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
@@ -169,6 +173,8 @@ namespace RTC
 
 						case RTC::RTP::RtpParameters::Type::SVC:
 						{
+							// NOTE: We want a switch here, as in every other check per media type.
+							// NOLINTNEXTLINE(readability-trivial-switch)
 							switch (mimeType.type)
 							{
 								case RTC::RTP::RtpCodecMimeType::Type::VIDEO:

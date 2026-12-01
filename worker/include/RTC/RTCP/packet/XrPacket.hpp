@@ -119,7 +119,7 @@ namespace RTC
 
 			bool HasExtendedReports() const
 			{
-				return this->extendedReports.size() > 0;
+				return !this->extendedReports.empty();
 			}
 
 			size_t GetExtendedReportsCount() const
@@ -144,6 +144,7 @@ namespace RTC
 					return nullptr;
 				}
 
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				return this->extendedReports[idx];
 			}
 
@@ -244,13 +245,14 @@ namespace RTC
 				return extendedReport;
 			}
 
-		private:
+		protected:
 			void SoftSerialize(const uint8_t* buffer) final;
 
 			XrPacket* SoftClone(const uint8_t* buffer) const final;
 
 			void SoftCloneInto(Packet* packet) const final;
 
+		private:
 			void HandleInPlaceExtendedReport(ExtendedReport* extendedReport);
 
 		private:

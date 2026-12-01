@@ -2,7 +2,7 @@
 #define MS_SETTINGS_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
+#include "channel/ChannelRequest.hpp"
 #include "LogLevel.hpp"
 #include <ankerl/unordered_dense.h>
 #include <string>

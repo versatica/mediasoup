@@ -2,8 +2,8 @@
 #define MS_CHANNEL_MESSAGE_REGISTRATOR_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelMessageRegistratorInterface.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelMessageRegistratorInterface.hpp"
+#include "channel/ChannelSocket.hpp"
 #include <FBS/worker.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>

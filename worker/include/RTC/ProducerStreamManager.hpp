@@ -180,9 +180,14 @@ namespace RTC
 
 		virtual void OnResumed() = 0;
 
+#ifdef MS_TEST
+	public:
+#else
 	protected:
+#endif
 		virtual bool IsActive() const = 0;
 
+	protected:
 		/**
 		 * Which of the given points is the one the bitrate allocation last
 		 * settled on.

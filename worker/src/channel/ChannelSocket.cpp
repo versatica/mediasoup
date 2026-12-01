@@ -1,7 +1,7 @@
 #define MS_CLASS "Channel::ChannelSocket"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "DepLibUV.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"

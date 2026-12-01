@@ -1,8 +1,8 @@
 #define MS_CLASS "Channel::ChannelRequest"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "Channel/ChannelRequest.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelRequest.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include <FBS/message.h>

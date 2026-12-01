@@ -2,7 +2,7 @@
 #define MS_RTC_WEBRTC_SERVER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
+#include "channel/ChannelRequest.hpp"
 #include "RTC/ICE/IceCandidate.hpp"
 #include "RTC/ICE/StunPacket.hpp"
 #include "RTC/TcpConnection.hpp"
