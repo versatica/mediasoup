@@ -25,16 +25,14 @@ namespace RTC
 
 			/* Static members. */
 
-			// clang-format off
-			// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-			const ankerl::unordered_dense::map<DependencyDescriptor::DecodeTargetIndication, std::string> DependencyDescriptor::Dti2String =
-			{
-				{ DependencyDescriptor::DecodeTargetIndication::NOT_PRESENT, "-" },
-				{ DependencyDescriptor::DecodeTargetIndication::DISCARDABLE, "D" },
-				{ DependencyDescriptor::DecodeTargetIndication::SWITCH,      "S" },
-				{ DependencyDescriptor::DecodeTargetIndication::REQUIRED,    "R" }
+			const ankerl::unordered_dense::map<DependencyDescriptor::DecodeTargetIndication, std::string>
+			  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+			  DependencyDescriptor::Dti2String = {
+				  { DependencyDescriptor::DecodeTargetIndication::NOT_PRESENT, "-" },
+				  { DependencyDescriptor::DecodeTargetIndication::DISCARDABLE, "D" },
+				  { DependencyDescriptor::DecodeTargetIndication::SWITCH,      "S" },
+				  { DependencyDescriptor::DecodeTargetIndication::REQUIRED,    "R" }
 			};
-			// clang-format on
 
 			/* Class methods. */
 

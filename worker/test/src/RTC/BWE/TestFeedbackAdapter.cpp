@@ -110,7 +110,6 @@ SCENARIO("BWE FeedbackAdapter", "[bwe][feedbackadapter]")
 		}
 
 		// The first feedback is anchored on the time it was received.
-		//
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(result.packetFeedbacks[0].receiveTimeUs == InitialTimeUs + 50000);
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
@@ -292,7 +291,6 @@ SCENARIO("BWE FeedbackAdapter", "[bwe][feedbackadapter]")
 
 		// Both packets took the very same time to arrive, so both feedbacks have to
 		// tell the same however each of them was anchored.
-		//
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		const auto& firstPacketResult = firstResult.packetFeedbacks[0];
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)

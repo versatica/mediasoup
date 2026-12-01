@@ -72,15 +72,12 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// clang-format off
 		return (
-			this->listener->IsActive() &&
-			this->producerRtpStream &&
-			// If there is no RTP inactivity check do not consider the stream
-			// inactive despite it has score 0.
-			(this->producerRtpStream->GetScore() > 0 || !this->producerRtpStream->HasRtpInactivityCheckEnabled())
-		);
-		// clang-format on
+		  this->listener->IsActive() && this->producerRtpStream &&
+		  // If there is no RTP inactivity check do not consider the stream
+		  // inactive despite it has score 0.
+		  (this->producerRtpStream->GetScore() > 0 ||
+			 !this->producerRtpStream->HasRtpInactivityCheckEnabled()));
 	}
 
 	void SvcProducerStreamManager::ProducerRtpStream(

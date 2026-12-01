@@ -48,10 +48,8 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
 		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<Chunk::ChunkType, std::string> Chunk::ChunkType2String =
-		{
+		const ankerl::unordered_dense::map<Chunk::ChunkType, std::string> Chunk::ChunkType2String = {
 			{ Chunk::ChunkType::DATA,              "DATA"              },
 			{ Chunk::ChunkType::INIT,              "INIT"              },
 			{ Chunk::ChunkType::INIT_ACK,          "INIT-ACK"          },
@@ -70,7 +68,6 @@ namespace RTC
 			{ Chunk::ChunkType::I_DATA,            "I-DATA"            },
 			{ Chunk::ChunkType::I_FORWARD_TSN,     "I-FORWARD-TSN"     }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

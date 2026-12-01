@@ -7,8 +7,10 @@ SCENARIO("RemoteClockOffsetEstimator", "[rtp][rtcp][remoteclockoffsetestimator]"
 	// Remote sender wall clock, as reported in the NTP field of its Sender Reports
 	// (microseconds since 1900).
 	constexpr int64_t RemoteBaseUs{ 3976000000000 * 1000 };
+
 	// Our own monotonic clock.
 	constexpr int64_t LocalBaseUs{ 1000000 * 1000 };
+
 	// Offset expected when Sender Reports reach us with no delay at all.
 	constexpr int64_t BaseOffsetUs{ LocalBaseUs - RemoteBaseUs };
 

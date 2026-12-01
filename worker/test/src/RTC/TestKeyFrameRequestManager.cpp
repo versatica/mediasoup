@@ -159,4 +159,36 @@ SCENARIO("KeyFrameRequestManager", "[rtp][keyframe]")
 
 		REQUIRE(listener.onKeyFrameNeededTimesCalled == 2);
 	}
+
+	SECTION("key frame is forced within the delay, the delay starts again")
+	{
+		RTC::KeyFrameRequestManager keyFrameRequestManager(
+		  std::addressof(listener), std::addressof(shared), /*keyFrameRequestDelayMs*/ 500);
+
+		keyFrameRequestManager.KeyFrameNeeded(Ssrc);
+
+		REQUIRE(listener.onKeyFrameNeededTimesCalled == 1);
+
+		nowUs += 300 * 1000;
+
+		keyFrameRequestManager.ForceKeyFrameNeeded(Ssrc);
+
+		REQUIRE(listener.onKeyFrameNeededTimesCalled == 2);
+
+		// Requested within the new delay, so it is not requested now.
+		keyFrameRequestManager.KeyFrameNeeded(Ssrc);
+
+		REQUIRE(listener.onKeyFrameNeededTimesCalled == 2);
+
+		// The delay started again with the forced request, so it has not expired
+		// when the first one would have.
+		nowUs += 200 * 1000;
+
+		auto* const keyFrameRequestDelayerTimer = shared.GetTimer(KeyFrameRequestDelayerTimerLabel);
+
+		REQUIRE(keyFrameRequestDelayerTimer != nullptr);
+		REQUIRE(!keyFrameRequestDelayerTimer->EvaluateHasExpired());
+
+		expireTimer(KeyFrameRequestDelayerTimerLabel, 300);
+	}
 }

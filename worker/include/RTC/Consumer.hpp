@@ -171,14 +171,8 @@ namespace RTC
 
 		bool IsActive() const override
 		{
-			// clang-format off
 			return (
-				this->transportConnected &&
-				!this->paused &&
-				!this->producerPaused &&
-				!this->producerClosed
-			);
-			// clang-format on
+			  this->transportConnected && !this->paused && !this->producerPaused && !this->producerClosed);
 		}
 
 		void TransportConnected();

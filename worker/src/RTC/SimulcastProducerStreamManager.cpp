@@ -92,21 +92,16 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// clang-format off
 		return (
-			this->listener->IsActive() &&
-			std::ranges::any_of(
-				this->producerRtpStreams,
-				[](const RTC::RTP::RtpStreamRecv* rtpStream) -> bool
-				{
-					return (
-						rtpStream != nullptr &&
-						(rtpStream->GetScore() > 0 || !rtpStream->HasRtpInactivityCheckEnabled())
-					);
-				}
-			)
-		);
-		// clang-format on
+		  this->listener->IsActive() &&
+		  std::ranges::any_of(
+		    this->producerRtpStreams,
+		    [](const RTC::RTP::RtpStreamRecv* rtpStream) -> bool
+		    {
+			    return (
+			      rtpStream != nullptr &&
+			      (rtpStream->GetScore() > 0 || !rtpStream->HasRtpInactivityCheckEnabled()));
+		    }));
 	}
 
 	void SimulcastProducerStreamManager::ProducerRtpStream(

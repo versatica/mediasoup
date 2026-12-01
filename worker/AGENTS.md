@@ -119,11 +119,10 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
 - Bitwise operations (`<<`, `>>`, `&`, `|`, `^`, `~`) work on unsigned operands, including operands that only become signed through integer promotion (a `uint8_t` or `uint16_t` shifted becomes an `int`). Make the operand unsigned at no runtime cost: `uint32_t{ byte } << 8`, `(uint32_t{ chunk } >> 13) & 0x03`, or test a bit with a mask instead of shifting it down (`(buffer[0] & 0x20) == 0`, not `((buffer[0] >> 5) & 0x01) == 0`). If the result must be signed, shift unsigned and convert the result: `static_cast<int64_t>(uint64_t{ 0x3FB93 } << 30)`. This applies even when the value is provably non-negative and there is no real bug: it is fixed this way, never silenced with `NOLINT(bugprone-signed-bitwise)`. The only exception is an operation that needs signed semantics on purpose (an arithmetic right shift of a possibly negative value), which keeps its `NOLINTNEXTLINE` with a comment saying why.
 - A `NOLINT` only goes on code that is already correct, and that is proven before adding it. For `cppcoreguidelines-pro-bounds-avoid-unchecked-container-access`, find what bounds each index: a size check, an `MS_ASSERT`, a `REQUIRE()`, the loop condition, a `std::min()`. If nothing does (for example a test helper doing `items[0]` or `items.front()` without checking that `items` is not empty), the guard is missing and gets added (a `REQUIRE()` in tests; in production code, ask first), it is not silenced.
 - `NOLINTNEXTLINE(<check>)` goes right above each physical line that is flagged, also inside a statement split across several lines. `NOLINTBEGIN(<check>)` / `NOLINTEND(<check>)` is only for a run of consecutive lines that all make the flagged access, such as a group of `REQUIRE()`s on `items[0]`, `items[1]`..., placed after the `REQUIRE(items.size() == N)` that guarantees them, with a blank line in between. It never wraps a loop, a whole block or lines that do something else.
-- A `NOLINTNEXTLINE(<check>)` that goes right after a comment is separated from it by an empty `//` line:
+- A `NOLINTNEXTLINE(<check>)` with no other comment above it has a blank line above it. One that goes right after a comment is glued to it, with nothing in between (no blank line and no empty `//` line):
 
   ```cpp
   // the first outstanding DATA chunk sent to that address."
-  //
   // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
   if (toBeSent[0].first == ...)
   ```

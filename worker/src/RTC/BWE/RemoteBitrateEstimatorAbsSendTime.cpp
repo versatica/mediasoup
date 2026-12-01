@@ -183,7 +183,6 @@ namespace RTC
 			  (!this->remoteRateControl.IsValidEstimate() ||
 				 // NOTE: It was given a value right above if it had none, which the
 			   // checker cannot tell.
-			   //
 				 // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 				 nowUs - this->firstPacketTimeUs.value() < InitialProbingIntervalUs))
 			{

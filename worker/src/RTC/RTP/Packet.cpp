@@ -586,7 +586,8 @@ namespace RTC
 					}
 				}
 
-				form = highestId <= 14 && !hasZeroLength && highestLen > 0 && highestLen <= 16
+				form = highestId <= 14 && !hasZeroLength && highestLen > 0 &&
+				           highestLen <= Consts::OneByteRtpExtensionMaxLength
 				         ? ExtensionsForm::OneByte
 				         : ExtensionsForm::TwoByte;
 
@@ -620,7 +621,7 @@ namespace RTC
 						  "invalid extension with id %" PRIu8 " and length 0 when using One-Byte extensions",
 						  extension.id);
 					}
-					else if (extension.len > 16)
+					else if (extension.len > Consts::OneByteRtpExtensionMaxLength)
 					{
 						MS_THROW_TYPE_ERROR(
 						  "invalid extension with id %" PRIu8 " and length %" PRIu8
@@ -1185,6 +1186,7 @@ namespace RTC
 			if (len > extenLen)
 			{
 				const auto offset = static_cast<size_t>(extenValue - GetHeaderExtensionValue());
+
 				// In One-Byte extensions the length field holds 1..16.
 				const size_t maxLen = HasOneByteExtensions() ? Consts::OneByteRtpExtensionMaxLength
 				                                             : Consts::TwoByteRtpExtensionMaxLength;

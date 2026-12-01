@@ -18,16 +18,13 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
 		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<IceServer::IceState, std::string> IceServer::IceState2String =
-		{
+		const ankerl::unordered_dense::map<IceServer::IceState, std::string> IceServer::IceState2String = {
 			{ IceServer::IceState::NEW,          "new"          },
 			{ IceServer::IceState::CONNECTED,    "connected"    },
 			{ IceServer::IceState::COMPLETED,    "completed"    },
 			{ IceServer::IceState::DISCONNECTED, "disconnected" }
 		};
-		// clang-format on
 
 		/* Class methods. */
 

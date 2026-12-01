@@ -420,7 +420,6 @@ namespace RTC
 			//
 			// NOTE: The outer block also holds the MS_LOG_DEV_LEVEL 3 log below, so
 			// both conditions cannot be merged.
-			//
 			// NOLINTNEXTLINE(readability-redundant-nested-if)
 			if (!toBeSent.empty())
 			{

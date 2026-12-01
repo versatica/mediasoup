@@ -225,16 +225,13 @@ static void ignoreSignals()
 
 #ifdef MS_EXECUTABLE
 #ifndef _WIN32
-	// clang-format off
-	const ankerl::unordered_dense::map<std::string, int> ignoredSignals =
-	{
+	const ankerl::unordered_dense::map<std::string, int> ignoredSignals = {
 		{ "PIPE", SIGPIPE },
-		{ "HUP",  SIGHUP  },
-		{ "ALRM", SIGALRM },
-		{ "USR1", SIGUSR1 },
-		{ "USR2", SIGUSR2 }
+    { "HUP",  SIGHUP  },
+    { "ALRM", SIGALRM },
+    { "USR1", SIGUSR1 },
+    { "USR2", SIGUSR2 }
 	};
-	// clang-format on
 
 	// NOTE: The `struct` keyword is required since the POSIX function of the same
 	// name hides the type.

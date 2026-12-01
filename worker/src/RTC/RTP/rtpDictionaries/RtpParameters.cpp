@@ -17,15 +17,13 @@ namespace RTC
 
 		/* Class variables. */
 
-		// clang-format off
-	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	const ankerl::unordered_dense::map<RtpParameters::Type, std::string> RtpParameters::Type2String = {
-		{ RtpParameters::Type::SIMPLE,    "simple"    },
-		{ RtpParameters::Type::SIMULCAST, "simulcast" },
-		{ RtpParameters::Type::SVC,       "svc"       },
-		{ RtpParameters::Type::PIPE,      "pipe"      }
-	};
-		// clang-format on
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		const ankerl::unordered_dense::map<RtpParameters::Type, std::string> RtpParameters::Type2String = {
+			{ RtpParameters::Type::SIMPLE,    "simple"    },
+			{ RtpParameters::Type::SIMULCAST, "simulcast" },
+			{ RtpParameters::Type::SVC,       "svc"       },
+			{ RtpParameters::Type::PIPE,      "pipe"      }
+		};
 
 		/* Class methods. */
 
