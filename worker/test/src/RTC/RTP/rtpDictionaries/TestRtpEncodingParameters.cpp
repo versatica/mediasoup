@@ -7,7 +7,7 @@
 
 SCENARIO("RtpEncodingParameters scalabilityMode")
 {
-	// Builds `RTC::RTP::RtpEncodingParameters` from a FlatBuffers encoding holding the
+	// Builds `RTC::RTP::RtpEncodingParameters` from a FlatBuffers encoding carrying the
 	// given scalability mode, which is what parses it.
 	const auto parseScalabilityMode =
 	  [](const std::string& scalabilityMode) -> RTC::RTP::RtpEncodingParameters

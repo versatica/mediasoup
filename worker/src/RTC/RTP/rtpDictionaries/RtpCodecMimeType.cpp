@@ -17,11 +17,13 @@ namespace RTC
 			{ "audio", RtpCodecMimeType::Type::AUDIO },
       { "video", RtpCodecMimeType::Type::VIDEO }
 		};
+
 		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 		const ankerl::unordered_dense::map<RtpCodecMimeType::Type, std::string> RtpCodecMimeType::Type2String = {
 			{ RtpCodecMimeType::Type::AUDIO, "audio" },
       { RtpCodecMimeType::Type::VIDEO, "video" }
 		};
+
 		const ankerl::unordered_dense::map<std::string, RtpCodecMimeType::Subtype>
 		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 		  RtpCodecMimeType::String2Subtype = {
@@ -49,6 +51,7 @@ namespace RTC
 			  { "x-ulpfecuc",      RtpCodecMimeType::Subtype::X_ULPFECUC      },
 			  { "red",             RtpCodecMimeType::Subtype::RED             }
 		};
+
 		const ankerl::unordered_dense::map<RtpCodecMimeType::Subtype, std::string>
 		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 		  RtpCodecMimeType::Subtype2String = {

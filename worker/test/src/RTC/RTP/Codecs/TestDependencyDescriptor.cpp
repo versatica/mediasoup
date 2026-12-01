@@ -472,7 +472,6 @@ SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 		REQUIRE(dependencyDescriptor->frameNumber == 232);
 
 		// clang-format off
-		//  000000 4D 00 D8
 		const uint8_t data2[] =
 		{
 			0x00, 0x00, 0xE8
@@ -489,7 +488,7 @@ SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 		// Only decode targets 0 and 1 are kept, which is all of them here.
 		const auto bitmask = dependencyDescriptor->GetDecodeTargetsBitmask(0, 1);
 
-		// activeDecodeTargetsBitmask == 00000011
+		// `activeDecodeTargetsBitmask` == 00000011
 		REQUIRE(bitmask == 3);
 
 		uint8_t buffer[RTC::Consts::TwoByteRtpExtensionMaxLength];
@@ -514,7 +513,7 @@ SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 	// A single packet is shared by every Consumer of a Producer, so each of them
 	// rewrites the descriptor, sends the packet and restores it for the next one.
 	//
-	// The RTP header extension holding it is sized once by the Producer, so
+	// The RTP header extension carrying it is sized once by the Producer, so
 	// restoring it must leave the room the next Consumer needs.
 	SECTION("restoring a rewritten descriptor leaves room for the next Consumer")
 	{
@@ -804,11 +803,11 @@ SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 
 		REQUIRE(keyFrame);
 
-		// Watches the structure the key frame installed, without holding it.
+		// Watches the structure the key frame installed, without keeping it alive.
 		//
 		// NOTE: Taken before the delta frame is parsed, since `Parse()` hands the
 		// structure of every descriptor back to the stream, so afterwards this
-		// would watch whatever the delta frame holds rather than what it was given.
+		// would watch whatever the delta frame uses rather than what it was given.
 		const std::weak_ptr<RTC::RTP::Codecs::DependencyDescriptor::TemplateDependencyStructure> watched{
 			dependencyDescriptorContext.templateDependencyStructure
 		};
@@ -835,7 +834,7 @@ SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 		REQUIRE(newKeyFrame);
 		REQUIRE(dependencyDescriptorContext.templateDependencyStructure.get() != installed);
 
-		// The delta frame is the only one left holding it, and still reads it.
+		// The delta frame is the only one left keeping it alive, and still reads it.
 		REQUIRE(!watched.expired());
 		REQUIRE(deltaFrame->templateDependencyStructure.get() == installed);
 		REQUIRE(deltaFrame->GetDecodeTargetsBitmask(0, 1) == 0b11);

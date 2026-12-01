@@ -11,13 +11,6 @@
 #include <cstring> // std::memcpy()
 #include <vector>
 
-/**
- * How the Dependency Descriptor payload descriptor behaves once installed is
- * tested in "TestDependencyDescriptorPayloadDescriptor.cpp", since every codec
- * shares it. What is tested here is only what AV1 itself does, that is, handing
- * its packets over to it.
- */
-
 SCENARIO("AV1 payload descriptor", "[rtp][codecs][av1]")
 {
 	SECTION("parse the aggregation header")
@@ -121,9 +114,9 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
 		rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
-	RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
-
 	REQUIRE(packet);
+
+	RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
 
 	SECTION("a packet carrying a Dependency Descriptor gets a payload descriptor")
 	{
