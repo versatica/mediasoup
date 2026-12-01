@@ -7,6 +7,7 @@
 #include "RTC/RTCP/packet/SdesPacket.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTP/Codecs/AV1.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptorPayloadDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Codecs/VP8.hpp"
 #include "RTC/RTP/ExtensionMapping.hpp"

@@ -662,25 +662,17 @@ async function prebuildWorker() {
 	const workerPrebuildTarPath = `${WORKER_PREBUILD_DIR}/${workerPrebuildTar}`;
 
 	try {
-		await new Promise((resolve, reject) => {
-			// Generate a gzip file which just contains mediasoup-worker binary
-			// without any folder.
-			tar
-				.create(
-					{
-						cwd: WORKER_RELEASE_DIR,
-						gzip: true,
-						strict: true,
-					},
-					[WORKER_RELEASE_BIN]
-				)
-				// This is needed for the case in which tar.create() fails before
-				// invoking pipe() on its result.
-				.on('error', reject)
-				.pipe(fs.createWriteStream(workerPrebuildTarPath))
-				.on('finish', resolve)
-				.on('error', reject);
-		});
+		// Generate a gzip file which just contains mediasoup-worker binary
+		// without any folder.
+		await tar.create(
+			{
+				cwd: WORKER_RELEASE_DIR,
+				file: workerPrebuildTarPath,
+				gzip: true,
+				strict: true,
+			},
+			[WORKER_RELEASE_BIN]
+		);
 	} catch (error) {
 		logError(
 			'prebuildWorker() | failed to create mediasoup-worker prebuilt tar file:',
@@ -738,79 +730,77 @@ async function downloadPrebuiltWorker() {
 
 	ensureDir(WORKER_RELEASE_DIR);
 
-	return new Promise(resolve => {
+	try {
 		// Extract mediasoup-worker in the official mediasoup-worker path.
-		res.body
-			.pipe(
-				tar.extract({
-					cwd: WORKER_RELEASE_DIR,
-					newer: false,
-					strict: true,
-				})
-			)
-			.on('finish', () => {
-				logInfo(
-					'downloadPrebuiltWorker() | got mediasoup-worker prebuilt binary'
-				);
+		await tar.extract({
+			input: res.body,
+			cwd: WORKER_RELEASE_DIR,
+			newer: false,
+			strict: true,
+		});
+	} catch (error) {
+		logError(
+			`downloadPrebuiltWorker() | failed to extract downloaded mediasoup-worker prebuilt binary:`,
+			error
+		);
 
-				try {
-					// Give execution permission to the binary.
-					fs.chmodSync(WORKER_RELEASE_BIN_PATH, 0o775);
-				} catch (error) {
-					logWarn(
-						`downloadPrebuiltWorker() | failed to give execution permissions to the mediasoup-worker prebuilt binary: ${error}`
-					);
-				}
+		return false;
+	}
 
-				// Let's confirm that the fetched mediasoup-worker prebuit binary does
-				// run in current host. This is to prevent weird issues related to
-				// different versions of libc in the system and so on.
-				// So run mediasoup-worker without the required MEDIASOUP_VERSION env
-				// and expect exit code 41 (see main.cpp).
+	logInfo('downloadPrebuiltWorker() | got mediasoup-worker prebuilt binary');
 
-				logInfo(
-					'downloadPrebuiltWorker() | checking fetched mediasoup-worker prebuilt binary in current host'
-				);
+	try {
+		// Give execution permission to the binary.
+		fs.chmodSync(WORKER_RELEASE_BIN_PATH, 0o775);
+	} catch (error) {
+		logWarn(
+			`downloadPrebuiltWorker() | failed to give execution permissions to the mediasoup-worker prebuilt binary: ${error}`
+		);
+	}
 
-				try {
-					const resolvedBinPath = path.resolve(WORKER_RELEASE_BIN_PATH);
+	// Let's confirm that the fetched mediasoup-worker prebuit binary does
+	// run in current host. This is to prevent weird issues related to
+	// different versions of libc in the system and so on.
+	// So run mediasoup-worker without the required MEDIASOUP_VERSION env
+	// and expect exit code 41 (see main.cpp).
 
-					// This will always fail on purpose, but if status code is 41 then
-					// it's good.
-					execSync(`"${resolvedBinPath}"`, {
-						stdio: ['ignore', 'ignore', 'ignore'],
-						// Ensure no env is passed to avoid accidents.
-						env: {},
-					});
-				} catch (error) {
-					if (error.status === 41) {
-						logInfo(
-							'downloadPrebuiltWorker() | fetched mediasoup-worker prebuilt binary is valid for current host'
-						);
+	logInfo(
+		'downloadPrebuiltWorker() | checking fetched mediasoup-worker prebuilt binary in current host'
+	);
 
-						resolve(true);
-					} else {
-						logError(
-							`downloadPrebuiltWorker() | fetched mediasoup-worker prebuilt binary fails to run in this host [status:${error.status}]`
-						);
+	let status = 0;
 
-						try {
-							fs.unlinkSync(WORKER_RELEASE_BIN_PATH);
-						} catch (error2) {}
+	try {
+		const resolvedBinPath = path.resolve(WORKER_RELEASE_BIN_PATH);
 
-						resolve(false);
-					}
-				}
-			})
-			.on('error', error => {
-				logError(
-					`downloadPrebuiltWorker() | failed to extract downloaded mediasoup-worker prebuilt binary:`,
-					error
-				);
+		// This will always fail on purpose, but if status code is 41 then
+		// it's good.
+		execSync(`"${resolvedBinPath}"`, {
+			stdio: ['ignore', 'ignore', 'ignore'],
+			// Ensure no env is passed to avoid accidents.
+			env: {},
+		});
+	} catch (error) {
+		if (error.status === 41) {
+			logInfo(
+				'downloadPrebuiltWorker() | fetched mediasoup-worker prebuilt binary is valid for current host'
+			);
 
-				resolve(false);
-			});
-	});
+			return true;
+		}
+
+		status = error.status;
+	}
+
+	logError(
+		`downloadPrebuiltWorker() | fetched mediasoup-worker prebuilt binary fails to run in this host [status:${status}]`
+	);
+
+	try {
+		fs.unlinkSync(WORKER_RELEASE_BIN_PATH);
+	} catch (error) {}
+
+	return false;
 }
 
 function checkGitClean() {

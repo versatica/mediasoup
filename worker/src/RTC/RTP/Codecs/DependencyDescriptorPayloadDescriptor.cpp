@@ -3,6 +3,7 @@
 
 #include "RTC/RTP/Codecs/DependencyDescriptorPayloadDescriptor.hpp"
 #include "Logger.hpp"
+#include "RTC/SeqManager.hpp"
 
 namespace RTC
 {
@@ -93,7 +94,7 @@ namespace RTC
 				auto* const context = encodingContext;
 
 				// The spatial layer of a simulcast Consumer is chosen by picking the
-				// stream to forward, which the ProducerStreamManager does, so its target
+				// stream to forward, which the `ProducerStreamManager` does, so its target
 				// spatial layer is never set and there is nothing to filter here.
 				const bool filterSpatialLayers = !context->IsSimulcast();
 
@@ -127,17 +128,18 @@ namespace RTC
 				// it through on the new layers would forward a frame whose references
 				// were dropped.
 				//
-				// NOTE: Only where the spatial layers are filtered here, this is, not for
+				// NOTE: Only where the spatial layers are filtered here, that is, not for
 				// a simulcast Consumer. There a stream switch brings frame numbers of a
 				// different encoder, so they do not order against the ones seen so far.
 				const bool isOldPacket = filterSpatialLayers && context->IsOldFrameId(frameNumber);
 
-				auto packetSpatialLayer  = GetSpatialLayer();
-				auto packetTemporalLayer = GetTemporalLayer();
-				auto tmpSpatialLayer     = isOldPacket ? context->GetSpatialLayerForFrameId(frameNumber)
-				                                       : context->GetCurrentSpatialLayer();
-				auto tmpTemporalLayer    = isOldPacket ? context->GetTemporalLayerForFrameId(frameNumber)
-				                                       : context->GetCurrentTemporalLayer();
+				const auto packetSpatialLayer  = GetSpatialLayer();
+				const auto packetTemporalLayer = GetTemporalLayer();
+
+				auto tmpSpatialLayer  = isOldPacket ? context->GetSpatialLayerForFrameId(frameNumber)
+				                                    : context->GetCurrentSpatialLayer();
+				auto tmpTemporalLayer = isOldPacket ? context->GetTemporalLayerForFrameId(frameNumber)
+				                                    : context->GetCurrentTemporalLayer();
 
 				if (!isOldPacket)
 				{
@@ -173,7 +175,7 @@ namespace RTC
 						if (this->payloadDescriptor->isKeyFrame)
 						{
 							MS_DEBUG_DEV(
-							  "upgrading tmpSpatialLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+							  "upgrading tmpSpatialLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 							  ":%" PRIu8 ")",
 							  context->GetCurrentSpatialLayer(),
 							  context->GetTargetSpatialLayer(),
@@ -217,7 +219,7 @@ namespace RTC
 						if (this->payloadDescriptor->isKeyFrame || (atSwitchPoint && targetAlreadySent))
 						{
 							MS_DEBUG_DEV(
-							  "downgrading tmpSpatialLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+							  "downgrading tmpSpatialLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 							  ":%" PRIu8 ")",
 							  context->GetCurrentSpatialLayer(),
 							  context->GetTargetSpatialLayer(),
@@ -255,7 +257,7 @@ namespace RTC
 						                               static_cast<uint8_t>(context->GetTargetTemporalLayer())))
 						{
 							MS_DEBUG_DEV(
-							  "upgrading tmpTemporalLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+							  "upgrading tmpTemporalLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 							  ":%" PRIu8 ")",
 							  context->GetCurrentTemporalLayer(),
 							  context->GetTargetTemporalLayer(),
@@ -273,7 +275,7 @@ namespace RTC
 						  this->payloadDescriptor->endOfFrame)
 						{
 							MS_DEBUG_DEV(
-							  "downgrading tmpTemporalLayer from %" PRIu16 " to %" PRIu16 " (packet:%" PRIu8
+							  "downgrading tmpTemporalLayer from %" PRIi16 " to %" PRIi16 " (packet:%" PRIu8
 							  ":%" PRIu8 ")",
 							  context->GetCurrentTemporalLayer(),
 							  context->GetTargetTemporalLayer(),

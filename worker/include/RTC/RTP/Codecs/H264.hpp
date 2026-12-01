@@ -2,6 +2,7 @@
 #define MS_RTC_RTP_CODECS_H264_HPP
 
 #include "common.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
 

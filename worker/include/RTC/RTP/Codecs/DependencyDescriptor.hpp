@@ -5,6 +5,8 @@
 #include "Utils/UnwrappedSequenceNumber.hpp"
 #include "Utils.hpp"
 #include <ankerl/unordered_dense.h>
+#include <string>
+#include <vector>
 
 namespace RTC
 {
@@ -39,9 +41,6 @@ namespace RTC
 				};
 
 			private:
-				static const ankerl::unordered_dense::map<DecodeTargetIndication, std::string> Dti2String;
-
-			private:
 				struct FrameDependencyTemplate
 				{
 					FrameDependencyTemplate(uint32_t spatialLayer, uint32_t temporalLayer)
@@ -74,6 +73,7 @@ namespace RTC
 					uint8_t decodeTargetCount{ 0 };
 					uint32_t chainCount{ 0 };
 					std::vector<FrameDependencyTemplate> templateLayers;
+
 					/**
 					 * Which spatial and temporal layer each decode target corresponds to,
 					 * derived from the decode target indications of the templates.
@@ -98,11 +98,13 @@ namespace RTC
 					 * parsed with.
 					 */
 					std::shared_ptr<TemplateDependencyStructure> templateDependencyStructure;
+
 					/**
 					 * Orders the frames of the stream despite their number wrapping around.
 					 * Given every frame, not just the ones that bring a structure.
 					 */
 					Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper frameNumberUnwrapper;
+
 					/**
 					 * Frame that brought the structure in use, if any yet.
 					 */
@@ -128,12 +130,19 @@ namespace RTC
 					 * key frame.
 					 */
 					std::optional<uint16_t> frameNumber;
+
 					/**
 					 * Decode targets to tell the endpoint are active, or no value to
 					 * leave the descriptor saying whatever it came with.
 					 */
 					std::optional<uint32_t> activeDecodeTargetsBitmask;
 				};
+
+			public:
+				static DependencyDescriptor* Parse(const uint8_t* data, size_t len, Context& context);
+
+			private:
+				static const ankerl::unordered_dense::map<DecodeTargetIndication, std::string> Dti2String;
 
 			public:
 				bool startOfFrame{ false };
@@ -151,17 +160,19 @@ namespace RTC
 				 *   may still sit in a retransmission buffer) keep seeing it unchanged.
 				 */
 				std::shared_ptr<TemplateDependencyStructure> templateDependencyStructure;
+
 				std::vector<uint8_t> decodeTargetProtectedBy;
 				std::optional<uint32_t> activeDecodeTargetsBitmask;
-				// Calculated.
 				uint8_t temporalLayer{ 0 };
 				uint8_t spatialLayer{ 0 };
-				// Whether the frame is a key frame. Set to true if the descriptor contains template layers.
+
+				/**
+				 * Whether the frame is a key frame. Set to true if the descriptor contains
+				 * template layers.
+				 */
 				bool isKeyFrame{ false };
 
 			public:
-				static DependencyDescriptor* Parse(const uint8_t* data, size_t len, Context& context);
-
 				DependencyDescriptor(
 				  const uint8_t* data,
 				  size_t len,
@@ -207,7 +218,7 @@ namespace RTC
 				 * written even if it was not present.
 				 *
 				 * It's a maximum because when layers are not filtered the descriptor stays
-				 * untouched. The Producer uses it to reserve room in the RTP header
+				 * untouched. The `Producer` uses it to reserve room in the RTP header
 				 * extension for whatever its Consumers may write there.
 				 */
 				uint8_t GetMaxLength() const;
@@ -224,7 +235,7 @@ namespace RTC
 
 				/**
 				 * Whether decoding can start at this frame for the decode target formed
-				 * by the given spatial and temporal layer, this is, whether an endpoint
+				 * by the given spatial and temporal layer, that is, whether an endpoint
 				 * that was not being sent that decode target can be switched into it
 				 * here.
 				 *
@@ -236,7 +247,7 @@ namespace RTC
 				/**
 				 * Whether decoding can start at this frame for the decode target formed
 				 * by the spatial layer of this very frame and the given temporal layer,
-				 * this is, whether an endpoint can be switched into that temporal layer
+				 * that is, whether an endpoint can be switched into that temporal layer
 				 * here.
 				 *
 				 * That is what a "switch" indication means: this frame and every later
@@ -246,7 +257,7 @@ namespace RTC
 
 				/**
 				 * Whether this frame belongs to the decode target formed by the given
-				 * spatial and temporal layer, this is, whether an endpoint decoding just
+				 * spatial and temporal layer, that is, whether an endpoint decoding just
 				 * that decode target needs it.
 				 *
 				 * @remarks
@@ -262,7 +273,7 @@ namespace RTC
 				/**
 				 * Whether the decode target formed by the given spatial and temporal
 				 * layer is already reaching an endpoint that is being sent the one formed
-				 * by the forwarded pair, this is, whether every frame it needs is also
+				 * by the forwarded pair, that is, whether every frame it needs is also
 				 * needed by that one.
 				 *
 				 * @remarks
@@ -278,24 +289,54 @@ namespace RTC
 				  uint8_t forwardedTemporalLayer) const;
 
 			private:
+				/**
+				 * Index of the decode target formed by the given spatial and temporal
+				 * layer, or the decode target count if the stream has no such one.
+				 */
 				size_t GetDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const;
+
+				/**
+				 * Whether the given decode target is still being sent when only the frames
+				 * of the forwarded one are, that is, whether every frame it needs is also
+				 * needed by that one.
+				 */
 				bool IsDecodeTargetActive(size_t decodeTarget, size_t forwardedDecodeTarget) const;
-				uint8_t GetSpatialLayer() const;
-				uint8_t GetTemporalLayer() const;
 
 				bool ReadMandatoryDescriptorFields();
+
 				bool ReadExtendedDescriptorFields();
+
 				bool ReadTemplateDependencyStructure();
+
 				bool ReadTemplateLayers();
+
 				bool ReadTemplateDecodeTargetIndications();
+
 				bool ReadTemplateFrameDiffs();
+
 				bool ReadTemplateFrameDiffChains();
+
+				/**
+				 * The render resolutions are not used, but they must be consumed so that
+				 * whatever follows the template dependency structure is read at the right
+				 * bit offset.
+				 */
 				bool ReadRenderResolutions();
+
 				bool ReadFrameDependencyDefinition();
+
 				bool ReadFrameDecodeTargetIndications();
+
 				bool ReadFrameDiffs();
+
 				bool ReadFrameDiffChains();
+
+				/**
+				 * Tells the spatial and temporal layer of every decode target, that is, the
+				 * highest ones among the templates that are part of it.
+				 */
 				void ComputeDecodeTargetLayers() const;
+
 				uint32_t GetRewrittenBitCount(bool withActiveDecodeTargets) const;
 
 			private:
