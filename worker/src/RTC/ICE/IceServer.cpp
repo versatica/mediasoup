@@ -512,15 +512,13 @@ namespace RTC
 			{
 // For debugging purposes.
 #if MS_LOG_DEV_LEVEL == 3
-				std::string_view errorReasonPhrase;
-
-				const uint16_t errorCode = response->GetErrorCode(errorReasonPhrase);
+				const auto errorCode = response->GetErrorCode();
 
 				MS_DEBUG_DEV(
 				  "ignoring received STUN error response [errorCode:%" PRIu16 ", reasonPhrase:\"%.*s\"]",
-				  errorCode,
-				  static_cast<int>(errorReasonPhrase.size()),
-				  errorReasonPhrase.data());
+				  errorCode.code,
+				  static_cast<int>(errorCode.reasonPhrase.size()),
+				  errorCode.reasonPhrase.data());
 #endif
 			}
 

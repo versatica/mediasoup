@@ -28,10 +28,8 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		  const RTC::ICE::StunPacket* packet,
 		  const RTC::TransportTuple* /*tuple*/) override
 		{
-			std::string_view reasonPhrase;
-
 			this->sentPacketClass     = packet->GetClass();
-			this->sentPacketErrorCode = packet->GetErrorCode(reasonPhrase);
+			this->sentPacketErrorCode = packet->GetErrorCode().code;
 
 			// The packet only lives during this call, so its bytes are copied.
 			this->sentPacket.assign(packet->GetBuffer(), packet->GetBuffer() + packet->GetLength());

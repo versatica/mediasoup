@@ -31,8 +31,8 @@ namespace RTC
 
 					// Mandatory fields.
 
-					uint8_t stereo : 1;
-					uint8_t code : 2;
+					uint8_t stereo : 1 { 0 };
+					uint8_t code : 2 { 0 };
 
 					// Parsed values.
 

@@ -35,6 +35,7 @@ namespace iceCommon
 	void ResetBuffers();
 } // namespace iceCommon
 
+// NOTE: String arguments may be "", hence the NOLINTs inside.
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
 #define CHECK_STUN_PACKET(                                                                               \
   /*const RTC::ICE::StunPacket**/ packet,                                                                \
@@ -85,7 +86,11 @@ namespace iceCommon
 		REQUIRE(packet->GetClass() == klass);                                                                \
 		REQUIRE(packet->GetMethod() == method);                                                              \
 		REQUIRE(packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::USERNAME) == hasUsername);         \
-		REQUIRE(packet->GetUsername() == username);                                                          \
+                                                                                                         \
+		const std::string_view obtainedUsername = packet->GetUsername();                                     \
+                                                                                                         \
+		/* NOLINTNEXTLINE(readability-container-size-empty) */                                               \
+		REQUIRE(obtainedUsername == username);                                                               \
 		REQUIRE(packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::PRIORITY) == hasPriority);         \
 		REQUIRE(packet->GetPriority() == priority);                                                          \
 		REQUIRE(                                                                                             \
@@ -100,16 +105,21 @@ namespace iceCommon
 		REQUIRE(packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::NOMINATION) == hasNomination);     \
 		REQUIRE(packet->GetNomination() == nomination);                                                      \
 		REQUIRE(packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::SOFTWARE) == hasSoftware);         \
-		REQUIRE(packet->GetSoftware() == software);                                                          \
+                                                                                                         \
+		const std::string_view obtainedSoftware = packet->GetSoftware();                                     \
+                                                                                                         \
+		/* NOLINTNEXTLINE(readability-container-size-empty) */                                               \
+		REQUIRE(obtainedSoftware == software);                                                               \
 		REQUIRE(                                                                                             \
 		  packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::XOR_MAPPED_ADDRESS) ==                   \
 		  hasXorMappedAddress);                                                                              \
 		REQUIRE(packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::ERROR_CODE) == hasErrorCode);      \
                                                                                                          \
-		std::string_view obtainedErrorReasonPhrase;                                                          \
+		const RTC::ICE::StunPacket::ErrorCode obtainedErrorCode = packet->GetErrorCode();                    \
                                                                                                          \
-		REQUIRE(packet->GetErrorCode(obtainedErrorReasonPhrase) == errorCode);                               \
-		REQUIRE(obtainedErrorReasonPhrase == errorReasonPhrase);                                             \
+		REQUIRE(obtainedErrorCode.code == errorCode);                                                        \
+		/* NOLINTNEXTLINE(readability-container-size-empty) */                                               \
+		REQUIRE(obtainedErrorCode.reasonPhrase == errorReasonPhrase);                                        \
 		REQUIRE(                                                                                             \
 		  packet->HasAttribute(RTC::ICE::StunPacket::AttributeType::MESSAGE_INTEGRITY) ==                    \
 		  hasMessageIntegrity);                                                                              \

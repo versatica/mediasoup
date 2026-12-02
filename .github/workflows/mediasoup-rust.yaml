@@ -14,7 +14,6 @@ on:
       - '!worker/Dockerfile*'
       - '!worker/deps/**'
       - '!worker/fuzzer/**'
-      - '!worker/meson.build'
       - '!worker/mocks/**'
       - '!worker/ruff.toml'
       - '!worker/scripts/**'
@@ -38,7 +37,6 @@ on:
       - '!worker/Dockerfile*'
       - '!worker/deps/**'
       - '!worker/fuzzer/**'
-      - '!worker/meson.build'
       - '!worker/mocks/**'
       - '!worker/ruff.toml'
       - '!worker/scripts/**'
@@ -87,20 +85,32 @@ jobs:
         build:
           - os: ubuntu-24.04
             run-test-in-debug-mode: true
+            meson_args: '-Dms_werror=true'
           - os: ubuntu-24.04-arm
             run-test-in-debug-mode: true
+            meson_args: '-Dms_werror=true'
           - os: ubuntu-26.04
             run-cargo-fmt: true
             run-cargo-dry-run: true
             run-test-in-debug-mode: true
+            meson_args: '-Dms_werror=true'
           - os: ubuntu-26.04-arm
             run-test-in-debug-mode: true
+            meson_args: '-Dms_werror=true'
           - os: macos-15
             run-test-in-debug-mode: true
+            meson_args: '-Dms_werror=true'
           - os: macos-26
             run-test-in-debug-mode: true
+            meson_args: '-Dms_werror=true'
           - os: windows-2022
+            # MESON_ARGS replaces the default `--vsenv` on Windows, so it must be
+            # given here.
+            meson_args: '--vsenv -Dms_werror=true'
           - os: windows-2025
+            # MESON_ARGS replaces the default `--vsenv` on Windows, so it must be
+            # given here.
+            meson_args: '--vsenv -Dms_werror=true'
 
     runs-on: ${{ matrix.build.os }}
 
@@ -108,6 +118,7 @@ jobs:
 
     env:
       MEDIASOUP_LOCAL_DEV: 'true'
+      MESON_ARGS: ${{ matrix.build.meson_args }}
 
     steps:
       - name: Checkout

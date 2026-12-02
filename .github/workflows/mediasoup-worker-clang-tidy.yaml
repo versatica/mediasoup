@@ -40,6 +40,12 @@ jobs:
       - name: Install NPM worker development tools
         run: npm ci --prefix worker/scripts --foreground-scripts
 
+      - name: Get the files to analyze
+        id: tidy-include
+        run: |
+          include=$(npm run --silent tidy-review-include --prefix worker/scripts)
+          echo "include=${include}" >> "$GITHUB_OUTPUT"
+
       - name: Setup Meson build (generates compile_commands.json)
         working-directory: worker
         run: invoke tidy-normalize-compile-commands
@@ -56,7 +62,7 @@ jobs:
           clang_tidy_version: '23'
           lgtm_comment_body: ''
           extra_arguments: --quiet
-          include: 'worker/src/*.cpp,worker/src/**/*.cpp,worker/include/*.hpp,worker/include/**/*.hpp,worker/test/src/*.cpp,worker/test/src/**/*.cpp,worker/test/include/*.hpp,worker/test/include/**/*.hpp,worker/fuzzer/src/*.cpp,worker/fuzzer/src/**/*.cpp,worker/fuzzer/include/*.hpp,worker/fuzzer/include/**/*.hpp,worker/mocks/src/*.cpp,worker/mocks/src/**/*.cpp,worker/mocks/include/*.hpp,worker/mocks/include/**/*.hpp'
+          include: ${{ steps.tidy-include.outputs.include }}
 
       # Uploads an artifact containing clang_fixes.json.
       - uses: ZedThree/clang-tidy-review/upload@v0.23.1

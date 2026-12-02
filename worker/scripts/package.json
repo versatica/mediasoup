@@ -7,7 +7,8 @@
 		"format": "node clang-scripts.mjs format",
 		"tidy": "node clang-scripts.mjs tidy",
 		"tidy:fix": "node clang-scripts.mjs tidy:fix",
-		"normalize-compile-commands": "node clang-scripts.mjs normalize-compile-commands"
+		"normalize-compile-commands": "node clang-scripts.mjs normalize-compile-commands",
+		"tidy-review-include": "node clang-scripts.mjs tidy-review-include"
 	},
 	"dependencies": {
 		"glob": "^15.0.0"

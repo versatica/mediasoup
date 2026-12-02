@@ -307,16 +307,14 @@ namespace RTC
 
 			if (HasAttribute(StunPacket::AttributeType::ERROR_CODE))
 			{
-				std::string_view reasonPhrase{};
-
-				const auto errorCode = GetErrorCode(reasonPhrase);
+				const auto errorCode = GetErrorCode();
 
 				MS_DUMP_CLEAN(
 				  indentation + 1,
 				  "  error code: %" PRIu16 " (reason phrase: \"%.*s\")",
-				  errorCode,
-				  static_cast<int>(reasonPhrase.size()),
-				  reasonPhrase.data());
+				  errorCode.code,
+				  static_cast<int>(errorCode.reasonPhrase.size()),
+				  errorCode.reasonPhrase.data());
 			}
 
 			if (HasAttribute(StunPacket::AttributeType::MESSAGE_INTEGRITY))

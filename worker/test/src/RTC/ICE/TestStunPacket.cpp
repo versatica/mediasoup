@@ -8,7 +8,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memset()
 #include <string>
-#include <string_view>
 
 SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 {
@@ -530,6 +529,7 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 
 		// Total length of the attributes.
 		const size_t attributesLen =
+		  // NOLINTNEXTLINE(readability-redundant-parentheses)
 		  (4 + 27 + 1) + (4 + 4) + (4 + 8) + (4) + ((4 + 4) * 2) + (4 + 18 + 2) + (4 + 4 + 23 + 1);
 
 		request->AddUsername(username);
@@ -1420,10 +1420,10 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 
 		errorResponse->AddErrorCode(487, "Role Conflict");
 
-		std::string_view reasonPhrase;
+		const auto errorCode = errorResponse->GetErrorCode();
 
-		REQUIRE(errorResponse->GetErrorCode(reasonPhrase) == 487);
-		REQUIRE(reasonPhrase == "Role Conflict");
+		REQUIRE(errorCode.code == 487);
+		REQUIRE(errorCode.reasonPhrase == "Role Conflict");
 	}
 
 	SECTION("StunPacket::AddErrorCode() with the longest reason phrase succeeds")
@@ -1438,9 +1438,9 @@ SCENARIO("ICE StunPacket", "[serializable][ice][stunpacket]")
 
 		errorResponse->AddErrorCode(300, longestReasonPhrase);
 
-		std::string_view reasonPhrase;
+		const auto errorCode = errorResponse->GetErrorCode();
 
-		REQUIRE(errorResponse->GetErrorCode(reasonPhrase) == 300);
-		REQUIRE(reasonPhrase == longestReasonPhrase);
+		REQUIRE(errorCode.code == 300);
+		REQUIRE(errorCode.reasonPhrase == longestReasonPhrase);
 	}
 }

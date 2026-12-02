@@ -155,6 +155,15 @@ namespace RTC
 				BAD_MESSAGE  = 2
 			};
 
+			/**
+			 * Content of the ERROR-CODE attribute.
+			 */
+			struct ErrorCode
+			{
+				uint16_t code;
+				std::string_view reasonPhrase;
+			};
+
 		private:
 			/**
 			 * @remarks
@@ -346,13 +355,13 @@ namespace RTC
 
 			void AddXorMappedAddress(const sockaddr* xorMappedAddress);
 
-			uint16_t GetErrorCode(std::string_view& reasonPhrase) const
+			StunPacket::ErrorCode GetErrorCode() const
 			{
 				const auto* const attribute = GetAttribute(StunPacket::AttributeType::ERROR_CODE);
 
 				if (!attribute)
 				{
-					return 0;
+					return { .code = 0, .reasonPhrase = {} };
 				}
 
 				const auto* const attributeValue = GetAttributeValue(attribute);
@@ -361,6 +370,8 @@ namespace RTC
 				const uint8_t errorNumber = Utils::Byte::Get1Byte(attributeValue, 3);
 				const auto errorCode      = static_cast<uint16_t>((errorClass * 100) + errorNumber);
 
+				std::string_view reasonPhrase;
+
 				// Reason Phrase comes after the first 4 bytes (it could be zero
 				// length).
 				if (attribute->len > 4)
@@ -368,12 +379,8 @@ namespace RTC
 					reasonPhrase = std::string_view(
 					  reinterpret_cast<const char*>(GetAttributeValue(attribute) + 4), attribute->len - 4);
 				}
-				else
-				{
-					reasonPhrase = {};
-				}
 
-				return errorCode;
+				return { .code = errorCode, .reasonPhrase = reasonPhrase };
 			}
 
 			void AddErrorCode(uint16_t errorCode, std::string_view reasonPhrase);

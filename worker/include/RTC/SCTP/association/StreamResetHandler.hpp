@@ -308,7 +308,9 @@ namespace RTC
 			// For incoming requests. Last processed request sequence number.
 			UnwrappedReConfigRequestSn lastProcessedReqSeqNbr;
 			// The result from last processed incoming request.
-			ReconfigurationResponseParameter::Result lastProcessedReqResult;
+			ReconfigurationResponseParameter::Result lastProcessedReqResult{
+				ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO
+			};
 			// The current stream request operation.
 			std::optional<CurrentRequest> currentRequest;
 			// The received request being deferred, if in deferred reset processing.
