@@ -98,7 +98,7 @@ namespace RTC
 
 			void SetNtp(const Utils::Time::Ntp& ntp);
 
-		private:
+		protected:
 			RrtExtendedReport* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace RTCP

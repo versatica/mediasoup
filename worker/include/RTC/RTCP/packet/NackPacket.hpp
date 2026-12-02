@@ -127,9 +127,10 @@ namespace RTC
 			 */
 			void AddItem(uint16_t packetId, uint16_t lostPacketBitmask);
 
-		private:
+		protected:
 			NackPacket* SoftClone(const uint8_t* buffer) const final;
 
+		private:
 			uint8_t* GetItemsPointer() const
 			{
 				return const_cast<uint8_t*>(GetBuffer()) + AnyFeedbackPacket::FeedbackHeaderLength;

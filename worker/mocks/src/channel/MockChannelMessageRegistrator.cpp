@@ -1,7 +1,7 @@
 #define MS_CLASS "mocks::Channel::MockChannelMessageRegistrator"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "mocks/include/Channel/MockChannelMessageRegistrator.hpp"
+#include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include <vector>

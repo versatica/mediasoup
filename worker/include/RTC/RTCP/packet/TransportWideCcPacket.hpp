@@ -357,11 +357,12 @@ namespace RTC
 				return this->hasDeltas;
 			}
 
-		private:
+		protected:
 			TransportWideCcPacket* SoftClone(const uint8_t* buffer) const final;
 
 			void SoftCloneInto(Packet* packet) const final;
 
+		private:
 			uint8_t* GetChunksPointer() const
 			{
 				return const_cast<uint8_t*>(GetBuffer()) + TransportWideCcPacket::TransportWideCcHeaderLength;
@@ -411,15 +412,25 @@ namespace RTC
 			  size_t numMissingRtpPackets, DeltaSize deltaSize);
 
 		private:
-			// Whether the packet includes receive deltas.
+			/**
+			 * Whether the packet includes receive deltas.
+			 */
 			const bool hasDeltas;
-			// Length (in bytes) of the packet chunks in the buffer.
+			/**
+			 * Length (in bytes) of the packet chunks in the buffer.
+			 */
 			size_t chunksLength{ 0 };
-			// Length (in bytes) of the receive deltas in the buffer.
+			/**
+			 * Length (in bytes) of the receive deltas in the buffer.
+			 */
 			size_t deltasLength{ 0 };
-			// Time (in microseconds) of the last added RTP packet.
+			/**
+			 * Time (in microseconds) of the last added RTP packet.
+			 */
 			int64_t lastTimestampUs{ 0 };
-			// Last packet chunk, also encoded in the buffer.
+			/**
+			 * Last packet chunk, also encoded in the buffer.
+			 */
 			LastChunk lastChunk;
 		};
 	} // namespace RTCP

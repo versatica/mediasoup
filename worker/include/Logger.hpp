@@ -100,7 +100,7 @@
 // NOTE: The macros below expand in the files that include this one, so the
 // headers they need are re-exported to them.
 // IWYU pragma: begin_exports
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "LogLevel.hpp"
 #include "Settings.hpp"
 #include <cstdio>    // std::snprintf(), std::fprintf(), std::fflush(), stdout, stderr

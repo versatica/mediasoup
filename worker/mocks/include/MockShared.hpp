@@ -2,10 +2,10 @@
 #define MS_MOCKS_MOCK_SHARED_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelNotifier.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelNotifier.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "SharedInterface.hpp"
-#include "mocks/include/Channel/MockChannelMessageRegistrator.hpp"
+#include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "mocks/include/handles/MockBackoffTimerHandle.hpp"
 #include "mocks/include/handles/MockTimerHandle.hpp"
 #include <map>

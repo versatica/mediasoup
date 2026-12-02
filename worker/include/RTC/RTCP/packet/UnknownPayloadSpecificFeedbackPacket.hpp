@@ -95,7 +95,7 @@ namespace RTC
 				return GetLength() - GetPaddingLength() - AnyFeedbackPacket::FeedbackHeaderLength;
 			}
 
-		private:
+		protected:
 			UnknownPayloadSpecificFeedbackPacket* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace RTCP

@@ -2,7 +2,7 @@
 #define MS_RTC_ROUTER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
+#include "channel/ChannelRequest.hpp"
 #include "RTC/Consumer.hpp"
 #include "RTC/DataConsumer.hpp"
 #include "RTC/DataProducer.hpp"

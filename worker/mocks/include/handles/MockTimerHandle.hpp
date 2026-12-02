@@ -28,6 +28,10 @@ namespace mocks
 
 		MockTimerHandle(const MockTimerHandle&) = delete;
 
+		// NOTE: `onDelete` is never empty, since `MockShared` is the only one that
+		// can construct the timer and always gives it one, so calling it never
+		// throws `std::bad_function_call`.
+		// NOLINTNEXTLINE(bugprone-exception-escape)
 		~MockTimerHandle() override
 		{
 			this->onDelete();

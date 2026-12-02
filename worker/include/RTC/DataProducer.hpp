@@ -2,8 +2,8 @@
 #define MS_RTC_DATA_PRODUCER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelRequest.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"

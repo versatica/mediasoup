@@ -1,7 +1,7 @@
 #define MS_CLASS "Channel::ChannelMessageRegistrator"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "Channel/ChannelMessageRegistrator.hpp"
+#include "channel/ChannelMessageRegistrator.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include <vector>

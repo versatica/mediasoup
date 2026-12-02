@@ -154,7 +154,7 @@ namespace RTC
 
 			void SetOctetCount(uint32_t octetCount);
 
-		private:
+		protected:
 			SenderReportPacket* SoftClone(const uint8_t* buffer) const final;
 
 			size_t GetHeaderLength() const final

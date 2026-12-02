@@ -135,13 +135,19 @@ function tidy({ fix }) {
 		? `-checks=-*,${process.env.MEDIASOUP_TIDY_CHECKS}`
 		: '';
 
+	const tidyFiles = new Set(
+		globSync(CLANG_TIDY_PATHS).map(file => path.resolve(file))
+	);
+	// Files given in MEDIASOUP_TIDY_FILES are limited to those in
+	// `CLANG_TIDY_PATHS`, so a glob such as `**/*.cpp` does not take files in
+	// `subprojects/` or `out/`.
 	const files = process.env.MEDIASOUP_TIDY_FILES
 		? globSync(
 				process.env.MEDIASOUP_TIDY_FILES.split(/\s/)
 					.filter(Boolean)
 					.map(filePath => `../${filePath}`)
-			)
-		: globSync(CLANG_TIDY_PATHS);
+			).filter(file => tidyFiles.has(path.resolve(file)))
+		: [...tidyFiles];
 
 	if (files.length === 0) {
 		logError('tidy() | no files found');
@@ -183,7 +189,7 @@ function tidy({ fix }) {
 	executeCmd(`"${clangTidy}" --verify-config`);
 
 	executeCmd(
-		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet ${fixArg} -format ${tidyChecksArg} ${headerFilterArg} ${runClangTidyFilesArgs}`
+		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet -warnings-as-errors='*' ${fixArg} -format ${tidyChecksArg} ${headerFilterArg} ${runClangTidyFilesArgs}`
 	);
 }
 

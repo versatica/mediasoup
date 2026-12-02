@@ -1,7 +1,7 @@
 #define MS_CLASS "Channel::ChannelNotifier"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "Channel/ChannelNotifier.hpp"
+#include "channel/ChannelNotifier.hpp"
 #include "Logger.hpp"
 
 namespace Channel

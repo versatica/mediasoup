@@ -2,7 +2,7 @@
 #define MS_RTC_RTP_OBSERVER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "RTC/Producer.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "SharedInterface.hpp"

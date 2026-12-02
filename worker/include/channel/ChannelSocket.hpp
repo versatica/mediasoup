@@ -2,8 +2,8 @@
 #define MS_CHANNEL_SOCKET_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelNotification.hpp"
-#include "Channel/ChannelRequest.hpp"
+#include "channel/ChannelNotification.hpp"
+#include "channel/ChannelRequest.hpp"
 #include "handles/UnixStreamSocketHandle.hpp"
 #include <flatbuffers/flatbuffer_builder.h>
 #include <uv.h>

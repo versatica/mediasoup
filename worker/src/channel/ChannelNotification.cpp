@@ -1,7 +1,7 @@
 #define MS_CLASS "Channel::ChannelNotification"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "Channel/ChannelNotification.hpp"
+#include "channel/ChannelNotification.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include <ankerl/unordered_dense.h>

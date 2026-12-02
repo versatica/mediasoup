@@ -60,7 +60,7 @@ namespace RTC
 
 			bool HasPackets() const
 			{
-				return this->packets.size() > 0;
+				return !this->packets.empty();
 			}
 
 			size_t GetPacketsCount() const
@@ -85,6 +85,7 @@ namespace RTC
 					return nullptr;
 				}
 
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				return this->packets[idx];
 			}
 

@@ -80,7 +80,7 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-		private:
+		protected:
 			UnknownPacket* SoftClone(const uint8_t* buffer) const final;
 		};
 	} // namespace RTCP
