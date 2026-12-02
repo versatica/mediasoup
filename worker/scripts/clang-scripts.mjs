@@ -18,7 +18,7 @@ const CLANG_FORMAT_PATHS = [
 	'../src/**/*.cpp',
 	'../include/**/*.hpp',
 	'../test/src/**/*.cpp',
-	'../test/include/**/**.hpp',
+	'../test/include/**/*.hpp',
 	'../fuzzer/src/**/*.cpp',
 	'../fuzzer/include/**/*.hpp',
 	'../mocks/src/**/*.cpp',
@@ -68,6 +68,12 @@ async function run() {
 
 		case 'normalize-compile-commands': {
 			normalizeCompileCommands();
+
+			break;
+		}
+
+		case 'tidy-review-include': {
+			tidyReviewInclude();
 
 			break;
 		}
@@ -344,6 +350,20 @@ function getHeaderArgs(tokens, sourceFile, headerFile) {
 	result.push('-x', 'c++-header', headerFile);
 
 	return result;
+}
+
+// Print `CLANG_TIDY_PATHS` as the `include` input of ZedThree/clang-tidy-review
+// in CI. That action matches them with Python's `fnmatch` against paths
+// relative to the repository root, and there `*` also matches `/`, so
+// `worker/src/*.cpp` matches files at any depth whereas `worker/src/**/*.cpp`
+// misses those directly in `worker/src/`. Nothing else is printed to stdout.
+function tidyReviewInclude() {
+	const patterns = CLANG_TIDY_PATHS.map(pattern =>
+		path.relative(ROOT_DIR, path.resolve(pattern)).replaceAll('**/', '')
+	);
+
+	// eslint-disable-next-line no-console
+	console.log(patterns.join(','));
 }
 
 function getClangToolBinary({ clangToolName, version, checkRequireVersion }) {

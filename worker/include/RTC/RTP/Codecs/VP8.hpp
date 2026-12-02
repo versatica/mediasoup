@@ -87,25 +87,25 @@ namespace RTC
 
 					// Mandatory fields.
 
-					uint8_t extended : 1;
-					uint8_t nonReference : 1;
-					uint8_t start : 1;
-					uint8_t partitionIndex : 4;
+					uint8_t extended : 1 { 0 };
+					uint8_t nonReference : 1 { 0 };
+					uint8_t start : 1 { 0 };
+					uint8_t partitionIndex : 4 { 0 };
 
 					// Optional field flags.
 
-					uint8_t i : 1; // PictureID present.
-					uint8_t l : 1; // TL0PICIDX present.
-					uint8_t t : 1; // TID present.
-					uint8_t k : 1; // KEYIDX present.
+					uint8_t i : 1 { 0 }; // PictureID present.
+					uint8_t l : 1 { 0 }; // TL0PICIDX present.
+					uint8_t t : 1 { 0 }; // TID present.
+					uint8_t k : 1 { 0 }; // KEYIDX present.
 
 					// Optional fields.
 
-					uint16_t pictureId;
-					uint8_t tl0PictureIndex;
-					uint8_t tlIndex : 2;
-					uint8_t y : 1;
-					uint8_t keyIndex : 5;
+					uint16_t pictureId{ 0 };
+					uint8_t tl0PictureIndex{ 0 };
+					uint8_t tlIndex : 2 { 0 };
+					uint8_t y : 1 { 0 };
+					uint8_t keyIndex : 5 { 0 };
 
 					// Parsed values.
 

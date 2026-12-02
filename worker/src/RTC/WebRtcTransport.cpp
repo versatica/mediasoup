@@ -468,22 +468,17 @@ namespace RTC
 				const auto* const body = request->data->body_as<FBS::WebRtcTransport::ConnectRequest>();
 				const auto* const dtlsParameters = body->dtlsParameters();
 
-				RTC::DtlsTransport::Fingerprint dtlsRemoteFingerprint;
-
 				if (dtlsParameters->fingerprints()->size() == 0)
 				{
 					MS_THROW_TYPE_ERROR("empty dtlsParameters.fingerprints array");
 				}
 
 				// NOTE: Just take the first fingerprint.
-				for (const auto& fingerprint : *dtlsParameters->fingerprints())
-				{
-					dtlsRemoteFingerprint.algorithm = DtlsTransport::AlgorithmFromFbs(fingerprint->algorithm());
-					dtlsRemoteFingerprint.value = fingerprint->value()->str();
-
-					// Just use the first fingerprint.
-					break;
-				}
+				const auto* const fingerprint = dtlsParameters->fingerprints()->Get(0);
+				const RTC::DtlsTransport::Fingerprint dtlsRemoteFingerprint{
+					.algorithm = DtlsTransport::AlgorithmFromFbs(fingerprint->algorithm()),
+					.value     = fingerprint->value()->str()
+				};
 
 				const RTC::DtlsTransport::Role dtlsRemoteRole =
 				  RTC::DtlsTransport::RoleFromFbs(dtlsParameters->role());

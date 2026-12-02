@@ -217,19 +217,19 @@ namespace Utils
 		template<typename T>
 		static T PadTo4Bytes(T size) requires std::is_unsigned_v<T>
 		{
-			return (size + 3) & ~static_cast<T>(0x03);
+			return static_cast<T>((uint64_t{ size } + 3) & ~uint64_t{ 0x03 });
 		}
 
 		template<typename T>
 		static T PadDownTo4Bytes(T size) requires std::is_unsigned_v<T>
 		{
-			return size & ~static_cast<T>(0x03);
+			return static_cast<T>(uint64_t{ size } & ~uint64_t{ 0x03 });
 		}
 
 		template<typename T>
 		static T PadTo8Bytes(T size) requires std::is_unsigned_v<T>
 		{
-			return (size + 7) & ~static_cast<T>(0x07);
+			return static_cast<T>((uint64_t{ size } + 7) & ~uint64_t{ 0x07 });
 		}
 	};
 

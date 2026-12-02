@@ -39,20 +39,20 @@ namespace RTC
 					 * Z: Whether the first OBU element continues one from the previous
 					 * packet.
 					 */
-					uint8_t z : 1;
+					uint8_t z : 1 { 0 };
 					/**
 					 * Y: Whether the last OBU element continues in the next packet.
 					 */
-					uint8_t y : 1;
+					uint8_t y : 1 { 0 };
 					/**
 					 * W: OBU elements in the packet, or 0 if every one of them carries its
 					 * length.
 					 */
-					uint8_t w : 2;
+					uint8_t w : 2 { 0 };
 					/**
 					 * N: Whether the packet is the first one of a coded video sequence.
 					 */
-					uint8_t n : 1;
+					uint8_t n : 1 { 0 };
 					/**
 					 * Whether the packet starts a key frame: it is the first one of a coded
 					 * video sequence (`n`) and does not continue an OBU (`z`).
