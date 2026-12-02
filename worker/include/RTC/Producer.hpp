@@ -226,6 +226,12 @@ namespace RTC
 		  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs);
 
 		/**
+		 * @param ssrc - SSRC that a received RTCP BYE announced as gone, of a RTP
+		 *   stream or of its RTX stream.
+		 */
+		void ReceiveRtcpBye(uint32_t ssrc);
+
+		/**
 		 * @param ssrc - SSRC of the XR packet that carried the DLRR sub-block.
 		 *
 		 * @returns Round trip time just measured (ms), or no value if this DLRR

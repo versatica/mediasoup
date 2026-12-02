@@ -2022,10 +2022,17 @@ namespace RTC
 			{
 				const auto* const byePacket = static_cast<const RTC::RTCP::ByePacket*>(packet);
 
-				// A source that leaves expects no answer to its Receiver Reference Time.
 				for (const auto ssrc : byePacket->GetSsrcs())
 				{
+					// A source that leaves expects no answer to its Receiver Reference Time.
 					this->receivedReceiverReferenceTimes.erase(ssrc);
+
+					auto* const producer = this->rtpListener.GetProducer(ssrc);
+
+					if (producer)
+					{
+						producer->ReceiveRtcpBye(ssrc);
+					}
 				}
 
 				break;
