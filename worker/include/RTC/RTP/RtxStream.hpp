@@ -134,6 +134,17 @@ namespace RTC
 			void ReceiveRtcpSenderReportPacket(
 			  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs);
 
+			/**
+			 * The sender of this stream announced with a RTCP BYE that it left, so
+			 * nothing known about it is valid anymore and Receiver Reports stop
+			 * carrying a report block about it.
+			 *
+			 * @remarks
+			 * - No RTP packet of this stream is expected afterwards. If one arrives
+			 *   anyway, Receiver Reports carry a report block about it again.
+			 */
+			void ReceiveRtcpBye();
+
 		protected:
 			bool UpdateSeq(const RTP::Packet* packet);
 

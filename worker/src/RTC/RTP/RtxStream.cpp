@@ -204,6 +204,17 @@ namespace RTC
 			}
 		}
 
+		void RtxStream::ReceiveRtcpBye()
+		{
+			MS_TRACE();
+
+			// Stop reporting about it (RFC 3550 section 6.3.7).
+			this->lastPacketReceivedAtUs.reset();
+
+			// A Sender Report of a sender that left is not answered.
+			this->lastSenderReportTiming.reset();
+		}
+
 		bool RtxStream::UpdateSeq(const RTP::Packet* packet)
 		{
 			MS_TRACE();

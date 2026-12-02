@@ -62,6 +62,7 @@
 - Update OpenSSL meson wrap to 3.5.9-2 ([PR #2077](https://github.com/versatica/mediasoup/pull/2077)).
 - Worker: Enable Dependency Descriptor for VP8 ([PR #2079](https://github.com/versatica/mediasoup/pull/2079)).
 - Worker: Enable simulcast for VP9 and AV1 ([PR #2081](https://github.com/versatica/mediasoup/pull/2081)).
+- Worker: Handle received RTCP BYE ([PR #2090](https://github.com/versatica/mediasoup/pull/2090)).
 
 ### 3.32.2
 

@@ -14,12 +14,17 @@
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
+#include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
+#include "mocks/include/handles/MockTimerHandle.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
 
 SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 {
+	rtpCommon::ResetBuffers();
+	rtcpCommon::ResetBuffers();
+
 	// 17: 16 bit mask + the initial sequence number.
 	static constexpr uint16_t MaxRequestedPackets{ 17 };
 
@@ -30,8 +35,9 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	{
 	public:
 		void OnRtpStreamScore(
-		  RTC::RTP::RtpStream* /*rtpStream*/, uint8_t /*score*/, uint8_t /*previousScore*/) override
+		  RTC::RTP::RtpStream* /*rtpStream*/, uint8_t score, uint8_t /*previousScore*/) override
 		{
+			this->notifiedScores.push_back(score);
 		}
 
 		void OnRtpStreamSendRtcpPacket(
@@ -149,6 +155,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		bool shouldTriggerPLI  = false;
 		bool shouldTriggerFIR  = false;
 		std::vector<uint16_t> nackedSeqNumbers;
+		std::vector<uint8_t> notifiedScores;
 		size_t restartCount{ 0 };
 		size_t keyFrameRequiredCount{ 0 };
 	};
@@ -159,22 +166,14 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		                         return 1000 * 1000;
 	                         });
 
-	// clang-format off
-	alignas(4) uint8_t buffer[] =
-	{
-		0x80, 0x01, 0x00, 0x01,
-		0x00, 0x00, 0x00, 0x04,
-		0x00, 0x00, 0x00, 0x05,
-		0x00, 0x00, 0x00, 0x00 // Extra space for RTX encoding.
-	};
-	// clang-format on
+	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
+		rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
 
-	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(buffer, 12, 12 + 4) };
-
-	if (!packet)
-	{
-		FAIL("not a RTP packet");
-	}
+	packet->SetPayloadType(1);
+	packet->SetSequenceNumber(1);
+	packet->SetTimestamp(4);
+	packet->SetSsrc(5);
+	packet->SetPayloadLength(4);
 
 	RTC::RTP::RtpStream::Params params{ .ssrc           = packet->GetSsrc(),
 	                                    .clockRate      = 90000,
@@ -728,6 +727,173 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(rtpStream.AddRtcpReportBlock(receiverReportPacket.get(), nowUs));
 		REQUIRE(!rtpStream.AddRtxRtcpReportBlock(receiverReportPacket.get(), nowUs));
 		REQUIRE(receiverReportPacket->GetNumberOfReportBlocks() == 3);
+	}
+
+	SECTION(
+	  "RtpStreamRecv::ReceiveRtcpBye() makes the stream inactive, stops its report blocks and forgets its last Sender Report")
+	{
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
+
+		packet->SetSequenceNumber(1);
+
+		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+
+		const std::unique_ptr<RTC::RTCP::SenderReportPacket> senderReportPacket{
+			RTC::RTCP::SenderReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
+		};
+
+		senderReportPacket->SetSsrc(params.ssrc);
+		senderReportPacket->SetNtp({ .seconds = 1000, .fractions = 0 });
+		senderReportPacket->SetRtpTimestamp(1000);
+
+		rtpStream.ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
+
+		REQUIRE(rtpStream.GetScore() == 10);
+		REQUIRE(rtpStream.HasRtcpReportBlock(shared.GetTimeUs()));
+		REQUIRE(rtpStream.GetSenderReportReceivedAtUs().has_value());
+		REQUIRE(rtpStream.GetSenderReportMapping().has_value());
+
+		listener.notifiedScores.clear();
+
+		rtpStream.ReceiveRtcpBye();
+
+		REQUIRE(rtpStream.GetScore() == 0);
+		REQUIRE(listener.notifiedScores == std::vector<uint8_t>{ 0 });
+		REQUIRE(!rtpStream.HasRtcpReportBlock(shared.GetTimeUs()));
+		REQUIRE(!rtpStream.GetSenderReportReceivedAtUs().has_value());
+		REQUIRE(!rtpStream.GetSenderReportMapping().has_value());
+
+		// No RTP packet is expected after the BYE. One that arrives anyway
+		// activates the stream again.
+		packet->SetSequenceNumber(2);
+
+		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+
+		REQUIRE(rtpStream.GetScore() == 10);
+		REQUIRE(rtpStream.HasRtcpReportBlock(shared.GetTimeUs()));
+
+		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
+			RTC::RTCP::ReceiverReportPacket::Factory(rtcpCommon::FactoryBuffer + 1000, 1000)
+		};
+
+		REQUIRE(rtpStream.AddRtcpReportBlock(receiverReportPacket.get(), shared.GetTimeUs()));
+
+		const std::vector<RTC::RTCP::AnyReportPacket::ReportBlock> reportBlocks =
+		  receiverReportPacket->GetReportBlocks();
+		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock = reportBlocks.at(0);
+
+		REQUIRE(reportBlock.ssrc == params.ssrc);
+		// The Sender Report from before the BYE is not answered.
+		REQUIRE(reportBlock.lastSenderReport == 0);
+		REQUIRE(reportBlock.delaySinceLastSenderReport == 0);
+	}
+
+	SECTION("RtpStreamRecv::ReceiveRtcpBye() stops the RTP inactivity check")
+	{
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  params,
+		  SendNackDelay,
+		  /*useRtpInactivityCheck*/ true);
+
+		const auto* const timer = shared.GetTimer("rtp-stream-recv-inactivity-check");
+
+		REQUIRE(timer);
+
+		packet->SetSequenceNumber(1);
+
+		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+
+		REQUIRE(timer->IsActive());
+
+		listener.notifiedScores.clear();
+
+		rtpStream.ReceiveRtcpBye();
+
+		REQUIRE(!timer->IsActive());
+		REQUIRE(rtpStream.GetScore() == 0);
+		REQUIRE(listener.notifiedScores == std::vector<uint8_t>{ 0 });
+
+		// No RTP packet is expected after the BYE. One that arrives anyway runs
+		// the check again.
+		packet->SetSequenceNumber(2);
+
+		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+
+		REQUIRE(timer->IsActive());
+		REQUIRE(rtpStream.GetScore() == 10);
+	}
+
+	SECTION(
+	  "RtpStreamRecv::ReceiveRtxRtcpBye() stops the report blocks of the RTX stream and forgets its last Sender Report")
+	{
+		// Needed by the RTX stream to tell its MIME type, and by the codec
+		// processing of the packets it carries.
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
+
+		const auto originalSsrc        = packet->GetSsrc();
+		const auto originalPayloadType = packet->GetPayloadType();
+
+		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
+
+		packet->SetSequenceNumber(1);
+		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
+
+		rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
+
+		const std::unique_ptr<RTC::RTCP::SenderReportPacket> senderReportPacket{
+			RTC::RTCP::SenderReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
+		};
+
+		senderReportPacket->SetSsrc(params.rtxSsrc);
+		senderReportPacket->SetNtp({ .seconds = 1000, .fractions = 0 });
+
+		rtpStream.ReceiveRtxRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
+
+		REQUIRE(rtpStream.HasRtxRtcpReportBlock(shared.GetTimeUs()));
+
+		listener.notifiedScores.clear();
+
+		rtpStream.ReceiveRtxRtcpBye();
+
+		REQUIRE(!rtpStream.HasRtxRtcpReportBlock(shared.GetTimeUs()));
+		// The stream itself is left as it was.
+		REQUIRE(rtpStream.GetScore() == 10);
+		REQUIRE(listener.notifiedScores.empty());
+
+		// No RTP packet is expected after the BYE. One that arrives anyway makes
+		// the RTX stream report again.
+		packet->RtxDecode(originalPayloadType, originalSsrc);
+		packet->SetSequenceNumber(2);
+		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1001);
+
+		rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
+
+		REQUIRE(rtpStream.HasRtxRtcpReportBlock(shared.GetTimeUs()));
+
+		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
+			RTC::RTCP::ReceiverReportPacket::Factory(rtcpCommon::FactoryBuffer + 1000, 1000)
+		};
+
+		REQUIRE(rtpStream.AddRtxRtcpReportBlock(receiverReportPacket.get(), shared.GetTimeUs()));
+
+		const std::vector<RTC::RTCP::AnyReportPacket::ReportBlock> reportBlocks =
+		  receiverReportPacket->GetReportBlocks();
+		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock = reportBlocks.at(0);
+
+		REQUIRE(reportBlock.ssrc == params.rtxSsrc);
+		// The Sender Report from before the BYE is not answered.
+		REQUIRE(reportBlock.lastSenderReport == 0);
+		REQUIRE(reportBlock.delaySinceLastSenderReport == 0);
 	}
 
 	SECTION("a stream whose first RTP packet has sequence number 0 reports no loss")

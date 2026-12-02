@@ -796,6 +796,39 @@ namespace RTC
 			}
 		}
 
+		void RtpStreamRecv::ReceiveRtcpBye()
+		{
+			MS_TRACE();
+
+			// Stop reporting about it (RFC 3550 section 6.3.7).
+			this->lastPacketReceivedAtUs.reset();
+
+			// The last Sender Report belongs to a source that left, so it neither maps
+			// RTP timestamps to its wall clock nor is answered anymore.
+			this->lastSenderReportTiming.reset();
+			this->lastSenderReportMapping.reset();
+
+			this->inactive = true;
+
+			// The stream is already known to be inactive.
+			if (this->inactivityCheckPeriodicTimer)
+			{
+				this->inactivityCheckPeriodicTimer->Stop();
+			}
+
+			ResetScore(0, /*notify*/ true);
+		}
+
+		void RtpStreamRecv::ReceiveRtxRtcpBye()
+		{
+			MS_TRACE();
+
+			if (HasRtx())
+			{
+				this->rtxStream->ReceiveRtcpBye();
+			}
+		}
+
 		std::optional<float> RtpStreamRecv::ReceiveRtcpDlrrSubBlock(
 		  const RTC::RTCP::DlrrExtendedReport::SubBlock& subBlock, int64_t receivedAtUs)
 		{

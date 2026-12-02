@@ -245,6 +245,23 @@ namespace RTC
 			  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs);
 
 			/**
+			 * The sender of this stream announced with a RTCP BYE that it left, so
+			 * the stream becomes inactive with score 0, nothing known about the
+			 * sender is valid anymore and Receiver Reports stop carrying a report
+			 * block about it.
+			 *
+			 * @remarks
+			 * - No RTP packet of this stream is expected afterwards. If one arrives
+			 *   anyway, it activates the stream again as any RTP packet does.
+			 */
+			void ReceiveRtcpBye();
+
+			/**
+			 * Same as `ReceiveRtcpBye()`, for the RTX stream of this stream.
+			 */
+			void ReceiveRtxRtcpBye();
+
+			/**
 			 * @returns Round trip time just measured (ms), or no value if this DLRR
 			 *   sub-block refers to no Receiver Reference Time to measure it against.
 			 */

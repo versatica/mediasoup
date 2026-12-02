@@ -753,6 +753,36 @@ namespace RTC
 		MS_DEBUG_TAG(rtcp, "RtpStream not found [ssrc:%" PRIu32 "]", ssrc);
 	}
 
+	void Producer::ReceiveRtcpBye(uint32_t ssrc)
+	{
+		MS_TRACE();
+
+		const auto it = this->mapSsrcRtpStream.find(ssrc);
+
+		if (it != this->mapSsrcRtpStream.end())
+		{
+			auto* const rtpStream = it->second.get();
+
+			rtpStream->ReceiveRtcpBye();
+
+			return;
+		}
+
+		// If not found, check with RTX.
+		const auto it2 = this->mapRtxSsrcRtpStream.find(ssrc);
+
+		if (it2 != this->mapRtxSsrcRtpStream.end())
+		{
+			auto* const rtpStream = it2->second;
+
+			rtpStream->ReceiveRtxRtcpBye();
+
+			return;
+		}
+
+		MS_DEBUG_TAG(rtcp, "RtpStream not found [ssrc:%" PRIu32 "]", ssrc);
+	}
+
 	std::optional<float> Producer::ReceiveRtcpDlrrSubBlock(
 	  uint32_t ssrc, const RTC::RTCP::DlrrExtendedReport::SubBlock& subBlock, int64_t receivedAtUs)
 	{
