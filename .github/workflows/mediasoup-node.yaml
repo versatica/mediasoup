@@ -109,7 +109,9 @@ jobs:
             cc: gcc
             cxx: g++
             build-type: Release
-            meson_args: '-Db_sanitize=address -Dms_werror=true'
+            # Sanitizers make GCC emit false positive warnings, so werror is
+            # disabled.
+            meson_args: '-Db_sanitize=address -Dms_werror=false'
             npm-audit: true
             run-lint: true
             run-publish-dry-run: true
@@ -118,7 +120,9 @@ jobs:
             cc: gcc
             cxx: g++
             build-type: Debug
-            meson_args: '-Db_sanitize=address -Dms_werror=true'
+            # Sanitizers make GCC emit false positive warnings, so werror is
+            # disabled.
+            meson_args: '-Db_sanitize=address -Dms_werror=false'
           - os: ubuntu-26.04
             node: 26
             cc: clang
@@ -130,7 +134,9 @@ jobs:
             cc: gcc
             cxx: g++
             build-type: Release
-            meson_args: '-Db_sanitize=address -Dms_werror=true'
+            # Sanitizers make GCC emit false positive warnings, so werror is
+            # disabled.
+            meson_args: '-Db_sanitize=address -Dms_werror=false'
           - os: macos-15
             node: 26
             cc: clang
