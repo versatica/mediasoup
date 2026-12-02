@@ -112,7 +112,7 @@
 		"h264-profile-level-id": "^2.3.3",
 		"node-fetch": "^3.3.2",
 		"supports-color": "^11.0.0",
-		"tar": "^8.0.4"
+		"tar": "^8.0.5"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -127,7 +127,7 @@
 		"globals": "^17.15.0",
 		"ini": "^7.0.0",
 		"jest": "^30.5.2",
-		"knip": "^6.49.0",
+		"knip": "^6.50.0",
 		"marked": "^18.4.0",
 		"open-cli": "^9.0.0",
 		"pick-port": "^2.2.1",
