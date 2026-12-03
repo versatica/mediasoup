@@ -29,6 +29,16 @@ namespace RTC
 		};
 
 	public:
+		enum class DtlsVersion : uint8_t
+		{
+			DTLS_1_2 = 1,
+			// TODO: Never negotiated until mediasoup uses OpenSSL >= 4.1.0 and raises
+			// the maximum DTLS version to `DTLS1_3_VERSION`. See
+			// https://github.com/versatica/mediasoup/issues/2092.
+			DTLS_1_3
+		};
+
+	public:
 		enum class Role : uint8_t
 		{
 			AUTO = 1,
@@ -109,6 +119,10 @@ namespace RTC
 
 			/**
 			 * Need to send DTLS data to the peer.
+			 *
+			 * @remarks
+			 * - The listener must not call any method of the DTLS transport during
+			 *   this callback.
 			 */
 			virtual void OnDtlsTransportSendData(
 			  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len) = 0;
@@ -191,16 +205,15 @@ namespace RTC
 		}
 
 		/**
+		 * @returns The DTLS version negotiated in the handshake, or `std::nullopt`
+		 *   if the handshake is not done.
+		 */
+		std::optional<DtlsVersion> GetNegotiatedDtlsVersion() const;
+
+		/**
 		 * @returns Whether the data could be sent.
 		 */
 		bool SendApplicationData(const uint8_t* data, size_t len);
-
-		/**
-		 * @remarks
-		 * - This method must be public since it's called within an OpenSSL
-		 *   callback.
-		 */
-		void SendDtlsData(const uint8_t* data, size_t len);
 
 	private:
 		bool IsRunning() const
@@ -231,7 +244,26 @@ namespace RTC
 
 		void Reset();
 
+		/**
+		 * Checks the result of an OpenSSL operation on `ssl` and handles a closure
+		 * or a failure of the DTLS session, or the end of the handshake.
+		 *
+		 * @param returnCode - Value returned by the OpenSSL operation.
+		 *
+		 * @returns Whether the DTLS transport can go on.
+		 *
+		 * @remarks
+		 * - `SSL_get_error()` reads the OpenSSL error queue of the thread, so it
+		 *   must be empty before the operation, and no error must be taken from it
+		 *   between the operation and this call.
+		 */
 		bool CheckStatus(int returnCode);
+
+		/**
+		 * Sends to the peer, one by one, the datagrams that OpenSSL has written
+		 * into `sslBioToNetwork`.
+		 */
+		void SendPendingOutgoingDtlsData();
 
 		bool SetTimeout();
 
