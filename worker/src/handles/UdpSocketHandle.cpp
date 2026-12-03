@@ -365,7 +365,7 @@ bool UdpSocketHandle::SetLocalAddress()
 	return true;
 }
 
-inline void UdpSocketHandle::OnUvRecvAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
+void UdpSocketHandle::OnUvRecvAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
 {
 	MS_TRACE();
 
@@ -376,7 +376,7 @@ inline void UdpSocketHandle::OnUvRecvAlloc(size_t /*suggestedSize*/, uv_buf_t* b
 	buf->len = ReadBufferSize;
 }
 
-inline void UdpSocketHandle::OnUvRecv(
+void UdpSocketHandle::OnUvRecv(
   ssize_t nread, const uv_buf_t* buf, const sockaddr* addr, unsigned int flags)
 {
 	MS_TRACE();
@@ -411,7 +411,7 @@ inline void UdpSocketHandle::OnUvRecv(
 	}
 }
 
-inline void UdpSocketHandle::OnUvSend(int status, const onSendCallback& cb)
+void UdpSocketHandle::OnUvSend(int status, const onSendCallback& cb)
 {
 	MS_TRACE();
 

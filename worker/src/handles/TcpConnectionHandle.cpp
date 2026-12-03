@@ -412,7 +412,7 @@ bool TcpConnectionHandle::SetPeerAddress()
 	return true;
 }
 
-inline void TcpConnectionHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
+void TcpConnectionHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
 {
 	MS_TRACE();
 
@@ -439,7 +439,7 @@ inline void TcpConnectionHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_buf_
 	}
 }
 
-inline void TcpConnectionHandle::OnUvRead(ssize_t nread, const uv_buf_t* /*buf*/)
+void TcpConnectionHandle::OnUvRead(ssize_t nread, const uv_buf_t* /*buf*/)
 {
 	MS_TRACE();
 
@@ -488,7 +488,7 @@ inline void TcpConnectionHandle::OnUvRead(ssize_t nread, const uv_buf_t* /*buf*/
 	}
 }
 
-inline void TcpConnectionHandle::OnUvWrite(int status, const onSendCallback& cb)
+void TcpConnectionHandle::OnUvWrite(int status, const onSendCallback& cb)
 {
 	MS_TRACE();
 

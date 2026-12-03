@@ -20,3 +20,5 @@ function:OPENSSL_sk_deep_copy
 function:der2key_decode
 function:ASN1_item_ex_i2d
 function:PEM_ASN1_read_bio
+function:ossl_bsearch
+function:PEM_ASN1_write_bio_internal

@@ -96,7 +96,7 @@ namespace RTC
 			  });
 		}
 
-		inline void RtpCodecParameters::CheckCodec() const
+		void RtpCodecParameters::CheckCodec() const
 		{
 			MS_TRACE();
 

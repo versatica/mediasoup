@@ -242,7 +242,7 @@ bool TcpServerHandle::SetLocalAddress()
 	return true;
 }
 
-inline void TcpServerHandle::OnUvConnection(int status)
+void TcpServerHandle::OnUvConnection(int status)
 {
 	MS_TRACE();
 
@@ -262,7 +262,7 @@ inline void TcpServerHandle::OnUvConnection(int status)
 	UserOnTcpConnectionAlloc();
 }
 
-inline void TcpServerHandle::OnTcpConnectionClosed(TcpConnectionHandle* connection)
+void TcpServerHandle::OnTcpConnectionClosed(TcpConnectionHandle* connection)
 {
 	MS_TRACE();
 

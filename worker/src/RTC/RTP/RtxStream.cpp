@@ -286,7 +286,7 @@ namespace RTC
 			return true;
 		}
 
-		inline void RtxStream::InitSeq(uint16_t seq)
+		void RtxStream::InitSeq(uint16_t seq)
 		{
 			MS_TRACE();
 
