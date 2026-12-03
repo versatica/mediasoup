@@ -1041,8 +1041,8 @@ namespace RTC
 				return;
 			}
 
-			// It is allowed to receive DTLS data even before validating remote
-			// fingerprint.
+			// Application data is delivered once the handshake is done, even if the
+			// remote fingerprint is not validated yet.
 			if (!this->handshakeDone)
 			{
 				MS_WARN_TAG(dtls, "ignoring application data received while DTLS handshake not done");
@@ -1359,10 +1359,9 @@ namespace RTC
 
 			return true;
 		}
-		// NOTE: Don't start the timer again if the timeout is greater than 30
-		// seconds.
 		else
 		{
+			// Don't start the timer again if the timeout is 30 seconds or more.
 			MS_WARN_TAG(dtls, "DTLS timeout too high (%" PRIi64 "ms), resetting DTLS", timeoutMs);
 
 			Reset();

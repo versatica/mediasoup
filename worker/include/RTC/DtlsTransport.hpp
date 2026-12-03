@@ -287,13 +287,24 @@ namespace RTC
 
 	private:
 		// Passed by argument.
+
 		Listener* const listener;
+
 		// Allocated by this.
+
 		SSL* const ssl;
-		BIO* sslBioFromNetwork{ nullptr }; // The BIO from which ssl reads.
-		BIO* sslBioToNetwork{ nullptr };   // The BIO in which ssl writes.
+		/**
+		 * The BIO from which `ssl` reads.
+		 */
+		BIO* sslBioFromNetwork{ nullptr };
+		/**
+		 * The BIO in which `ssl` writes.
+		 */
+		BIO* sslBioToNetwork{ nullptr };
 		const std::unique_ptr<TimerHandleInterface> timer;
+
 		// Others.
+
 		DtlsState state{ DtlsState::NEW };
 		std::optional<Role> localRole;
 		std::optional<Fingerprint> remoteFingerprint;
