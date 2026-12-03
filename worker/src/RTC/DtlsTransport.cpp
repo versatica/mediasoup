@@ -579,7 +579,7 @@ namespace RTC
 		SSL_CTX_set_options(
 		  DtlsTransport::sslCtx,
 		  SSL_OP_CIPHER_SERVER_PREFERENCE | SSL_OP_NO_TICKET | SSL_OP_SINGLE_ECDH_USE |
-		    SSL_OP_NO_QUERY_MTU);
+		    SSL_OP_NO_QUERY_MTU | SSL_OP_NO_RENEGOTIATION);
 
 		// Don't use sessions cache.
 		SSL_CTX_set_session_cache_mode(DtlsTransport::sslCtx, SSL_SESS_CACHE_OFF);
@@ -1006,45 +1006,59 @@ namespace RTC
 			  dtls, "OpenSSL BIO_write() wrote less (%d bytes) than given data (%zu bytes)", written, len);
 		}
 
-		// `SSL_get_error()` in `CheckStatus()` reads the error queue of the thread,
-		// so it must be empty before the operation whose result it checks.
-		ERR_clear_error();
-
-		// Must call `SSL_read()` to process received DTLS data.
-		const int read = SSL_read(this->ssl, static_cast<void*>(SslReadBuffer), SslReadBufferSize);
-
-		// Send what OpenSSL has written while processing the received data
-		// (handshake messages or an alert), before `CheckStatus()` may notify the
-		// listener.
-		SendPendingOutgoingDtlsData();
-
-		// Check SSL status and return if it is bad/closed.
-		if (!CheckStatus(read))
+		// Each `SSL_read()` processes a single DTLS record, and a datagram may carry
+		// several of them, so read until nothing is left.
+		while (true)
 		{
-			return;
-		}
+			// `SSL_get_error()` in `CheckStatus()` reads the error queue of the
+			// thread, so it must be empty before the operation whose result it
+			// checks.
+			ERR_clear_error();
 
-		// Set/update the DTLS timeout.
-		if (!SetTimeout())
-		{
-			return;
-		}
+			// Must call `SSL_read()` to process received DTLS data.
+			const int read = SSL_read(this->ssl, static_cast<void*>(SslReadBuffer), SslReadBufferSize);
 
-		// Application data received. Notify to the listener.
-		if (read > 0)
-		{
+			// Send what OpenSSL has written while processing the received data
+			// (handshake messages or an alert), before `CheckStatus()` may notify the
+			// listener.
+			SendPendingOutgoingDtlsData();
+
+			// Check SSL status and return if it is bad/closed.
+			if (!CheckStatus(read))
+			{
+				return;
+			}
+
+			// Set/update the DTLS timeout.
+			if (!SetTimeout())
+			{
+				return;
+			}
+
+			// No application data and nothing left to read.
+			if (read <= 0)
+			{
+				return;
+			}
+
 			// It is allowed to receive DTLS data even before validating remote
 			// fingerprint.
 			if (!this->handshakeDone)
 			{
 				MS_WARN_TAG(dtls, "ignoring application data received while DTLS handshake not done");
 
-				return;
+				continue;
 			}
 
 			// Notify the listener.
 			this->listener->OnDtlsTransportApplicationDataReceived(
 			  this, static_cast<const uint8_t*>(SslReadBuffer), static_cast<size_t>(read), receivedAtUs);
+
+			// The listener may have closed the DTLS transport while being notified.
+			if (!IsRunning())
+			{
+				return;
+			}
 		}
 	}
 
@@ -1156,13 +1170,11 @@ namespace RTC
 		this->handshakeDoneNow = false;
 
 		// Reset SSL status.
-		// NOTE: This fails if a renegotiation is in progress, but we don't care so
-		// just clear the error queue.
 		const int ret = SSL_clear(this->ssl);
 
 		if (ret == 0)
 		{
-			ERR_clear_error();
+			LOG_OPENSSL_ERROR("SSL_clear() failed");
 		}
 	}
 
@@ -1270,7 +1282,7 @@ namespace RTC
 			return false;
 		}
 
-		// Check if the handshake (or re-handshake) has been done right now.
+		// Check if the handshake has been done right now.
 		if (this->handshakeDoneNow)
 		{
 			this->handshakeDoneNow = false;
@@ -1279,7 +1291,7 @@ namespace RTC
 			// Stop the timer.
 			this->timer->Stop();
 
-			// Process the handshake just once (ignore if DTLS renegotiation).
+			// Process the handshake just once.
 			if (!wasHandshakeDone && this->remoteFingerprint.has_value())
 			{
 				return ProcessHandshake();
@@ -1325,7 +1337,8 @@ namespace RTC
 
 		// `DTLSv1_get_timeout()` queries the next DTLS handshake timeout. If there is
 		// a timeout in progress, it sets `*out` to the time remaining (0 if it has
-		// already expired) and returns one. Otherwise, it returns zero.
+		// expired or 15 ms or less remain, which OpenSSL already considers expired)
+		// and returns one. Otherwise, it returns zero.
 		if (DTLSv1_get_timeout(this->ssl, static_cast<void*>(std::addressof(dtlsTimeout))) == 0)
 		{
 			MS_DEBUG_DEV("no DTLS timeout in progress");

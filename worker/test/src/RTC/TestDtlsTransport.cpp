@@ -369,7 +369,6 @@ SCENARIO("DTLS Transport", "[dtls]")
 		DtlsTransportUnderTest server;
 
 		connectDtlsTransports(client, server);
-
 		checkSentDatagrams(client.listener);
 		checkSentDatagrams(server.listener);
 	}
@@ -389,7 +388,6 @@ SCENARIO("DTLS Transport", "[dtls]")
 		DtlsTransportUnderTest server;
 
 		connectDtlsTransports(client, server);
-
 		checkSentDatagrams(client.listener);
 		checkSentDatagrams(server.listener);
 
@@ -546,10 +544,47 @@ SCENARIO("DTLS Transport", "[dtls]")
 		// The client retransmitted the ClientHello, so the server retransmits its
 		// response.
 		exchangeDatagrams(client, server);
-
 		checkConnected(client, server);
 		checkSentDatagrams(client.listener);
 		checkSentDatagrams(server.listener);
+	}
+
+	SECTION("the DTLS timer is set again if it fires before the DTLS timeout of OpenSSL expires")
+	{
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		startHandshake(client, server, getLocalSha256Fingerprint());
+
+		// Lose the ClientHello.
+		REQUIRE(!client.listener.ConsumeFirstPendingDatagram().empty());
+
+		auto* const clientTimer = client.shared.GetTimer(DtlsTransportTimerLabel);
+
+		REQUIRE(clientTimer != nullptr);
+
+		// Fire the timer of the client right away, so the DTLS timeout of OpenSSL,
+		// which is checked against the real clock of the system, has not expired
+		// yet.
+		client.nowUs = clientTimer->GetExpiresAtMs() * 1000;
+
+		REQUIRE(clientTimer->EvaluateHasExpired());
+		REQUIRE(clientTimer->IsActive());
+		REQUIRE(client.listener.pendingDatagrams.empty());
+
+		// Wait for the first DTLS timeout of OpenSSL, 100 ms, and fire the timer
+		// again.
+		uv_sleep(100);
+
+		client.nowUs = clientTimer->GetExpiresAtMs() * 1000;
+
+		REQUIRE(clientTimer->EvaluateHasExpired());
+
+		// The client retransmitted the ClientHello.
+		REQUIRE(client.listener.pendingDatagrams.size() == 1);
+
+		exchangeDatagrams(client, server);
+		checkConnected(client, server);
 	}
 
 	SECTION("application data is delivered in both directions")
@@ -574,6 +609,95 @@ SCENARIO("DTLS Transport", "[dtls]")
 
 		checkSentDatagrams(client.listener);
 		checkSentDatagrams(server.listener);
+	}
+
+	SECTION("several application data records in the same datagram are all delivered")
+	{
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		const std::vector<uint8_t> clientData1{ 0x01, 0x02, 0x03, 0x04 };
+		const std::vector<uint8_t> clientData2{ 0x05, 0x06, 0x07 };
+
+		connectDtlsTransports(client, server);
+
+		REQUIRE(client.dtlsTransport->SendApplicationData(clientData1.data(), clientData1.size()) == true);
+		REQUIRE(client.dtlsTransport->SendApplicationData(clientData2.data(), clientData2.size()) == true);
+		REQUIRE(client.listener.pendingDatagrams.size() == 2);
+
+		// Put both records in the same datagram, as a peer may do.
+		const auto secondDatagram = std::move(client.listener.pendingDatagrams.back());
+
+		client.listener.pendingDatagrams.pop_back();
+
+		auto& firstDatagram = client.listener.pendingDatagrams.back();
+
+		firstDatagram.insert(firstDatagram.end(), secondDatagram.begin(), secondDatagram.end());
+
+		deliverPendingDatagrams(client, server);
+
+		REQUIRE(
+		  server.listener.receivedApplicationData ==
+		  std::vector<std::vector<uint8_t>>{ clientData1, clientData2 });
+	}
+
+	SECTION("application data and a close alert in the same datagram are both processed")
+	{
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		const std::vector<uint8_t> clientData{ 0x01, 0x02, 0x03, 0x04 };
+
+		connectDtlsTransports(client, server);
+
+		REQUIRE(client.dtlsTransport->SendApplicationData(clientData.data(), clientData.size()) == true);
+
+		// Destroying it sends a close alert to the peer.
+		client.dtlsTransport.reset();
+
+		REQUIRE(client.listener.pendingDatagrams.size() == 2);
+
+		// Put the application data and the close alert in the same datagram, as a
+		// peer may do.
+		const auto closeAlertDatagram = std::move(client.listener.pendingDatagrams.back());
+
+		client.listener.pendingDatagrams.pop_back();
+
+		auto& applicationDataDatagram = client.listener.pendingDatagrams.back();
+
+		applicationDataDatagram.insert(
+		  applicationDataDatagram.end(), closeAlertDatagram.begin(), closeAlertDatagram.end());
+
+		deliverPendingDatagrams(client, server);
+
+		REQUIRE(
+		  server.listener.receivedApplicationData == std::vector<std::vector<uint8_t>>{ clientData });
+		REQUIRE(server.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CLOSED);
+		REQUIRE(server.listener.onClosedCalls == 1);
+		REQUIRE(server.listener.onFailedCalls == 0);
+	}
+
+	SECTION("application data that does not fit in a DTLS record closes the DTLS session")
+	{
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		const std::vector<uint8_t> clientData(SSL3_RT_MAX_PLAIN_LENGTH + 1, 0x01);
+
+		connectDtlsTransports(client, server);
+
+		REQUIRE(client.dtlsTransport->SendApplicationData(clientData.data(), clientData.size()) == false);
+		REQUIRE(client.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CLOSED);
+		REQUIRE(client.listener.onClosedCalls == 1);
+		REQUIRE(client.listener.onFailedCalls == 0);
+
+		// The client sent an alert to the server.
+		deliverPendingDatagrams(client, server);
+
+		REQUIRE(server.listener.receivedApplicationData.empty());
+		REQUIRE(server.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CLOSED);
+		REQUIRE(server.listener.onClosedCalls == 1);
+		REQUIRE(server.listener.onFailedCalls == 0);
 	}
 
 	SECTION("destroying a connected DTLS transport closes the peer")
@@ -678,7 +802,6 @@ SCENARIO("DTLS Transport", "[dtls]")
 		REQUIRE(server.listener.onFailedCalls == 0);
 
 		exchangeDatagrams(client, server);
-
 		checkConnected(client, server);
 	}
 
