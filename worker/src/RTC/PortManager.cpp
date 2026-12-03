@@ -12,21 +12,21 @@
 
 // NOTE: We have different onCloseXxx() callbacks to avoid an ASAN warning by
 // ensuring that we call `delete xxx` with same type as `new xxx` before.
-static inline void onCloseUdp(uv_handle_t* handle)
+static void onCloseUdp(uv_handle_t* handle)
 {
 	MS_TRACE();
 
 	delete reinterpret_cast<uv_udp_t*>(handle);
 }
 
-static inline void onCloseTcp(uv_handle_t* handle)
+static void onCloseTcp(uv_handle_t* handle)
 {
 	MS_TRACE();
 
 	delete reinterpret_cast<uv_tcp_t*>(handle);
 }
 
-static inline void onFakeConnection(uv_stream_t* /*handle*/, int /*status*/)
+static void onFakeConnection(uv_stream_t* /*handle*/, int /*status*/)
 {
 	MS_TRACE();
 

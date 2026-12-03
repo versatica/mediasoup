@@ -351,7 +351,7 @@ void UnixStreamSocketHandle::SetRecvBufferSize(uint32_t size)
 	}
 }
 
-inline void UnixStreamSocketHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
+void UnixStreamSocketHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_buf_t* buf)
 {
 	MS_TRACE_STD();
 
@@ -377,7 +377,7 @@ inline void UnixStreamSocketHandle::OnUvReadAlloc(size_t /*suggestedSize*/, uv_b
 	}
 }
 
-inline void UnixStreamSocketHandle::OnUvRead(ssize_t nread, const uv_buf_t* /*buf*/)
+void UnixStreamSocketHandle::OnUvRead(ssize_t nread, const uv_buf_t* /*buf*/)
 {
 	MS_TRACE_STD();
 
@@ -421,7 +421,7 @@ inline void UnixStreamSocketHandle::OnUvRead(ssize_t nread, const uv_buf_t* /*bu
 	}
 }
 
-inline void UnixStreamSocketHandle::OnUvWriteError(int error)
+void UnixStreamSocketHandle::OnUvWriteError(int error)
 {
 	MS_TRACE_STD();
 

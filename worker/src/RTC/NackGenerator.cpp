@@ -420,7 +420,7 @@ namespace RTC
 		return nackBatch;
 	}
 
-	inline void NackGenerator::MayRunTimer() const
+	void NackGenerator::MayRunTimer() const
 	{
 		MS_TRACE();
 
@@ -434,7 +434,7 @@ namespace RTC
 		}
 	}
 
-	inline void NackGenerator::OnTimer(TimerHandleInterface* timer)
+	void NackGenerator::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 

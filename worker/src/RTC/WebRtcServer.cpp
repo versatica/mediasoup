@@ -18,7 +18,7 @@ namespace RTC
 	// We do not support non rtcp-mux so component is always 1.
 	static constexpr uint16_t IceComponent{ 1 };
 
-	static inline uint32_t generateIceCandidatePriority(uint16_t localPreference)
+	static uint32_t generateIceCandidatePriority(uint16_t localPreference)
 	{
 		MS_TRACE();
 
@@ -30,7 +30,7 @@ namespace RTC
 
 	/* Class methods. */
 
-	inline std::string WebRtcServer::GetLocalIceUsernameFragmentFromReceivedStunPacket(
+	std::string WebRtcServer::GetLocalIceUsernameFragmentFromReceivedStunPacket(
 	  const RTC::ICE::StunPacket* packet)
 	{
 		MS_TRACE();
@@ -399,7 +399,7 @@ namespace RTC
 		}
 	}
 
-	inline void WebRtcServer::OnPacketReceived(
+	void WebRtcServer::OnPacketReceived(
 	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
 	{
 		MS_TRACE();
@@ -414,7 +414,7 @@ namespace RTC
 		}
 	}
 
-	inline void WebRtcServer::OnStunDataReceived(
+	void WebRtcServer::OnStunDataReceived(
 	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs)
 	{
 		MS_TRACE();
@@ -456,7 +456,7 @@ namespace RTC
 		webRtcTransport->ProcessStunPacketFromWebRtcServer(tuple, packet.get(), receivedAtUs);
 	}
 
-	inline void WebRtcServer::OnNonStunDataReceived(
+	void WebRtcServer::OnNonStunDataReceived(
 	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
 	{
 		MS_TRACE();
@@ -475,7 +475,7 @@ namespace RTC
 		webRtcTransport->ProcessNonStunPacketFromWebRtcServer(tuple, data, len, bufferLen, receivedAtUs);
 	}
 
-	inline void WebRtcServer::OnWebRtcTransportCreated(RTC::WebRtcTransport* webRtcTransport)
+	void WebRtcServer::OnWebRtcTransportCreated(RTC::WebRtcTransport* webRtcTransport)
 	{
 		MS_TRACE();
 
@@ -484,7 +484,7 @@ namespace RTC
 		this->webRtcTransports.insert(webRtcTransport);
 	}
 
-	inline void WebRtcServer::OnWebRtcTransportClosed(RTC::WebRtcTransport* webRtcTransport)
+	void WebRtcServer::OnWebRtcTransportClosed(RTC::WebRtcTransport* webRtcTransport)
 	{
 		MS_TRACE();
 
@@ -502,7 +502,7 @@ namespace RTC
 		}
 	}
 
-	inline void WebRtcServer::OnWebRtcTransportLocalIceUsernameFragmentAdded(
+	void WebRtcServer::OnWebRtcTransportLocalIceUsernameFragmentAdded(
 	  RTC::WebRtcTransport* webRtcTransport, const std::string& usernameFragment)
 	{
 		MS_TRACE();
@@ -514,7 +514,7 @@ namespace RTC
 		this->mapLocalIceUsernameFragmentWebRtcTransport[usernameFragment] = webRtcTransport;
 	}
 
-	inline void WebRtcServer::OnWebRtcTransportLocalIceUsernameFragmentRemoved(
+	void WebRtcServer::OnWebRtcTransportLocalIceUsernameFragmentRemoved(
 	  RTC::WebRtcTransport* /*webRtcTransport*/, const std::string& usernameFragment)
 	{
 		MS_TRACE();
@@ -528,7 +528,7 @@ namespace RTC
 		this->mapLocalIceUsernameFragmentWebRtcTransport.erase(it);
 	}
 
-	inline void WebRtcServer::OnWebRtcTransportTransportTupleAdded(
+	void WebRtcServer::OnWebRtcTransportTransportTupleAdded(
 	  RTC::WebRtcTransport* webRtcTransport, const RTC::TransportTuple* tuple)
 	{
 		MS_TRACE();
@@ -545,7 +545,7 @@ namespace RTC
 		this->mapTupleWebRtcTransport[tupleKey] = webRtcTransport;
 	}
 
-	inline void WebRtcServer::OnWebRtcTransportTransportTupleRemoved(
+	void WebRtcServer::OnWebRtcTransportTransportTupleRemoved(
 	  RTC::WebRtcTransport* /*webRtcTransport*/, const RTC::TransportTuple* tuple)
 	{
 		MS_TRACE();
@@ -562,7 +562,7 @@ namespace RTC
 		this->mapTupleWebRtcTransport.erase(it);
 	}
 
-	inline void WebRtcServer::OnUdpSocketPacketReceived(
+	void WebRtcServer::OnUdpSocketPacketReceived(
 	  RTC::UdpSocket* socket,
 	  const uint8_t* data,
 	  size_t len,
@@ -577,8 +577,7 @@ namespace RTC
 		OnPacketReceived(std::addressof(tuple), data, len, bufferLen, receivedAtUs);
 	}
 
-	inline void WebRtcServer::OnRtcTcpConnectionClosed(
-	  RTC::TcpServer* /*tcpServer*/, RTC::TcpConnection* connection)
+	void WebRtcServer::OnRtcTcpConnectionClosed(RTC::TcpServer* /*tcpServer*/, RTC::TcpConnection* connection)
 	{
 		MS_TRACE();
 
@@ -600,7 +599,7 @@ namespace RTC
 		webRtcTransport->RemoveTuple(std::addressof(tuple));
 	}
 
-	inline void WebRtcServer::OnTcpConnectionPacketReceived(
+	void WebRtcServer::OnTcpConnectionPacketReceived(
 	  RTC::TcpConnection* connection, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
 	{
 		MS_TRACE();
