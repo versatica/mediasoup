@@ -262,7 +262,7 @@ namespace RTC
 
 		virtual void ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs) final;
 
-		virtual void ReceiveRtcpPacket(
+		virtual void ReceiveRtcpCompoundPacket(
 		  const RTC::RTCP::CompoundPacket* compoundPacket, int64_t receivedAtUs) final;
 
 		virtual void ReceiveSctpData(const uint8_t* data, size_t len, int64_t receivedAtUs) final;

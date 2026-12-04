@@ -175,6 +175,20 @@ namespace RTC
 		  "the MID of the probing stream does not fit in a MID RTP header extension");
 
 		/**
+		 * CNAME of the RTP stream the probing packets are sent on.
+		 *
+		 * @remarks
+		 * - The receiver negotiates a stream with this very CNAME, so it cannot be
+		 *   changed without changing the client as well.
+		 */
+		constexpr std::string_view BweProbeRtpCname{ "probator" };
+
+		/**
+		 * Clock rate of the RTP stream the probing packets are sent on (Hz).
+		 */
+		constexpr uint32_t BweProbeRtpClockRate{ 90000 };
+
+		/**
 		 * Lowest bitrate the bandwidth estimation ever produces (bps), so 5 kbps.
 		 */
 		constexpr int64_t BweMinBitrate{ 5000 };

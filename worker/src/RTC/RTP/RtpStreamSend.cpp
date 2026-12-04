@@ -78,6 +78,9 @@ namespace RTC
 			RTP::RtpStream::SetRtx(payloadType, ssrc);
 
 			this->rtxSeq = Utils::Crypto::GetRandomUInt<uint16_t>(0, 0xFFFF);
+			this->rtxSeqUnwrapper.Reset();
+			this->lastRtxRrSeq.reset();
+			this->lastRtxRrTotalLost = 0;
 		}
 
 		RtpStreamSend::ReceivePacketResult RtpStreamSend::ReceivePacket(const RTP::Packet* packet)
@@ -257,6 +260,41 @@ namespace RTC
 			UpdateScore(loss);
 
 			return { .loss = loss, .rttMs = measuredRttMs };
+		}
+
+		std::optional<RtpStreamSend::Loss> RtpStreamSend::ReceiveRtxRtcpReportBlock(
+		  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock)
+		{
+			MS_TRACE();
+
+			// No RTX packet has been sent yet.
+			if (!this->lastRtxRrSeq.has_value())
+			{
+				return std::nullopt;
+			}
+
+			const int64_t rrSeq =
+			  this->rtxSeqUnwrapper.PeekUnwrap(static_cast<uint16_t>(reportBlock.extendedHighestSeq))
+			    .GetValue();
+			const int32_t totalLost = reportBlock.totalLost;
+
+			// A report block that goes backwards is one that got reordered.
+			if (rrSeq <= this->lastRtxRrSeq.value())
+			{
+				return std::nullopt;
+			}
+
+			const int64_t expectedPackets = rrSeq - this->lastRtxRrSeq.value();
+			const int64_t lostPackets     = int64_t{ totalLost } - this->lastRtxRrTotalLost;
+
+			// NOTE: A packet that arrived late fills a hole that a previous report
+			// already counted, so the loss may be negative and gives that one back.
+			const int64_t reportedLostPackets = std::min<int64_t>(lostPackets, expectedPackets);
+
+			this->lastRtxRrSeq       = rrSeq;
+			this->lastRtxRrTotalLost = totalLost;
+
+			return Loss{ .lostPackets = reportedLostPackets, .expectedPackets = expectedPackets };
 		}
 
 		std::optional<RtpStreamSend::Loss> RtpStreamSend::UpdateSendLoss(
@@ -596,6 +634,15 @@ namespace RTC
 				{
 					// Increment RTX seq.
 					this->rtxSeq++;
+
+					const int64_t unwrappedRtxSeq = this->rtxSeqUnwrapper.Unwrap(this->rtxSeq).GetValue();
+
+					// The first RTX packet sent is where the interval of the first report
+					// block about the RTX stream starts.
+					if (!this->lastRtxRrSeq.has_value())
+					{
+						this->lastRtxRrSeq = unwrappedRtxSeq - 1;
+					}
 
 					packet->RtxEncode(this->params.rtxPayloadType, this->params.rtxSsrc, this->rtxSeq);
 				}

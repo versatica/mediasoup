@@ -162,12 +162,13 @@ namespace RTC
 				// throws away much of what the burst carried.
 				if (currentCluster.value().sentBytes == 0)
 				{
-					this->probePacketGenerator.GeneratePackets(this->probePacketGenerator.GetMinPacketLength());
+					this->probePacketGenerator.GeneratePackets(
+					  this->probePacketGenerator.GetMinPacketLength(), nowUs);
 				}
 
 				if (this->shotSentBytes < recommendedSize)
 				{
-					this->probePacketGenerator.GeneratePackets(recommendedSize - this->shotSentBytes);
+					this->probePacketGenerator.GeneratePackets(recommendedSize - this->shotSentBytes, nowUs);
 				}
 
 				// Nothing went out, so there is nothing to report and no reason to

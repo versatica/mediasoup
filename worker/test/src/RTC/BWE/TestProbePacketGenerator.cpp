@@ -10,6 +10,10 @@
 
 SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 {
+	// The clock starts well away from zero so that a mistake taking a time for a
+	// duration doesn't go unnoticed.
+	constexpr int64_t NowUs{ 100000000 };
+
 	// What a packet of a burst was when it was handed over, kept by value because
 	// every one of them is the very same instance.
 	struct HandedPacket
@@ -83,7 +87,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("a packet carries what makes it reportable")
 	{
-		probePacketGenerator.GeneratePackets(1);
+		probePacketGenerator.GeneratePackets(1, NowUs);
 
 		REQUIRE(listener.handedPackets.size() == 1);
 
@@ -128,14 +132,14 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 		WritingListener writingListener;
 		RTC::BWE::ProbePacketGenerator writingProbePacketGenerator(std::addressof(writingListener));
 
-		writingProbePacketGenerator.GeneratePackets(5000);
+		writingProbePacketGenerator.GeneratePackets(5000, NowUs);
 
 		REQUIRE(writingListener.wideSeqNumber > 1);
 	}
 
 	SECTION("and is padded to 4 bytes whatever its size")
 	{
-		probePacketGenerator.GeneratePackets(5000);
+		probePacketGenerator.GeneratePackets(5000, NowUs);
 
 		REQUIRE(listener.handedPackets.size() > 1);
 
@@ -147,7 +151,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("a burst that fits in one packet is exactly as long as it was asked for")
 	{
-		probePacketGenerator.GeneratePackets(1000);
+		probePacketGenerator.GeneratePackets(1000, NowUs);
 
 		REQUIRE(listener.handedPackets.size() == 1);
 		REQUIRE(listener.handedPackets.at(0).length == 1000);
@@ -155,7 +159,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("asking for less than a header still sends a whole one")
 	{
-		probePacketGenerator.GeneratePackets(1);
+		probePacketGenerator.GeneratePackets(1, NowUs);
 
 		REQUIRE(listener.handedPackets.size() == 1);
 		REQUIRE(listener.handedPackets.at(0).length > 1);
@@ -163,7 +167,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("asking for nothing sends nothing")
 	{
-		probePacketGenerator.GeneratePackets(0);
+		probePacketGenerator.GeneratePackets(0, NowUs);
 
 		REQUIRE(listener.handedPackets.empty());
 	}
@@ -172,7 +176,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 	{
 		constexpr size_t Size{ 5000 };
 
-		probePacketGenerator.GeneratePackets(Size);
+		probePacketGenerator.GeneratePackets(Size, NowUs);
 
 		REQUIRE(listener.handedPackets.size() > 1);
 		REQUIRE(totalLength(listener.handedPackets) >= Size);
@@ -185,7 +189,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("and one that no burst could ever be is brought down to something sendable")
 	{
-		probePacketGenerator.GeneratePackets(std::numeric_limits<size_t>::max());
+		probePacketGenerator.GeneratePackets(std::numeric_limits<size_t>::max(), NowUs);
 
 		REQUIRE(!listener.handedPackets.empty());
 		REQUIRE(
@@ -195,7 +199,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("and a burst of a single packet is not split")
 	{
-		probePacketGenerator.GeneratePackets(RTC::BWE::ProbePacketGenerator::MaxPacketLength);
+		probePacketGenerator.GeneratePackets(RTC::BWE::ProbePacketGenerator::MaxPacketLength, NowUs);
 
 		REQUIRE(listener.handedPackets.size() == 1);
 		REQUIRE(listener.handedPackets.at(0).length == RTC::BWE::ProbePacketGenerator::MaxPacketLength);
@@ -203,7 +207,7 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 
 	SECTION("every packet moves the sequence number and the timestamp on")
 	{
-		probePacketGenerator.GeneratePackets(5000);
+		probePacketGenerator.GeneratePackets(5000, NowUs);
 
 		REQUIRE(listener.handedPackets.size() > 1);
 
@@ -213,14 +217,16 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 			const auto& current  = listener.handedPackets.at(i);
 
 			REQUIRE(sequenceNumberDelta(previous, current) == 1);
-			REQUIRE(current.timestamp != previous.timestamp);
+			// All of them go out at the same instant, so each one is one tick ahead
+			// of the previous one.
+			REQUIRE(current.timestamp == static_cast<uint32_t>(previous.timestamp + 1));
 		}
 	}
 
 	SECTION("and the ones of a later burst carry on from the ones before")
 	{
-		probePacketGenerator.GeneratePackets(1);
-		probePacketGenerator.GeneratePackets(1);
+		probePacketGenerator.GeneratePackets(1, NowUs);
+		probePacketGenerator.GeneratePackets(1, NowUs + 20000);
 
 		REQUIRE(listener.handedPackets.size() == 2);
 
@@ -228,6 +234,23 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 		const auto& second = listener.handedPackets.at(1);
 
 		REQUIRE(sequenceNumberDelta(first, second) == 1);
+		// The timestamp follows the clock, so it moved on 20 ms worth of ticks.
+		REQUIRE(
+		  static_cast<uint32_t>(second.timestamp - first.timestamp) ==
+		  20 * (RTC::Consts::BweProbeRtpClockRate / 1000));
+	}
+
+	SECTION("and the ones of a later burst at the same instant are one tick ahead")
+	{
+		probePacketGenerator.GeneratePackets(1, NowUs);
+		probePacketGenerator.GeneratePackets(1, NowUs);
+
+		REQUIRE(listener.handedPackets.size() == 2);
+
+		const auto& first  = listener.handedPackets.at(0);
+		const auto& second = listener.handedPackets.at(1);
+
+		REQUIRE(second.timestamp == static_cast<uint32_t>(first.timestamp + 1));
 	}
 
 	SECTION("and two of them count their own packets rather than each other's")
@@ -235,10 +258,10 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 		TestProbePacketGeneratorListener otherListener;
 		RTC::BWE::ProbePacketGenerator otherProbePacketGenerator(std::addressof(otherListener));
 
-		probePacketGenerator.GeneratePackets(1);
-		otherProbePacketGenerator.GeneratePackets(1);
-		probePacketGenerator.GeneratePackets(1);
-		otherProbePacketGenerator.GeneratePackets(1);
+		probePacketGenerator.GeneratePackets(1, NowUs);
+		otherProbePacketGenerator.GeneratePackets(1, NowUs);
+		probePacketGenerator.GeneratePackets(1, NowUs);
+		otherProbePacketGenerator.GeneratePackets(1, NowUs);
 
 		REQUIRE(listener.handedPackets.size() == 2);
 		REQUIRE(otherListener.handedPackets.size() == 2);

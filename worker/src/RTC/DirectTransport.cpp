@@ -138,7 +138,7 @@ namespace RTC
 				}
 
 				// Pass the packet to the parent transport.
-				RTC::Transport::ReceiveRtcpPacket(compoundPacket.get(), notification->receivedAtUs);
+				RTC::Transport::ReceiveRtcpCompoundPacket(compoundPacket.get(), notification->receivedAtUs);
 
 				break;
 			}
