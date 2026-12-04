@@ -1486,7 +1486,8 @@ namespace RTC
 		}
 	}
 
-	void Transport::ReceiveRtcpPacket(const RTC::RTCP::CompoundPacket* compoundPacket, int64_t receivedAtUs)
+	void Transport::ReceiveRtcpCompoundPacket(
+	  const RTC::RTCP::CompoundPacket* compoundPacket, int64_t receivedAtUs)
 	{
 		MS_TRACE();
 
@@ -2158,41 +2159,64 @@ namespace RTC
 		{
 			auto* const consumer = GetConsumerByMediaSsrc(reportBlock.ssrc);
 
-			if (!consumer)
+			if (consumer)
 			{
-				// Special case for the RTP probator.
-				if (reportBlock.ssrc == RTC::Consts::BweProbeRtpSsrc)
+				const auto receiverReportResult = consumer->ReceiveRtcpReportBlock(reportBlock, receivedAtUs);
+
+				if (receiverReportResult.rttMs.has_value())
 				{
-					continue;
+					this->rttCalculator.AddRtt(
+					  static_cast<int64_t>(receiverReportResult.rttMs.value()),
+					  Utils::Time::TimeUsToMs(receivedAtUs));
 				}
 
-				// Special case for (unused) report block of the RTX stream.
-				if (GetConsumerByRtxSsrc(reportBlock.ssrc) != nullptr)
+				if (receiverReportResult.loss.has_value())
 				{
+					const auto& lossValue = receiverReportResult.loss.value();
+
+					lostPackets += lossValue.lostPackets;
+					expectedPackets += lossValue.expectedPackets;
+				}
+			}
+			// Special case for the RTP probator.
+			else if (reportBlock.ssrc == RTC::Consts::BweProbeRtpSsrc)
+			{
+				if (this->senderTransportCongestionController)
+				{
+					const auto loss = this->senderTransportCongestionController->ReceiveProbatorRtcpReportBlock(
+					  reportBlock, receivedAtUs);
+
+					if (loss.has_value())
+					{
+						const auto& lossValue = loss.value();
+
+						lostPackets += lossValue.lostPackets;
+						expectedPackets += lossValue.expectedPackets;
+					}
+				}
+			}
+			else
+			{
+				auto* const rtxConsumer = GetConsumerByRtxSsrc(reportBlock.ssrc);
+
+				// Report block of the RTX stream of a Consumer.
+				if (rtxConsumer)
+				{
+					const auto loss = rtxConsumer->ReceiveRtxRtcpReportBlock(reportBlock);
+
+					if (loss.has_value())
+					{
+						const auto& lossValue = loss.value();
+
+						lostPackets += lossValue.lostPackets;
+						expectedPackets += lossValue.expectedPackets;
+					}
+
 					continue;
 				}
 
 				MS_DEBUG_TAG(
 				  rtcp, "no Consumer found for received report block [ssrc:%" PRIu32 "]", reportBlock.ssrc);
-
-				continue;
-			}
-
-			const auto receiverReportResult = consumer->ReceiveRtcpReportBlock(reportBlock, receivedAtUs);
-
-			if (receiverReportResult.rttMs.has_value())
-			{
-				this->rttCalculator.AddRtt(
-				  static_cast<int64_t>(receiverReportResult.rttMs.value()),
-				  Utils::Time::TimeUsToMs(receivedAtUs));
-			}
-
-			if (receiverReportResult.loss.has_value())
-			{
-				const auto& lossValue = receiverReportResult.loss.value();
-
-				lostPackets += lossValue.lostPackets;
-				expectedPackets += lossValue.expectedPackets;
 			}
 		}
 
@@ -2499,6 +2523,48 @@ namespace RTC
 			hasReceiverReports = true;
 		};
 
+		// Add a Sender Report about the given stream, starting a new compound
+		// packet if needed.
+		const auto addSenderReport = [nowUs,
+		                              &compoundPacket,
+		                              &senderReportRtpStreams,
+		                              &sdesChunksLength,
+		                              &numDlrrSubBlocks,
+		                              &hasReceiverReports,
+		                              &computeTrailingLength,
+		                              &startCompoundPacket,
+		                              &sendCompoundPacket](RTC::RTP::RtpStreamSend* rtpStream) -> void
+		{
+			const size_t sdesChunkLength = rtpStream->GetRtcpSdesChunkLength();
+
+			// The Sender Report, and the packets that follow the reports with the
+			// SDES chunk of this stream.
+			const size_t requiredLength =
+			  RTC::RTCP::SenderReportPacket::ComputeLengthFor(0) + computeTrailingLength(
+			                                                         sdesChunksLength + sdesChunkLength,
+			                                                         senderReportRtpStreams.size() + 1,
+			                                                         numDlrrSubBlocks,
+			                                                         hasReceiverReports);
+
+			// The chunk of this Transport counts if the compound packet carries an XR
+			// packet.
+			const size_t numSdesChunks =
+			  senderReportRtpStreams.size() + (hasReceiverReports || numDlrrSubBlocks > 0 ? 1 : 0);
+
+			if (numSdesChunks == RTC::RTCP::SdesPacket::MaxChunks || compoundPacket->GetAvailableBufferLength() < requiredLength)
+			{
+				sendCompoundPacket();
+				startCompoundPacket();
+			}
+
+			const bool added = rtpStream->AddRtcpSenderReportPacket(compoundPacket.get(), nowUs);
+
+			MS_ASSERT(added, "Sender Report does not fit in the RTCP compound packet");
+
+			senderReportRtpStreams.push_back(rtpStream);
+			sdesChunksLength += sdesChunkLength;
+		};
+
 		startCompoundPacket();
 
 		for (const auto& [consumerId, consumer] : this->mapConsumers)
@@ -2514,39 +2580,21 @@ namespace RTC
 
 			for (auto* const rtpStream : consumer->GetRtpStreams())
 			{
-				if (!rtpStream->HasRtcpSenderReport(nowUs))
+				if (rtpStream->HasRtcpSenderReport(nowUs))
 				{
-					continue;
+					addSenderReport(rtpStream);
 				}
+			}
+		}
 
-				const size_t sdesChunkLength = rtpStream->GetRtcpSdesChunkLength();
+		if (this->senderTransportCongestionController)
+		{
+			auto* const probatorRtpStream =
+			  this->senderTransportCongestionController->GetProbatorRtpStream();
 
-				// The Sender Report, and the packets that follow the reports with the
-				// SDES chunk of this stream.
-				const size_t requiredLength =
-				  RTC::RTCP::SenderReportPacket::ComputeLengthFor(0) + computeTrailingLength(
-				                                                         sdesChunksLength + sdesChunkLength,
-				                                                         senderReportRtpStreams.size() + 1,
-				                                                         numDlrrSubBlocks,
-				                                                         hasReceiverReports);
-
-				// The chunk of this Transport counts if the compound packet carries an XR
-				// packet.
-				const size_t numSdesChunks =
-				  senderReportRtpStreams.size() + (hasReceiverReports || numDlrrSubBlocks > 0 ? 1 : 0);
-
-				if (numSdesChunks == RTC::RTCP::SdesPacket::MaxChunks || compoundPacket->GetAvailableBufferLength() < requiredLength)
-				{
-					sendCompoundPacket();
-					startCompoundPacket();
-				}
-
-				const bool added = rtpStream->AddRtcpSenderReportPacket(compoundPacket.get(), nowUs);
-
-				MS_ASSERT(added, "Sender Report does not fit in the RTCP compound packet");
-
-				senderReportRtpStreams.push_back(rtpStream);
-				sdesChunksLength += sdesChunkLength;
+			if (probatorRtpStream->HasRtcpSenderReport(nowUs))
+			{
+				addSenderReport(probatorRtpStream);
 			}
 		}
 

@@ -53,6 +53,7 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 
 			this->sentLengths.push_back(packet->GetLength());
 			this->sentSequenceNumbers.push_back(sequenceNumberValue);
+			this->sentRtpSequenceNumbers.push_back(packet->GetSequenceNumber());
 
 			// What goes on the wire has to be what we were handed, since that is what
 			// the remote endpoint will report back about.
@@ -68,6 +69,7 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 		std::vector<int64_t> targetBitrates;
 		std::vector<size_t> sentLengths;
 		std::vector<int64_t> sentSequenceNumbers;
+		std::vector<uint16_t> sentRtpSequenceNumbers;
 		std::vector<bool> sentWithExtensions;
 	};
 
@@ -638,6 +640,47 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 				REQUIRE(listener.sentSequenceNumbers.at(idx) == listener.sentSequenceNumbers.at(idx - 1) + 1);
 			}
 		}
+	}
+
+	SECTION("the loss of the RTP probator is measured from the report blocks about it")
+	{
+		// Nothing has been probed yet.
+		REQUIRE(
+		  senderTransportCongestionController
+		    .ReceiveProbatorRtcpReportBlock(
+		      { .ssrc = RTC::Consts::BweProbeRtpSsrc, .totalLost = 0, .extendedHighestSeq = 1000 }, nowUs)
+		    .has_value() == false);
+
+		senderTransportCongestionController.SetEnableProbing(true);
+		senderTransportCongestionController.SetNetworkAvailable(true);
+
+		auto* timer = shared.GetTimer("probing-scheduler-next-probe");
+
+		REQUIRE(timer);
+
+		while (timer->IsActive())
+		{
+			nowUs = std::max(nowUs, timer->GetExpiresAtMs() * 1000);
+
+			REQUIRE(timer->EvaluateHasExpired());
+		}
+
+		REQUIRE(listener.sentRtpSequenceNumbers.size() >= 2);
+
+		// Two of the probes are lost.
+		const auto loss = senderTransportCongestionController.ReceiveProbatorRtcpReportBlock(
+		  { .ssrc               = RTC::Consts::BweProbeRtpSsrc,
+			  .totalLost          = 2,
+			  .extendedHighestSeq = listener.sentRtpSequenceNumbers.back() },
+		  nowUs);
+
+		REQUIRE(loss.has_value());
+
+		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+		const auto& lossValue = loss.value();
+
+		REQUIRE(lossValue.lostPackets == 2);
+		REQUIRE(std::cmp_equal(lossValue.expectedPackets, listener.sentRtpSequenceNumbers.size()));
 	}
 
 	SECTION("a round trip time of less than a millisecond says nothing")

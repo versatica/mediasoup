@@ -15,8 +15,11 @@
 #include "RTC/BWE/SendPacketHistory.hpp"
 #include "RTC/BWE/TargetRateController.hpp"
 #include "RTC/Consts.hpp"
+#include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpStream.hpp"
+#include "RTC/RTP/RtpStreamSend.hpp"
 #include "SharedInterface.hpp"
 #include <vector>
 
@@ -36,6 +39,7 @@ namespace RTC
 		 * to be measured beyond what the media alone can tell.
 		 */
 		class SenderTransportCongestionController : public ProbingScheduler::Listener,
+		                                            public RTC::RTP::RtpStreamSend::Listener,
 		                                            public TimerHandleInterface::Listener
 		{
 		public:
@@ -221,6 +225,13 @@ namespace RTC
 			void ReceiveRtcpReceiverReport(int64_t lostPackets, int64_t expectedPackets);
 
 			/**
+			 * @returns What the RTP probator stream lost since the previous report
+			 *   block about it.
+			 */
+			std::optional<RTC::RTP::RtpStreamSend::Loss> ReceiveProbatorRtcpReportBlock(
+			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs);
+
+			/**
 			 * Feed a received REMB, which is what the remote endpoint says it is
 			 * willing to receive.
 			 */
@@ -254,6 +265,14 @@ namespace RTC
 			 */
 			int64_t GetAvailableBitrate() const;
 
+			/**
+			 * Stream the probing packets are sent on.
+			 */
+			RTC::RTP::RtpStreamSend* GetProbatorRtpStream()
+			{
+				return std::addressof(this->probatorRtpStream);
+			}
+
 		public:
 			// Pure virtual methods inherited from ProbingScheduler::Listener.
 
@@ -261,6 +280,14 @@ namespace RTC
 			  ProbingScheduler* probingScheduler,
 			  RTC::RTP::Packet* packet,
 			  const Types::ProbeCluster& probeCluster) override;
+
+		public:
+			// Pure virtual methods inherited from RTC::RTP::RtpStreamSend::Listener.
+
+			void OnRtpStreamScore(RTC::RTP::RtpStream* rtpStream, uint8_t score, uint8_t previousScore) override;
+
+			void OnRtpStreamRetransmitRtpPacket(
+			  RTC::RTP::RtpStreamSend* rtpStream, RTC::RTP::Packet* packet) override;
 
 		public:
 			// Pure virtual methods inherited from RTC::TimerHandleInterface::Listener.
@@ -340,6 +367,10 @@ namespace RTC
 			ProbeController probeController;
 			ProbeBitrateEstimator probeBitrateEstimator;
 			ProbingScheduler probingScheduler;
+			/**
+			 * Stream the probing packets are sent on.
+			 */
+			RTC::RTP::RtpStreamSend probatorRtpStream;
 			/**
 			 * What every packet carries below RTP (bytes), which is added to the size
 			 * the rate control reasons about.

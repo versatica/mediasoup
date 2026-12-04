@@ -59,6 +59,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		  RTC::RTP::RtpStreamSend* /*rtpStream*/, RTC::RTP::Packet* packet) override
 		{
 			this->retransmittedPackets.push_back(packet);
+			this->retransmittedSeqs.push_back(packet->GetSequenceNumber());
 
 			// The packet is restored once it has been retransmitted, so whatever it
 			// carries must be taken now rather than from the pointer above.
@@ -78,6 +79,10 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 	public:
 		std::vector<RTC::RTP::Packet*> retransmittedPackets;
+		/**
+		 * Sequence number each retransmitted packet was sent with.
+		 */
+		std::vector<uint16_t> retransmittedSeqs;
 		/**
 		 * Dependency Descriptor each retransmitted packet carried when it was sent.
 		 */
@@ -2437,6 +2442,83 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 			REQUIRE(stream.GetScore() == 7);
 		}
+	}
+
+	SECTION("the loss of the RTX stream is measured apart from the media")
+	{
+		const std::string mid;
+
+		TestRtpStreamListener testRtpStreamListener;
+		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
+
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+
+		RTC::RTP::RtpStreamSend stream(
+		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
+
+		stream.SetRtx(96, 2222);
+
+		const auto receiveRtxReportBlock =
+		  [&stream](uint32_t lastSeq, int32_t totalLost) -> std::optional<RTC::RTP::RtpStreamSend::Loss>
+		{
+			const RTC::RTCP::AnyReportPacket::ReportBlock reportBlock{ .ssrc               = 2222,
+			                                                           .totalLost          = totalLost,
+			                                                           .extendedHighestSeq = lastSeq };
+
+			return stream.ReceiveRtxRtcpReportBlock(reportBlock);
+		};
+
+		// No RTX packet has been sent yet.
+		REQUIRE(receiveRtxReportBlock(1000, 0).has_value() == false);
+
+		for (uint16_t seq{ 1 }; seq <= 10; ++seq)
+		{
+			const auto packet(createRtpPacket(0, seq, 1000));
+
+			sendRtpPacket(
+			  {
+			    { std::addressof(stream), params.ssrc }
+      },
+			  packet.get());
+		}
+
+		// The first five packets are retransmitted.
+		const std::unique_ptr<RTC::RTCP::NackPacket> nackPacket(
+		  RTC::RTCP::NackPacket::Factory(rtcpCommon::FactoryBuffer, sizeof(rtcpCommon::FactoryBuffer)));
+
+		nackPacket->SetMediaSsrc(params.ssrc);
+		nackPacket->AddItem(1, 0b0000000000001111);
+
+		stream.ReceiveRtcpNackPacket(nackPacket.get());
+
+		REQUIRE(expireRetransmissionTimer(shared));
+		REQUIRE(expireRetransmissionTimer(shared));
+		REQUIRE(expireRetransmissionTimer(shared) == false);
+		REQUIRE(testRtpStreamListener.retransmittedSeqs.size() == 5);
+
+		const uint16_t firstRtxSeq = testRtpStreamListener.retransmittedSeqs.front();
+		const uint16_t lastRtxSeq  = testRtpStreamListener.retransmittedSeqs.back();
+
+		REQUIRE(lastRtxSeq == static_cast<uint16_t>(firstRtxSeq + 4));
+
+		// Two of the five RTX packets are lost.
+		const auto loss = receiveRtxReportBlock(lastRtxSeq, 2);
+
+		REQUIRE(loss.has_value());
+
+		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+		const auto& lossValue = loss.value();
+
+		REQUIRE(lossValue.lostPackets == 2);
+		REQUIRE(lossValue.expectedPackets == 5);
+
+		// None of it touches the media.
+		REQUIRE(stream.GetFractionLost() == 0);
+		REQUIRE(stream.GetPacketsLost() == 0);
+		REQUIRE(stream.GetScore() == 10);
+
+		// A report block that got reordered measures nothing.
+		REQUIRE(receiveRtxReportBlock(firstRtxSeq, 1).has_value() == false);
 	}
 
 	SECTION("key frame requests are counted by type")

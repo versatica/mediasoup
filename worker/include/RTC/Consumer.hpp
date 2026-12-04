@@ -265,6 +265,13 @@ namespace RTC
 		RTC::RTP::RtpStreamSend::ReceiverReportResult ReceiveRtcpReportBlock(
 		  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs);
 
+		/**
+		 * @returns What the RTX stream lost since the previous report block about
+		 *   it.
+		 */
+		std::optional<RTC::RTP::RtpStreamSend::Loss> ReceiveRtxRtcpReportBlock(
+		  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock);
+
 		int64_t GetTransmissionRate(int64_t nowMs);
 
 		/**

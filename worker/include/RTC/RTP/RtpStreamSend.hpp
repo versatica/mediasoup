@@ -162,6 +162,13 @@ namespace RTC
 			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs);
 
 			/**
+			 * @returns What the RTX stream lost since the previous report block about
+			 *   it.
+			 */
+			std::optional<Loss> ReceiveRtxRtcpReportBlock(
+			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock);
+
+			/**
 			 * Whether this stream has something recent enough to tell in a Sender
 			 * Report, which is what `AddRtcpSenderReportPacket()` requires.
 			 */
@@ -333,6 +340,18 @@ namespace RTC
 			 * report can only be taken as a new mark.
 			 */
 			std::optional<int32_t> lastRrTotalLost{ 0 };
+			/**
+			 * Same as `seqUnwrapper`, for the RTX packets sent.
+			 */
+			Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper rtxSeqUnwrapper;
+			/**
+			 * Same as `lastRrSeq`, for the RTX stream.
+			 */
+			std::optional<int64_t> lastRtxRrSeq;
+			/**
+			 * Same as `lastRrTotalLost`, for the RTX stream.
+			 */
+			int32_t lastRtxRrTotalLost{ 0 };
 		};
 	} // namespace RTP
 } // namespace RTC
