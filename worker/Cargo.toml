@@ -13,17 +13,9 @@ documentation = "https://docs.rs/mediasoup-sys"
 repository = "https://github.com/versatica/mediasoup"
 include = [
     "/fbs",
-    "/fuzzer/include",
-    "/fuzzer/src",
-    "/mocks/include",
-    "/mocks/src",
     "/include",
-    "/scripts",
-    "!/scripts/node_modules",
     "/src",
     "/subprojects/*.wrap",
-    "/test/include",
-    "/test/src",
     "/build.rs",
     "/Cargo.toml",
     "/meson.build",

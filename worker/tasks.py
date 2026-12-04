@@ -435,21 +435,6 @@ def libmediasoup_worker(ctx):
         )
 
 
-@task(pre=[flatc])
-def xcode(ctx):
-    """
-    Setup Xcode project
-    """
-
-    with cd_worker():
-        ctx.run(
-            f'"{MESON}" setup --buildtype {MEDIASOUP_BUILDTYPE.lower()} --backend xcode "{MEDIASOUP_OUT_DIR}/xcode"',
-            echo=True,
-            pty=PTY_SUPPORTED,
-            shell=SHELL,
-        )
-
-
 def _install_ruff(ctx):
     """
     Install ruff via pip into our custom location.
@@ -585,6 +570,44 @@ def tidy_fix(ctx):
     with cd_worker():
         ctx.run(
             f'"{NPM}" run tidy:fix --prefix scripts/',
+            echo=True,
+            pty=PTY_SUPPORTED,
+            shell=SHELL,
+            # NOTE: Tell the script which build directory holds the
+            # compile_commands.json to use.
+            env={**os.environ, "BUILD_DIR": TEST_BUILD_DIR},
+        )
+
+
+@task(pre=[tidy_setup])
+def tidy_changes(ctx):
+    """
+    Performs C++ code checks according to `worker/.clang-tidy` rules on the
+    files that are new or modified in the local git repository
+    """
+
+    with cd_worker():
+        ctx.run(
+            f'"{NPM}" run tidy-changes --prefix scripts/',
+            echo=True,
+            pty=PTY_SUPPORTED,
+            shell=SHELL,
+            # NOTE: Tell the script which build directory holds the
+            # compile_commands.json to use.
+            env={**os.environ, "BUILD_DIR": TEST_BUILD_DIR},
+        )
+
+
+@task(pre=[tidy_setup])
+def tidy_changes_fix(ctx):
+    """
+    Performs C++ code checks according to `worker/.clang-tidy` rules on the
+    files that are new or modified in the local git repository and applies fixes
+    """
+
+    with cd_worker():
+        ctx.run(
+            f'"{NPM}" run tidy-changes:fix --prefix scripts/',
             echo=True,
             pty=PTY_SUPPORTED,
             shell=SHELL,
