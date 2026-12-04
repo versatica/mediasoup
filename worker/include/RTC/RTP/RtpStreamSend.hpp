@@ -75,6 +75,10 @@ namespace RTC
 				 * since may well be one the uplink of the sender lost and that was never
 				 * charged to this link, so giving it back would tell about a path other
 				 * than this one.
+				 *
+				 * @remarks
+				 * - The RTX stream has no uplink, so its loss is not clamped at zero and
+				 *   a negative value gives back a hole that a late packet filled in.
 				 */
 				int64_t lostPackets;
 				/**
@@ -170,7 +174,7 @@ namespace RTC
 
 			/**
 			 * Whether this stream has something recent enough to tell in a Sender
-			 * Report, which is what `AddRtcpSenderReportPacket()` requires.
+			 * Report. `AddRtcpSenderReportPacket()` adds nothing otherwise.
 			 */
 			[[nodiscard]] bool HasRtcpSenderReport(int64_t nowUs) const
 			{
@@ -349,7 +353,8 @@ namespace RTC
 			 */
 			std::optional<int64_t> lastRtxRrSeq;
 			/**
-			 * Same as `lastRrTotalLost`, for the RTX stream.
+			 * Cumulative number of packets lost in the last report block about the
+			 * RTX stream.
 			 */
 			int32_t lastRtxRrTotalLost{ 0 };
 		};

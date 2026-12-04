@@ -233,8 +233,8 @@ SCENARIO("Transport", "[rtcp][transport]")
 		// one with no report block.
 		bool hasReceiverReportPacket{ false };
 
-		// Whether some Consumer or Producer is due to report, which is what makes
-		// an empty Receiver Report go out when there is nothing to report.
+		// Whether some Consumer or Producer is due to report. If so and there is
+		// nothing to report, an empty Receiver Report goes out.
 		bool rtcpDue{ false };
 
 		// Length of the SDES chunk of this Transport, which goes in every compound
@@ -705,6 +705,102 @@ SCENARIO("Transport", "[rtcp][transport]")
 		REQUIRE(items.size() == 1);
 		REQUIRE(items.at(0).ssrc == RTC::Consts::BweProbeRtpSsrc);
 		REQUIRE(items.at(0).value == RTC::Consts::BweProbeRtpCname);
+	}
+
+	SECTION(
+	  "the Sender Report of the RTP probator after as many Sender Reports as SDES chunks fit goes in another compound packet")
+	{
+		std::vector<std::unique_ptr<RTC::RTP::RtpStreamSend>> rtpStreamsSend;
+		std::vector<RTC::RTP::RtpStreamSend*> consumerRtpStreams;
+
+		for (uint32_t ssrc{ 1000 }; ssrc < 1000 + RTC::RTCP::SdesPacket::MaxChunks; ++ssrc)
+		{
+			// NOTE: The shortest CNAME, so that as many Sender Reports as SDES chunks
+			// fit in a compound packet.
+			rtpStreamsSend.push_back(createRtpStreamSend(ssrc, "c"));
+			consumerRtpStreams.push_back(rtpStreamsSend.back().get());
+		}
+
+		const auto probatorRtpStream =
+		  createRtpStreamSend(RTC::Consts::BweProbeRtpSsrc, std::string(RTC::Consts::BweProbeRtpCname));
+
+		sendRtcp(NowUs, { consumerRtpStreams }, {}, probatorRtpStream.get());
+
+		REQUIRE(sentCompoundPackets.size() == 2);
+
+		const auto firstCompoundPacket = parseSentCompoundPacket(0);
+
+		REQUIRE(firstCompoundPacket->GetPacketsCount() == RTC::RTCP::SdesPacket::MaxChunks + 1);
+
+		const auto* const firstSdesPacket =
+		  firstCompoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(firstSdesPacket);
+		REQUIRE(firstSdesPacket->GetNumberOfChunks() == RTC::RTCP::SdesPacket::MaxChunks);
+
+		const auto secondCompoundPacket = parseSentCompoundPacket(1);
+
+		REQUIRE(secondCompoundPacket->GetPacketsCount() == 2);
+
+		const auto* const secondSenderReportPacket =
+		  secondCompoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+		REQUIRE(secondSenderReportPacket);
+		REQUIRE(secondSenderReportPacket->GetSsrc() == RTC::Consts::BweProbeRtpSsrc);
+
+		const auto* const secondSdesPacket =
+		  secondCompoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(secondSdesPacket);
+
+		const std::vector<RTC::RTCP::SdesPacket::Item> items = secondSdesPacket->GetItems();
+
+		REQUIRE(items.size() == 1);
+		REQUIRE(items.at(0).ssrc == RTC::Consts::BweProbeRtpSsrc);
+		REQUIRE(items.at(0).value == RTC::Consts::BweProbeRtpCname);
+	}
+
+	SECTION("the Sender Report of the RTP probator goes along with a DLRR sub-block to send")
+	{
+		receivedReceiverReferenceTimes[4444] =
+		  ReceivedReceiverReferenceTime{ .compactNtp = 0x12345678, .receivedAtUs = NowUs };
+
+		const auto probatorRtpStream =
+		  createRtpStreamSend(RTC::Consts::BweProbeRtpSsrc, std::string(RTC::Consts::BweProbeRtpCname));
+
+		sendRtcp(NowUs, {}, {}, probatorRtpStream.get());
+
+		REQUIRE(sentCompoundPackets.size() == 1);
+		REQUIRE(receivedReceiverReferenceTimes.empty());
+
+		const auto compoundPacket = parseSentCompoundPacket(0);
+
+		REQUIRE(compoundPacket->GetPacketsCount() == 3);
+
+		const auto* const senderReportPacket =
+		  compoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+		REQUIRE(senderReportPacket);
+		REQUIRE(compoundPacket->GetPacketAt(0) == senderReportPacket);
+		REQUIRE(senderReportPacket->GetSsrc() == RTC::Consts::BweProbeRtpSsrc);
+
+		const auto* const sdesPacket = compoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(sdesPacket);
+
+		const std::vector<RTC::RTCP::SdesPacket::Item> items = sdesPacket->GetItems();
+
+		// The chunk of the Transport, since the XR packet goes with its RTCP SSRC,
+		// and the one of the RTP probator.
+		REQUIRE(items.size() == 2);
+		REQUIRE(items.at(0).ssrc == RtcpSsrc);
+		REQUIRE(items.at(1).ssrc == RTC::Consts::BweProbeRtpSsrc);
+		REQUIRE(items.at(1).value == RTC::Consts::BweProbeRtpCname);
+
+		const auto* const xrPacket = compoundPacket->GetFirstPacketOfType<RTC::RTCP::XrPacket>();
+
+		REQUIRE(xrPacket);
+		REQUIRE(xrPacket->GetFirstExtendedReportOfType<RTC::RTCP::DlrrExtendedReport>());
 	}
 
 	SECTION(

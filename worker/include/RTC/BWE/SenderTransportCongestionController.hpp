@@ -226,14 +226,14 @@ namespace RTC
 
 			/**
 			 * @returns What the RTP probator stream lost since the previous report
-			 *   block about it.
+			 *   block about it, and the round trip time measured with it.
 			 */
-			std::optional<RTC::RTP::RtpStreamSend::Loss> ReceiveProbatorRtcpReportBlock(
+			RTC::RTP::RtpStreamSend::ReceiverReportResult ReceiveProbatorRtcpReportBlock(
 			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs);
 
 			/**
-			 * Feed a received REMB, which is what the remote endpoint says it is
-			 * willing to receive.
+			 * Feed a received REMB, the bitrate the remote endpoint says it is willing
+			 * to receive.
 			 */
 			void ReceiveEstimatedBitrate(int64_t bitrate);
 
@@ -250,7 +250,7 @@ namespace RTC
 
 			/**
 			 * Feed the total bitrate that the streams being sent would like to have
-			 * (bps), which is what tells whether there is any point in probing higher.
+			 * (bps). It tells whether there is any point in probing higher.
 			 */
 			void SetDesiredBitrate(int64_t desiredBitrate);
 
@@ -263,7 +263,10 @@ namespace RTC
 			/**
 			 * Latest target bitrate (bps).
 			 */
-			int64_t GetAvailableBitrate() const;
+			int64_t GetAvailableBitrate() const
+			{
+				return this->targetRateController.GetTargetBitrate();
+			}
 
 			/**
 			 * Stream the probing packets are sent on.

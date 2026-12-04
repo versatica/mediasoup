@@ -184,6 +184,11 @@ namespace RTC
 		constexpr std::string_view BweProbeRtpCname{ "probator" };
 
 		/**
+		 * Clock rate of the RTP stream the probing packets are sent on (Hz).
+		 */
+		constexpr uint32_t BweProbeRtpClockRate{ 90000 };
+
+		/**
 		 * Lowest bitrate the bandwidth estimation ever produces (bps), so 5 kbps.
 		 */
 		constexpr int64_t BweMinBitrate{ 5000 };

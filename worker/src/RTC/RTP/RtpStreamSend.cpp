@@ -276,7 +276,7 @@ namespace RTC
 			const int64_t rrSeq =
 			  this->rtxSeqUnwrapper.PeekUnwrap(static_cast<uint16_t>(reportBlock.extendedHighestSeq))
 			    .GetValue();
-			const int32_t totalLost = std::max<int32_t>(reportBlock.totalLost, 0);
+			const int32_t totalLost = reportBlock.totalLost;
 
 			// A report block that goes backwards is one that got reordered.
 			if (rrSeq <= this->lastRtxRrSeq.value())
@@ -284,9 +284,12 @@ namespace RTC
 				return std::nullopt;
 			}
 
-			const int64_t expectedPackets     = rrSeq - this->lastRtxRrSeq.value();
-			const int64_t lostPackets         = int64_t{ totalLost } - this->lastRtxRrTotalLost;
-			const int64_t reportedLostPackets = std::clamp<int64_t>(lostPackets, 0, expectedPackets);
+			const int64_t expectedPackets = rrSeq - this->lastRtxRrSeq.value();
+			const int64_t lostPackets     = int64_t{ totalLost } - this->lastRtxRrTotalLost;
+
+			// NOTE: A packet that arrived late fills a hole that a previous report
+			// already counted, so the loss may be negative and gives that one back.
+			const int64_t reportedLostPackets = std::min<int64_t>(lostPackets, expectedPackets);
 
 			this->lastRtxRrSeq       = rrSeq;
 			this->lastRtxRrTotalLost = totalLost;

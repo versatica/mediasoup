@@ -2519,6 +2519,36 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		// A report block that got reordered measures nothing.
 		REQUIRE(receiveRtxReportBlock(firstRtxSeq, 1).has_value() == false);
+
+		// The last five packets are retransmitted.
+		const std::unique_ptr<RTC::RTCP::NackPacket> secondNackPacket(
+		  RTC::RTCP::NackPacket::Factory(rtcpCommon::FactoryBuffer, sizeof(rtcpCommon::FactoryBuffer)));
+
+		secondNackPacket->SetMediaSsrc(params.ssrc);
+		secondNackPacket->AddItem(6, 0b0000000000001111);
+
+		stream.ReceiveRtcpNackPacket(secondNackPacket.get());
+
+		REQUIRE(expireRetransmissionTimer(shared));
+		REQUIRE(expireRetransmissionTimer(shared));
+		REQUIRE(expireRetransmissionTimer(shared) == false);
+		REQUIRE(testRtpStreamListener.retransmittedSequenceNumbers.size() == 10);
+
+		const uint16_t secondLastRtxSeq = testRtpStreamListener.retransmittedSequenceNumbers.back();
+
+		REQUIRE(secondLastRtxSeq == static_cast<uint16_t>(lastRtxSeq + 5));
+
+		// None of the five new RTX packets is lost, and one of the two lost before
+		// arrived late, so the RTX stream gives back one packet lost.
+		const auto secondLoss = receiveRtxReportBlock(secondLastRtxSeq, 1);
+
+		REQUIRE(secondLoss.has_value());
+
+		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+		const auto& secondLossValue = secondLoss.value();
+
+		REQUIRE(secondLossValue.lostPackets == -1);
+		REQUIRE(secondLossValue.expectedPackets == 5);
 	}
 
 	SECTION("key frame requests are counted by type")

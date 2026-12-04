@@ -2183,12 +2183,20 @@ namespace RTC
 			{
 				if (this->senderTransportCongestionController)
 				{
-					const auto loss = this->senderTransportCongestionController->ReceiveProbatorRtcpReportBlock(
-					  reportBlock, receivedAtUs);
+					const auto receiverReportResult =
+					  this->senderTransportCongestionController->ReceiveProbatorRtcpReportBlock(
+					    reportBlock, receivedAtUs);
 
-					if (loss.has_value())
+					if (receiverReportResult.rttMs.has_value())
 					{
-						const auto& lossValue = loss.value();
+						this->rttCalculator.AddRtt(
+						  static_cast<int64_t>(receiverReportResult.rttMs.value()),
+						  Utils::Time::TimeUsToMs(receivedAtUs));
+					}
+
+					if (receiverReportResult.loss.has_value())
+					{
+						const auto& lossValue = receiverReportResult.loss.value();
 
 						lostPackets += lossValue.lostPackets;
 						expectedPackets += lossValue.expectedPackets;
@@ -2257,8 +2265,8 @@ namespace RTC
 		// one with no report block.
 		bool hasReceiverReportPacket{ false };
 
-		// Whether some Consumer or Producer is due to report, which is what makes
-		// an empty Receiver Report go out when there is nothing to report.
+		// Whether some Consumer or Producer is due to report. If so and there is
+		// nothing to report, an empty Receiver Report goes out.
 		bool rtcpDue{ false };
 
 		// Length of the SDES chunk of this Transport, which goes in every compound

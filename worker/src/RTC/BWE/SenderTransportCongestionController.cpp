@@ -83,7 +83,7 @@ namespace RTC
 			params.payloadType      = RTC::Consts::BweProbeRtpPayloadType;
 			params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
 			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-			params.clockRate        = 90000;
+			params.clockRate        = RTC::Consts::BweProbeRtpClockRate;
 			params.cname            = std::string(RTC::Consts::BweProbeRtpCname);
 
 			params.mimeType.UpdateMimeType();
@@ -380,12 +380,12 @@ namespace RTC
 			  lostPackets, expectedPackets, this->shared->GetTimeUs());
 		}
 
-		std::optional<RTC::RTP::RtpStreamSend::Loss> SenderTransportCongestionController::ReceiveProbatorRtcpReportBlock(
+		RTC::RTP::RtpStreamSend::ReceiverReportResult SenderTransportCongestionController::ReceiveProbatorRtcpReportBlock(
 		  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
-			return this->probatorRtpStream.ReceiveRtcpReportBlock(reportBlock, receivedAtUs).loss;
+			return this->probatorRtpStream.ReceiveRtcpReportBlock(reportBlock, receivedAtUs);
 		}
 
 		void SenderTransportCongestionController::ReceiveEstimatedBitrate(int64_t bitrate)
@@ -446,13 +446,6 @@ namespace RTC
 			this->packetOverhead = packetOverhead;
 
 			this->probingScheduler.SetPacketOverhead(packetOverhead);
-		}
-
-		int64_t SenderTransportCongestionController::GetAvailableBitrate() const
-		{
-			MS_TRACE();
-
-			return this->targetRateController.GetTargetBitrate();
 		}
 
 		void SenderTransportCongestionController::OnProbingSchedulerSendRtpPacket(
