@@ -95,6 +95,11 @@ namespace RTC
 					return this->dependencyDescriptor->IsSwitchPointForTemporalLayer(temporalLayer);
 				}
 
+				uint8_t GetTemporalLayerSwitchPoints() const
+				{
+					return this->dependencyDescriptor->GetTemporalLayerSwitchPoints();
+				}
+
 				/**
 				 * Bitmask of the decode targets the given maximum layers leave active.
 				 */

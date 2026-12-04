@@ -7,6 +7,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include <bitset>
 #include <cstring> // std::memset()
+#include <limits>  // std::numeric_limits
 
 namespace RTC
 {
@@ -462,6 +463,65 @@ namespace RTC
 				MS_TRACE();
 
 				return IsSwitchPointForDecodeTarget(static_cast<uint8_t>(this->spatialLayer), temporalLayer);
+			}
+
+			uint8_t DependencyDescriptor::GetTemporalLayerSwitchPoints() const
+			{
+				MS_TRACE();
+
+				static_assert(
+				  DependencyDescriptor::MaxTemporalIds <= std::numeric_limits<uint8_t>::digits,
+				  "the returned mask must hold a bit per temporal layer id");
+
+				const auto& decodeTargetLayers = this->templateDependencyStructure->decodeTargetLayers;
+				const auto& decodeTargetIndications =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				  this->templateDependencyStructure->templateLayers[this->templateId].decodeTargetIndications;
+
+				uint8_t switchPoints{ 0 };
+				// Temporal layers whose decode target was already found, so that the
+				// answer is the one of the first of them, which is the decode target
+				// that `GetDecodeTarget()` resolves a layer to.
+				uint8_t answered{ 0 };
+
+				for (size_t decodeTarget{ 0 }; decodeTarget < decodeTargetLayers.size(); ++decodeTarget)
+				{
+					// The template of this frame says nothing about the decode targets
+					// beyond this one.
+					if (decodeTarget >= decodeTargetIndications.size())
+					{
+						break;
+					}
+
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					const auto& decodeTargetLayer = decodeTargetLayers[decodeTarget];
+
+					// A decode target of another spatial layer is not one this frame can
+					// be switched into, just as `IsSwitchPointForTemporalLayer()` only
+					// asks about the spatial layer of this very frame.
+					if (decodeTargetLayer.spatialLayer != this->spatialLayer)
+					{
+						continue;
+					}
+
+					const auto temporalLayerBit =
+					  static_cast<uint8_t>(uint32_t{ 1 } << decodeTargetLayer.temporalLayer);
+
+					if ((answered & temporalLayerBit) != 0)
+					{
+						continue;
+					}
+
+					answered |= temporalLayerBit;
+
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					if (decodeTargetIndications[decodeTarget] == DecodeTargetIndication::SWITCH)
+					{
+						switchPoints |= temporalLayerBit;
+					}
+				}
+
+				return switchPoints;
 			}
 
 			bool DependencyDescriptor::IsPresentInDecodeTarget(uint8_t spatialLayer, uint8_t temporalLayer) const

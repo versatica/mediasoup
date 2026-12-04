@@ -2,6 +2,8 @@
 
 ### NEXT
 
+- Worker: Fix VP8 and H264 temporal layer filtering, which cut frames in half on a layer change and let H264 enter a layer whose references were dropped ([PR #XXXX](https://github.com/versatica/mediasoup/pull/XXXX)).
+
 ### 0.34.0
 
 - Worker: Complete Dependency Descriptor implementation ([PR #2015](https://github.com/versatica/mediasoup/pull/2015)).
