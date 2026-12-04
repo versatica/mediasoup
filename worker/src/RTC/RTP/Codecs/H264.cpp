@@ -218,9 +218,9 @@ namespace RTC
 				// H264 always has a single spatial layer (0).
 				context->SetCurrentSpatialLayer(0);
 
-				// Without a Dependency Descriptor nothing tells the frames of the stream
-				// apart nor the layer each one belongs to, so every packet goes out and
-				// the Consumer is being given the only layer there is to give.
+				// Without a Dependency Descriptor the frames and the temporal layers of
+				// the stream are unknown, so every packet goes out and the Consumer is
+				// given the only layer there is.
 				if (!this->payloadDescriptor->hasDependencyDescriptor)
 				{
 					context->SetCurrentTemporalLayer(0);

@@ -80,7 +80,7 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 	};
 
 	// Parses the template dependency structure of an L1T2 stream into the given
-	// context, which is what the descriptors of its delta frames are read with.
+	// context. The descriptors of its delta frames are read with it.
 	//
 	// In that stream a frame of the lower temporal layer is a switch point for
 	// both layers, while one of the upper layer is a switch point for neither.
@@ -104,10 +104,10 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		REQUIRE(keyFrame);
 	};
 
-	// Runs a frame of the given template, which is what tells its temporal layer,
-	// through a Consumer that did not negotiate the Dependency Descriptor, and
-	// tells whether it is forwarded. Several packets of one frame are told by
-	// giving them the same frame number, the last one ending it.
+	// Runs a frame of the given template through a Consumer that did not
+	// negotiate the Dependency Descriptor and returns whether it is forwarded.
+	// The template gives the frame its temporal layer. Several packets of one
+	// frame share a frame number, the last one ending it.
 	const auto processFrame =
 	  [&createPacket](
 	    RTC::RTP::Codecs::H264::EncodingContext& context,
@@ -605,9 +605,9 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		REQUIRE(context.GetCurrentTemporalLayer() == 0);
 	}
 
-	// Nothing tells the frames of an H264 stream apart nor the layer each one
-	// belongs to without a Dependency Descriptor, so there is nothing to filter
-	// and every packet goes out.
+	// Without a Dependency Descriptor the frames and the temporal layers of an
+	// H264 stream are unknown, so there is nothing to filter and every packet
+	// goes out.
 	SECTION("a packet with no Dependency Descriptor is forwarded")
 	{
 		// NOTE: Not a key frame, which would be entered on its own.
