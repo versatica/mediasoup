@@ -36,7 +36,8 @@ namespace RTC
 			static const ankerl::unordered_dense::map<DiscardReason, std::string> DiscardReason2String;
 
 		public:
-			RtpPacket()  = default;
+			RtpPacket() = default;
+
 			~RtpPacket() = default;
 
 			void Sent();

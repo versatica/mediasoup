@@ -186,7 +186,9 @@ namespace RTC
 			virtual void HandleInPlacePacket(Packet* packet) final;
 
 		private:
-			// Packets.
+			/**
+			 * Packets.
+			 */
 			std::vector<Packet*> packets;
 		};
 	} // namespace RTCP

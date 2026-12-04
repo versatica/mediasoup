@@ -57,9 +57,11 @@ namespace RTC
 		                    public TransmissionControlBlockContextInterface::Listener
 		{
 		private:
-			// Length of the per-association random secret key used to authenticate the
-			// State Cookies we generate when `SctpOptions::requireAuthenticatedCookie`
-			// is enabled.
+			/**
+			 * Length of the per-association random secret key used to authenticate the
+			 * State Cookies we generate when `SctpOptions::requireAuthenticatedCookie`
+			 * is enabled.
+			 */
 			static constexpr size_t StateCookieSecretLength{ 32 };
 
 		public:
@@ -176,16 +178,19 @@ namespace RTC
 			}
 
 		public:
+			/**
+			 * @param mayConnectOnReceivedSctpData - Whether `MayConnect()` should be
+			 *   called when SCTP data is received. This is always true in production
+			 *   (the association auto-initiates the connection as soon as the
+			 *   transport is ready or data arrives). It's only set to false in tests
+			 *   that need a purely passive peer to mimic dcsctp's asymmetric
+			 *   handshake.
+			 */
 			Association(
 			  const SctpOptions& sctpOptions,
 			  AssociationListenerInterface* listener,
 			  SharedInterface* shared,
 			  bool isDataChannel,
-			  // Whether `MayConnect()` should be called when SCTP data is received.
-			  // This is always true in production (the association auto-initiates the
-			  // connection as soon as the transport is ready or data arrives). It's
-			  // only set to false in tests that need a purely passive peer to mimic
-			  // dcsctp's asymmetric handshake.
 			  bool mayConnectOnReceivedSctpData);
 
 			~Association() override;
@@ -584,42 +589,72 @@ namespace RTC
 			void OnTransmissionControlBlockTooManyTxErrors() override;
 
 		private:
-			// SCTP options given in the constructor.
+			/**
+			 * SCTP options given in the constructor.
+			 */
 			SctpOptions sctpOptions;
-			// Listener. It's an `AssociationListenerDeferrer` which implements
-			// `AssociationListenerInterface`.
+			/**
+			 * Listener. It's an `AssociationListenerDeferrer` which implements
+			 * `AssociationListenerInterface`.
+			 */
 			AssociationListenerDeferrer associationListenerDeferrer;
 			SharedInterface* const shared;
-			// SCTP association internal state.
+			/**
+			 * SCTP association internal state.
+			 */
 			State state{ State::NEW };
-			// Packet sender.
+			/**
+			 * Packet sender.
+			 */
 			PacketSender packetSender;
-			// The actual send queue implementation. As data can be sent before the
-			// connection is established, this component is not in the TCB.
+			/**
+			 * The actual send queue implementation. As data can be sent before the
+			 * connection is established, this component is not in the TCB.
+			 */
 			RoundRobinSendQueue sendQueue;
-			// To keep settings between sending of INIT chunk and establishment of
-			// the connection.
+			/**
+			 * To keep settings between sending of INIT chunk and establishment of
+			 * the connection.
+			 */
 			PreTransmissionControlBlock preTcb;
-			// Once the SCTP association is established a Transmission Control Block
-			// is created.
+			/**
+			 * Once the SCTP association is established a Transmission Control Block
+			 * is created.
+			 */
 			std::unique_ptr<TransmissionControlBlock> tcb;
-			// Private metrics.
+			/**
+			 * Private metrics.
+			 */
 			AssociationPrivateMetrics privateMetrics;
-			// T1-init timer.
+			/**
+			 * T1-init timer.
+			 */
 			const std::unique_ptr<BackoffTimerHandleInterface> t1InitTimer;
-			// T1-cookie timer.
+			/**
+			 * T1-cookie timer.
+			 */
 			const std::unique_ptr<BackoffTimerHandleInterface> t1CookieTimer;
-			// T2-shutdown timer.
+			/**
+			 * T2-shutdown timer.
+			 */
 			const std::unique_ptr<BackoffTimerHandleInterface> t2ShutdownTimer;
-			// Max SCTP packet length.
+			/**
+			 * Max SCTP packet length.
+			 */
 			const size_t maxPacketLength;
-			// Whether this is DataChannel based SCTP.
+			/**
+			 * Whether this is DataChannel based SCTP.
+			 */
 			const bool isDataChannel;
-			// Whether `MayConnect()` should be called when SCTP data is received.
-			// See the constructor for details.
+			/**
+			 * Whether `MayConnect()` should be called when SCTP data is received.
+			 * See the constructor for details.
+			 */
 			const bool mayConnectOnReceivedSctpData;
-			// Per-association random secret key used to authenticate the State Cookies
-			// we generate when `SctpOptions::requireAuthenticatedCookie` is enabled.
+			/**
+			 * Per-association random secret key used to authenticate the State Cookies
+			 * we generate when `SctpOptions::requireAuthenticatedCookie` is enabled.
+			 */
 			uint8_t stateCookieSecret[Association::StateCookieSecretLength]{};
 		};
 	} // namespace SCTP

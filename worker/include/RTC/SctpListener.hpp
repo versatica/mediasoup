@@ -21,7 +21,9 @@ namespace RTC
 		RTC::DataProducer* GetDataProducer(uint16_t streamId) const;
 
 	public:
-		// Table of streamId / DataProducer pairs.
+		/**
+		 * Table of streamId / DataProducer pairs.
+		 */
 		ankerl::unordered_dense::map<uint16_t, RTC::DataProducer*> streamIdTable;
 	};
 } // namespace RTC

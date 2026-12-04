@@ -82,28 +82,15 @@ protected:
 	virtual void UserOnUnixStreamSocketClosed() = 0;
 
 private:
-	// Allocated by this.
-
 	uv_pipe_t* uvHandle;
-
-	// Others.
-
 	bool closed{ false };
 	bool isClosedByPeer{ false };
 	bool hasError{ false };
 
 protected:
-	// Passed by argument.
-
 	const size_t bufferSize;
 	const UnixStreamSocketHandle::Role role;
-
-	// Allocated by this.
-
 	uint8_t* buffer{ nullptr };
-
-	// Others.
-
 	size_t bufferDataLen{ 0 };
 };
 

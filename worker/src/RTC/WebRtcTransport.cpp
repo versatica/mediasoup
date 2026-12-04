@@ -19,7 +19,7 @@ namespace RTC
 	// We do not support non rtcp-mux so component is always 1.
 	static constexpr uint16_t IceComponent{ 1 };
 
-	static inline uint32_t generateIceCandidatePriority(uint16_t localPreference)
+	static uint32_t generateIceCandidatePriority(uint16_t localPreference)
 	{
 		MS_TRACE();
 

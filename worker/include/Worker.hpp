@@ -63,19 +63,11 @@ public:
 	  RTC::Router* router, const std::string& webRtcServerId) override;
 
 private:
-	// Passed by argument.
-
 	Channel::ChannelSocket* const channel;
 	SharedInterface* const shared;
-
-	// Allocated by this.
-
 	std::unique_ptr<SignalHandle> signalHandle;
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::WebRtcServer>> mapWebRtcServers;
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::Router>> mapRouters;
-
-	// Others.
-
 	bool closed{ false };
 };
 

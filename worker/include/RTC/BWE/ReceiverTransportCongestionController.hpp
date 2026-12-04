@@ -143,10 +143,8 @@ namespace RTC
 			  RembGenerator* rembGenerator, const RTC::RTCP::RembPacket* packet) override;
 
 		private:
-			// Passed by argument.
 			Listener* const listener;
 			SharedInterface* const shared;
-			// Others.
 			TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator;
 			RemoteBitrateEstimatorAbsSendTime remoteBitrateEstimator;
 			RembGenerator rembGenerator;

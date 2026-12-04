@@ -45,9 +45,7 @@ namespace Channel
 		void Emit(const std::string& targetId, FBS::Notification::Event event);
 
 	private:
-		// Passed by argument.
 		Channel::ChannelSocket* const channel;
-		// Others.
 		flatbuffers::FlatBufferBuilder bufferBuilder;
 	};
 } // namespace Channel

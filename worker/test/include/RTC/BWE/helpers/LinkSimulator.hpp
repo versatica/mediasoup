@@ -161,9 +161,13 @@ namespace bweHelpers
 		int64_t GetRequiredNetworkTimeUs(size_t size) const;
 
 	private:
-		// Capacity of the simulated link (bps).
+		/**
+		 * Capacity of the simulated link (bps).
+		 */
 		int64_t capacityBps;
-		// Time at which the latest packet arrived.
+		/**
+		 * Time at which the latest packet arrived.
+		 */
 		int64_t prevArrivalTimeUs;
 		std::vector<std::unique_ptr<RtpStream>> streams;
 	};

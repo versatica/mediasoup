@@ -328,35 +328,45 @@ namespace RTC
 			Types::ProbeClusterConfig CreateProbeClusterConfig(int64_t nowUs, int64_t bitrate);
 
 		private:
-			// Passed by argument.
 			const ProbeControllerOptions options;
-			// Others.
 			State state{ State::INIT };
 			bool networkAvailable{ false };
 			bool repeatedInitialProbingEnabled{ false };
 			BandwidthLimitedCause bandwidthLimitedCause{ BandwidthLimitedCause::DELAY_BASED_LIMITED };
-			// Instant until which the initial bursts keep being repeated.
+			/**
+			 * Instant until which the initial bursts keep being repeated.
+			 */
 			std::optional<int64_t> lastAllowedRepeatedInitialProbeAtUs;
-			// Bitrate a burst has to beat for another one to follow it, or
-			// `Types::BitrateInfinite` while nothing is to follow.
+			/**
+			 * Bitrate a burst has to beat for another one to follow it, or
+			 * `Types::BitrateInfinite` while nothing is to follow.
+			 */
 			int64_t minBitrateToProbeFurther{ Types::BitrateInfinite };
 			std::optional<int64_t> lastProbingInitiatedAtUs;
 			int64_t estimatedBitrate{ 0 };
-			// Upper bound of the link capacity as measured elsewhere, or no value
-			// while nothing measured it.
+			/**
+			 * Upper bound of the link capacity as measured elsewhere, or no value
+			 * while nothing measured it.
+			 */
 			std::optional<int64_t> linkCapacityUpperBound;
 			int64_t startBitrate{ 0 };
 			int64_t maxBitrate;
 			std::optional<int64_t> lastBweDropProbingAtUs;
 			std::optional<int64_t> alrStartTimeUs;
 			std::optional<int64_t> alrEndedTimeUs;
-			// Instant of the latest large drop of the estimate, and what it was worth
-			// just before it.
+			/**
+			 * Instant of the latest large drop of the estimate, and what it was worth
+			 * just before it.
+			 */
 			std::optional<int64_t> lastLargeDropAtUs;
 			int64_t bitrateBeforeLastLargeDrop{ 0 };
-			// Total of what the application wants to send.
+			/**
+			 * Total of what the application wants to send.
+			 */
 			int64_t maxTotalAllocatedBitrate{ 0 };
-			// Id given to the next burst, which never repeats.
+			/**
+			 * Id given to the next burst, which never repeats.
+			 */
 			int64_t nextProbeClusterId{ 1 };
 		};
 	} // namespace BWE

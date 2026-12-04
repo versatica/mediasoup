@@ -73,8 +73,10 @@ namespace RTC
 			double GetDeviationEstimateKbps() const;
 
 		private:
-			// NOTE: The filter works in kbps as double since the bounds applied to the
-			// variance are calibrated in those units.
+			/**
+			 * NOTE: The filter works in kbps as double since the bounds applied to the
+			 * variance are calibrated in those units.
+			 */
 			std::optional<double> estimateKbps;
 			double deviationKbps{ 0.4 };
 		};

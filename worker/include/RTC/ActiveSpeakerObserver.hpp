@@ -128,7 +128,9 @@ namespace RTC
 		std::string dominantId;
 		const std::unique_ptr<TimerHandleInterface> periodicTimer;
 		const int64_t intervalMs;
-		// Map of ProducerSpeakers indexed by Producer id.
+		/**
+		 * Map of ProducerSpeakers indexed by Producer id.
+		 */
 		ankerl::unordered_dense::map<std::string, std::unique_ptr<ProducerSpeaker>> mapProducerSpeakers;
 		int64_t lastLevelIdleAtMs{ 0 };
 	};

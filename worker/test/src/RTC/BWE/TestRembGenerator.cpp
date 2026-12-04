@@ -10,11 +10,13 @@ SCENARIO("BWE RembGenerator", "[bwe][rembgenerator]")
 	// being far from zero.
 	constexpr int64_t BaseTimeMs{ 1000 };
 
+	/**
+	 * NOTE: These members are not const, since a const `ssrcs` cannot be moved,
+	 * which would make every insertion into the vector of these, and every
+	 * reallocation of it, copy the vector of SSRCs instead of moving it.
+	 */
 	struct TestRemb
 	{
-		// NOTE: These members are not const, since a const `ssrcs` cannot be moved,
-		// which would make every insertion into the vector of these, and every
-		// reallocation of it, copy the vector of SSRCs instead of moving it.
 		uint32_t senderSsrc{ 0 };
 		int64_t bitrate{ 0 };
 		std::vector<uint32_t> ssrcs;

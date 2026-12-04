@@ -89,8 +89,10 @@ namespace RTC
 
 			~ProbingScheduler() override = default;
 
-			// NOTE: It hands itself over as the listener of what it owns, so a copy
-			// would leave those pointing at the instance it came from.
+			/**
+			 * NOTE: It hands itself over as the listener of what it owns, so a copy
+			 * would leave those pointing at the instance it came from.
+			 */
 			ProbingScheduler(const ProbingScheduler&) = delete;
 
 			ProbingScheduler& operator=(const ProbingScheduler&) = delete;
@@ -165,26 +167,33 @@ namespace RTC
 			void ScheduleNextProbe(std::optional<int64_t> nextProbeTimeUs, int64_t nowUs);
 
 		private:
-			// Passed by argument.
 			Listener* const listener;
 			SharedInterface* const shared;
-			// Others.
-			// Decides which burst is being emitted and at what instant each of its
-			// packets is due.
+			/**
+			 * Decides which burst is being emitted and at what instant each of its
+			 * packets is due.
+			 */
 			BitrateProber bitrateProber;
-			// Makes the packets that carry the bytes of a burst.
+			/**
+			 * Makes the packets that carry the bytes of a burst.
+			 */
 			ProbePacketGenerator probePacketGenerator;
-			// Allocated by this.
 			const std::unique_ptr<TimerHandleInterface> nextProbeTimer;
-			// Bytes each packet carries on top of its own length once it's on the
-			// network.
+			/**
+			 * Bytes each packet carries on top of its own length once it's on the
+			 * network.
+			 */
 			size_t packetOverhead{ 0 };
-			// The burst the current shot belongs to, which travels with each of its
-			// packets. Only meaningful while a shot is being emitted, since it's the
-			// generator that calls back and it knows nothing about bursts.
+			/**
+			 * The burst the current shot belongs to, which travels with each of its
+			 * packets. Only meaningful while a shot is being emitted, since it's the
+			 * generator that calls back and it knows nothing about bursts.
+			 */
 			Types::ProbeCluster shotProbeCluster;
-			// Bytes of the current shot that have gone out, overhead included, which
-			// is only meaningful while one is being emitted.
+			/**
+			 * Bytes of the current shot that have gone out, overhead included, which
+			 * is only meaningful while one is being emitted.
+			 */
 			size_t shotSentBytes{ 0 };
 		};
 	} // namespace BWE

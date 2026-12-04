@@ -152,7 +152,9 @@ namespace RTC
 				const uint16_t streamId;
 				uint16_t priority;
 				double inverseWeight;
-				// This outgoing stream's "current" virtual time.
+				/**
+				 * This outgoing stream's "current" virtual time.
+				 */
 				double currentVirtualTime{ 0.0 };
 				double nextFinishTime{ 0.0 };
 			};
@@ -160,7 +162,9 @@ namespace RTC
 		private:
 			struct ActiveStreamComparator
 			{
-				// Ordered by virtual finish time (primary), stream-id (secondary).
+				/**
+				 * Ordered by virtual finish time (primary), stream-id (secondary).
+				 */
 				bool operator()(Stream* a, Stream* b) const
 				{
 					const double aVft = a->GetNextFinishTime();
@@ -217,16 +221,24 @@ namespace RTC
 
 		private:
 			const size_t maxPayloadBytes;
-			// The current virtual time, as defined in the WFQ algorithm.
+			/**
+			 * The current virtual time, as defined in the WFQ algorithm.
+			 */
 			double virtualTime{ 0.0 };
-			// The current stream to send chunks from.
+			/**
+			 * The current stream to send chunks from.
+			 */
 			Stream* currentStream{ nullptr };
 			bool enableMessageInterleaving{ false };
-			// Indicates if the stream is currently sending a message, and should
-			// then (if message interleaving is not enabled) continue sending from
-			// this stream until that message has been sent in full.
+			/**
+			 * Indicates if the stream is currently sending a message, and should
+			 * then (if message interleaving is not enabled) continue sending from
+			 * this stream until that message has been sent in full.
+			 */
 			bool currentlySendingAMessage{ false };
-			// The currently active streams, ordered by virtual finish time.
+			/**
+			 * The currently active streams, ordered by virtual finish time.
+			 */
 			std::set<Stream*, ActiveStreamComparator> activeStreams;
 		};
 	} // namespace SCTP

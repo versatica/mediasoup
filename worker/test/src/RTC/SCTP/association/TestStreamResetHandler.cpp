@@ -148,8 +148,9 @@ SCENARIO("SCTP StreamResetHandler", "[sctp][streamresethandler]")
 			}
 		};
 
-		// NOTE: Public members for testing.
 	public:
+		// NOTE: Public members for testing.
+
 		int64_t nowUs{ InitialNowUs };
 		const RTC::SCTP::SctpOptions sctpOptions;
 		BackoffTimerListener backoffTimerListener;

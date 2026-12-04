@@ -143,18 +143,26 @@ namespace RTC
 				}
 
 			private:
-				// If this is set, this request has been sent. If it's not set, the
-				// request has been prepared, but has not yet been sent. This is
-				// typically used when the peer responded "in progress" and the same
-				// request (but a different request number) must be sent again.
+				/**
+				 * If this is set, this request has been sent. If it's not set, the
+				 * request has been prepared, but has not yet been sent. This is
+				 * typically used when the peer responded "in progress" and the same
+				 * request (but a different request number) must be sent again.
+				 */
 				std::optional<uint32_t> reqSeqNbr;
-				// The sender's (that's us) last assigned TSN, from the retransmission
-				// queue.
+				/**
+				 * The sender's (that's us) last assigned TSN, from the retransmission
+				 * queue.
+				 */
 				const uint32_t senderLastAssignedTsn;
-				// The streams that are to be reset in this request.
+				/**
+				 * The streams that are to be reset in this request.
+				 */
 				const std::vector<uint16_t> streamIds;
-				// If the request is deferred (received "In Progress"), the next timeout
-				// should not be treated as a timeout.
+				/**
+				 * If the request is deferred (received "In Progress"), the next timeout
+				 * should not be treated as a timeout.
+				 */
 				bool isDeferred{ false };
 			};
 
@@ -303,20 +311,32 @@ namespace RTC
 			RetransmissionQueue* const retransmissionQueue;
 			UnwrappedReConfigRequestSn::Unwrapper incomingReConfigRequestSnUnwrapper;
 			const std::unique_ptr<BackoffTimerHandleInterface> reConfigTimer;
-			// The next sequence number for outgoing stream requests.
+			/**
+			 * The next sequence number for outgoing stream requests.
+			 */
 			uint32_t nextOutgoingReqSeqNbr;
-			// For incoming requests. Last processed request sequence number.
+			/**
+			 * For incoming requests. Last processed request sequence number.
+			 */
 			UnwrappedReConfigRequestSn lastProcessedReqSeqNbr;
-			// The result from last processed incoming request.
+			/**
+			 * The result from last processed incoming request.
+			 */
 			ReconfigurationResponseParameter::Result lastProcessedReqResult{
 				ReconfigurationResponseParameter::Result::SUCCESS_NOTHING_TO_DO
 			};
-			// The current stream request operation.
+			/**
+			 * The current stream request operation.
+			 */
 			std::optional<CurrentRequest> currentRequest;
-			// The received request being deferred, if in deferred reset processing.
+			/**
+			 * The received request being deferred, if in deferred reset processing.
+			 */
 			std::optional<DeferredIncomingRequest> deferredIncomingRequest;
-			// The received request that was performed when deferred reset processing
-			// ended, until the peer retries it and gets the final response.
+			/**
+			 * The received request that was performed when deferred reset processing
+			 * ended, until the peer retries it and gets the final response.
+			 */
 			std::optional<DeferredIncomingRequest> performedDeferredRequest;
 		};
 	} // namespace SCTP

@@ -180,8 +180,6 @@ namespace mocks
 				}
 
 			private:
-				// Passed by argument.
-
 				::RTC::SCTP::AssociationListenerInterface& associationListener;
 				const ::RTC::SCTP::SctpOptions sctpOptions;
 

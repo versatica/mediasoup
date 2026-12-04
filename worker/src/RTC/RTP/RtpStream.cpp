@@ -384,7 +384,7 @@ namespace RTC
 			this->packetsRepaired++;
 		}
 
-		inline void RtpStream::InitSeq(uint16_t seq)
+		void RtpStream::InitSeq(uint16_t seq)
 		{
 			MS_TRACE();
 

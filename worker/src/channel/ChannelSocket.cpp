@@ -54,7 +54,7 @@ namespace Channel
 
 	// libuv imposes the callback signature.
 	// NOLINTNEXTLINE(misc-const-correctness)
-	inline static void onAsync(uv_async_t* handle)
+	static void onAsync(uv_async_t* handle)
 	{
 		MS_TRACE_STD();
 
@@ -64,7 +64,7 @@ namespace Channel
 		}
 	}
 
-	inline static void onCloseAsync(uv_handle_t* handle)
+	static void onCloseAsync(uv_handle_t* handle)
 	{
 		MS_TRACE_STD();
 

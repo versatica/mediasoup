@@ -62,8 +62,9 @@ SCENARIO("SCTP HeartbeatHandler", "[sctp][heartbeathandler]")
 	private:
 		int64_t nowUs{ InitialNowUs };
 
-		// NOTE: Public members for testing.
 	public:
+		// NOTE: Public members for testing.
+
 		const RTC::SCTP::SctpOptions sctpOptions;
 		mocks::RTC::SCTP::MockAssociationListener associationListener;
 		RTC::SCTP::AssociationListenerDeferrer associationListenerDeferrer{ std::addressof(

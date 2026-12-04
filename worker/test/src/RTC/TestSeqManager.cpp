@@ -10,7 +10,9 @@ namespace
 	struct TestSeqManagerInput
 	{
 		T input{ 0 };
-		// No value means `Input()` is expected to return false.
+		/**
+		 * No value means `Input()` is expected to return false.
+		 */
 		std::optional<T> output;
 		bool sync{ false };
 		bool drop{ false };

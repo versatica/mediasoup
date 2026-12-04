@@ -105,20 +105,22 @@ namespace RTC
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
 		SharedInterface* const shared;
 		const int64_t sendNackDelayMs;
-		// Allocated by this.
 		const std::unique_ptr<TimerHandleInterface> timer;
-		// Others.
 		std::map<uint16_t, NackInfo, RTC::SeqManager<uint16_t>::SeqLowerThan> nackList;
 		std::set<uint16_t, RTC::SeqManager<uint16_t>::SeqLowerThan> keyFrameList;
 		std::set<uint16_t, RTC::SeqManager<uint16_t>::SeqLowerThan> recoveredList;
-		// Requested packets that are no longer pending, whether they arrived or not.
+		/**
+		 * Requested packets that are no longer pending, whether they arrived or not.
+		 */
 		std::set<uint16_t, RTC::SeqManager<uint16_t>::SeqLowerThan> requestedList;
 		bool started{ false };
-		uint16_t lastSeq{ 0 }; // Seq number of last valid packet.
+		/**
+		 * Seq number of last valid packet.
+		 */
+		uint16_t lastSeq{ 0 };
 		int64_t rttMs{ NackGenerator::DefaultRttMs };
 	};
 } // namespace RTC

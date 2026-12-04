@@ -183,9 +183,11 @@ namespace RTC
 			void RotateWeightGroups(std::vector<Entry>& entries) const;
 
 		private:
-			// Rounds run so far, which is what moves the starting point of every group
-			// of equal weight so that the point nobody else could pay for does not
-			// always fall to the same candidate.
+			/**
+			 * Rounds run so far, which is what moves the starting point of every group
+			 * of equal weight so that the point nobody else could pay for does not
+			 * always fall to the same candidate.
+			 */
 			uint64_t numDistributions{ 0 };
 		};
 	} // namespace BWE

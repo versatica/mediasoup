@@ -120,7 +120,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	class MockPayloadDescriptorHandler : public RTC::RTP::Codecs::PayloadDescriptorHandler
 	{
 	public:
-		MockPayloadDescriptorHandler()           = default;
+		MockPayloadDescriptorHandler() = default;
+
 		~MockPayloadDescriptorHandler() override = default;
 
 		void Dump(int /*indentation*/) const override
@@ -170,8 +171,10 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		uint8_t temporalLayer{ 0 };
 		bool isKeyFrame{ false };
 		bool processResult{ true };
-		// Current temporal layer that `Process()` moves the context to, or -1 to
-		// leave it alone.
+		/**
+		 * Current temporal layer that `Process()` moves the context to, or -1 to
+		 * leave it alone.
+		 */
 		int16_t temporalLayerToSet{ -1 };
 	};
 

@@ -115,10 +115,14 @@ namespace RTC
 		bool IsActive() const override;
 
 	private:
-		// RTP streams of the Producer, keyed by mapped SSRC. Pipe forwards all of
-		// them at once, so there is no "current" one.
+		/**
+		 * RTP streams of the Producer, keyed by mapped SSRC. Pipe forwards all of
+		 * them at once, so there is no "current" one.
+		 */
 		ankerl::unordered_dense::map<uint32_t, RTC::RTP::RtpStreamRecv*> mapMappedSsrcProducerRtpStream;
-		// Per-stream sync state, keyed by mapped SSRC.
+		/**
+		 * Per-stream sync state, keyed by mapped SSRC.
+		 */
 		ankerl::unordered_dense::map<uint32_t, bool> mapMappedSsrcSyncRequired;
 	};
 } // namespace RTC

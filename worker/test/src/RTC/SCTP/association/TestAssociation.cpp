@@ -50,10 +50,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		"sctp-delayed-ack", "sctp-heartbeat-interval", "sctp-heartbeat-timeout", "sctp-re-config"
 	};
 
-	/**
-	 * Builds the default `SctpOptions` used in tests. Tweaked to make timers
-	 * predictable. It's `static` because the local class below uses it.
-	 */
+	// Builds the default `SctpOptions` used in tests. Tweaked to make timers
+	// predictable. It's `static` because the local class below uses it.
 	static const auto MakeSctpOptions = []() -> RTC::SCTP::SctpOptions
 	{
 		RTC::SCTP::SctpOptions sctpOptions;
@@ -122,17 +120,13 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		RTC::SCTP::Association association;
 	};
 
-	/**
-	 * Parses a previously consumed sent packet buffer into a `RTC::SCTP::Packet`.
-	 */
+	// Parses a previously consumed sent packet buffer into a `RTC::SCTP::Packet`.
 	const auto parsePacket = [](const std::vector<uint8_t>& buffer) -> std::unique_ptr<RTC::SCTP::Packet>
 	{
 		return std::unique_ptr<RTC::SCTP::Packet>(RTC::SCTP::Packet::Parse(buffer.data(), buffer.size()));
 	};
 
-	/**
-	 * Returns true if the packet contains a single chunk of the given type.
-	 */
+	// Returns true if the packet contains a single chunk of the given type.
 	const auto packetHasSingleChunkOfType =
 	  [&parsePacket](RTC::SCTP::Chunk::ChunkType chunkType, const std::vector<uint8_t>& buffer) -> bool
 	{
@@ -141,9 +135,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		return packet && packet->GetChunksCount() == 1 && packet->GetChunkAt(0)->GetType() == chunkType;
 	};
 
-	/**
-	 * Returns true if the packet contains a DATA or I-DATA chunk.
-	 */
+	// Returns true if the packet contains a DATA or I-DATA chunk.
 	const auto packetHasDataChunk = [&parsePacket](const std::vector<uint8_t>& buffer) -> bool
 	{
 		const auto packet = parsePacket(buffer);
@@ -152,9 +144,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		                  packet->GetFirstChunkOfType<RTC::SCTP::IDataChunk>() != nullptr);
 	};
 
-	/**
-	 * Delivers a single sent packet from `from` to `to`. The packet must exist.
-	 */
+	// Delivers a single sent packet from `from` to `to`. The packet must exist.
 	const auto deliverFirstSentPacket = [](AssociationUnderTest& from, AssociationUnderTest& to) -> void
 	{
 		const auto buffer = from.listener.ConsumeFirstSentPacket();
@@ -164,10 +154,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		to.association.ReceiveSctpData(buffer.data(), buffer.size(), to.shared.GetTimeUs());
 	};
 
-	/**
-	 * Delivers all currently queued packets between `a` and `z` back and forth
-	 * until neither has anything more to send.
-	 */
+	// Delivers all currently queued packets between `a` and `z` back and forth
+	// until neither has anything more to send.
 	const auto exchangeMessages = [](AssociationUnderTest& a, AssociationUnderTest& z) -> void
 	{
 		bool deliveredPacket{ false };
@@ -181,6 +169,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 			if (!bufferFromA.empty())
 			{
 				deliveredPacket = true;
+
 				z.association.ReceiveSctpData(bufferFromA.data(), bufferFromA.size(), z.shared.GetTimeUs());
 			}
 
@@ -189,15 +178,14 @@ SCENARIO("SCTP Association", "[sctp][association]")
 			if (!bufferFromZ.empty())
 			{
 				deliveredPacket = true;
+
 				a.association.ReceiveSctpData(bufferFromZ.data(), bufferFromZ.size(), a.shared.GetTimeUs());
 			}
 		} while (deliveredPacket);
 	};
 
-	/**
-	 * Fires every Association backoff timer that has expired, looping until none
-	 * remain expired.
-	 */
+	// Fires every Association backoff timer that has expired, looping until none
+	// remain expired.
 	const auto runTimers = [](const AssociationUnderTest& s) -> void
 	{
 		bool fired{ false };
@@ -221,10 +209,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		} while (fired);
 	};
 
-	/**
-	 * Advances the simulated clock of both associations by `incrementMs` and fires
-	 * any timer that has expired.
-	 */
+	// Advances the simulated clock of both associations by `incrementMs` and fires
+	// any timer that has expired.
 	const auto advanceNowMs =
 	  [&runTimers](AssociationUnderTest& a, AssociationUnderTest& z, int64_t incrementMs) -> void
 	{
@@ -235,10 +221,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		runTimers(z);
 	};
 
-	/**
-	 * Returns the milliseconds left until the next running backoff timer of `s`
-	 * expires, or `std::nullopt` if `s` has no running timer.
-	 */
+	// Returns the milliseconds left until the next running backoff timer of `s`
+	// expires, or `std::nullopt` if `s` has no running timer.
 	const auto getTimeToNextTimeoutMs = [](AssociationUnderTest& s) -> std::optional<int64_t>
 	{
 		std::optional<int64_t> timeToNextTimeoutMs;
@@ -269,11 +253,9 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		return timeToNextTimeoutMs;
 	};
 
-	/**
-	 * Delivers all queued packets between `a` and `z`, then advances the simulated
-	 * clock to the next timer expiry, and repeats. Returns once neither has a
-	 * running timer or once `maxTimeoutMs` of simulated time has elapsed.
-	 */
+	// Delivers all queued packets between `a` and `z`, then advances the simulated
+	// clock to the next timer expiry, and repeats. Returns once neither has a
+	// running timer or once `maxTimeoutMs` of simulated time has elapsed.
 	const auto exchangeMessagesAndAdvanceTime =
 	  [&exchangeMessages, &getTimeToNextTimeoutMs, &advanceNowMs](
 	    AssociationUnderTest& a, AssociationUnderTest& z, int64_t maxTimeoutMs = 10000) -> void
@@ -312,10 +294,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		}
 	};
 
-	/**
-	 * Calls `Connect()` on `a` (the active peer) and drives the handshake to
-	 * completion against `z` (the passive peer).
-	 */
+	// Calls `Connect()` on `a` (the active peer) and drives the handshake to
+	// completion against `z` (the passive peer).
 	const auto connectAssociations = [&exchangeMessages](
 	                                   AssociationUnderTest& a, AssociationUnderTest& z) -> void
 	{
@@ -328,12 +308,10 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(z.listener.CountOnAssociationConnectedCalls() == 1);
 	};
 
-	/**
-	 * Connects `a` (active) against `z` (passive) and returns `a`'s local
-	 * verification tag, i.e. the tag that the peer must put in packets sent to
-	 * `a`. It's captured from the COOKIE-ACK that `z` sends to `a`, and is needed
-	 * to craft raw packets to be injected into `a`.
-	 */
+	// Connects `a` (active) against `z` (passive) and returns `a`'s local
+	// verification tag, i.e. the tag that the peer must put in packets sent to
+	// `a`. It's captured from the COOKIE-ACK that `z` sends to `a`, and is needed
+	// to craft raw packets to be injected into `a`.
 	const auto connectAndGetVerificationTag = [&deliverFirstSentPacket, &parsePacket](
 	                                            AssociationUnderTest& a,
 	                                            AssociationUnderTest& z) -> uint32_t
@@ -363,11 +341,9 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		return verificationTag;
 	};
 
-	/**
-	 * Creates an empty SCTP packet addressed to a peer, carrying the given
-	 * verification tag. `buffer` must outlive the returned packet, as the packet
-	 * is built in place on it.
-	 */
+	// Creates an empty SCTP packet addressed to a peer, carrying the given
+	// verification tag. `buffer` must outlive the returned packet, as the packet
+	// is built in place on it.
 	const auto buildPacket =
 	  [](std::vector<uint8_t>& buffer, uint32_t verificationTag) -> std::unique_ptr<RTC::SCTP::Packet>
 	{
@@ -381,9 +357,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		return packet;
 	};
 
-	/**
-	 * Writes the packet checksum and injects it into the given association.
-	 */
+	// Writes the packet checksum and injects it into the given association.
 	const auto injectPacket = [](AssociationUnderTest& target, RTC::SCTP::Packet* packet) -> void
 	{
 		packet->WriteCRC32cChecksum();
@@ -392,9 +366,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		  packet->GetBuffer(), packet->GetLength(), target.shared.GetTimeUs());
 	};
 
-	/**
-	 * Enqueues a message to be sent on the given association.
-	 */
+	// Enqueues a message to be sent on the given association.
 	const auto sendMessage =
 	  [](
 	    AssociationUnderTest& s,
@@ -407,10 +379,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		  RTC::SCTP::Message(streamId, ppid, std::move(payload)), sendMessageOptions);
 	};
 
-	/**
-	 * Consumes every received message on the given association and returns their
-	 * payload protocol identifiers, in the order they were received.
-	 */
+	// Consumes every received message on the given association and returns their
+	// payload protocol identifiers, in the order they were received.
 	const auto getReceivedMessagePpids = [](AssociationUnderTest& s) -> std::vector<uint32_t>
 	{
 		std::vector<uint32_t> ppids;

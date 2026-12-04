@@ -205,7 +205,7 @@ namespace RTC
 		}
 	}
 
-	inline void AudioLevelObserver::OnTimer(TimerHandleInterface* timer)
+	void AudioLevelObserver::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 

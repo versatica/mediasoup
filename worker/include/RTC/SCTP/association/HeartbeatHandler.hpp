@@ -68,10 +68,14 @@ namespace RTC
 			const SctpOptions sctpOptions;
 			SharedInterface* const shared;
 			TransmissionControlBlockContextInterface* const tcbContext;
-			// The time for a connection to be idle before a heartbeat is sent.
+			/**
+			 * The time for a connection to be idle before a heartbeat is sent.
+			 */
 			const int64_t intervalDurationMs;
-			// Adding RTT to the duration will add some jitter, which is good in
-			// production, but less good in unit tests, which is why it can be disabled.
+			/**
+			 * Adding RTT to the duration will add some jitter, which is good in
+			 * production, but less good in unit tests, which is why it can be disabled.
+			 */
 			const bool intervalDurationShouldIncludeRtt;
 			const std::unique_ptr<BackoffTimerHandleInterface> intervalTimer;
 			const std::unique_ptr<BackoffTimerHandleInterface> timeoutTimer;

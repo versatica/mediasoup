@@ -299,22 +299,34 @@ namespace RTC
 		virtual void AssertDoesNotNeedConsolidation() const final;
 
 	private:
-		// Buffer holding the Serializable content.
+		/**
+		 * Buffer holding the Serializable content.
+		 */
 		uint8_t* buffer;
-		// Length of the buffer. This is the maximum length the Serializable can
-		// take.
+		/**
+		 * Length of the buffer. This is the maximum length the Serializable can
+		 * take.
+		 */
 		size_t bufferLength;
-		// Serializable current exact length (includes padding bytes).
+		/**
+		 * Serializable current exact length (includes padding bytes).
+		 */
 		size_t length{ 0 };
-		// Event listener invoked when the current buffer is released (no longer
-		// used by this Serializable).
+		/**
+		 * Event listener invoked when the current buffer is released (no longer
+		 * used by this Serializable).
+		 */
 		const BufferReleasedListener* bufferReleasedListener{ nullptr };
-		// Event listener invoked when the Serializable is consolidated or
-		// discarded. It's removed by the const `Consolidate()` and `Discard()`
-		// methods before invoking it.
+		/**
+		 * Event listener invoked when the Serializable is consolidated or
+		 * discarded. It's removed by the const `Consolidate()` and `Discard()`
+		 * methods before invoking it.
+		 */
 		mutable BuildInPlaceListener buildInPlaceListener;
-		// Whether some item is being built in place within this Serializable and
-		// `Consolidate()` or `Discard()` wasn't invoked on it yet.
+		/**
+		 * Whether some item is being built in place within this Serializable and
+		 * `Consolidate()` or `Discard()` wasn't invoked on it yet.
+		 */
 		bool needsConsolidation{ false };
 	};
 } // namespace RTC

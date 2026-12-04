@@ -61,11 +61,9 @@ namespace RTC
 		  const uint8_t* data, size_t len, size_t bufferLen, const sockaddr* addr) override;
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
 		SharedInterface* const shared;
 		const std::string announcedAddress;
-		// Others.
 		const bool fixedPort;
 		const RTC::PortManager::PortRangeKey portRangeKey;
 	};

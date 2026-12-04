@@ -42,8 +42,10 @@ namespace RTC
 				std::string errorMessage;
 			};
 
-			// Use a pre-sized variant for storage to avoid double heap allocation. This
-			// variant can hold all cases of stored data.
+			/**
+			 * Use a pre-sized variant for storage to avoid double heap allocation. This
+			 * variant can hold all cases of stored data.
+			 */
 			using CallbackData = std::variant<std::monostate, Message, Error, StreamReset, uint16_t>;
 
 			using Callback = std::function<void(CallbackData, AssociationListenerInterface*)>;

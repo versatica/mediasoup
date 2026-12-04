@@ -248,7 +248,7 @@ namespace Utils
 	 * For logging purposes in Catch2 tests.
 	 */
 	template<typename T>
-	inline std::ostream& operator<<(std::ostream& os, const UnwrappedSequenceNumber<T>& s)
+	std::ostream& operator<<(std::ostream& os, const UnwrappedSequenceNumber<T>& s)
 	{
 		return os << "{T:" << typeid(T).name() << ", wrapped:" << s.Wrap() << "}";
 	}

@@ -1228,7 +1228,7 @@ namespace RTC
 			return this->params.useNack && this->nackGenerator->IsNacked(packet->GetSequenceNumber());
 		}
 
-		inline void RtpStreamRecv::OnTimer(TimerHandleInterface* timer)
+		void RtpStreamRecv::OnTimer(TimerHandleInterface* timer)
 		{
 			MS_TRACE();
 
@@ -1276,7 +1276,7 @@ namespace RTC
 			}
 		}
 
-		inline void RtpStreamRecv::OnNackGeneratorNackRequired(const std::vector<uint16_t>& seqNumbers)
+		void RtpStreamRecv::OnNackGeneratorNackRequired(const std::vector<uint16_t>& seqNumbers)
 		{
 			MS_TRACE();
 
@@ -1356,7 +1356,7 @@ namespace RTC
 			sendPacket();
 		}
 
-		inline void RtpStreamRecv::OnNackGeneratorKeyFrameRequired()
+		void RtpStreamRecv::OnNackGeneratorKeyFrameRequired()
 		{
 			MS_TRACE();
 

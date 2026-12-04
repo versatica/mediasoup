@@ -142,7 +142,9 @@ namespace RTC
 				}
 
 			private:
-				// A sorted vector of non-overlapping and non-adjacent blocks.
+				/**
+				 * A sorted vector of non-overlapping and non-adjacent blocks.
+				 */
 				std::vector<TsnRange> blocks;
 			};
 
@@ -269,13 +271,19 @@ namespace RTC
 
 		private:
 			BackoffTimerHandleInterface* const delayedAckTimer;
-			// If a packet has ever been seen.
+			/**
+			 * If a packet has ever been seen.
+			 */
 			bool packetSeen{ false };
 			AckState ackState{ AckState::IDLE };
 			Types::UnwrappedTsn::Unwrapper tsnUnwrapper;
-			// All TSNs up until (and including) this value have been seen.
+			/**
+			 * All TSNs up until (and including) this value have been seen.
+			 */
 			Types::UnwrappedTsn lastCumulativeAckedTsn;
-			// Received TSNs that are not directly following `lastCumulativeAckedTsn`.
+			/**
+			 * Received TSNs that are not directly following `lastCumulativeAckedTsn`.
+			 */
 			AdditionalTsnBlocks additionalTsnBlocks;
 			std::set<uint32_t> duplicateTsns;
 		};

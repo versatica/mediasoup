@@ -176,13 +176,11 @@ namespace RTC
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:
-			// Passed by argument.
 			Listener* const listener;
 			SharedInterface* const shared;
 			std::string usernameFragment;
 			std::string password;
 			int64_t consentTimeoutMs;
-			// Others.
 			std::string oldUsernameFragment;
 			std::string oldPassword;
 			IceState state{ IceState::NEW };

@@ -158,8 +158,6 @@ namespace RTC
 			void InitSeq(uint16_t seq);
 
 		protected:
-			// Given as argument.
-
 			SharedInterface* const shared;
 			const Params params;
 

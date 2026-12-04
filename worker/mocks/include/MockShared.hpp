@@ -104,12 +104,7 @@ namespace mocks
 		}
 
 	private:
-		// Passed by argument.
-
 		const std::function<int64_t()> getTimeUs;
-
-		// Others.
-
 		const std::unique_ptr<::Channel::ChannelSocket> channelSocket;
 		const std::unique_ptr<mocks::Channel::MockChannelMessageRegistrator> channelMessageRegistrator;
 		const std::unique_ptr<::Channel::ChannelNotifier> channelNotifier;

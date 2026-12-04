@@ -75,13 +75,34 @@ namespace RTC
 
 					// Header.
 
-					uint8_t i : 1 { 0 }; // I: Picture ID (PID) present.
-					uint8_t p : 1 { 0 }; // P: Inter-picture predicted layer frame.
-					uint8_t l : 1 { 0 }; // L: Layer indices present.
-					uint8_t f : 1 { 0 }; // F: Flexible mode.
-					uint8_t b : 1 { 0 }; // B: Start of a layer frame.
-					uint8_t e : 1 { 0 }; // E: End of a layer frame.
-					uint8_t v : 1 { 0 }; // V: Scalability structure (SS) data present.
+					/**
+					 * I: Picture ID (PID) present.
+					 */
+					uint8_t i : 1 { 0 };
+					/**
+					 * P: Inter-picture predicted layer frame.
+					 */
+					uint8_t p : 1 { 0 };
+					/**
+					 * L: Layer indices present.
+					 */
+					uint8_t l : 1 { 0 };
+					/**
+					 * F: Flexible mode.
+					 */
+					uint8_t f : 1 { 0 };
+					/**
+					 * B: Start of a layer frame.
+					 */
+					uint8_t b : 1 { 0 };
+					/**
+					 * E: End of a layer frame.
+					 */
+					uint8_t e : 1 { 0 };
+					/**
+					 * V: Scalability structure (SS) data present.
+					 */
+					uint8_t v : 1 { 0 };
 
 					// Extension fields.
 

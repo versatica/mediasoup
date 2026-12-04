@@ -110,15 +110,23 @@ namespace bweHelpers
 		  int64_t bitrate) override;
 
 	private:
-		// Current instant, which the scenarios move forward themselves since no
-		// class of the module reads a clock.
+		/**
+		 * Current instant, which the scenarios move forward themselves since no
+		 * class of the module reads a clock.
+		 */
 		int64_t nowUs;
-		// Added to the arrival time of every packet, so that a scenario can move
-		// the receiver's clock mid-run.
+		/**
+		 * Added to the arrival time of every packet, so that a scenario can move
+		 * the receiver's clock mid-run.
+		 */
 		int64_t arrivalTimeOffsetMs{ 0 };
-		// Whether the estimation was reported since the latest reset.
+		/**
+		 * Whether the estimation was reported since the latest reset.
+		 */
 		bool updated{ false };
-		// Latest estimation reported (bps).
+		/**
+		 * Latest estimation reported (bps).
+		 */
 		int64_t latestBitrate{ 0 };
 		LinkSimulator linkSimulator;
 		RTC::BWE::RemoteBitrateEstimatorAbsSendTime remoteBitrateEstimator;

@@ -93,7 +93,9 @@ namespace RTC
 		bool IsActive() const override;
 
 	private:
-		// Producer RTP stream (single stream for Simple).
+		/**
+		 * Producer RTP stream (single stream for Simple).
+		 */
 		RTC::RTP::RtpStreamRecv* producerRtpStream{ nullptr };
 	};
 } // namespace RTC

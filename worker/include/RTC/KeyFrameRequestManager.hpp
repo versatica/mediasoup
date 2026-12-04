@@ -132,7 +132,10 @@ namespace RTC
 	private:
 		Listener* const listener;
 		SharedInterface* const shared;
-		const int64_t keyFrameRequestDelayMs; // 0 means disabled.
+		/**
+		 * 0 means disabled.
+		 */
+		const int64_t keyFrameRequestDelayMs;
 		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<PendingKeyFrameInfo>> mapSsrcPendingKeyFrameInfo;
 		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<KeyFrameRequestDelayer>>
 		  mapSsrcKeyFrameRequestDelayer;

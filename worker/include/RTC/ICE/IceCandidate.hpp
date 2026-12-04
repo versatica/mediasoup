@@ -32,8 +32,11 @@ namespace RTC
 
 		public:
 			static CandidateType CandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateType type);
+
 			static FBS::WebRtcTransport::IceCandidateType CandidateTypeToFbs(CandidateType type);
+
 			static TcpCandidateType TcpCandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateTcpType type);
+
 			static FBS::WebRtcTransport::IceCandidateTcpType TcpCandidateTypeToFbs(TcpCandidateType type);
 
 		public:
@@ -51,7 +54,6 @@ namespace RTC
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		private:
-			// Others.
 			const std::string foundation;
 			const uint32_t priority;
 			const std::string address;

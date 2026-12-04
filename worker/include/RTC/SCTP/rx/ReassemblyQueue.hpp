@@ -69,9 +69,11 @@ namespace RTC
 
 				Types::UnwrappedTsn senderLastAssignedTsn;
 				std::set<uint16_t> streamIds;
+				/**
+				 * TODO: SCTP: Once we upgrade to C++23, replace with:
+				 * std::vector<std::move_only_function<void()>> deferredActions;
+				 */
 				std::vector<std::function<void()>> deferredActions;
-				// TODO: SCTP: Once we upgrade to C++23, replace with:
-				// std::vector<std::move_only_function<void()>> deferredActions;
 			};
 
 		public:
@@ -203,14 +205,22 @@ namespace RTC
 			const size_t maxLengthBytes;
 			const size_t watermarkBytes;
 			Types::UnwrappedTsn::Unwrapper tsnUnwrapper;
-			// Messages that have been reassembled, and will be consumed from by
-			// `GetNextMessage()`.
+			/**
+			 * Messages that have been reassembled, and will be consumed from by
+			 * `GetNextMessage()`.
+			 */
 			std::deque<Message> reassembledMessages;
-			// If present, "deferred reset processing" mode is active.
+			/**
+			 * If present, "deferred reset processing" mode is active.
+			 */
 			std::optional<DeferredResetStreams> deferredResetStreams;
-			// The number of "payload bytes" that are in this queue, in total.
+			/**
+			 * The number of "payload bytes" that are in this queue, in total.
+			 */
 			size_t queuedBytes{ 0 };
-			// The actual implementation of `ReassemblyStreamsInterface`.
+			/**
+			 * The actual implementation of `ReassemblyStreamsInterface`.
+			 */
 			std::unique_ptr<ReassemblyStreamsInterface> reassemblyStreams;
 		};
 	} // namespace SCTP

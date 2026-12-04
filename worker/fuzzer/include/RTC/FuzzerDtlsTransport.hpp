@@ -13,6 +13,7 @@ namespace FuzzerRtcDtlsTransport
 		// Pure virtual methods inherited from RTC::DtlsTransport::Listener.
 
 		void OnDtlsTransportConnecting(RTC::DtlsTransport* dtlsTransport) override;
+
 		void OnDtlsTransportConnected(
 		  RTC::DtlsTransport* dtlsTransport,
 		  RTC::SrtpSession::CryptoSuite srtpCryptoSuite,
@@ -21,10 +22,14 @@ namespace FuzzerRtcDtlsTransport
 		  const uint8_t* srtpRemoteKey,
 		  size_t srtpRemoteKeyLen,
 		  const std::string& remoteCert) override;
+
 		void OnDtlsTransportFailed(RTC::DtlsTransport* dtlsTransport) override;
+
 		void OnDtlsTransportClosed(RTC::DtlsTransport* dtlsTransport) override;
+
 		void OnDtlsTransportSendData(
 		  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len) override;
+
 		void OnDtlsTransportApplicationDataReceived(
 		  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len, int64_t receivedAtUs) override;
 	};

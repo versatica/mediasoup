@@ -84,12 +84,7 @@ protected:
 	uint16_t localPort{ 0 };
 
 private:
-	// Allocated by this (may be passed by argument).
-
 	uv_tcp_t* const uvHandle;
-
-	// Others.
-
 	ankerl::unordered_dense::map<TcpConnectionHandle*, std::unique_ptr<TcpConnectionHandle>> connections;
 	bool closed{ false };
 };

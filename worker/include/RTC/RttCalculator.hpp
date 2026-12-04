@@ -111,13 +111,12 @@ namespace RTC
 		void UpdateAndReport(int64_t nowMs);
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
 		SharedInterface* const shared;
-		// Allocated by this.
 		const std::unique_ptr<TimerHandleInterface> updateTimer;
-		// Others.
-		// Measurements still within the window, oldest first.
+		/**
+		 * Measurements still within the window, oldest first.
+		 */
 		std::vector<Measurement> measurements;
 		std::optional<int64_t> avgRttMs;
 		std::optional<int64_t> lastRttMs;

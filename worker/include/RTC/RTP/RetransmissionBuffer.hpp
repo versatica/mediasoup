@@ -127,8 +127,6 @@ namespace RTC
 			std::deque<Item*> buffer;
 
 		private:
-			// Given as argument.
-
 			const uint16_t maxItems;
 			const int64_t maxRetransmissionDelayMs;
 			const uint32_t clockRate;

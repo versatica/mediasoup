@@ -563,7 +563,9 @@ namespace RTC
 		private:
 			StunPacket::Class klass{ StunPacket::Class::UNSET };
 			StunPacket::Method method{ StunPacket::Method::UNSET };
-			// Map of STUN attributes indexed by attribute type.
+			/**
+			 * Map of STUN attributes indexed by attribute type.
+			 */
 			ankerl::unordered_dense::map<StunPacket::AttributeType, StunPacket::Attribute> attributes;
 		};
 	} // namespace ICE

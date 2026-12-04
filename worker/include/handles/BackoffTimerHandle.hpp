@@ -86,21 +86,13 @@ public:
 	void OnTimer(TimerHandleInterface* timer) override;
 
 private:
-	// Passed by argument.
-
 	BackoffTimerHandleInterface::Listener* const listener;
 	const std::string label;
 	int64_t baseTimeoutMs;
 	const BackoffAlgorithm backoffAlgorithm;
 	const std::optional<int64_t> maxBackoffTimeoutMs;
 	const std::optional<size_t> maxRestarts;
-
-	// Allocated by this.
-
 	const std::unique_ptr<TimerHandle> timer;
-
-	// Others.
-
 	bool running{ false };
 	size_t expirationCount{ 0 };
 };

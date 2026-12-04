@@ -31,7 +31,7 @@ namespace RTC
 	static constexpr uint32_t LevelsBuffLen{ LongCount * N3 * N2 };
 	static constexpr double MinActivityScore{ 0.0000000001 };
 
-	static inline int64_t binomialCoefficient(int32_t n, int32_t r)
+	static int64_t binomialCoefficient(int32_t n, int32_t r)
 	{
 		MS_TRACE();
 
@@ -49,7 +49,7 @@ namespace RTC
 		return t;
 	}
 
-	static inline double computeActivityScore(
+	static double computeActivityScore(
 	  const uint8_t vL, const uint32_t nR, const double p, const double lambda)
 	{
 		MS_TRACE();
@@ -61,7 +61,7 @@ namespace RTC
 		return std::max(activityScore, MinActivityScore);
 	}
 
-	static inline bool computeBigs(
+	static bool computeBigs(
 	  const std::vector<uint8_t>& littles, std::vector<uint8_t>& bigs, uint8_t threshold)
 	{
 		MS_TRACE();

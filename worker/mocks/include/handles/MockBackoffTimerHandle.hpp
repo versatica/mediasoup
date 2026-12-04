@@ -27,9 +27,11 @@ namespace mocks
 
 		MockBackoffTimerHandle(const MockBackoffTimerHandle&) = delete;
 
-		// NOTE: `onDelete` is never empty, since `MockShared` is the only one that
-		// can construct the timer and always gives it one, so calling it never
-		// throws `std::bad_function_call`.
+		/**
+		 * NOTE: `onDelete` is never empty, since `MockShared` is the only one that
+		 * can construct the timer and always gives it one, so calling it never
+		 * throws `std::bad_function_call`.
+		 */
 		// NOLINTNEXTLINE(bugprone-exception-escape)
 		~MockBackoffTimerHandle() override
 		{
@@ -141,8 +143,6 @@ namespace mocks
 		void TriggerExpire();
 
 	private:
-		// Passed by argument.
-
 		BackoffTimerHandleInterface::Listener* const listener;
 		const std::string label;
 		int64_t baseTimeoutMs;
@@ -151,9 +151,6 @@ namespace mocks
 		const std::optional<size_t> maxRestarts;
 		const std::function<int64_t()> getTimeMs;
 		const std::function<void()> onDelete;
-
-		// Others.
-
 		bool running{ false };
 		size_t expirationCount{ 0 };
 		int64_t expiresAtMs{ std::numeric_limits<int64_t>::max() };

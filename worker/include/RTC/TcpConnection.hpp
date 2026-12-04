@@ -49,12 +49,13 @@ namespace RTC
 		void UserOnTcpConnectionRead() override;
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
 		SharedInterface* const shared;
 		const std::string announcedAddress;
-		// Others.
-		size_t frameStart{ 0 }; // Where the latest frame starts.
+		/**
+		 * Where the latest frame starts.
+		 */
+		size_t frameStart{ 0 };
 	};
 } // namespace RTC
 

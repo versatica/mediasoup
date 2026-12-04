@@ -292,35 +292,55 @@ namespace RTC
 
 			private:
 				const uint32_t outgoingMessageId;
-				// The actual data to send/retransmit.
+				/**
+				 * The actual data to send/retransmit.
+				 */
 				const UserData data;
-				// When the packet was sent, and placed in this queue.
+				/**
+				 * When the packet was sent, and placed in this queue.
+				 */
 				const int64_t timeSentUs;
-				// If the message was sent with a maximum number of retransmissions,
-				// this is set to that number. The value zero (0) means that it will
-				// never be retransmitted.
+				/**
+				 * If the message was sent with a maximum number of retransmissions,
+				 * this is set to that number. The value zero (0) means that it will
+				 * never be retransmitted.
+				 */
 				const uint16_t maxRetransmissions;
-				// At this exact microsecond, the item is considered expired. If the
-				// message is not to be expired, this is set to `ExpiresAtUsInfinite`.
+				/**
+				 * At this exact microsecond, the item is considered expired. If the
+				 * message is not to be expired, this is set to `ExpiresAtUsInfinite`.
+				 */
 				const int64_t expiresAtUs;
-				// An optional lifecycle id, which may only be set for the last
-				// fragment.
+				/**
+				 * An optional lifecycle id, which may only be set for the last
+				 * fragment.
+				 */
 				const std::optional<uint64_t> lifecycleId;
-				// Indicates the life cycle status of this chunk.
+				/**
+				 * Indicates the life cycle status of this chunk.
+				 */
 				Lifecycle lifecycle{ Lifecycle::ACTIVE };
-				// Indicates the presence of this chunk, if it's in flight (UNACKED),
-				// has been received (ACKED) or is possibly lost (NACKED).
+				/**
+				 * Indicates the presence of this chunk, if it's in flight (UNACKED),
+				 * has been received (ACKED) or is possibly lost (NACKED).
+				 */
 				AckState ackState{ AckState::UNACKED };
-				// The number of times the DATA chunk has been nacked (by having
-				// received a SACK which doesn't include it). Will be cleared on
-				// retransmissions.
+				/**
+				 * The number of times the DATA chunk has been nacked (by having
+				 * received a SACK which doesn't include it). Will be cleared on
+				 * retransmissions.
+				 */
 				uint8_t nackCount{ 0 };
-				// The number of times the DATA chunk has been retransmitted.
+				/**
+				 * The number of times the DATA chunk has been retransmitted.
+				 */
 				uint16_t numRetransmissions{ 0 };
-				// The value of `GetNextTsn()` at the time of the most recent
-				// transmission of this chunk, i.e. chunks with a TSN at or above this
-				// value were sent after it. Initially the chunk's own TSN + 1, updated
-				// on every retransmission. See `IsMissIndication()`.
+				/**
+				 * The value of `GetNextTsn()` at the time of the most recent
+				 * transmission of this chunk, i.e. chunks with a TSN at or above this
+				 * value were sent after it. Initially the chunk's own TSN + 1, updated
+				 * on every retransmission. See `IsMissIndication()`.
+				 */
 				Types::UnwrappedTsn retransmissionBoundaryTsn;
 			};
 
@@ -566,37 +586,59 @@ namespace RTC
 			void AssertIsConsistent() const;
 
 		private:
-			// Whether I-DATA chunks are used instead of DATA chunks.
+			/**
+			 * Whether I-DATA chunks are used instead of DATA chunks.
+			 */
 			const bool useMessageInterleaving;
-			// The size of the data chunk (DATA/I-DATA) header that is used.
+			/**
+			 * The size of the data chunk (DATA/I-DATA) header that is used.
+			 */
 			const size_t dataChunkHeaderLength;
-			// The last cumulative TSN ack number.
+			/**
+			 * The last cumulative TSN ack number.
+			 */
 			Types::UnwrappedTsn lastCumulativeTsnAck;
-			// Callback when to discard items from the send queue.
+			/**
+			 * Callback when to discard items from the send queue.
+			 */
 			const std::function<bool(uint16_t /*streamId*/, uint32_t /*outgoingMessageId*/)> discardFromSendQueue;
-			// Outstanding items. If non-empty, the first element has
-			// `TSN=this->lastCumulativeTsnAck + 1` and the following items are in
-			// strict increasing TSN order. The last item has
-			// `TSN=GetHighestOutstandingTsn()`.
+			/**
+			 * Outstanding items. If non-empty, the first element has
+			 * `TSN=this->lastCumulativeTsnAck + 1` and the following items are in
+			 * strict increasing TSN order. The last item has
+			 * `TSN=GetHighestOutstandingTsn()`.
+			 */
 			std::deque<Item> outstandingData;
-			// The number of bytes that are in-flight, counting only the payload.
+			/**
+			 * The number of bytes that are in-flight, counting only the payload.
+			 */
 			size_t unackedPayloadBytes{ 0 };
-			// The number of bytes that are in-flight, as sent on the wire (as
-			// packets).
+			/**
+			 * The number of bytes that are in-flight, as sent on the wire (as
+			 * packets).
+			 */
 			size_t unackedPacketBytes{ 0 };
-			// The number of DATA chunks that are in-flight (sent but not yet acked
-			// or nacked).
+			/**
+			 * The number of DATA chunks that are in-flight (sent but not yet acked
+			 * or nacked).
+			 */
 			size_t unackedItems{ 0 };
-			// Data chunks that are eligible for fast retransmission.
+			/**
+			 * Data chunks that are eligible for fast retransmission.
+			 */
 			std::set<Types::UnwrappedTsn> toBeFastRetransmitted;
-			// Data chunks that are to be retransmitted.
+			/**
+			 * Data chunks that are to be retransmitted.
+			 */
 			std::set<Types::UnwrappedTsn> toBeRetransmitted;
-			// When a stream reset has begun, the "next TSN to assign" is added to
-			// this set, and removed when the cum-ack TSN reaches it. This is used
-			// to limit a FORWARD-TSN to reset streams past a "stream reset last
-			// assigned TSN".
-			// NOTE: dcsctp uses `webrtc::flat_set<UnwrappedTSN>` type which is more
-			// efficient in read operations.
+			/**
+			 * When a stream reset has begun, the "next TSN to assign" is added to
+			 * this set, and removed when the cum-ack TSN reaches it. This is used
+			 * to limit a FORWARD-TSN to reset streams past a "stream reset last
+			 * assigned TSN".
+			 * NOTE: dcsctp uses `webrtc::flat_set<UnwrappedTSN>` type which is more
+			 * efficient in read operations.
+			 */
 			std::set<Types::UnwrappedTsn> streamResetBreakpointTsns;
 		};
 

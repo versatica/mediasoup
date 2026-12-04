@@ -94,10 +94,22 @@ namespace RTC
 
 					// Optional field flags.
 
-					uint8_t i : 1 { 0 }; // PictureID present.
-					uint8_t l : 1 { 0 }; // TL0PICIDX present.
-					uint8_t t : 1 { 0 }; // TID present.
-					uint8_t k : 1 { 0 }; // KEYIDX present.
+					/**
+					 * PictureID present.
+					 */
+					uint8_t i : 1 { 0 };
+					/**
+					 * TL0PICIDX present.
+					 */
+					uint8_t l : 1 { 0 };
+					/**
+					 * TID present.
+					 */
+					uint8_t t : 1 { 0 };
+					/**
+					 * KEYIDX present.
+					 */
+					uint8_t k : 1 { 0 };
 
 					// Optional fields.
 

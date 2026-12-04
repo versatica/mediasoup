@@ -64,13 +64,10 @@ namespace RTC
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
-		// Passed by argument.
 		const uint16_t maxEntries;
 		const int8_t threshold;
 		const int64_t intervalMs;
-		// Allocated by this.
 		const std::unique_ptr<TimerHandleInterface> periodicTimer;
-		// Others.
 		ankerl::unordered_dense::map<RTC::Producer*, DBovs> mapProducerDBovs;
 		bool silence{ true };
 	};

@@ -210,14 +210,16 @@ namespace RTC
 			int64_t CalculateNextProbeTimeUs(const Cluster& cluster) const;
 
 		private:
-			// Passed by argument.
 			const BitrateProberOptions options;
-			// Others.
 			State state{ State::INACTIVE };
-			// The bursts asked for, the first one being the one being emitted.
+			/**
+			 * The bursts asked for, the first one being the one being emitted.
+			 */
 			std::queue<Cluster> clusters;
-			// Instant at which the next packet is due, or no value while it is due
-			// right away.
+			/**
+			 * Instant at which the next packet is due, or no value while it is due
+			 * right away.
+			 */
 			std::optional<int64_t> nextProbeTimeUs;
 		};
 	} // namespace BWE
