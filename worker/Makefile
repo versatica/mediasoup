@@ -29,11 +29,12 @@ endif
 	mediasoup-worker \
 	libmediasoup-worker \
 	flatc \
-	xcode \
 	lint \
 	format \
 	tidy \
 	tidy-fix \
+	tidy-changes \
+	tidy-changes-fix \
 	test \
 	test-asan-address \
 	test-asan-undefined \
@@ -92,9 +93,6 @@ libmediasoup-worker: invoke
 flatc: invoke
 	"$(PYTHON)" -m invoke flatc
 
-xcode: invoke
-	"$(PYTHON)" -m invoke xcode
-
 lint: invoke
 	"$(PYTHON)" -m invoke lint
 
@@ -106,6 +104,12 @@ tidy: invoke
 
 tidy-fix: invoke
 	"$(PYTHON)" -m invoke tidy-fix
+
+tidy-changes: invoke
+	"$(PYTHON)" -m invoke tidy-changes
+
+tidy-changes-fix: invoke
+	"$(PYTHON)" -m invoke tidy-changes-fix
 
 test: invoke
 	"$(PYTHON)" -m invoke test
