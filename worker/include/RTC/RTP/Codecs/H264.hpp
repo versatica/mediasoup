@@ -30,15 +30,46 @@ namespace RTC
 
 					void Dump(int indentation = 0) const override;
 
+					/**
+					 * Whether decoding can start at this frame for the given temporal
+					 * layer. A remote peer may be switched up into that layer here and it
+					 * will need no frame that was not sent to it.
+					 *
+					 * @remarks
+					 * - A Dependency Descriptor carries at most
+					 *   `DependencyDescriptor::MaxTemporalIds` temporal layers, one bit
+					 *   each in the mask. A higher layer is never a switch point.
+					 */
+					bool IsSwitchPointForTemporalLayer(uint8_t temporalLayer) const;
+
 					// Parsed values.
 
-					/**
-					 * Told by the Dependency Descriptor of the packet, since H264 packets
-					 * do not carry it themselves. Left at 0 when there is none, so that
-					 * nothing is filtered out.
-					 */
-					uint8_t temporalLayer{ 0 };
 					bool isKeyFrame{ false };
+
+					// Told by the Dependency Descriptor, which H264 packets do not carry.
+
+					/**
+					 * Whether the packet carried one. Without it the frames and the
+					 * temporal layers of an H264 stream are unknown, the fields below are
+					 * meaningless and no packet is dropped.
+					 */
+					bool hasDependencyDescriptor{ false };
+					/**
+					 * Frame the packet belongs to, as the Dependency Descriptor numbers
+					 * them.
+					 */
+					uint16_t frameNumber{ 0 };
+					uint8_t temporalLayer{ 0 };
+					/**
+					 * Whether the packet is the last one of its frame. The forwarded
+					 * layers only change there, so that no frame is cut in half.
+					 */
+					bool endOfFrame{ false };
+					/**
+					 * Temporal layers that decoding can start at this frame for, one bit
+					 * each. Read through `IsSwitchPointForTemporalLayer()`.
+					 */
+					uint8_t temporalLayerSwitchPoints{ 0 };
 				};
 
 			public:

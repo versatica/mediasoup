@@ -253,6 +253,18 @@ namespace RTC
 				bool IsSwitchPointForTemporalLayer(uint8_t temporalLayer) const;
 
 				/**
+				 * Temporal layers an endpoint can be switched into at this frame, one
+				 * bit each, the lowest layer in the lowest bit. Equivalent to calling
+				 * `IsSwitchPointForTemporalLayer()` for every temporal layer.
+				 *
+				 * @remarks
+				 * - A codec such as H264, whose payload descriptor does not describe
+				 *   the structure of the stream, copies this mask and answers the
+				 *   question later, with no reference to this descriptor.
+				 */
+				uint8_t GetTemporalLayerSwitchPoints() const;
+
+				/**
 				 * Whether this frame belongs to the decode target formed by the given
 				 * spatial and temporal layer, that is, whether an endpoint decoding just
 				 * that decode target needs it.

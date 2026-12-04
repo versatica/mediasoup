@@ -22,13 +22,27 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 	{
 		0x07, 0x80, 0x11, 0x00
 	};
+
+	// Single NAL unit packet holding a non IDR slice.
+	static constexpr uint8_t DeltaFramePayload[] =
+	{
+		0x01, 0x80, 0x11, 0x00
+	};
 	// clang-format on
+
+	// Templates of the L1T2 stream the Dependency Descriptors below belong to,
+	// one per temporal layer.
+	constexpr uint8_t LowerLayerTemplate{ 1 };
+	constexpr uint8_t UpperLayerTemplate{ 2 };
 
 	// Creates an H264 packet carrying the given Dependency Descriptor in an RTP
 	// header extension `reservedLen` bytes long, which is the room the Producer
 	// makes in it for the Consumers to rewrite the descriptor.
-	const auto createPacket = [](const uint8_t* dependencyDescriptor, uint8_t len, uint8_t reservedLen)
-	  -> std::unique_ptr<RTC::RTP::Packet>
+	const auto createPacket = [](
+	                            const uint8_t* dependencyDescriptor,
+	                            uint8_t len,
+	                            uint8_t reservedLen,
+	                            bool keyFrame) -> std::unique_ptr<RTC::RTP::Packet>
 	{
 		std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
 			rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };
@@ -53,9 +67,70 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 			REQUIRE(packet->UpdateDependencyDescriptor(dependencyDescriptor, len));
 		}
 
-		packet->SetPayload(KeyFramePayload, sizeof(KeyFramePayload));
+		if (keyFrame)
+		{
+			packet->SetPayload(KeyFramePayload, sizeof(KeyFramePayload));
+		}
+		else
+		{
+			packet->SetPayload(DeltaFramePayload, sizeof(DeltaFramePayload));
+		}
 
 		return packet;
+	};
+
+	// Parses the template dependency structure of an L1T2 stream into the given
+	// context. The descriptors of its delta frames are read with it.
+	//
+	// In that stream a frame of the lower temporal layer is a switch point for
+	// both layers, while one of the upper layer is a switch point for neither.
+	const auto parseStructure = [](RTC::RTP::Codecs::DependencyDescriptor::Context& context) -> void
+	{
+		// clang-format off
+		const uint8_t keyFrameDescriptor[] =
+		{
+			0x80, 0x00, 0xE8, 0x80,
+			0x01, 0x1E, 0xA8, 0x51,
+			0x41, 0x01, 0x0C, 0x13,
+			0xFC, 0x0B, 0x3C
+		};
+		// clang-format on
+
+		const std::unique_ptr<RTC::RTP::Codecs::DependencyDescriptor> keyFrame{
+			RTC::RTP::Codecs::DependencyDescriptor::Parse(
+			  keyFrameDescriptor, sizeof(keyFrameDescriptor), context)
+		};
+
+		REQUIRE(keyFrame);
+	};
+
+	// Runs a frame of the given template through a Consumer that did not
+	// negotiate the Dependency Descriptor and returns whether it is forwarded.
+	// The template gives the frame its temporal layer. Several packets of one
+	// frame share a frame number, the last one ending it.
+	const auto processFrame =
+	  [&createPacket](
+	    RTC::RTP::Codecs::H264::EncodingContext& context,
+	    RTC::RTP::Codecs::DependencyDescriptor::Context& dependencyDescriptorContext,
+	    uint8_t templateId,
+	    bool endOfFrame,
+	    uint16_t frameNumber,
+	    bool keyFrame) -> bool
+	{
+		// Mandatory fields only: start and end of frame, template id and frame
+		// number.
+		const uint8_t descriptor[] = { static_cast<uint8_t>((endOfFrame ? 0x40 : 0x00) | templateId),
+		                               static_cast<uint8_t>(uint32_t{ frameNumber } >> 8),
+		                               static_cast<uint8_t>(uint32_t{ frameNumber } & 0xFF) };
+
+		const auto packet = createPacket(
+		  descriptor, static_cast<uint8_t>(sizeof(descriptor)), /*reservedLen*/ 4, keyFrame);
+
+		REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(packet.get(), dependencyDescriptorContext));
+
+		bool marker{ false };
+
+		return packet->ProcessPayload(std::addressof(context), marker);
 	};
 
 	SECTION("parse payload descriptor")
@@ -118,8 +193,8 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		REQUIRE(dependencyDescriptorContext.templateDependencyStructure->decodeTargetCount == 2);
 
 		// Room for the active decode targets bitmask the Consumer writes.
-		const auto packet =
-		  createPacket(deltaFrameDescriptor, sizeof(deltaFrameDescriptor), /*reservedLen*/ 4);
+		const auto packet = createPacket(
+		  deltaFrameDescriptor, sizeof(deltaFrameDescriptor), /*reservedLen*/ 4, /*keyFrame*/ true);
 
 		REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(packet.get(), dependencyDescriptorContext));
 
@@ -226,16 +301,16 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		bool marker{ false };
 
 		// The frame of the lowest temporal layer is forwarded.
-		const auto lowerPacket =
-		  createPacket(lowerFrameDescriptor, sizeof(lowerFrameDescriptor), /*reservedLen*/ 4);
+		const auto lowerPacket = createPacket(
+		  lowerFrameDescriptor, sizeof(lowerFrameDescriptor), /*reservedLen*/ 4, /*keyFrame*/ true);
 
 		REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(lowerPacket.get(), dependencyDescriptorContext));
 
 		REQUIRE(lowerPacket->ProcessPayload(std::addressof(context), marker));
 
 		// The one above it is not, which only the Dependency Descriptor tells.
-		const auto upperPacket =
-		  createPacket(upperFrameDescriptor, sizeof(upperFrameDescriptor), /*reservedLen*/ 4);
+		const auto upperPacket = createPacket(
+		  upperFrameDescriptor, sizeof(upperFrameDescriptor), /*reservedLen*/ 4, /*keyFrame*/ true);
 
 		REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(upperPacket.get(), dependencyDescriptorContext));
 
@@ -271,8 +346,8 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 
 		REQUIRE(keyFrame);
 
-		const auto packet =
-		  createPacket(deltaFrameDescriptor, sizeof(deltaFrameDescriptor), /*reservedLen*/ 4);
+		const auto packet = createPacket(
+		  deltaFrameDescriptor, sizeof(deltaFrameDescriptor), /*reservedLen*/ 4, /*keyFrame*/ true);
 
 		REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(packet.get(), dependencyDescriptorContext));
 
@@ -343,7 +418,8 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 			const auto packet = createPacket(
 			  keyFrameDescriptor,
 			  sizeof(keyFrameDescriptor),
-			  /*reservedLen*/ sizeof(keyFrameDescriptor) + 1);
+			  /*reservedLen*/ sizeof(keyFrameDescriptor) + 1,
+			  /*keyFrame*/ true);
 
 			REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(packet.get(), streamContext));
 
@@ -376,9 +452,194 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		REQUIRE(forwardKeyFrame(streamB) == KeyFrameNumber + 1);
 	}
 
+	SECTION("the temporal layer is only switched up where the Dependency Descriptor allows it")
+	{
+		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
+
+		parseStructure(dependencyDescriptorContext);
+
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers              = 1,
+		                                                        .temporalLayers             = 2,
+		                                                        .preferDependencyDescriptor = false };
+
+		RTC::RTP::Codecs::H264::EncodingContext context(params);
+
+		context.SetCurrentSpatialLayer(0);
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetSpatialLayer(0);
+		context.SetTargetTemporalLayer(0);
+
+		// The upper temporal layer is not wanted yet.
+		REQUIRE(!processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 233, /*keyFrame*/ false));
+
+		context.SetTargetTemporalLayer(1);
+
+		// It is wanted now, but a frame of that very layer is no switch point for
+		// it, so entering there would forward a frame that depends on the ones
+		// dropped so far.
+		REQUIRE(!processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 234, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+
+		// A frame of the lower layer is a switch point for the upper one, so the
+		// Consumer is moved into it there.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, LowerLayerTemplate, true, 235, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 236, /*keyFrame*/ false));
+	}
+
+	SECTION("a key frame switches up to the target temporal layer on its own")
+	{
+		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
+
+		parseStructure(dependencyDescriptorContext);
+
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers              = 1,
+		                                                        .temporalLayers             = 2,
+		                                                        .preferDependencyDescriptor = false };
+
+		RTC::RTP::Codecs::H264::EncodingContext context(params);
+
+		context.SetCurrentSpatialLayer(0);
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetSpatialLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// A frame of the upper temporal layer is a switch point for no layer at
+		// all, yet a key frame depends on nothing, so the Consumer moves into the
+		// target layer there all the same. This is what a stream whose descriptor
+		// never marks a switch point rests on.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 233, /*keyFrame*/ true));
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 234, /*keyFrame*/ false));
+	}
+
+	SECTION("a frame being forwarded is not cut in half when the target temporal layer drops")
+	{
+		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
+
+		parseStructure(dependencyDescriptorContext);
+
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers              = 1,
+		                                                        .temporalLayers             = 2,
+		                                                        .preferDependencyDescriptor = false };
+
+		RTC::RTP::Codecs::H264::EncodingContext context(params);
+
+		context.SetCurrentSpatialLayer(0);
+		context.SetCurrentTemporalLayer(1);
+		context.SetTargetSpatialLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// First packet of a frame of the upper temporal layer, which does not end
+		// it.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, false, 233, /*keyFrame*/ false));
+
+		// The bitrate allocation lowers the target in the middle of that frame.
+		context.SetTargetTemporalLayer(0);
+
+		// The rest of the frame must follow the packet already forwarded, since
+		// the endpoint cannot decode half a frame and the rewritten sequence
+		// numbers leave no gap telling it that something is missing.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, false, 233, /*keyFrame*/ false));
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 233, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		// The layer only drops at the end of a frame of the target one.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, LowerLayerTemplate, true, 234, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+
+		// And the upper layer is not forwarded any more.
+		REQUIRE(!processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 235, /*keyFrame*/ false));
+	}
+
+	SECTION("a reordered packet is judged by the temporal layer its own frame was given")
+	{
+		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
+
+		parseStructure(dependencyDescriptorContext);
+
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers              = 1,
+		                                                        .temporalLayers             = 2,
+		                                                        .preferDependencyDescriptor = false };
+
+		RTC::RTP::Codecs::H264::EncodingContext context(params);
+
+		context.SetCurrentSpatialLayer(0);
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetSpatialLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// Switched up into the upper temporal layer at a frame that allows it.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, LowerLayerTemplate, true, 233, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 234, /*keyFrame*/ false));
+
+		// And back down at the end of a frame of the lower one.
+		context.SetTargetTemporalLayer(0);
+
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, LowerLayerTemplate, true, 235, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+
+		// A packet of a frame from before the change, which a retransmission or
+		// the network may bring late, belongs to a frame that was being forwarded,
+		// so it is forwarded too and moves nothing.
+		REQUIRE(processFrame(
+		  context, dependencyDescriptorContext, UpperLayerTemplate, true, 234, /*keyFrame*/ false));
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+	}
+
+	// Without a Dependency Descriptor the frames and the temporal layers of an
+	// H264 stream are unknown, so there is nothing to filter and every packet
+	// goes out.
+	SECTION("a packet with no Dependency Descriptor is forwarded")
+	{
+		// NOTE: Not a key frame, which would be entered on its own.
+		const auto packet = createPacket(nullptr, 0, 0, /*keyFrame*/ false);
+
+		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
+
+		REQUIRE(RTC::RTP::Codecs::H264::ProcessRtpPacket(packet.get(), dependencyDescriptorContext));
+
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers              = 1,
+		                                                        .temporalLayers             = 2,
+		                                                        .preferDependencyDescriptor = false };
+
+		RTC::RTP::Codecs::H264::EncodingContext context(params);
+
+		context.SetTargetSpatialLayer(0);
+		context.SetTargetTemporalLayer(0);
+
+		// The layers the Consumer is being given are not set yet, as before its
+		// first packet.
+		REQUIRE(context.GetCurrentTemporalLayer() == -1);
+
+		bool marker{ false };
+
+		REQUIRE(packet->ProcessPayload(std::addressof(context), marker));
+		REQUIRE(context.GetCurrentSpatialLayer() == 0);
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+	}
+
 	SECTION("the H264 payload descriptor is used when there is no Dependency Descriptor")
 	{
-		const auto packet = createPacket(nullptr, 0, 0);
+		const auto packet = createPacket(nullptr, 0, 0, /*keyFrame*/ true);
 
 		RTC::RTP::Codecs::DependencyDescriptor::Context dependencyDescriptorContext;
 

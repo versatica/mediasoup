@@ -330,26 +330,97 @@ namespace RTC
 					context->syncRequired = false;
 				}
 
-				// Incremental pictureId. Check the temporal layer and drop if:
-				// - Temporal layer is higher than target.
-				// - Temporal layer is higher than current and sync flag is not set.
-				if (
-				  this->payloadDescriptor->hasPictureId && this->payloadDescriptor->hasTlIndex &&
-				  this->payloadDescriptor->hasTl0PictureIndex &&
-				  !RTC::SeqManager<uint16_t, VP8::FrameIdLength>::IsSeqLowerThan(
-				    this->payloadDescriptor->pictureId, context->pictureIdManager.GetMaxInput()) &&
-				  (std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetTargetTemporalLayer()) ||
-					 (std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetCurrentTemporalLayer()) &&
-					  !this->payloadDescriptor->y)))
-				{
-					context->pictureIdManager.Drop(this->payloadDescriptor->pictureId);
+				// VP8 always has a single spatial layer (0).
+				context->SetCurrentSpatialLayer(0);
 
-					if (this->payloadDescriptor->tlIndex == 0)
+				// A stream that does not tell the temporal layer of its pictures has a
+				// single one, so there is nothing to filter and nothing to move.
+				if (!this->payloadDescriptor->hasTlIndex)
+				{
+					context->SetCurrentTemporalLayer(0);
+				}
+				else
+				{
+					// Where the packet stands with respect to the newest picture seen. The
+					// layers only move at a picture never seen before, so a packet of the
+					// newest one follows what was decided for it and a reordered one is
+					// judged by the layer its own picture was given.
+					const bool isNewPicture =
+					  !this->payloadDescriptor->hasPictureId ||
+					  RTC::SeqManager<uint16_t, VP8::FrameIdLength>::IsSeqHigherThan(
+					    this->payloadDescriptor->pictureId, context->pictureIdManager.GetMaxInput());
+					const bool isOldPicture =
+					  this->payloadDescriptor->hasPictureId &&
+					  RTC::SeqManager<uint16_t, VP8::FrameIdLength>::IsSeqLowerThan(
+					    this->payloadDescriptor->pictureId, context->pictureIdManager.GetMaxInput());
+
+					auto tmpTemporalLayer = context->GetCurrentTemporalLayer();
+
+					// Move the current temporal layer towards the target one, which only a
+					// picture never seen before does, so that what is decided holds for
+					// every packet of the picture being forwarded.
+					if (isNewPicture)
 					{
-						context->tl0PictureIndexManager.Drop(this->payloadDescriptor->tl0PictureIndex);
+						// Upgrade the current temporal layer if needed.
+						//
+						// NOTE: Only where nothing already dropped can be referenced. A
+						// picture of the target layer marked as a layer sync point only
+						// depends on the layers below it, which are being forwarded, and a
+						// key frame refreshes every reference buffer, so it depends on
+						// nothing at all. The key frame also covers the encoders that never
+						// mark a layer sync point.
+						if (
+						  context->GetTargetTemporalLayer() > tmpTemporalLayer &&
+						  (this->payloadDescriptor->isKeyFrame ||
+							 (std::cmp_equal(this->payloadDescriptor->tlIndex, context->GetTargetTemporalLayer()) &&
+							  this->payloadDescriptor->y)))
+						{
+							tmpTemporalLayer = context->GetTargetTemporalLayer();
+						}
+						// Downgrade the current temporal layer if needed.
+						//
+						// NOTE: In a picture of the target layer too, which is one that goes
+						// out, so that the change is always taken note of on a packet the
+						// Consumer is given and never on a dropped one.
+						else if (
+						  context->GetTargetTemporalLayer() < tmpTemporalLayer &&
+						  std::cmp_equal(this->payloadDescriptor->tlIndex, context->GetTargetTemporalLayer()))
+						{
+							tmpTemporalLayer = context->GetTargetTemporalLayer();
+						}
 					}
 
-					return false;
+					// Filter temporal layers higher than the current one. A picture goes out
+					// whole or not at all, since the layer does not move within one.
+					const int16_t temporalLayerForPicture =
+					  isOldPicture ? context->GetTemporalLayerForFrameId(this->payloadDescriptor->pictureId)
+						             : tmpTemporalLayer;
+
+					if (std::cmp_greater(this->payloadDescriptor->tlIndex, temporalLayerForPicture))
+					{
+						// Take note that the picture is not forwarded, which drops the rest of
+						// its packets too and keeps the pictureIds the endpoint is given
+						// consecutive.
+						if (isNewPicture && this->payloadDescriptor->hasPictureId)
+						{
+							context->pictureIdManager.Drop(this->payloadDescriptor->pictureId);
+
+							if (this->payloadDescriptor->hasTl0PictureIndex && this->payloadDescriptor->tlIndex == 0)
+							{
+								context->tl0PictureIndexManager.Drop(this->payloadDescriptor->tl0PictureIndex);
+							}
+						}
+
+						return false;
+					}
+
+					// Take note of the layer change, along with the picture it happens at, so
+					// that packets reordered across it are judged by the layer their own
+					// picture was given.
+					if (tmpTemporalLayer != context->GetCurrentTemporalLayer())
+					{
+						context->SetCurrentTemporalLayer(tmpTemporalLayer, this->payloadDescriptor->pictureId);
+					}
 				}
 
 				// Update pictureId and tl0PictureIndex values.
@@ -369,32 +440,6 @@ namespace RTC
 				  this->payloadDescriptor->hasTl0PictureIndex &&
 				  !context->tl0PictureIndexManager.Input(
 				    this->payloadDescriptor->tl0PictureIndex, tl0PictureIndex))
-				{
-					return false;
-				}
-
-				// VP8 always has a single spatial layer (0).
-				context->SetCurrentSpatialLayer(0);
-
-				// Update/fix current temporal layer.
-				if (
-				  this->payloadDescriptor->hasTlIndex &&
-				  std::cmp_equal(this->payloadDescriptor->tlIndex, context->GetTargetTemporalLayer()))
-				{
-					context->SetCurrentTemporalLayer(this->payloadDescriptor->tlIndex);
-				}
-				else if (!this->payloadDescriptor->hasTlIndex)
-				{
-					context->SetCurrentTemporalLayer(0);
-				}
-
-				if (context->GetCurrentTemporalLayer() > context->GetTargetTemporalLayer())
-				{
-					context->SetCurrentTemporalLayer(context->GetTargetTemporalLayer());
-				}
-
-				// Do not send tlIndex higher than current one.
-				if (std::cmp_greater(this->payloadDescriptor->tlIndex, context->GetCurrentTemporalLayer()))
 				{
 					return false;
 				}

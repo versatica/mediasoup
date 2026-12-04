@@ -430,12 +430,22 @@ SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 	    uint16_t pictureId,
 	    uint8_t tl0PictureIndex,
 	    uint8_t tlIndex,
-	    bool layerSync = true) -> std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor>
+	    bool layerSync = true,
+	    bool keyFrame  = false) -> std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor>
 	{
+		// Payload descriptor alone, so there is no byte past it telling whether
+		// the picture is a key frame.
 		// clang-format off
 		const uint8_t payload[] =
 		{
 			0x90, 0xe0, 0x80, 0x00, 0x00, 0x00
+		};
+
+		// The same with the first byte of the picture, whose lowest bit tells a
+		// key frame when it is not set.
+		const uint8_t keyFramePayload[] =
+		{
+			0x90, 0xe0, 0x80, 0x00, 0x00, 0x00, 0x00
 		};
 		// clang-format on
 
@@ -444,7 +454,14 @@ SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 		REQUIRE(packet);
 
-		packet->SetPayload(payload, sizeof(payload));
+		if (keyFrame)
+		{
+			packet->SetPayload(keyFramePayload, sizeof(keyFramePayload));
+		}
+		else
+		{
+			packet->SetPayload(payload, sizeof(payload));
+		}
 
 		auto* const payloadDescriptor = createVP8PayloadDescriptor(
 		  packet->GetPayload(), packet->GetPayloadLength(), pictureId, tl0PictureIndex, tlIndex, layerSync);
@@ -593,6 +610,178 @@ SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 		REQUIRE(!forwarded);
 		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+	}
+
+	SECTION("packets of a picture already forwarded are sent after the target temporal layer drops")
+	{
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 0, .temporalLayers = 2 };
+
+		RTC::RTP::Codecs::VP8::EncodingContext context(params);
+
+		context.SyncRequired();
+
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// Frame 1.
+		auto forwarded = processVP8Packet(context, 1, 0, 0);
+
+		REQUIRE(forwarded);
+		REQUIRE(forwarded->pictureId == 1);
+
+		// First packet of frame 2, which climbs to the target temporal layer.
+		forwarded = processVP8Packet(context, 2, 0, 1);
+
+		REQUIRE(forwarded);
+		REQUIRE(forwarded->pictureId == 2);
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		// The bitrate allocation lowers the target temporal layer in the middle of
+		// frame 2.
+		context.SetTargetTemporalLayer(0);
+
+		// Second packet of frame 2, which must follow the first one so that the
+		// endpoint is not left with half a frame.
+		forwarded = processVP8Packet(context, 2, 0, 1);
+
+		REQUIRE(forwarded);
+		REQUIRE(forwarded->pictureId == 2);
+
+		// Frame 3, of the upper layer too, still goes out. The layer being given
+		// only moves at a frame of the target one, which is a frame that goes out,
+		// so that the change is never taken note of on a dropped packet.
+		forwarded = processVP8Packet(context, 3, 0, 1);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		// Frame 4, of the target layer, is where it moves.
+		forwarded = processVP8Packet(context, 4, 1, 0);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+
+		// And from there on the upper layer is not forwarded any more.
+		forwarded = processVP8Packet(context, 5, 1, 1);
+
+		REQUIRE(!forwarded);
+	}
+
+	SECTION("the temporal layer is only switched up at a layer sync point of the target one")
+	{
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 0, .temporalLayers = 2 };
+
+		RTC::RTP::Codecs::VP8::EncodingContext context(params);
+
+		context.SyncRequired();
+
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// A frame of the target temporal layer that is not a layer sync point
+		// cannot be entered, since the frames of that layer before it were not
+		// forwarded and the endpoint cannot decode what depends on them.
+		auto forwarded = processVP8Packet(context, 1, 0, 1, /*layerSync*/ false);
+
+		REQUIRE(!forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+
+		// One that is a layer sync point is where the Consumer moves into it.
+		forwarded = processVP8Packet(context, 2, 0, 1, /*layerSync*/ true);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+	}
+
+	SECTION("a key frame switches up to the target temporal layer on its own")
+	{
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 0, .temporalLayers = 2 };
+
+		RTC::RTP::Codecs::VP8::EncodingContext context(params);
+
+		context.SyncRequired();
+
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// A key frame refreshes every reference buffer, so the upper temporal
+		// layer can be entered there even though this picture is of the lower one
+		// and no layer sync point has been seen.
+		auto forwarded = processVP8Packet(context, 1, 0, 0, /*layerSync*/ false, /*keyFrame*/ true);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		// And the upper layer is forwarded from there on.
+		forwarded = processVP8Packet(context, 2, 0, 1, /*layerSync*/ false);
+
+		REQUIRE(forwarded);
+	}
+
+	SECTION("a reordered packet is judged by the temporal layer its own picture was given")
+	{
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 0, .temporalLayers = 2 };
+
+		RTC::RTP::Codecs::VP8::EncodingContext context(params);
+
+		context.SyncRequired();
+
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetTemporalLayer(1);
+
+		// Switched up into the upper temporal layer at a layer sync point.
+		auto forwarded = processVP8Packet(context, 1, 0, 1, /*layerSync*/ true);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 1);
+
+		forwarded = processVP8Packet(context, 2, 0, 1);
+
+		REQUIRE(forwarded);
+
+		// And back down at a picture of the lower one.
+		context.SetTargetTemporalLayer(0);
+
+		forwarded = processVP8Packet(context, 3, 1, 0);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+
+		// A packet of a picture from before the change, which a retransmission or
+		// the network may bring late, belongs to a picture that was being
+		// forwarded, so it is forwarded too and moves nothing.
+		forwarded = processVP8Packet(context, 2, 0, 1);
+
+		REQUIRE(forwarded);
+		REQUIRE(context.GetCurrentTemporalLayer() == 0);
+	}
+
+	SECTION("the pictureIds given after a picture dropped by its temporal layer stay consecutive")
+	{
+		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers = 0, .temporalLayers = 3 };
+
+		RTC::RTP::Codecs::VP8::EncodingContext context(params);
+
+		context.SyncRequired();
+
+		context.SetCurrentTemporalLayer(0);
+		context.SetTargetTemporalLayer(2);
+
+		auto forwarded = processVP8Packet(context, 1, 0, 0);
+
+		REQUIRE(forwarded);
+		REQUIRE(forwarded->pictureId == 1);
+
+		// A picture of a layer the Consumer has not climbed into yet, which is
+		// not the target one either, so it is no switch point for it.
+		REQUIRE(!processVP8Packet(context, 2, 0, 1));
+
+		// The next one takes the pictureId the dropped one would have been given,
+		// so that the endpoint sees no gap where it was.
+		forwarded = processVP8Packet(context, 3, 1, 0);
+
+		REQUIRE(forwarded);
+		REQUIRE(forwarded->pictureId == 2);
 	}
 }
 
