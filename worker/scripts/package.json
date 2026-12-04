@@ -7,6 +7,8 @@
 		"format": "node clang-scripts.mjs format",
 		"tidy": "node clang-scripts.mjs tidy",
 		"tidy:fix": "node clang-scripts.mjs tidy:fix",
+		"tidy-changes": "node clang-scripts.mjs tidy-changes",
+		"tidy-changes:fix": "node clang-scripts.mjs tidy-changes:fix",
 		"normalize-compile-commands": "node clang-scripts.mjs normalize-compile-commands",
 		"tidy-review-include": "node clang-scripts.mjs tidy-review-include"
 	},

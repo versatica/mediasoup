@@ -208,6 +208,18 @@ async function run() {
 			break;
 		}
 
+		case 'tidy:worker-changes': {
+			tidyWorkerChanges({ fix: false });
+
+			break;
+		}
+
+		case 'tidy:worker-changes:fix': {
+			tidyWorkerChanges({ fix: true });
+
+			break;
+		}
+
 		case 'flatc:node': {
 			await flatcNode({ force: true });
 
@@ -423,6 +435,18 @@ function tidyWorker({ fix }) {
 		executeCmd(`"${PYTHON}" -m invoke -r worker tidy-fix`);
 	} else {
 		executeCmd(`"${PYTHON}" -m invoke -r worker tidy`);
+	}
+}
+
+function tidyWorkerChanges({ fix }) {
+	logInfo(`tidyWorkerChanges() [fix:${fix}]`);
+
+	installInvoke();
+
+	if (fix) {
+		executeCmd(`"${PYTHON}" -m invoke -r worker tidy-changes-fix`);
+	} else {
+		executeCmd(`"${PYTHON}" -m invoke -r worker tidy-changes`);
 	}
 }
 

@@ -657,75 +657,77 @@ test_sources = [
   'test/src/Utils/TestUnwrappedSequenceNumber.cpp',
 ]
 
-mediasoup_worker_test = executable(
-  'mediasoup-worker-test',
-  build_by_default: false,
-  install: true,
-  install_tag: 'mediasoup-worker-test',
-  dependencies: dependencies,
-  sources: common_sources + test_sources + mock_sources,
-  include_directories: include_directories('include'),
-  cpp_args: cpp_args,
-  override_options: werror_override_options,
-)
+if get_option('ms_build_tests')
+  mediasoup_worker_test = executable(
+    'mediasoup-worker-test',
+    build_by_default: false,
+    install: true,
+    install_tag: 'mediasoup-worker-test',
+    dependencies: dependencies,
+    sources: common_sources + test_sources + mock_sources,
+    include_directories: include_directories('include'),
+    cpp_args: cpp_args,
+    override_options: werror_override_options,
+  )
 
-test(
-  'mediasoup-worker-test',
-  mediasoup_worker_test,
-  workdir: meson.project_source_root(),
-)
+  test(
+    'mediasoup-worker-test',
+    mediasoup_worker_test,
+    workdir: meson.project_source_root(),
+  )
 
-mediasoup_worker_test_asan_address = executable(
-  'mediasoup-worker-test-asan-address',
-  build_by_default: false,
-  install: true,
-  install_tag: 'mediasoup-worker-test-asan-address',
-  dependencies: dependencies,
-  sources: common_sources + test_sources + mock_sources,
-  include_directories: include_directories('include'),
-  cpp_args: cpp_args + [
-    '-g',
-    '-O3',
-    '-fno-omit-frame-pointer',
-    '-fsanitize=address',
-  ],
-  link_args: [
-    '-fsanitize=address',
-  ],
-  override_options: werror_override_options,
-)
+  mediasoup_worker_test_asan_address = executable(
+    'mediasoup-worker-test-asan-address',
+    build_by_default: false,
+    install: true,
+    install_tag: 'mediasoup-worker-test-asan-address',
+    dependencies: dependencies,
+    sources: common_sources + test_sources + mock_sources,
+    include_directories: include_directories('include'),
+    cpp_args: cpp_args + [
+      '-g',
+      '-O3',
+      '-fno-omit-frame-pointer',
+      '-fsanitize=address',
+    ],
+    link_args: [
+      '-fsanitize=address',
+    ],
+    override_options: werror_override_options,
+  )
 
-test(
-  'mediasoup-worker-test-asan-address',
-  mediasoup_worker_test_asan_address,
-  workdir: meson.project_source_root(),
-)
+  test(
+    'mediasoup-worker-test-asan-address',
+    mediasoup_worker_test_asan_address,
+    workdir: meson.project_source_root(),
+  )
 
-mediasoup_worker_test_asan_undefined = executable(
-  'mediasoup-worker-test-asan-undefined',
-  build_by_default: false,
-  install: true,
-  install_tag: 'mediasoup-worker-test-asan-undefined',
-  dependencies: dependencies,
-  sources: common_sources + test_sources + mock_sources,
-  include_directories: include_directories('include'),
-  cpp_args: cpp_args + [
-    '-g',
-    '-O3',
-    '-fno-omit-frame-pointer',
-    '-fsanitize=undefined',
-  ],
-  link_args: [
-    '-fsanitize=undefined',
-  ],
-  override_options: werror_override_options,
-)
+  mediasoup_worker_test_asan_undefined = executable(
+    'mediasoup-worker-test-asan-undefined',
+    build_by_default: false,
+    install: true,
+    install_tag: 'mediasoup-worker-test-asan-undefined',
+    dependencies: dependencies,
+    sources: common_sources + test_sources + mock_sources,
+    include_directories: include_directories('include'),
+    cpp_args: cpp_args + [
+      '-g',
+      '-O3',
+      '-fno-omit-frame-pointer',
+      '-fsanitize=undefined',
+    ],
+    link_args: [
+      '-fsanitize=undefined',
+    ],
+    override_options: werror_override_options,
+  )
 
-test(
-  'mediasoup-worker-test-asan-undefined',
-  mediasoup_worker_test_asan_undefined,
-  workdir: meson.project_source_root(),
-)
+  test(
+    'mediasoup-worker-test-asan-undefined',
+    mediasoup_worker_test_asan_undefined,
+    workdir: meson.project_source_root(),
+  )
+endif
 
 fuzzer_sources = [
   'fuzzer/src/fuzzer.cpp',
@@ -812,22 +814,26 @@ fuzzer_sources = [
   'fuzzer/src/RTC/SCTP/packet/parameters/FuzzerZeroChecksumAcceptableParameter.cpp',
 ]
 
-executable(
-  'mediasoup-worker-fuzzer',
-  build_by_default: false,
-  install: true,
-  install_tag: 'mediasoup-worker-fuzzer',
-  dependencies: dependencies,
-  sources: common_sources + fuzzer_sources + mock_sources,
-  include_directories: include_directories('include'),
-  cpp_args: cpp_args + [
-    '-g',
-    '-O3',
-    '-fno-omit-frame-pointer',
-    '-fsanitize=address,undefined,fuzzer',
-  ],
-  link_args: [
-    '-fsanitize=address,undefined,fuzzer',
-  ],
-  override_options: werror_override_options,
-)
+# NOTE: Also declared with `ms_build_tests` so that the compile_commands.json of
+# that build, the one that clang-tidy uses, has the fuzzer files too.
+if get_option('ms_build_fuzzer') or get_option('ms_build_tests')
+  executable(
+    'mediasoup-worker-fuzzer',
+    build_by_default: false,
+    install: true,
+    install_tag: 'mediasoup-worker-fuzzer',
+    dependencies: dependencies,
+    sources: common_sources + fuzzer_sources + mock_sources,
+    include_directories: include_directories('include'),
+    cpp_args: cpp_args + [
+      '-g',
+      '-O3',
+      '-fno-omit-frame-pointer',
+      '-fsanitize=address,undefined,fuzzer',
+    ],
+    link_args: [
+      '-fsanitize=address,undefined,fuzzer',
+    ],
+    override_options: werror_override_options,
+  )
+endif

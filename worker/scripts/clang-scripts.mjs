@@ -55,13 +55,25 @@ async function run() {
 		}
 
 		case 'tidy': {
-			tidy({ fix: false });
+			tidy({ fix: false, failOnNoFiles: true });
 
 			break;
 		}
 
 		case 'tidy:fix': {
-			tidy({ fix: true });
+			tidy({ fix: true, failOnNoFiles: true });
+
+			break;
+		}
+
+		case 'tidy-changes': {
+			tidyChanges({ fix: false });
+
+			break;
+		}
+
+		case 'tidy-changes:fix': {
+			tidyChanges({ fix: true });
 
 			break;
 		}
@@ -114,8 +126,8 @@ function format() {
 	executeCmd(`"${clangFormat}" --Werror -i ${clangFormatFiles}`);
 }
 
-function tidy({ fix }) {
-	logInfo(`tidy() [fix:${fix}]`);
+function tidy({ fix, failOnNoFiles }) {
+	logInfo(`tidy() [fix:${fix}, failOnNoFiles:${failOnNoFiles}]`);
 
 	const clangTidy = getClangToolBinary({
 		clangToolName: 'clang-tidy',
@@ -156,9 +168,15 @@ function tidy({ fix }) {
 		: [...tidyFiles];
 
 	if (files.length === 0) {
-		logError('tidy() | no files found');
+		if (failOnNoFiles) {
+			logError('tidy() | no files found');
 
-		exitWithError();
+			exitWithError();
+		}
+
+		logInfo('tidy() | no files found');
+
+		return;
 	}
 
 	// `run-clang-tidy` takes each file as a regular expression and analyzes every
@@ -197,6 +215,50 @@ function tidy({ fix }) {
 	executeCmd(
 		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet -warnings-as-errors='*' ${fixArg} -format ${tidyChecksArg} ${headerFilterArg} ${runClangTidyFilesArgs}`
 	);
+}
+
+// Run `tidy()` on the files that are new (and not ignored) or modified in the
+// local git repository and not committed yet.
+function tidyChanges({ fix }) {
+	logInfo(`tidyChanges() [fix:${fix}]`);
+
+	// Run git in `worker/` so it gives paths relative to it, which is what
+	// MEDIASOUP_TIDY_FILES expects.
+	const gitOptions = {
+		cwd: path.join(ROOT_DIR, 'worker'),
+		encoding: 'utf8',
+	};
+	let files;
+
+	try {
+		// Modified files, staged or not, except those that were deleted.
+		const modifiedFiles = execSync(
+			'git diff --name-only --relative --diff-filter=d HEAD',
+			gitOptions
+		);
+		// New files that are not ignored.
+		const newFiles = execSync(
+			'git ls-files --others --exclude-standard',
+			gitOptions
+		);
+
+		files = `${modifiedFiles}\n${newFiles}`.split('\n').filter(Boolean);
+	} catch (error) {
+		logError(`tidyChanges() | failed to get changed files: ${error}`);
+
+		exitWithError();
+	}
+
+	// An empty MEDIASOUP_TIDY_FILES would make `tidy()` process every file.
+	if (files.length === 0) {
+		logInfo('tidyChanges() | no new or modified files found');
+
+		return;
+	}
+
+	process.env.MEDIASOUP_TIDY_FILES = files.join(' ');
+
+	tidy({ fix, failOnNoFiles: false });
 }
 
 function normalizeCompileCommands() {
