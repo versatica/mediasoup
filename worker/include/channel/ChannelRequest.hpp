@@ -53,10 +53,8 @@ namespace Channel
 		void SendResponse(const flatbuffers::Offset<FBS::Response::Response>& response) const;
 
 	public:
-		// Passed by argument.
 		Channel::ChannelSocket* const channel;
 		const FBS::Request::Request* const data;
-		// Others.
 		const uint32_t id;
 		const Method method;
 		const char* methodCStr;

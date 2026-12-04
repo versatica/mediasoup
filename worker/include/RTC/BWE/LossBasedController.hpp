@@ -585,24 +585,32 @@ namespace RTC
 			bool IsEstimateIncreasingWhenLossLimited(int64_t oldEstimate, int64_t newEstimate) const;
 
 		private:
-			// Passed by argument.
 			const LossBasedControllerOptions options;
-			// Others.
-			// Observations of the window, indexed by their id modulo its size.
+			/**
+			 * Observations of the window, indexed by their id modulo its size.
+			 */
 			std::vector<Observation> observations;
-			// Weight of an observation per observation of age.
+			/**
+			 * Weight of an observation per observation of age.
+			 */
 			std::vector<double> temporalWeights;
-			// The same, for the average observed loss.
+			/**
+			 * The same, for the average observed loss.
+			 */
 			std::vector<double> immediateUpperBoundTemporalWeights;
 			PartialObservation partialObservation;
 			ChannelParameters currentBestEstimate;
 			HoldInfo lastHoldInfo;
 			Result result;
-			// Observations closed so far, which never decreases and hence also gives
-			// the id of the next one.
+			/**
+			 * Observations closed so far, which never decreases and hence also gives
+			 * the id of the next one.
+			 */
 			int64_t numObservations{ 0 };
-			// Highest send time of the latest observation, which is the clock this
-			// controller runs on. Feedback is the only thing that moves it.
+			/**
+			 * Highest send time of the latest observation, which is the clock this
+			 * controller runs on. Feedback is the only thing that moves it.
+			 */
 			std::optional<int64_t> lastSendTimeOfLatestObservationUs;
 			double averageReportedLossRatio{ 0.0 };
 			int64_t acknowledgedBitrate{ Types::BitrateInfinite };
@@ -611,12 +619,16 @@ namespace RTC
 			int64_t maxBitrate{ Types::BitrateInfinite };
 			std::optional<int64_t> immediateUpperBoundBitrate;
 			std::optional<int64_t> immediateLowerBoundBitrate;
-			// Bitrate the estimate may not grow above until the window that follows a
-			// decrease is over.
+			/**
+			 * Bitrate the estimate may not grow above until the window that follows a
+			 * decrease is over.
+			 */
 			int64_t bitrateLimitInCurrentWindow{ Types::BitrateInfinite };
 			std::optional<int64_t> recoveringAfterLossAtUs;
-			// Instant at which the estimate was last brought down, which is what the
-			// rampup acceleration grows from.
+			/**
+			 * Instant at which the estimate was last brought down, which is what the
+			 * rampup acceleration grows from.
+			 */
 			std::optional<int64_t> lastBitrateReducedAtUs;
 		};
 	} // namespace BWE

@@ -39,7 +39,9 @@ SCENARIO("BWE ProbingScheduler", "[bwe][probingscheduler]")
 
 	public:
 		std::vector<size_t> sentLengths;
-		// The burst each of those packets was handed over as part of.
+		/**
+		 * The burst each of those packets was handed over as part of.
+		 */
 		std::vector<int64_t> sentClusterIds;
 	};
 

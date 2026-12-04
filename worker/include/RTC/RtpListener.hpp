@@ -31,11 +31,17 @@ namespace RTC
 		RTC::Producer* GetProducer(uint32_t ssrc) const;
 
 	public:
-		// Table of SSRC / Producer pairs.
+		/**
+		 * Table of SSRC / Producer pairs.
+		 */
 		ankerl::unordered_dense::map<uint32_t, RTC::Producer*> ssrcTable;
-		// Table of MID / Producer pairs.
+		/**
+		 * Table of MID / Producer pairs.
+		 */
 		ankerl::unordered_dense::map<std::string, RTC::Producer*> midTable;
-		// Table of RID / Producer pairs.
+		/**
+		 * Table of RID / Producer pairs.
+		 */
 		ankerl::unordered_dense::map<std::string, RTC::Producer*> ridTable;
 	};
 } // namespace RTC

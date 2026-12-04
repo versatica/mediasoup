@@ -64,17 +64,13 @@ namespace RTC
 		virtual void Resumed() = 0;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 
 	protected:
-		// Passed by argument.
 		SharedInterface* const shared;
 
 	private:
-		// Passed by argument.
 		RTC::RtpObserver::Listener* const listener;
-		// Others.
 		bool paused{ false };
 	};
 } // namespace RTC

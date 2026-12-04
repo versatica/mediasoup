@@ -142,16 +142,8 @@ public:
 	virtual void UserOnTcpConnectionRead() = 0;
 
 protected:
-	// Passed by argument.
-
 	const size_t bufferSize;
-
-	// Allocated by this.
-
 	uint8_t* buffer{ nullptr };
-
-	// Others.
-
 	size_t bufferDataLen{ 0 };
 	std::string localIp;
 	uint16_t localPort{ 0 };
@@ -160,16 +152,8 @@ protected:
 	uint16_t peerPort{ 0 };
 
 private:
-	// Passed by argument.
-
 	Listener* listener{ nullptr };
-
-	// Allocated by this.
-
 	uv_tcp_t* uvHandle;
-
-	// Others.
-
 	sockaddr_storage* localAddr{ nullptr };
 	bool closed{ false };
 	size_t recvBytes{ 0 };

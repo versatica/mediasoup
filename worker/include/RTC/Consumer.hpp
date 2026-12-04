@@ -327,12 +327,10 @@ namespace RTC
 		void OnProducerStreamManagerScore() override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 		const std::string producerId;
 
 	private:
-		// Passed by argument.
 		SharedInterface* const shared;
 		RTC::Consumer::Listener* const listener;
 		const RTC::RTP::Media::Kind kind;
@@ -340,14 +338,15 @@ namespace RTC
 		RTC::RTP::RtpParameters::Type type;
 		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
 		RTC::RTP::ExtensionMapping rtpExtensionMapping;
-		// Others.
 		const std::vector<uint8_t>* producerRtpStreamScores{ nullptr };
 		std::bitset<128> supportedCodecPayloadTypes;
 		int64_t lastRtcpSentAtUs{ 0 };
 		const int64_t maxRtcpIntervalMs;
-		// Whether a bitrate allocation is running for this Transport. While it is
-		// false nobody would answer a round, so this one is told nothing about
-		// bitrate and its manager applies the layers it works out.
+		/**
+		 * Whether a bitrate allocation is running for this Transport. While it is
+		 * false nobody would answer a round, so this one is told nothing about
+		 * bitrate and its manager applies the layers it works out.
+		 */
 		bool bweManaged{ false };
 		uint8_t priority{ 1 };
 		TraceEventTypes traceEventTypes;
@@ -356,8 +355,10 @@ namespace RTC
 		ankerl::unordered_dense::map<uint32_t, uint32_t> mapMappedSsrcSsrc;
 		ankerl::unordered_dense::map<uint32_t, RTC::RTP::RtpStreamSend*> mapSsrcRtpStream;
 		ankerl::unordered_dense::map<RTC::RTP::RtpStreamSend*, RTC::SeqManager<uint16_t>> mapRtpStreamRtpSeqManager;
-		// Buffers to store packets that arrive earlier than the first packet of the
-		// video key frame.
+		/**
+		 * Buffers to store packets that arrive earlier than the first packet of the
+		 * video key frame.
+		 */
 		ankerl::unordered_dense::map<RTC::RTP::RtpStreamSend*, RetransmissionBuffer>
 		  mapRtpStreamTargetLayerRetransmissionBuffer;
 		std::vector<uint32_t> mediaSsrcs;

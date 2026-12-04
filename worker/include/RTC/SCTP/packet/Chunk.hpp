@@ -671,9 +671,13 @@ namespace RTC
 			virtual void AssertCanHaveErrorCauses() const final;
 
 		private:
-			// Parameters.
+			/**
+			 * Parameters.
+			 */
 			std::vector<Parameter*> parameters;
-			// Error Causes.
+			/**
+			 * Error Causes.
+			 */
 			std::vector<ErrorCause*> errorCauses;
 		};
 	} // namespace SCTP

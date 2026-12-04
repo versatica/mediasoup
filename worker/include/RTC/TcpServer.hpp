@@ -60,12 +60,10 @@ namespace RTC
 		void UserOnTcpConnectionClosed(TcpConnectionHandle* connection) override;
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
 		RTC::TcpConnection::Listener* const connListener;
 		SharedInterface* const shared;
 		const std::string announcedAddress;
-		// Others.
 		const bool fixedPort;
 		const RTC::PortManager::PortRangeKey portRangeKey;
 	};

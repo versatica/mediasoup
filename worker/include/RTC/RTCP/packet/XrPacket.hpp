@@ -256,7 +256,9 @@ namespace RTC
 			void HandleInPlaceExtendedReport(ExtendedReport* extendedReport);
 
 		private:
-			// Extended Report blocks.
+			/**
+			 * Extended Report blocks.
+			 */
 			std::vector<ExtendedReport*> extendedReports;
 		};
 	} // namespace RTCP

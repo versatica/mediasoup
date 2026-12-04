@@ -94,15 +94,12 @@ namespace RTC
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 
 	private:
-		// Passed by argument.
 		SharedInterface* const shared;
 		const size_t maxMessageSize;
 		RTC::DataProducer::Listener* const listener;
-		// Others.
 		Type type;
 		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
 		const std::string label;

@@ -105,9 +105,13 @@ namespace RTC
 			Stream& GetOrCreateStream(const FullStreamId& streamId);
 
 		private:
-			// Callback for when a message has been assembled.
+			/**
+			 * Callback for when a message has been assembled.
+			 */
 			const OnAssembledMessage onAssembledMessage;
-			// All unordered and ordered streams, managing not-yet-assembled data.
+			/**
+			 * All unordered and ordered streams, managing not-yet-assembled data.
+			 */
 			std::map<FullStreamId, Stream> streams;
 		};
 	} // namespace SCTP

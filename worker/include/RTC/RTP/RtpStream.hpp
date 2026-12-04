@@ -299,8 +299,6 @@ namespace RTC
 			virtual void UserOnSequenceNumberReset() = 0;
 
 		protected:
-			// Given as argument.
-
 			RTP::RtpStream::Listener* const listener;
 			SharedInterface* const shared;
 			Params params;
@@ -391,13 +389,8 @@ namespace RTC
 			std::unique_ptr<RTP::RtxStream> rtxStream;
 
 		private:
-			// Score related.
-
 			uint8_t score;
 			std::vector<uint8_t> scores;
-
-			// Others.
-
 			/**
 			 * Whether at least a RTP packet has been received.
 			 */

@@ -266,21 +266,33 @@ namespace RTC
 			const SendPacketHistoryOptions options;
 			std::map<int64_t, SentPacketEntry> history;
 			ankerl::unordered_dense::map<SsrcAndSeq, int64_t, SsrcAndSeqHash> ssrcAndSeqToSequenceNumber;
-			// Hands out the sequence numbers and recovers them out of the lowest bits
-			// the wire carries, which keeps both to a single count.
+			/**
+			 * Hands out the sequence numbers and recovers them out of the lowest bits
+			 * the wire carries, which keeps both to a single count.
+			 */
 			Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper sequenceNumberUnwrapper;
 			uint16_t nextWrappedSequenceNumber{ 0 };
-			// Highest sequence number ever taken note of, or no value if none was.
+			/**
+			 * Highest sequence number ever taken note of, or no value if none was.
+			 */
 			std::optional<int64_t> highestSequenceNumber;
-			// Sequence numbers are never negative, so this sits below all of them.
+			/**
+			 * Sequence numbers are never negative, so this sits below all of them.
+			 */
 			int64_t lastAckSequenceNumber{ -1 };
 			size_t outstandingBytes{ 0 };
-			// Bytes that left untracked and no packet has been attributed yet.
+			/**
+			 * Bytes that left untracked and no packet has been attributed yet.
+			 */
 			size_t pendingUntrackedBytes{ 0 };
-			// Time at which the latest tracked packet left, or no value if none has.
+			/**
+			 * Time at which the latest tracked packet left, or no value if none has.
+			 */
 			std::optional<int64_t> lastSendTimeUs;
-			// Time at which the latest untracked bytes left, or no value if none
-			// have.
+			/**
+			 * Time at which the latest untracked bytes left, or no value if none
+			 * have.
+			 */
 			std::optional<int64_t> lastUntrackedSendTimeUs;
 		};
 	} // namespace BWE

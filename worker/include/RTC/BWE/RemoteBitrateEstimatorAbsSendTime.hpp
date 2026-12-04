@@ -100,16 +100,26 @@ namespace RTC
 					return (static_cast<int64_t>(this->meanSize) * 8 * 1000000) / this->receiveMeanUs;
 				}
 
-				// Mean time between the send instants of two consecutive probes (us).
+				/**
+				 * Mean time between the send instants of two consecutive probes (us).
+				 */
 				int64_t sendMeanUs{ 0 };
-				// Mean time between the arrival instants of two consecutive probes (us).
+				/**
+				 * Mean time between the arrival instants of two consecutive probes (us).
+				 */
 				int64_t receiveMeanUs{ 0 };
-				// Mean size of the probes (bytes).
+				/**
+				 * Mean size of the probes (bytes).
+				 */
 				size_t meanSize{ 0 };
-				// Number of probes in the run.
+				/**
+				 * Number of probes in the run.
+				 */
 				int64_t count{ 0 };
-				// How many of those probes came far enough apart from the previous one
-				// for the gap to be measurable.
+				/**
+				 * How many of those probes came far enough apart from the previous one
+				 * for the gap to be measurable.
+				 */
 				int64_t numAboveMinDelta{ 0 };
 			};
 
@@ -200,26 +210,40 @@ namespace RTC
 
 		private:
 			Listener* const listener;
-			// Recreated whenever every stream times out, since the groups of a stream
-			// that is gone say nothing about the ones of whatever comes next.
+			/**
+			 * Recreated whenever every stream times out, since the groups of a stream
+			 * that is gone say nothing about the ones of whatever comes next.
+			 */
 			std::unique_ptr<InterArrival> interArrival;
 			std::unique_ptr<OveruseEstimator> overuseEstimator;
 			OveruseDetector overuseDetector;
-			// Rate at which data is coming in, which is what bounds the estimation.
+			/**
+			 * Rate at which data is coming in, which is what bounds the estimation.
+			 */
 			RTC::RateCalculator incomingRateCalculator;
-			// Whether the meter above has reported a rate at least once, so that a
-			// stream falling silent can be told apart from never having measured
-			// anything.
+			/**
+			 * Whether the meter above has reported a rate at least once, so that a
+			 * stream falling silent can be told apart from never having measured
+			 * anything.
+			 */
 			bool incomingBitrateInitialized{ false };
-			// Packets big enough to have been paced by the sender, kept while a burst
-			// is still being looked for.
+			/**
+			 * Packets big enough to have been paced by the sender, kept while a burst
+			 * is still being looked for.
+			 */
 			std::list<Probe> probes;
-			// Instant of the first packet ever fed, which bounds how long bursts are
-			// looked for.
+			/**
+			 * Instant of the first packet ever fed, which bounds how long bursts are
+			 * looked for.
+			 */
 			std::optional<int64_t> firstPacketTimeUs;
-			// Instant the listener was told about the estimation for the last time.
+			/**
+			 * Instant the listener was told about the estimation for the last time.
+			 */
 			std::optional<int64_t> lastUpdateUs;
-			// Instant each stream was last seen at.
+			/**
+			 * Instant each stream was last seen at.
+			 */
 			ankerl::unordered_dense::map<uint32_t, int64_t> ssrcs;
 			AimdRateControl remoteRateControl;
 		};

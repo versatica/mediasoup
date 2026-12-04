@@ -306,7 +306,9 @@ namespace RTC
 			virtual void HandleInPlaceChunk(Chunk* chunk) final;
 
 		private:
-			// Chunks.
+			/**
+			 * Chunks.
+			 */
 			std::vector<Chunk*> chunks;
 		};
 	} // namespace SCTP

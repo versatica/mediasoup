@@ -55,7 +55,6 @@ namespace RTC
 		}
 
 	private:
-		// Allocated by this.
 		srtp_t session{ nullptr };
 	};
 } // namespace RTC

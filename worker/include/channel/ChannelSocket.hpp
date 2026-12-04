@@ -42,7 +42,6 @@ namespace Channel
 		void UserOnUnixStreamSocketClosed() override;
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
 	};
 
@@ -137,10 +136,8 @@ namespace Channel
 		void OnConsumerSocketClosed(ConsumerSocket* consumerSocket) override;
 
 	private:
-		// Passed by argument.
 		Listener* listener{ nullptr };
 		SharedInterface* shared{ nullptr };
-		// Others.
 		bool closed{ false };
 		const std::unique_ptr<ConsumerSocket> consumerSocket;
 		const std::unique_ptr<ProducerSocket> producerSocket;

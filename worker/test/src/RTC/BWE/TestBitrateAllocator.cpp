@@ -95,12 +95,12 @@ SCENARIO("BWE BitrateAllocator", "[bwe][bitrateallocator]")
 		const uint8_t weight;
 		const std::vector<int64_t> bitrates;
 		size_t maxPoint{ 0 };
-
-		// What it is running at, and which of its points that is, with no value
-		// while it has never been given any.
+		/**
+		 * What it is running at, and which of its points that is, with no value
+		 * while it has never been given any.
+		 */
 		int64_t bitrate{ 0 };
 		std::optional<size_t> currentOption;
-
 		uint8_t timesGivenAPoint{ 0 };
 	};
 

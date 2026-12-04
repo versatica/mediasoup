@@ -61,8 +61,10 @@ namespace RTC
 			double threshold{ 12.5 };
 			std::optional<int64_t> lastSampleArrivalTimeUs;
 			double prevOffsetMs{ 0.0 };
-			// How long the trend has been above the threshold, or no value while it
-			// isn't.
+			/**
+			 * How long the trend has been above the threshold, or no value while it
+			 * isn't.
+			 */
 			std::optional<double> timeOverUsingMs;
 			int64_t overuseCounter{ 0 };
 			Types::BandwidthUsage state{ Types::BandwidthUsage::NORMAL };

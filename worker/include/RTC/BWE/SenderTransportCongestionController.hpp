@@ -328,12 +328,9 @@ namespace RTC
 			void ResetConstraints(int64_t nowUs, bool applyStartBitrate);
 
 		private:
-			// Passed by argument.
 			Listener* const listener;
 			SharedInterface* const shared;
-			// Allocated by this.
 			const std::unique_ptr<TimerHandleInterface> processTimer;
-			// Others.
 			SendPacketHistory sendPacketHistory;
 			FeedbackAdapter feedbackAdapter;
 			DelayBasedBwe delayBasedBwe;
@@ -343,38 +340,54 @@ namespace RTC
 			ProbeController probeController;
 			ProbeBitrateEstimator probeBitrateEstimator;
 			ProbingScheduler probingScheduler;
-			// What every packet carries below RTP (bytes), which is added to the size
-			// the rate control reasons about.
+			/**
+			 * What every packet carries below RTP (bytes), which is added to the size
+			 * the rate control reasons about.
+			 */
 			size_t packetOverhead{ 0 };
-			// Bounds in force, already brought into a range the pieces below accept.
-			// The one to start from is kept because a change of the other two has to
-			// be handed down along with it, and it is raised to the minimum where it
-			// is used rather than here, so that it stays what was asked for.
+			/**
+			 * Bounds in force, already brought into a range the pieces below accept.
+			 * The one to start from is kept because a change of the other two has to
+			 * be handed down along with it, and it is raised to the minimum where it
+			 * is used rather than here, so that it stays what was asked for.
+			 */
 			int64_t minBitrate;
 			const int64_t startBitrate;
 			int64_t maxBitrate;
-			// Whether the probing may run, which the transport tells out of what its
-			// remote endpoint can measure.
+			/**
+			 * Whether the probing may run, which the transport tells out of what its
+			 * remote endpoint can measure.
+			 */
 			bool enableProbing{ false };
-			// Whether the remote peer negotiated transport-cc. While it did not, no
-			// packet is taken note of, since none of them can ever be reported on.
+			/**
+			 * Whether the remote peer negotiated transport-cc. While it did not, no
+			 * packet is taken note of, since none of them can ever be reported on.
+			 */
 			bool transportCcFeedbackSupported{ false };
-			// Whether anything has been sent and whether any transport-cc feedback has
-			// arrived, which tell apart a transport that is not being used from one
-			// whose remote endpoint does not report.
+			/**
+			 * Whether anything has been sent and whether any transport-cc feedback has
+			 * arrived, which tell apart a transport that is not being used from one
+			 * whose remote endpoint does not report.
+			 */
 			bool firstPacketSent{ false };
 			bool firstTransportFeedbackReceived{ false };
-			// Whether the sender was not filling the link when the latest feedback was
-			// handled, so that the instant it stopped being so can be told.
+			/**
+			 * Whether the sender was not filling the link when the latest feedback was
+			 * handled, so that the instant it stopped being so can be told.
+			 */
 			bool previouslyInAlr{ false };
-			// What the listener was last told about, which is what tells whether there
-			// is anything new to tell.
+			/**
+			 * What the listener was last told about, which is what tells whether there
+			 * is anything new to tell.
+			 */
 			std::optional<int64_t> lastTargetBitrate;
 			uint8_t lastFractionLost{ 0 };
 			int64_t lastRttUs{ 0 };
 			LossBasedController::State lastLossBasedState{ LossBasedController::State::DELAY_BASED_ESTIMATE };
 			bool lastIsBandwidthLimited{ true };
-			// What the call being served leaves to be done once it is over.
+			/**
+			 * What the call being served leaves to be done once it is over.
+			 */
 			PendingUpdate pendingUpdate;
 		};
 	} // namespace BWE

@@ -133,28 +133,40 @@ namespace RTC
 		  const RTC::RTP::RtpStreamRecv* producerRtpStream, uint32_t ts) const;
 
 	private:
-		// Producer RTP streams (multiple for Simulcast).
+		/**
+		 * Producer RTP streams (multiple for Simulcast).
+		 */
 		std::vector<RTC::RTP::RtpStreamRecv*> producerRtpStreams;
 		ankerl::unordered_dense::map<uint32_t, int16_t> mapMappedSsrcSpatialLayer;
 		RTC::ConsumerTypes::VideoLayers targetLayers;
 		int16_t currentSpatialLayer{ -1 };
 		int16_t spatialLayerToSync{ -1 };
-		// Timestamp synchronization.
+		/**
+		 * Timestamp synchronization.
+		 */
 		int16_t tsReferenceSpatialLayer{ -1 };
-		// Offset of the RTP timeline of the RTP timestamp reference stream from the one
-		// of our stream. Not zero once the reference has been given up after packets
-		// had been forwarded.
+		/**
+		 * Offset of the RTP timeline of the RTP timestamp reference stream from the one
+		 * of our stream. Not zero once the reference has been given up after packets
+		 * had been forwarded.
+		 */
 		uint32_t tsReferenceOffset{ 0 };
-		// Whether each spatial layer could be switched to as of the last received
-		// Sender Report, so a later one after which it can be again is noticed.
+		/**
+		 * Whether each spatial layer could be switched to as of the last received
+		 * Sender Report, so a later one after which it can be again is noticed.
+		 */
 		std::vector<bool> switchableSpatialLayers;
 		uint32_t tsOffset{ 0 };
 		bool keyFrameForTsOffsetRequested{ false };
-		// When the last packet was forwarded, or no value if none has been. Once any
-		// has been, the RTP timeline of our stream is tied to the one of the RTP
-		// timestamp reference stream.
+		/**
+		 * When the last packet was forwarded, or no value if none has been. Once any
+		 * has been, the RTP timeline of our stream is tied to the one of the RTP
+		 * timestamp reference stream.
+		 */
 		std::optional<int64_t> lastPacketForwardedAtMs;
-		// Old-packet filtering after spatial switch.
+		/**
+		 * Old-packet filtering after spatial switch.
+		 */
 		uint16_t snReferenceSpatialLayer{ 0 };
 		bool checkingForOldPacketsInSpatialLayer{ false };
 	};

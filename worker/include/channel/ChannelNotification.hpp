@@ -18,10 +18,8 @@ namespace Channel
 		~ChannelNotification() = default;
 
 	public:
-		// Passed by argument.
 		const FBS::Notification::Notification* const data;
 		const int64_t receivedAtUs;
-		// Others.
 		const char* eventCStr;
 		const std::string handlerId;
 	};

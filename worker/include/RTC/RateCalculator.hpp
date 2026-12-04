@@ -100,62 +100,98 @@ namespace RTC
 		bool SlideWindow(int64_t nowMs);
 
 	private:
-		// Window size (in milliseconds). Always >= 1.
+		/**
+		 * Window size (in milliseconds). Always >= 1.
+		 */
 		int64_t windowSizeMs;
-		// Item size (in milliseconds). Always >= 1.
+		/**
+		 * Item size (in milliseconds). Always >= 1.
+		 */
 		int64_t itemSizeMs;
-		// Factor the in-window count is multiplied by before being divided by the
-		// period it spans.
+		/**
+		 * Factor the in-window count is multiplied by before being divided by the
+		 * period it spans.
+		 */
 		double scale;
-		// How long after a sample the next one still counts as the same stretch of
-		// traffic (in milliseconds). Derived from the window size.
+		/**
+		 * How long after a sample the next one still counts as the same stretch of
+		 * traffic (in milliseconds). Derived from the window size.
+		 */
 		int64_t recentSampleMarginMs;
-		// Ring of items. Never empty, and always long enough to cover the whole
-		// window.
+		/**
+		 * Ring of items. Never empty, and always long enough to cover the whole
+		 * window.
+		 */
 		std::vector<Item> buffer;
-		// Index of the newest item. Always < buffer.size().
+		/**
+		 * Index of the newest item. Always < buffer.size().
+		 */
 		size_t newestItemIndex{ 0 };
-		// Time (in milliseconds) at which the newest item starts.
+		/**
+		 * Time (in milliseconds) at which the newest item starts.
+		 */
 		int64_t newestItemStartTimeMs{ 0 };
-		// Time (in milliseconds) at which the measured period starts. Unset until the
-		// very first sample, and from then on only ever moved forward by a sample
-		// that finds the window empty after long enough without traffic.
-		// NOTE: Expiration does not move it, so once the data reaches back beyond the
-		// window it names a sample that is already gone. That is on purpose: from
-		// that point on the period is the window itself, which is what the reader
-		// clamps it to.
+		/**
+		 * Time (in milliseconds) at which the measured period starts. Unset until the
+		 * very first sample, and from then on only ever moved forward by a sample
+		 * that finds the window empty after long enough without traffic.
+		 * NOTE: Expiration does not move it, so once the data reaches back beyond the
+		 * window it names a sample that is already gone. That is on purpose: from
+		 * that point on the period is the window itself, which is what the reader
+		 * clamps it to.
+		 */
 		std::optional<int64_t> firstSampleTimeMs;
-		// Count of the sample that starts the measured period, which is left out of
-		// the rate for as long as the period starts at it. Zeroed once the item
-		// holding that sample expires, since its count is then out of the total.
+		/**
+		 * Count of the sample that starts the measured period, which is left out of
+		 * the rate for as long as the period starts at it. Zeroed once the item
+		 * holding that sample expires, since its count is then out of the total.
+		 */
 		uint64_t firstSampleCount{ 0 };
-		// Index of the item holding the sample that starts the measured period.
+		/**
+		 * Index of the item holding the sample that starts the measured period.
+		 */
 		size_t firstSampleItemIndex{ 0 };
-		// Time (in milliseconds) of the latest sample, which together with the window
-		// still holding it is what tells a stream that simply sends less often than
-		// the window apart from one that stopped.
+		/**
+		 * Time (in milliseconds) of the latest sample, which together with the window
+		 * still holding it is what tells a stream that simply sends less often than
+		 * the window apart from one that stopped.
+		 */
 		std::optional<int64_t> lastSampleTimeMs;
-		// Sum of the count of every item.
+		/**
+		 * Sum of the count of every item.
+		 */
 		uint64_t totalCount{ 0 };
-		// Sum of the samples of every item.
+		/**
+		 * Sum of the samples of every item.
+		 */
 		uint64_t totalSamples{ 0 };
-		// Total bytes accounted for. Not affected by Reset().
-		// NOTE: Nothing bounds this one, unlike the in-window total above, so it is
-		// as wide as the stats field it ends up in.
+		/**
+		 * Total bytes accounted for. Not affected by Reset().
+		 * NOTE: Nothing bounds this one, unlike the in-window total above, so it is
+		 * as wide as the stats field it ends up in.
+		 */
 		uint64_t bytes{ 0 };
-		// Rate memoized by `GetRate()`, only valid while `lastTimeMs`,
-		// `lastTotalCount` and `lastTotalSamples` below all still match.
-		// `lastTotalSamples` is the one that makes any `Update()` invalidate this
-		// implicitly, so that the hot path needs no memoization store.
-		// NOTE: No "not calculated yet" mark is needed, since the initial and post
-		// Reset() state is a valid entry on its own: no rate for no samples.
+		/**
+		 * Rate memoized by `GetRate()`, only valid while `lastTimeMs`,
+		 * `lastTotalCount` and `lastTotalSamples` below all still match.
+		 * `lastTotalSamples` is the one that makes any `Update()` invalidate this
+		 * implicitly, so that the hot path needs no memoization store.
+		 * NOTE: No "not calculated yet" mark is needed, since the initial and post
+		 * Reset() state is a valid entry on its own: no rate for no samples.
+		 */
 		std::optional<int64_t> lastRate;
-		// Time of the latest `GetRate()` call. Prevents reusing `lastRate` once time
-		// has moved on and there is data pending expiration.
+		/**
+		 * Time of the latest `GetRate()` call. Prevents reusing `lastRate` once time
+		 * has moved on and there is data pending expiration.
+		 */
 		int64_t lastTimeMs{ 0 };
-		// Total count at the latest `GetRate()` call.
+		/**
+		 * Total count at the latest `GetRate()` call.
+		 */
 		uint64_t lastTotalCount{ 0 };
-		// Total samples at the latest `GetRate()` call.
+		/**
+		 * Total samples at the latest `GetRate()` call.
+		 */
 		uint64_t lastTotalSamples{ 0 };
 	};
 
@@ -195,11 +231,15 @@ namespace RTC
 
 	private:
 		SharedInterface* shared;
-		// Whether the size of padding only RTP packets should not be taken into
-		// account.
+		/**
+		 * Whether the size of padding only RTP packets should not be taken into
+		 * account.
+		 */
 		bool ignorePaddingOnlyPackets;
 		RateCalculator rate;
-		// Total packets accounted for, which nothing bounds either.
+		/**
+		 * Total packets accounted for, which nothing bounds either.
+		 */
 		uint64_t packets{ 0 };
 	};
 } // namespace RTC

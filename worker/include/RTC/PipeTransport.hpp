@@ -19,11 +19,15 @@ namespace RTC
 	class PipeTransport : public RTC::Transport, public RTC::UdpSocket::Listener
 	{
 	private:
-		// `PipeTransport` just allows AEAD_AES_256_GCM SRTP crypto suite.
+		/**
+		 * `PipeTransport` just allows AEAD_AES_256_GCM SRTP crypto suite.
+		 */
 		static constexpr RTC::SrtpSession::CryptoSuite SrtpCryptoSuite{
 			RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM
 		};
-		// Master length of AEAD_AES_256_GCM.
+		/**
+		 * Master length of AEAD_AES_256_GCM.
+		 */
 		static constexpr size_t SrtpMasterLength{ 44 };
 
 	public:
@@ -118,12 +122,10 @@ namespace RTC
 		  int64_t receivedAtUs) override;
 
 	private:
-		// Allocated by this.
 		std::unique_ptr<RTC::UdpSocket> udpSocket;
 		std::unique_ptr<RTC::TransportTuple> tuple;
 		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
 		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
-		// Others.
 		ListenInfo listenInfo;
 		sockaddr_storage remoteAddrStorage{};
 		const bool rtx;

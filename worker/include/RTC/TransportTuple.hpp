@@ -49,9 +49,11 @@ namespace RTC
 
 		private:
 			Protocol protocol{ Protocol::UDP };
-			// The local endpoint is identified by object pointer identity: the
-			// UdpSocket or the TcpConnection. For TCP the connection alone identifies
-			// the whole tuple, so `udpRemoteAddr` is unused.
+			/**
+			 * The local endpoint is identified by object pointer identity: the
+			 * UdpSocket or the TcpConnection. For TCP the connection alone identifies
+			 * the whole tuple, so `udpRemoteAddr` is unused.
+			 */
 			const void* udpSocketOrTcpConnection{ nullptr };
 			const sockaddr* udpRemoteAddr{ nullptr };
 		};
@@ -279,11 +281,9 @@ namespace RTC
 		}
 
 	private:
-		// Passed by argument.
 		RTC::UdpSocket* udpSocket{ nullptr };
 		sockaddr* udpRemoteAddr{ nullptr };
 		RTC::TcpConnection* tcpConnection{ nullptr };
-		// Others.
 		sockaddr_storage udpRemoteAddrStorage{};
 		Protocol protocol;
 		TupleKey tupleKey;

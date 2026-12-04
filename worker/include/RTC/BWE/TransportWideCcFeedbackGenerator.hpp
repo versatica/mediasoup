@@ -140,27 +140,35 @@ namespace RTC
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:
-			// Passed by argument.
 			Listener* const listener;
 			SharedInterface* const shared;
 			const TransportWideCcFeedbackGeneratorOptions options;
-			// Allocated by this.
 			const std::unique_ptr<TimerHandleInterface> sendPeriodicTimer;
-			// Buffer every feedback packet is built in, as long as an RTCP packet may
-			// be on this transport.
+			/**
+			 * Buffer every feedback packet is built in, as long as an RTCP packet may
+			 * be on this transport.
+			 */
 			const std::unique_ptr<uint8_t[]> packetBuffer;
 			std::unique_ptr<RTC::RTCP::TransportWideCcPacket> packet;
-			// Bitrate coming in, which is what decides how often feedback is emitted.
+			/**
+			 * Bitrate coming in, which is what decides how often feedback is emitted.
+			 */
 			RTC::RtpDataCounter incomingDataCounter;
-			// How often feedback is emitted (ms).
+			/**
+			 * How often feedback is emitted (ms).
+			 */
 			int64_t sendIntervalMs;
 			uint8_t feedbackPacketCount{ 0 };
 			uint32_t feedbackMediaSsrc{ 0 };
-			// Sequence number the next feedback starts reporting at, or no value
-			// until the first packet is seen.
+			/**
+			 * Sequence number the next feedback starts reporting at, or no value
+			 * until the first packet is seen.
+			 */
 			std::optional<uint16_t> feedbackWideSeqNumStart;
-			// Instant each packet arrived (us), indexed by its transport wide
-			// sequence number.
+			/**
+			 * Instant each packet arrived (us), indexed by its transport wide
+			 * sequence number.
+			 */
 			std::map<uint16_t, int64_t, RTC::SeqManager<uint16_t>::SeqLowerThan> mapPacketArrivalTimes;
 		};
 	} // namespace BWE

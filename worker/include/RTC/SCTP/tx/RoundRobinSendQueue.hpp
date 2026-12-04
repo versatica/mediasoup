@@ -267,15 +267,21 @@ namespace RTC
 			private:
 				RoundRobinSendQueue& parent;
 				const std::unique_ptr<StreamScheduler::Stream> schedulerStream;
-				// The current amount of buffered data.
+				/**
+				 * The current amount of buffered data.
+				 */
 				ThresholdWatcher bufferedAmountThresholdWatcher;
 				PauseState pauseState{ PauseState::NOT_PAUSED };
-				// MIDs are different for unordered and ordered messages sent on a
-				// stream.
+				/**
+				 * MIDs are different for unordered and ordered messages sent on a
+				 * stream.
+				 */
 				uint32_t nextUnorderedMid{ 0 };
 				uint32_t nextOrderedMid{ 0 };
 				uint16_t nextSsn{ 0 };
-				// Enqueued messages, and metadata.
+				/**
+				 * Enqueued messages, and metadata.
+				 */
 				std::deque<Item> items;
 			};
 
@@ -310,8 +316,9 @@ namespace RTC
 
 			void SetStreamPriority(uint16_t streamId, uint16_t priority);
 
-			// Methods implementing `SendQueueInterface`.
 		public:
+			// Methods implementing `SendQueueInterface`.
+
 			void EnableMessageInterleaving(bool enabled) override
 			{
 				this->scheduler.EnableMessageInterleaving(enabled);
@@ -356,10 +363,14 @@ namespace RTC
 			const uint16_t defaultPriority;
 			const size_t defaultStreamBufferedAmountLowThreshold;
 			StreamScheduler scheduler;
-			// The total amount of buffer data, for all streams.
+			/**
+			 * The total amount of buffer data, for all streams.
+			 */
 			ThresholdWatcher totalBufferedAmountThresholdWatcher;
 			uint32_t currentOutgoingMessageId{ 0 };
-			// All streams, and messages added to those.
+			/**
+			 * All streams, and messages added to those.
+			 */
 			std::map<uint16_t, OutgoingStream> streams;
 		};
 	} // namespace SCTP

@@ -43,7 +43,8 @@ namespace RTC
 			};
 
 		public:
-			SendBurst()  = default;
+			SendBurst() = default;
+
 			~SendBurst() = default;
 
 			/**
@@ -75,13 +76,17 @@ namespace RTC
 			std::string transportId;
 
 		private:
-			// Loop time of the event loop that the burst in progress belongs to.
+			/**
+			 * Loop time of the event loop that the burst in progress belongs to.
+			 */
 			uint64_t loopTimeMs{ 0 };
 			size_t packets{ 0 };
 			size_t retransmissions{ 0 };
 			size_t probations{ 0 };
 			size_t bytes{ 0 };
-			// Bursts seen, keyed by how many packets each of them carried.
+			/**
+			 * Bursts seen, keyed by how many packets each of them carried.
+			 */
 			std::map<size_t /*packets*/, Counters> bursts;
 			size_t maxPackets{ 0 };
 			size_t maxBytes{ 0 };

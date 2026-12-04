@@ -79,9 +79,11 @@ namespace RTC
 
 			~ProbePacketGenerator() = default;
 
-			// NOTE: The packet is written over a buffer of this very instance, so one
-			// that was copied or moved would keep writing over the buffer of the one
-			// it came from.
+			/**
+			 * NOTE: The packet is written over a buffer of this very instance, so one
+			 * that was copied or moved would keep writing over the buffer of the one
+			 * it came from.
+			 */
 			ProbePacketGenerator(const ProbePacketGenerator&) = delete;
 
 			ProbePacketGenerator& operator=(const ProbePacketGenerator&) = delete;
@@ -106,19 +108,20 @@ namespace RTC
 			void GeneratePackets(size_t size);
 
 		private:
-			// Passed by argument.
 			Listener* const listener;
-			// Others.
-			// Bytes the packet is written over. It belongs to this instance rather
-			// than being shared, since the packet's header lives in it and the
-			// sequence number of the next packet is read back from there. The empty
-			// braces zero it, so the payload never carries whatever was in that
-			// memory before.
+			/**
+			 * Bytes the packet is written over. It belongs to this instance rather
+			 * than being shared, since the packet's header lives in it and the
+			 * sequence number of the next packet is read back from there. The empty
+			 * braces zero it, so the payload never carries whatever was in that
+			 * memory before.
+			 */
 			alignas(4) std::array<uint8_t, MaxPacketLength> packetBuffer{};
-			// Length of the packet with no payload at all, so its header and its
-			// extensions.
+			/**
+			 * Length of the packet with no payload at all, so its header and its
+			 * extensions.
+			 */
 			size_t minPacketLength;
-			// Allocated by this.
 			const std::unique_ptr<RTC::RTP::Packet> packet;
 		};
 	} // namespace BWE

@@ -30,9 +30,13 @@ namespace RTC
 	class RemoteClockOffsetEstimator
 	{
 	public:
-		// Number of most recent samples the median is computed over.
+		/**
+		 * Number of most recent samples the median is computed over.
+		 */
 		static constexpr size_t WindowSize{ 7 };
-		// Number of samples required before an offset is reported.
+		/**
+		 * Number of samples required before an offset is reported.
+		 */
 		static constexpr size_t MinSampleCount{ 3 };
 
 	public:
@@ -73,12 +77,18 @@ namespace RTC
 		void UpdateOffsetUs();
 
 	private:
-		// Most recent samples, oldest first.
+		/**
+		 * Most recent samples, oldest first.
+		 */
 		std::vector<int64_t> samples;
-		// Arrival time of the last accepted Sender Report, so that all the Sender
-		// Reports of a same compound packet produce a single sample.
+		/**
+		 * Arrival time of the last accepted Sender Report, so that all the Sender
+		 * Reports of a same compound packet produce a single sample.
+		 */
 		int64_t lastLocalArrivalAtUs{ 0 };
-		// Median of the samples in the window.
+		/**
+		 * Median of the samples in the window.
+		 */
 		std::optional<int64_t> offsetUs;
 	};
 } // namespace RTC

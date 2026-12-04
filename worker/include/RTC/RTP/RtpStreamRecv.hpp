@@ -435,12 +435,7 @@ namespace RTC
 			void OnNackGeneratorKeyFrameRequired() override;
 
 		private:
-			// Passed by argument.
-
 			const bool useRtpInactivityCheck;
-
-			// Others.
-
 			/**
 			 * Packets expected at last interval.
 			 *

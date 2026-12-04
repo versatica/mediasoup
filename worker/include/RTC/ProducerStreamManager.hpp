@@ -200,26 +200,35 @@ namespace RTC
 		  const std::vector<RTC::BWE::BitrateAllocator::Candidate::BitrateOption>& options) const;
 
 	protected:
-		// Passed by argument.
 		Listener* const listener;
 		SharedInterface* const shared;
 		const bool keyFrameSupported;
 		const RTC::RTP::Media::Kind kind;
 		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
-		// Encoding context.
+		/**
+		 * Encoding context.
+		 */
 		const std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext;
-		// Layer preferences.
+		/**
+		 * Layer preferences.
+		 */
 		RTC::ConsumerTypes::VideoLayers preferredLayers;
-		// Whether a bitrate allocation is running for this Transport. While it is
-		// false nobody would answer a round, so this one applies the layers it works
-		// out instead of asking.
+		/**
+		 * Whether a bitrate allocation is running for this Transport. While it is
+		 * false nobody would answer a round, so this one applies the layers it works
+		 * out instead of asking.
+		 */
 		bool bweManaged{ false };
-		// Whether the bitrate allocation has ever given this one a point to run at.
-		// Telling that from "it was left sending nothing" is what makes the latter
-		// pay the margin to climb back and the former not, since one that has never
-		// been given anything is not climbing back to anything.
+		/**
+		 * Whether the bitrate allocation has ever given this one a point to run at.
+		 * Telling that from "it was left sending nothing" is what makes the latter
+		 * pay the margin to climb back and the former not, since one that has never
+		 * been given anything is not climbing back to anything.
+		 */
 		bool bitrateAllocated{ false };
-		// Sync state.
+		/**
+		 * Sync state.
+		 */
 		bool syncRequired{ false };
 	};
 } // namespace RTC

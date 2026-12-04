@@ -242,17 +242,16 @@ namespace RTC
 		  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len, int64_t receivedAtUs) override;
 
 	private:
-		// Passed by argument.
 		WebRtcTransportListener* const webRtcTransportListener{ nullptr };
-		// Allocated by this.
 		std::unique_ptr<RTC::ICE::IceServer> iceServer;
 		std::vector<std::unique_ptr<RTC::UdpSocket>> udpSockets;
 		std::vector<std::unique_ptr<RTC::TcpServer>> tcpServers;
 		std::unique_ptr<RTC::DtlsTransport> dtlsTransport;
 		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
 		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
-		// Others.
-		// Whether the `WEBRTCTRANSPORT_CONNECT` request was successfully handled.
+		/**
+		 * Whether the `WEBRTCTRANSPORT_CONNECT` request was successfully handled.
+		 */
 		bool connectCalled{ false };
 		std::vector<RTC::ICE::IceCandidate> iceCandidates;
 		RTC::DtlsTransport::Role dtlsRole{ RTC::DtlsTransport::Role::AUTO };

@@ -77,8 +77,10 @@ namespace RTC
 			void EraseOldClusters(int64_t arrivalTimeUs);
 
 		private:
-			// Bursts being gathered, by their id. Nothing looks at them in any
-			// particular order.
+			/**
+			 * Bursts being gathered, by their id. Nothing looks at them in any
+			 * particular order.
+			 */
 			ankerl::unordered_dense::map<int64_t, AggregatedCluster> clusters;
 			std::optional<int64_t> estimatedBitrate;
 		};

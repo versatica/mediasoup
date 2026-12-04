@@ -37,7 +37,8 @@ namespace RTC
 				virtual ~Listener() = default;
 
 			public:
-				virtual void OnRetransmissionQueueNewRttUs(int64_t newRttUs)   = 0;
+				virtual void OnRetransmissionQueueNewRttUs(int64_t newRttUs) = 0;
+
 				virtual void OnRetransmissionQueueClearRetransmissionCounter() = 0;
 			};
 
@@ -208,10 +209,15 @@ namespace RTC
 			 * related to stream resetting.
 			 */
 			void PrepareResetStream(uint16_t streamId);
+
 			bool HasStreamsReadyToBeReset() const;
+
 			size_t GetNumberOfStreamsReadyToBeReset() const;
+
 			std::vector<uint16_t /*streamId*/> BeginResetStreams();
+
 			void CommitResetStreams();
+
 			void RollbackResetStreams();
 
 			/**
@@ -304,36 +310,62 @@ namespace RTC
 			Listener* const listener;
 			AssociationListenerInterface& associationListener;
 			const SctpOptions sctpOptions;
-			// If the peer supports RFC3758 "SCTP Partial Reliability Extension".
+			/**
+			 * If the peer supports RFC3758 "SCTP Partial Reliability Extension".
+			 */
 			const bool supportsPartialReliability;
-			// Whether I-DATA chunks are used instead of DATA chunks.
+			/**
+			 * Whether I-DATA chunks are used instead of DATA chunks.
+			 */
 			const bool useMessageInterleaving;
-			// The length of the data chunk (DATA/I-DATA) header that is used.
+			/**
+			 * The length of the data chunk (DATA/I-DATA) header that is used.
+			 */
 			const size_t dataChunkHeaderLength;
-			// The retransmission timer.
+			/**
+			 * The retransmission timer.
+			 */
 			BackoffTimerHandleInterface* const t3RtxTimer;
-			// Unwraps TSNs.
+			/**
+			 * Unwraps TSNs.
+			 */
 			Types::UnwrappedTsn::Unwrapper tsnUnwrapper;
-			// Congestion Window. Number of bytes that may be in-flight (sent, not
-			// acked).
+			/**
+			 * Congestion Window. Number of bytes that may be in-flight (sent, not
+			 * acked).
+			 */
 			size_t cwnd;
-			// Receive Window. Number of bytes available in the receiver's RX buffer.
+			/**
+			 * Receive Window. Number of bytes available in the receiver's RX buffer.
+			 */
 			size_t rwnd;
-			// Slow Start Threshold. See RFC 9260.
+			/**
+			 * Slow Start Threshold. See RFC 9260.
+			 */
 			size_t ssthresh;
-			// Partial Bytes Acked. See RFC 9260.
+			/**
+			 * Partial Bytes Acked. See RFC 9260.
+			 */
 			size_t partialBytesAcked{ 0 };
-			// See `AssociationMetrics`.
+			/**
+			 * See `AssociationMetrics`.
+			 */
 			size_t rtxPacketsCount{ 0 };
 			uint64_t rtxBytesCount{ 0 };
-			// If set, fast recovery is enabled until this TSN has been cumulative
-			// acked.
+			/**
+			 * If set, fast recovery is enabled until this TSN has been cumulative
+			 * acked.
+			 */
 			std::optional<Types::UnwrappedTsn> fastRecoveryExitTsn;
-			// The send queue.
+			/**
+			 * The send queue.
+			 */
 			SendQueueInterface& sendQueue;
-			// All the outstanding data chunks that are in-flight and that have not
-			// been cumulative acked. Note that it also contains chunks that have been
-			// acked in gap-ack-blocks.
+			/**
+			 * All the outstanding data chunks that are in-flight and that have not
+			 * been cumulative acked. Note that it also contains chunks that have been
+			 * acked in gap-ack-blocks.
+			 */
 			OutstandingData outstandingData;
 		};
 	} // namespace SCTP

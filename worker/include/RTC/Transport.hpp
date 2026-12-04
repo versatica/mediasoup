@@ -239,7 +239,9 @@ namespace RTC
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	protected:
-		// Must be called from the subclass.
+		/**
+		 * Must be called from the subclass.
+		 */
 		virtual void SetDestroying() final;
 
 		virtual void Connected() final;
@@ -547,16 +549,13 @@ namespace RTC
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 
 	protected:
 		SharedInterface* const shared;
 
 	private:
-		// Passed by argument.
 		Listener* const listener;
-		// Allocated by this.
 		ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::Producer>> mapProducers;
 		ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::Consumer>> mapConsumers;
 		ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::DataProducer>> mapDataProducers;
@@ -564,21 +563,26 @@ namespace RTC
 		ankerl::unordered_dense::map<uint16_t, RTC::DataConsumer*> mapSctpStreamIdDataConsumers;
 		ankerl::unordered_dense::map<uint32_t, RTC::Consumer*> mapSsrcConsumer;
 		ankerl::unordered_dense::map<uint32_t, RTC::Consumer*> mapRtxSsrcConsumer;
-		// Capture time estimator of each sender publishing to this Transport, keyed by
-		// its CNAME.
+		/**
+		 * Capture time estimator of each sender publishing to this Transport, keyed by
+		 * its CNAME.
+		 */
 		ankerl::unordered_dense::map<std::string, RTC::RemoteCaptureTimeEstimator>
 		  mapCnameRemoteCaptureTimeEstimator;
 		const std::unique_ptr<TimerHandleInterface> rtcpTimer;
-		// Allocated by this.
 		std::unique_ptr<RTC::SCTP::AssociationInterface> sctpAssociation;
 		const bool enableBwe;
-		// NOTE: Shared pointer rather than unique because the send callbacks hold a
-		// weak reference to it, since they may be invoked after this Transport is
-		// gone.
+		/**
+		 * NOTE: Shared pointer rather than unique because the send callbacks hold a
+		 * weak reference to it, since they may be invoked after this Transport is
+		 * gone.
+		 */
 		std::shared_ptr<RTC::BWE::SenderTransportCongestionController> senderTransportCongestionController;
 		std::unique_ptr<RTC::BWE::ReceiverTransportCongestionController> receiverTransportCongestionController;
-		// Others.
-		const bool direct; // Whether this Transport allows direct communication.
+		/**
+		 * Whether this Transport allows direct communication.
+		 */
+		const bool direct;
 		bool isDestroying{ false };
 		RTC::RTP::ExtensionMapping recvRtpExtensionMapping;
 		RTC::RtpListener rtpListener;
@@ -590,18 +594,28 @@ namespace RTC
 		RTC::RtpDataCounter recvRtxTransmission;
 		RTC::RtpDataCounter sendRtxTransmission;
 		RTC::RtpDataCounter sendProbationTransmission;
-		// Shares the available outgoing bitrate out among the Consumers.
+		/**
+		 * Shares the available outgoing bitrate out among the Consumers.
+		 */
 		RTC::BWE::BitrateAllocator bitrateAllocator;
-		// Round trip time of this Transport, out of what its RTP streams measure.
+		/**
+		 * Round trip time of this Transport, out of what its RTP streams measure.
+		 */
 		RTC::RttCalculator rttCalculator;
-		// RTCP Receiver Reference Time Extended Reports received and not yet
-		// answered with a DLRR sub-block, keyed by the SSRC of the XR packet that
-		// carried each one.
+		/**
+		 * RTCP Receiver Reference Time Extended Reports received and not yet
+		 * answered with a DLRR sub-block, keyed by the SSRC of the XR packet that
+		 * carried each one.
+		 */
 		ankerl::unordered_dense::map<uint32_t, ReceivedReceiverReferenceTime> receivedReceiverReferenceTimes;
-		// SSRC of the RTCP this Transport sends on its own behalf: Receiver Reports,
-		// Extended Reports and the feedback it generates.
+		/**
+		 * SSRC of the RTCP this Transport sends on its own behalf: Receiver Reports,
+		 * Extended Reports and the feedback it generates.
+		 */
 		const uint32_t rtcpSsrc;
-		// CNAME of `rtcpSsrc`.
+		/**
+		 * CNAME of `rtcpSsrc`.
+		 */
 		const std::string rtcpCname;
 		bool sendSupportsTransportCc{ false };
 		bool sendSupportsRemb{ false };
@@ -612,13 +626,14 @@ namespace RTC
 		int64_t maxOutgoingBitrate{ 0 };
 		int64_t minOutgoingBitrate{ 0 };
 		int64_t outgoingDesiredBitrate{ 0 };
-		// For SCTP capable transports and for direct transport.
+		/**
+		 * For SCTP capable transports and for direct transport.
+		 */
 		const size_t maxSendMessageSize;
 		const size_t maxReceiveMessageSize;
 		TraceEventTypes traceEventTypes;
 #ifdef MS_RTC_LOGGER_SEND_BURST
 		RTC::RtcLogger::SendBurst sendBurstLogger;
-		// Allocated by this.
 		const std::unique_ptr<TimerHandleInterface> sendBurstLoggerTimer;
 #endif
 	};

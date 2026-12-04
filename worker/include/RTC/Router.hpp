@@ -153,17 +153,13 @@ namespace RTC
 		void OnRtpObserverRemoveProducer(RTC::RtpObserver* rtpObserver, RTC::Producer* producer) override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 
 	private:
-		// Passed by argument.
 		SharedInterface* const shared;
 		Listener* const listener;
-		// Allocated by this.
 		ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::Transport>> mapTransports;
 		ankerl::unordered_dense::map<std::string, std::unique_ptr<RTC::RtpObserver>> mapRtpObservers;
-		// Others.
 		ankerl::unordered_dense::map<RTC::Producer*, ankerl::unordered_dense::set<RTC::Consumer*>>
 		  mapProducerConsumers;
 		ankerl::unordered_dense::map<RTC::Consumer*, RTC::Producer*> mapConsumerProducer;

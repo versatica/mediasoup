@@ -120,12 +120,7 @@ protected:
 	uint16_t localPort{ 0 };
 
 private:
-	// Allocated by this (may be passed by argument).
-
 	uv_udp_t* const uvHandle;
-
-	// Others.
-
 	bool closed{ false };
 	size_t recvBytes{ 0 };
 	size_t sentBytes{ 0 };

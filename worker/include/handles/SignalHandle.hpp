@@ -35,16 +35,8 @@ public:
 	void OnUvSignal(int signum);
 
 private:
-	// Passed by argument.
-
 	Listener* const listener;
-
-	// Allocated by this.
-
 	std::vector<uv_signal_t*> uvHandles;
-
-	// Others.
-
 	bool closed{ false };
 };
 

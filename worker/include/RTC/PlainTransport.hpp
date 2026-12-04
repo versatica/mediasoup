@@ -116,14 +116,12 @@ namespace RTC
 		  int64_t receivedAtUs) override;
 
 	private:
-		// Allocated by this.
 		std::unique_ptr<RTC::UdpSocket> udpSocket;
 		std::unique_ptr<RTC::UdpSocket> rtcpUdpSocket;
 		std::unique_ptr<RTC::TransportTuple> tuple;
 		std::unique_ptr<RTC::TransportTuple> rtcpTuple;
 		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
 		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
-		// Others.
 		ListenInfo listenInfo;
 		ListenInfo rtcpListenInfo;
 		const bool rtcpMux;
@@ -136,7 +134,9 @@ namespace RTC
 		std::string srtpKey;
 		size_t srtpMasterLength{ 0 };
 		std::string srtpKeyBase64;
-		// Whether the `PLAINTRANSPORT_CONNECT` request was successfully handled.
+		/**
+		 * Whether the `PLAINTRANSPORT_CONNECT` request was successfully handled.
+		 */
 		bool connectCalled{ false };
 	};
 } // namespace RTC

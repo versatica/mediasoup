@@ -94,8 +94,10 @@ namespace RTC
 				  Types::UnwrappedSsn ssn, Types::UnwrappedTsn tsn, UserData data);
 
 			private:
-				// NOTE: This must be an ordered container to be able to iterate in SSN
-				// order.
+				/**
+				 * NOTE: This must be an ordered container to be able to iterate in SSN
+				 * order.
+				 */
 				std::map<Types::UnwrappedSsn, ChunkMap> chunksBySsn;
 				Types::UnwrappedSsn::Unwrapper ssnUnwrapper;
 				Types::UnwrappedSsn nextSsn;
@@ -169,9 +171,13 @@ namespace RTC
 			void ResetStreams(std::span<const uint16_t> streamIds) override;
 
 		private:
-			// Callback for when a message has been assembled.
+			/**
+			 * Callback for when a message has been assembled.
+			 */
 			const OnAssembledMessage onAssembledMessage;
-			// All unordered and ordered streams, managing not-yet-assembled data.
+			/**
+			 * All unordered and ordered streams, managing not-yet-assembled data.
+			 */
 			std::map<uint16_t, UnorderedStream> unorderedStreams;
 			std::map<uint16_t, OrderedStream> orderedStreams;
 		};

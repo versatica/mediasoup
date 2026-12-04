@@ -45,11 +45,15 @@ namespace RTC
 
 		private:
 			SendPacketHistory* const sendPacketHistory;
-			// Our own time the arrival times of the current feedback are given
-			// against.
+			/**
+			 * Our own time the arrival times of the current feedback are given
+			 * against.
+			 */
 			int64_t currentOffsetUs{ 0 };
-			// Base time of the latest feedback processed, in the remote clock, or no
-			// value if no feedback was ever processed.
+			/**
+			 * Base time of the latest feedback processed, in the remote clock, or no
+			 * value if no feedback was ever processed.
+			 */
 			std::optional<int64_t> lastFeedbackBaseTimeUs;
 		};
 	} // namespace BWE

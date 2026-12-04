@@ -133,17 +133,14 @@ namespace RTC
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 		const std::string dataProducerId;
 
 	private:
-		// Passed by argument.
 		SharedInterface* const shared;
 		RTC::DataConsumer::Listener* const listener;
 		const size_t maxMessageSize;
 		const bool pipe;
-		// Others.
 		Type type;
 		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
 		const std::string label;

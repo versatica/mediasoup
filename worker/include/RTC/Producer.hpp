@@ -337,18 +337,14 @@ namespace RTC
 		void OnKeyFrameNeeded(RTC::KeyFrameRequestManager* keyFrameRequestManager, uint32_t ssrc) override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 
 	private:
-		// Passed by argument.
 		SharedInterface* const shared;
 		RTC::Producer::Listener* const listener;
 		const uint32_t rtcpSsrc;
-		// Allocated by this.
 		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<RTC::RTP::RtpStreamRecv>> mapSsrcRtpStream;
 		const std::unique_ptr<RTC::KeyFrameRequestManager> keyFrameRequestManager;
-		// Others.
 		const RTC::RTP::Media::Kind kind;
 		const RTC::RTP::RtpParameters rtpParameters;
 		RTC::RTP::RtpParameters::Type type;
@@ -362,10 +358,14 @@ namespace RTC
 		bool paused;
 		const bool enableMediasoupPacketIdHeaderExtension;
 		RTC::RTP::Packet* currentRtpPacket{ nullptr };
-		// Timestamp when last RTCP was sent.
+		/**
+		 * Timestamp when last RTCP was sent.
+		 */
 		int64_t lastRtcpSentAtUs{ 0 };
 		const int64_t maxRtcpIntervalMs;
-		// Video orientation.
+		/**
+		 * Video orientation.
+		 */
 		bool videoOrientationDetected{ false };
 		VideoOrientation videoOrientation;
 		TraceEventTypes traceEventTypes;

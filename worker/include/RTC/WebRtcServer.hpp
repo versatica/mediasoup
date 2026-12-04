@@ -29,7 +29,9 @@ namespace RTC
 	private:
 		struct UdpSocketOrTcpServer
 		{
-			// Expose a constructor to use `std::vector::emplace_back()`.
+			/**
+			 * Expose a constructor to use `std::vector::emplace_back()`.
+			 */
 			UdpSocketOrTcpServer(
 			  std::unique_ptr<RTC::UdpSocket> udpSocket,
 			  std::unique_ptr<RTC::TcpServer> tcpServer,
@@ -133,23 +135,31 @@ namespace RTC
 		  int64_t receivedAtUs) override;
 
 	public:
-		// Passed by argument.
 		const std::string id;
 
 	private:
-		// Passed by argument.
 		SharedInterface* const shared;
-		// Vector of UdpSockets and TcpServers in the user given order.
+		/**
+		 * Vector of UdpSockets and TcpServers in the user given order.
+		 */
 		std::vector<UdpSocketOrTcpServer> udpSocketOrTcpServers;
-		// Set of WebRtcTransports.
+		/**
+		 * Set of WebRtcTransports.
+		 */
 		ankerl::unordered_dense::set<RTC::WebRtcTransport*> webRtcTransports;
-		// Map of WebRtcTransports indexed by local ICE usernameFragment.
+		/**
+		 * Map of WebRtcTransports indexed by local ICE usernameFragment.
+		 */
 		ankerl::unordered_dense::map<std::string, RTC::WebRtcTransport*> mapLocalIceUsernameFragmentWebRtcTransport;
-		// Map of WebRtcTransports indexed by TransportTuple::TupleKey.
+		/**
+		 * Map of WebRtcTransports indexed by TransportTuple::TupleKey.
+		 */
 		ankerl::unordered_dense::
 		  map<RTC::TransportTuple::TupleKey, RTC::WebRtcTransport*, RTC::TransportTuple::TupleKeyHash>
 		    mapTupleWebRtcTransport;
-		// Whether the destructor has been called.
+		/**
+		 * Whether the destructor has been called.
+		 */
 		bool closing{ false };
 	};
 } // namespace RTC

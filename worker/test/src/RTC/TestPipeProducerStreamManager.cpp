@@ -58,7 +58,8 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	class MockPayloadDescriptorHandler : public RTC::RTP::Codecs::PayloadDescriptorHandler
 	{
 	public:
-		MockPayloadDescriptorHandler()           = default;
+		MockPayloadDescriptorHandler() = default;
+
 		~MockPayloadDescriptorHandler() override = default;
 
 		void Dump(int /*indentation*/) const override
