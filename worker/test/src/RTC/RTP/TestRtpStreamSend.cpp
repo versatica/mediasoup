@@ -59,7 +59,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		  RTC::RTP::RtpStreamSend* /*rtpStream*/, RTC::RTP::Packet* packet) override
 		{
 			this->retransmittedPackets.push_back(packet);
-			this->retransmittedSeqs.push_back(packet->GetSequenceNumber());
+			this->retransmittedSequenceNumbers.push_back(packet->GetSequenceNumber());
 
 			// The packet is restored once it has been retransmitted, so whatever it
 			// carries must be taken now rather than from the pointer above.
@@ -82,7 +82,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		/**
 		 * Sequence number each retransmitted packet was sent with.
 		 */
-		std::vector<uint16_t> retransmittedSeqs;
+		std::vector<uint16_t> retransmittedSequenceNumbers;
 		/**
 		 * Dependency Descriptor each retransmitted packet carried when it was sent.
 		 */
@@ -2494,10 +2494,10 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(expireRetransmissionTimer(shared));
 		REQUIRE(expireRetransmissionTimer(shared));
 		REQUIRE(expireRetransmissionTimer(shared) == false);
-		REQUIRE(testRtpStreamListener.retransmittedSeqs.size() == 5);
+		REQUIRE(testRtpStreamListener.retransmittedSequenceNumbers.size() == 5);
 
-		const uint16_t firstRtxSeq = testRtpStreamListener.retransmittedSeqs.front();
-		const uint16_t lastRtxSeq  = testRtpStreamListener.retransmittedSeqs.back();
+		const uint16_t firstRtxSeq = testRtpStreamListener.retransmittedSequenceNumbers.front();
+		const uint16_t lastRtxSeq  = testRtpStreamListener.retransmittedSequenceNumbers.back();
 
 		REQUIRE(lastRtxSeq == static_cast<uint16_t>(firstRtxSeq + 4));
 
