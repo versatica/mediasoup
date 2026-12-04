@@ -267,7 +267,7 @@ namespace RTC
 
 		/**
 		 * @returns What the RTX stream lost since the previous report block about
-		 *   it.
+		 *   it, or no value if it measures nothing.
 		 */
 		std::optional<RTC::RTP::RtpStreamSend::Loss> ReceiveRtxRtcpReportBlock(
 		  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock);

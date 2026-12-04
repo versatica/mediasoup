@@ -217,7 +217,9 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 			const auto& current  = listener.handedPackets.at(i);
 
 			REQUIRE(sequenceNumberDelta(previous, current) == 1);
-			REQUIRE(current.timestamp != previous.timestamp);
+			// All of them go out at the same instant, so each one is one tick ahead
+			// of the previous one.
+			REQUIRE(current.timestamp == static_cast<uint32_t>(previous.timestamp + 1));
 		}
 	}
 
@@ -236,6 +238,19 @@ SCENARIO("BWE ProbePacketGenerator", "[bwe][probepacketgenerator]")
 		REQUIRE(
 		  static_cast<uint32_t>(second.timestamp - first.timestamp) ==
 		  20 * (RTC::Consts::BweProbeRtpClockRate / 1000));
+	}
+
+	SECTION("and the ones of a later burst at the same instant are one tick ahead")
+	{
+		probePacketGenerator.GeneratePackets(1, NowUs);
+		probePacketGenerator.GeneratePackets(1, NowUs);
+
+		REQUIRE(listener.handedPackets.size() == 2);
+
+		const auto& first  = listener.handedPackets.at(0);
+		const auto& second = listener.handedPackets.at(1);
+
+		REQUIRE(second.timestamp == static_cast<uint32_t>(first.timestamp + 1));
 	}
 
 	SECTION("and two of them count their own packets rather than each other's")

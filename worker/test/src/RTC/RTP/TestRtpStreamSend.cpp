@@ -2549,6 +2549,10 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		REQUIRE(secondLossValue.lostPackets == -1);
 		REQUIRE(secondLossValue.expectedPackets == 5);
+
+		// A report block about no new RTX packet measures nothing, even if it tells
+		// about some more loss.
+		REQUIRE(receiveRtxReportBlock(secondLastRtxSeq, 3).has_value() == false);
 	}
 
 	SECTION("key frame requests are counted by type")
