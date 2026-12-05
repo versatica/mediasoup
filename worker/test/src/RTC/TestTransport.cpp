@@ -193,8 +193,9 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 	// NOTE: Copy of `RTC::Transport::SendRtcp()`, which must be kept in sync with
 	// it. The Consumers and Producers due to report are given as the RTP streams
-	// of each of them, and every compound packet sent is stored in
-	// `sentCompoundPackets`.
+	// of each of them, the stream of the RTP probator is given when there is a
+	// `RTC::BWE::SenderTransportCongestionController`, and every compound packet
+	// sent is stored in `sentCompoundPackets`.
 	const auto sendRtcp =
 	  [&shared,
 		 &rtcpCname,
@@ -203,7 +204,8 @@ SCENARIO("Transport", "[rtcp][transport]")
 		 &rtcpCompoundPacketBuffer](
 	    int64_t nowUs,
 	    const std::vector<std::vector<RTC::RTP::RtpStreamSend*>>& dueConsumersRtpStreams,
-	    const std::vector<std::vector<RTC::RTP::RtpStreamRecv*>>& dueProducersRtpStreams) -> void
+	    const std::vector<std::vector<RTC::RTP::RtpStreamRecv*>>& dueProducersRtpStreams,
+	    RTC::RTP::RtpStreamSend* probatorRtpStream) -> void
 	{
 		const auto ntp = Utils::Time::TimeUsToNtp(nowUs + shared.GetNtpOffsetUs());
 
@@ -231,8 +233,8 @@ SCENARIO("Transport", "[rtcp][transport]")
 		// one with no report block.
 		bool hasReceiverReportPacket{ false };
 
-		// Whether some Consumer or Producer is due to report, which is what makes
-		// an empty Receiver Report go out when there is nothing to report.
+		// Whether some Consumer or Producer is due to report. If so and there is
+		// nothing to report, an empty Receiver Report goes out.
 		bool rtcpDue{ false };
 
 		// Length of the SDES chunk of this Transport, which goes in every compound
@@ -496,6 +498,48 @@ SCENARIO("Transport", "[rtcp][transport]")
 			hasReceiverReports = true;
 		};
 
+		// Add a Sender Report about the given stream, starting a new compound
+		// packet if needed.
+		const auto addSenderReport = [nowUs,
+		                              &compoundPacket,
+		                              &senderReportRtpStreams,
+		                              &sdesChunksLength,
+		                              &numDlrrSubBlocks,
+		                              &hasReceiverReports,
+		                              &computeTrailingLength,
+		                              &startCompoundPacket,
+		                              &sendCompoundPacket](RTC::RTP::RtpStreamSend* rtpStream) -> void
+		{
+			const size_t sdesChunkLength = rtpStream->GetRtcpSdesChunkLength();
+
+			// The Sender Report, and the packets that follow the reports with the
+			// SDES chunk of this stream.
+			const size_t requiredLength =
+			  RTC::RTCP::SenderReportPacket::ComputeLengthFor(0) + computeTrailingLength(
+			                                                         sdesChunksLength + sdesChunkLength,
+			                                                         senderReportRtpStreams.size() + 1,
+			                                                         numDlrrSubBlocks,
+			                                                         hasReceiverReports);
+
+			// The chunk of this Transport counts if the compound packet carries an XR
+			// packet.
+			const size_t numSdesChunks =
+			  senderReportRtpStreams.size() + (hasReceiverReports || numDlrrSubBlocks > 0 ? 1 : 0);
+
+			if (numSdesChunks == RTC::RTCP::SdesPacket::MaxChunks || compoundPacket->GetAvailableBufferLength() < requiredLength)
+			{
+				sendCompoundPacket();
+				startCompoundPacket();
+			}
+
+			const bool added = rtpStream->AddRtcpSenderReportPacket(compoundPacket.get(), nowUs);
+
+			REQUIRE(added);
+
+			senderReportRtpStreams.push_back(rtpStream);
+			sdesChunksLength += sdesChunkLength;
+		};
+
 		startCompoundPacket();
 
 		for (const std::vector<RTC::RTP::RtpStreamSend*>& rtpStreams : dueConsumersRtpStreams)
@@ -504,40 +548,16 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 			for (auto* const rtpStream : rtpStreams)
 			{
-				if (!rtpStream->HasRtcpSenderReport(nowUs))
+				if (rtpStream->HasRtcpSenderReport(nowUs))
 				{
-					continue;
+					addSenderReport(rtpStream);
 				}
-
-				const size_t sdesChunkLength = rtpStream->GetRtcpSdesChunkLength();
-
-				// The Sender Report, and the packets that follow the reports with the
-				// SDES chunk of this stream.
-				const size_t requiredLength =
-				  RTC::RTCP::SenderReportPacket::ComputeLengthFor(0) + computeTrailingLength(
-				                                                         sdesChunksLength + sdesChunkLength,
-				                                                         senderReportRtpStreams.size() + 1,
-				                                                         numDlrrSubBlocks,
-				                                                         hasReceiverReports);
-
-				// The chunk of this Transport counts if the compound packet carries an XR
-				// packet.
-				const size_t numSdesChunks =
-				  senderReportRtpStreams.size() + (hasReceiverReports || numDlrrSubBlocks > 0 ? 1 : 0);
-
-				if (numSdesChunks == RTC::RTCP::SdesPacket::MaxChunks || compoundPacket->GetAvailableBufferLength() < requiredLength)
-				{
-					sendCompoundPacket();
-					startCompoundPacket();
-				}
-
-				const bool added = rtpStream->AddRtcpSenderReportPacket(compoundPacket.get(), nowUs);
-
-				REQUIRE(added);
-
-				senderReportRtpStreams.push_back(rtpStream);
-				sdesChunksLength += sdesChunkLength;
 			}
+		}
+
+		if (probatorRtpStream && probatorRtpStream->HasRtcpSenderReport(nowUs))
+		{
+			addSenderReport(probatorRtpStream);
 		}
 
 		for (const std::vector<RTC::RTP::RtpStreamRecv*>& rtpStreams : dueProducersRtpStreams)
@@ -577,7 +597,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 	SECTION("nothing is sent when no Consumer or Producer is due to report")
 	{
-		sendRtcp(NowUs, {}, {});
+		sendRtcp(NowUs, {}, {}, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.empty());
 	}
@@ -588,7 +608,11 @@ SCENARIO("Transport", "[rtcp][transport]")
 		// A Producer is due but its stream has received nothing for too long.
 		const auto rtpStream = createRtpStreamRecv(1111);
 
-		sendRtcp(NowUs + (RTC::Consts::RtcpReportBlockTimeoutMs * 1000), {}, { { rtpStream.get() } });
+		sendRtcp(
+		  NowUs + (RTC::Consts::RtcpReportBlockTimeoutMs * 1000),
+		  {},
+		  { { rtpStream.get() } },
+		  /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 1);
 
@@ -623,7 +647,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 	{
 		const auto rtpStream = createRtpStreamSend(2222, "stream-cname");
 
-		sendRtcp(NowUs, { { rtpStream.get() } }, {});
+		sendRtcp(NowUs, { { rtpStream.get() } }, {}, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 1);
 
@@ -653,11 +677,138 @@ SCENARIO("Transport", "[rtcp][transport]")
 	}
 
 	SECTION(
+	  "the RTP probator sends its Sender Report with its SDES chunk even if no Consumer is due to report")
+	{
+		const auto probatorRtpStream =
+		  createRtpStreamSend(RTC::Consts::BweProbeRtpSsrc, std::string(RTC::Consts::BweProbeRtpCname));
+
+		sendRtcp(NowUs, {}, {}, probatorRtpStream.get());
+
+		REQUIRE(sentCompoundPackets.size() == 1);
+
+		const auto compoundPacket = parseSentCompoundPacket(0);
+
+		REQUIRE(compoundPacket->GetPacketsCount() == 2);
+
+		const auto* const senderReportPacket =
+		  compoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+		REQUIRE(senderReportPacket);
+		REQUIRE(senderReportPacket->GetSsrc() == RTC::Consts::BweProbeRtpSsrc);
+
+		const auto* const sdesPacket = compoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(sdesPacket);
+
+		const std::vector<RTC::RTCP::SdesPacket::Item> items = sdesPacket->GetItems();
+
+		REQUIRE(items.size() == 1);
+		REQUIRE(items.at(0).ssrc == RTC::Consts::BweProbeRtpSsrc);
+		REQUIRE(items.at(0).value == RTC::Consts::BweProbeRtpCname);
+	}
+
+	SECTION(
+	  "the Sender Report of the RTP probator after as many Sender Reports as SDES chunks fit goes in another compound packet")
+	{
+		std::vector<std::unique_ptr<RTC::RTP::RtpStreamSend>> rtpStreamsSend;
+		std::vector<RTC::RTP::RtpStreamSend*> consumerRtpStreams;
+
+		for (uint32_t ssrc{ 1000 }; ssrc < 1000 + RTC::RTCP::SdesPacket::MaxChunks; ++ssrc)
+		{
+			// NOTE: The shortest CNAME, so that as many Sender Reports as SDES chunks
+			// fit in a compound packet.
+			rtpStreamsSend.push_back(createRtpStreamSend(ssrc, "c"));
+			consumerRtpStreams.push_back(rtpStreamsSend.back().get());
+		}
+
+		const auto probatorRtpStream =
+		  createRtpStreamSend(RTC::Consts::BweProbeRtpSsrc, std::string(RTC::Consts::BweProbeRtpCname));
+
+		sendRtcp(NowUs, { consumerRtpStreams }, {}, probatorRtpStream.get());
+
+		REQUIRE(sentCompoundPackets.size() == 2);
+
+		const auto firstCompoundPacket = parseSentCompoundPacket(0);
+
+		REQUIRE(firstCompoundPacket->GetPacketsCount() == RTC::RTCP::SdesPacket::MaxChunks + 1);
+
+		const auto* const firstSdesPacket =
+		  firstCompoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(firstSdesPacket);
+		REQUIRE(firstSdesPacket->GetNumberOfChunks() == RTC::RTCP::SdesPacket::MaxChunks);
+
+		const auto secondCompoundPacket = parseSentCompoundPacket(1);
+
+		REQUIRE(secondCompoundPacket->GetPacketsCount() == 2);
+
+		const auto* const secondSenderReportPacket =
+		  secondCompoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+		REQUIRE(secondSenderReportPacket);
+		REQUIRE(secondSenderReportPacket->GetSsrc() == RTC::Consts::BweProbeRtpSsrc);
+
+		const auto* const secondSdesPacket =
+		  secondCompoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(secondSdesPacket);
+
+		const std::vector<RTC::RTCP::SdesPacket::Item> items = secondSdesPacket->GetItems();
+
+		REQUIRE(items.size() == 1);
+		REQUIRE(items.at(0).ssrc == RTC::Consts::BweProbeRtpSsrc);
+		REQUIRE(items.at(0).value == RTC::Consts::BweProbeRtpCname);
+	}
+
+	SECTION("the Sender Report of the RTP probator goes along with a DLRR sub-block to send")
+	{
+		receivedReceiverReferenceTimes[4444] =
+		  ReceivedReceiverReferenceTime{ .compactNtp = 0x12345678, .receivedAtUs = NowUs };
+
+		const auto probatorRtpStream =
+		  createRtpStreamSend(RTC::Consts::BweProbeRtpSsrc, std::string(RTC::Consts::BweProbeRtpCname));
+
+		sendRtcp(NowUs, {}, {}, probatorRtpStream.get());
+
+		REQUIRE(sentCompoundPackets.size() == 1);
+		REQUIRE(receivedReceiverReferenceTimes.empty());
+
+		const auto compoundPacket = parseSentCompoundPacket(0);
+
+		REQUIRE(compoundPacket->GetPacketsCount() == 3);
+
+		const auto* const senderReportPacket =
+		  compoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+		REQUIRE(senderReportPacket);
+		REQUIRE(compoundPacket->GetPacketAt(0) == senderReportPacket);
+		REQUIRE(senderReportPacket->GetSsrc() == RTC::Consts::BweProbeRtpSsrc);
+
+		const auto* const sdesPacket = compoundPacket->GetFirstPacketOfType<RTC::RTCP::SdesPacket>();
+
+		REQUIRE(sdesPacket);
+
+		const std::vector<RTC::RTCP::SdesPacket::Item> items = sdesPacket->GetItems();
+
+		// The chunk of the Transport, since the XR packet goes with its RTCP SSRC,
+		// and the one of the RTP probator.
+		REQUIRE(items.size() == 2);
+		REQUIRE(items.at(0).ssrc == RtcpSsrc);
+		REQUIRE(items.at(1).ssrc == RTC::Consts::BweProbeRtpSsrc);
+		REQUIRE(items.at(1).value == RTC::Consts::BweProbeRtpCname);
+
+		const auto* const xrPacket = compoundPacket->GetFirstPacketOfType<RTC::RTCP::XrPacket>();
+
+		REQUIRE(xrPacket);
+		REQUIRE(xrPacket->GetFirstExtendedReportOfType<RTC::RTCP::DlrrExtendedReport>());
+	}
+
+	SECTION(
 	  "report blocks go in a Receiver Report of the Transport with its SDES chunk and a Receiver Reference Time")
 	{
 		const auto rtpStream = createRtpStreamRecv(3333);
 
-		sendRtcp(NowUs, {}, { { rtpStream.get() } });
+		sendRtcp(NowUs, {}, { { rtpStream.get() } }, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 1);
 
@@ -710,7 +861,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 		const auto rtpStream = createRtpStreamSend(2222, "stream-cname");
 
-		sendRtcp(NowUs, { { rtpStream.get() } }, {});
+		sendRtcp(NowUs, { { rtpStream.get() } }, {}, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 1);
 
@@ -748,7 +899,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 		REQUIRE(receivedReceiverReferenceTimes.empty());
 
 		// The next time it is not answered again.
-		sendRtcp(NowUs, { { rtpStream.get() } }, {});
+		sendRtcp(NowUs, { { rtpStream.get() } }, {}, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 2);
 
@@ -769,7 +920,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 			producerRtpStreams.push_back(rtpStreams.back().get());
 		}
 
-		sendRtcp(NowUs, {}, { producerRtpStreams });
+		sendRtcp(NowUs, {}, { producerRtpStreams }, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 1);
 
@@ -825,7 +976,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 			consumerRtpStreams.push_back(rtpStreamsSend.back().get());
 		}
 
-		sendRtcp(NowUs, { consumerRtpStreams }, {});
+		sendRtcp(NowUs, { consumerRtpStreams }, {}, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 2);
 
@@ -866,7 +1017,8 @@ SCENARIO("Transport", "[rtcp][transport]")
 
 		const auto rtpStreamRecv = createRtpStreamRecv(3333);
 
-		sendRtcp(NowUs, { consumerRtpStreams }, { { rtpStreamRecv.get() } });
+		sendRtcp(
+		  NowUs, { consumerRtpStreams }, { { rtpStreamRecv.get() } }, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 2);
 
@@ -917,7 +1069,7 @@ SCENARIO("Transport", "[rtcp][transport]")
 			consumerRtpStreams.push_back(rtpStreamsSend.back().get());
 		}
 
-		sendRtcp(NowUs, { consumerRtpStreams }, {});
+		sendRtcp(NowUs, { consumerRtpStreams }, {}, /*probatorRtpStream*/ nullptr);
 
 		REQUIRE(sentCompoundPackets.size() == 2);
 

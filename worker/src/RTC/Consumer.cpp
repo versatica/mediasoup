@@ -1599,6 +1599,22 @@ namespace RTC
 		return rtpStream->ReceiveRtcpReportBlock(reportBlock, receivedAtUs);
 	}
 
+	std::optional<RTC::RTP::RtpStreamSend::Loss> Consumer::ReceiveRtxRtcpReportBlock(
+	  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock)
+	{
+		MS_TRACE();
+
+		for (const auto& rtpStream : this->rtpStreams)
+		{
+			if (rtpStream->HasRtx() && rtpStream->GetRtxSsrc() == reportBlock.ssrc)
+			{
+				return rtpStream->ReceiveRtxRtcpReportBlock(reportBlock);
+			}
+		}
+
+		return std::nullopt;
+	}
+
 	int64_t Consumer::GetTransmissionRate(int64_t nowMs)
 	{
 		MS_TRACE();

@@ -1073,7 +1073,7 @@ namespace RTC
 		}
 
 		// Pass the packet to the parent transport.
-		RTC::Transport::ReceiveRtcpPacket(compoundPacket.get(), receivedAtUs);
+		RTC::Transport::ReceiveRtcpCompoundPacket(compoundPacket.get(), receivedAtUs);
 	}
 
 	void WebRtcTransport::OnUdpSocketPacketReceived(
