@@ -46,6 +46,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+permissions:
+  contents: read
+
 jobs:
   # Decide whether this push is a crate publish and, if so, for which crate and
   # version. A `rust-X.Y.Z` tag publishes the `mediasoup` crate (with a GitHub
@@ -115,7 +118,7 @@ jobs:
       VERSION: ${{ needs.setup.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
@@ -175,7 +178,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
@@ -215,12 +218,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
       - name: Configure cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -232,9 +235,12 @@ jobs:
       # Exchange the GitHub OIDC token for a short-lived crates.io token. This
       # mirrors the OIDC trusted publishing used for NPM in
       # mediasoup-npm-publish.yaml (no long-lived registry token secret needed).
+      #
+      # Pinned to a commit SHA (a tag can be moved) since it gets the crates.io
+      # token.
       - name: Authenticate to crates.io
         id: auth
-        uses: rust-lang/crates-io-auth-action@v1
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       # Publish only the selected crate. `--locked` makes cargo abort if
       # Cargo.lock is out of date instead of silently regenerating it.

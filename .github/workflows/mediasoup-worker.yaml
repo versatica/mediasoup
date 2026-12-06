@@ -38,6 +38,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # The `release` and `release:rust` npm scripts push a version-bump commit whose
   # message carries a `[no-ci]` marker, which skips the `ci` job below. A run
@@ -249,15 +252,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 26
 
       - name: Configure cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.npm
@@ -344,7 +347,7 @@ jobs:
 
       - if: ${{ failure() && matrix.build.quiet-tests }}
         name: Upload test logs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-logs-${{ matrix.build.os }}-${{ matrix.build.cc }}
           path: test*.log
