@@ -2,6 +2,8 @@
 
 ### NEXT
 
+- `RetransmissionBuffer`: Keep RTP retransmission buffer items for at least 1 second and store them by value ([PR #2097](https://github.com/versatica/mediasoup/pull/2097)).
+
 ### 0.35.0
 
 - `DtlsTransport`: Replace DTLS BIO debugging callback with proper `BIO_s_dgram_mem()` ([PR #2093](https://github.com/versatica/mediasoup/pull/2093)).

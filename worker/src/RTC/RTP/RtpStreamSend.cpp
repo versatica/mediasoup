@@ -14,8 +14,17 @@ namespace RTC
 	{
 		/* Static. */
 
-		// Limit max number of items in the retransmission buffer.
+		// Number of items in the retransmission buffer above which items stored
+		// more than `RetransmissionBufferMinRetentionMs` ago are removed.
 		static constexpr uint16_t RetransmissionBufferMaxItems{ 3000 };
+
+		// Number of items that the retransmission buffer never exceeds.
+		static constexpr uint16_t RetransmissionBufferAbsoluteMaxItems{ 9600 };
+
+		// Time during which an item is kept in the retransmission buffer even if
+		// it exceeds `RetransmissionBufferMaxItems`.
+		static constexpr int64_t RetransmissionBufferMinRetentionMs{ 1000 };
+
 		static constexpr int64_t DefaultRttMs{ 100 };
 
 		// Interval between consecutive iterations of pending retransmissions.
@@ -37,6 +46,8 @@ namespace RTC
 		    retransmissionBuffer(
 		      params.useNack ? std::make_unique<RTP::RetransmissionBuffer>(
 		                         RetransmissionBufferMaxItems,
+		                         RetransmissionBufferAbsoluteMaxItems,
+		                         RetransmissionBufferMinRetentionMs,
 		                         params.mimeType.type == RTC::RTP::RtpCodecMimeType::Type::VIDEO
 		                           ? RtpStreamSend::MaxRetransmissionDelayForVideoMs
 															 : RtpStreamSend::MaxRetransmissionDelayForAudioMs,
