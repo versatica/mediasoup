@@ -27,12 +27,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  # Allow clang-tidy-review to post its review comments on the PR.
+  pull-requests: write
+
 jobs:
   clang-tidy:
     runs-on: ubuntu-26.04
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: pip3 install --break-system-packages invoke
