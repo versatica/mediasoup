@@ -489,16 +489,12 @@ pub(crate) fn get_producer_rtp_parameters_mapping(
     }
 
     // Generate encodings mapping.
-    let mut mapped_ssrc: u32 = generate_ssrc();
-
-    for encoding in &rtp_parameters.encodings {
+    for (mapped_ssrc, encoding) in (generate_ssrc()..).zip(&rtp_parameters.encodings) {
         rtp_mapping.encodings.push(RtpMappingEncoding {
             ssrc: encoding.ssrc,
             rid: encoding.rid.clone(),
             mapped_ssrc,
         });
-
-        mapped_ssrc += 1;
     }
 
     Ok(rtp_mapping)
