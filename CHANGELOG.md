@@ -2,6 +2,8 @@
 
 ### NEXT
 
+### 3.34.0
+
 - `DtlsTransport`: Replace DTLS BIO debugging callback with proper `BIO_s_dgram_mem()` ([PR #2093](https://github.com/versatica/mediasoup/pull/2093)).
 - Worker: Fix VP8 and H264 temporal layer filtering, which cut frames in half on a layer change and let H264 enter a layer whose references were dropped ([PR #2095](https://github.com/versatica/mediasoup/pull/2095)).
 - BWE: Handle probation and RTX RTCP report blocks ([PR #2096](https://github.com/versatica/mediasoup/pull/2096)).
