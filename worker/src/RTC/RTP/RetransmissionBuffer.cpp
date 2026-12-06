@@ -12,7 +12,7 @@ namespace RTC
 	{
 		/* Class methods. */
 
-		RetransmissionBuffer::Item* RetransmissionBuffer::CreateItem(const RTP::Packet* packet, int64_t nowMs)
+		RetransmissionBuffer::Item RetransmissionBuffer::CreateItem(const RTP::Packet* packet, int64_t nowMs)
 		{
 			MS_TRACE();
 
@@ -21,29 +21,35 @@ namespace RTC
 			// NOTE: `sharedPacket` and `encoder` are left empty here. `Insert()`
 			// returns the item so that the Consumer fills them right after, once
 			// the packet has been restored to its original state.
-			return new Item{ .ssrc           = packet->GetSsrc(),
-			                 .sequenceNumber = packet->GetSequenceNumber(),
-			                 .timestamp      = packet->GetTimestamp(),
-			                 .marker         = packet->HasMarker(),
-			                 .storedAtMs     = nowMs };
+			return Item{ .ssrc           = packet->GetSsrc(),
+			             .sequenceNumber = packet->GetSequenceNumber(),
+			             .timestamp      = packet->GetTimestamp(),
+			             .marker         = packet->HasMarker(),
+			             .storedAtMs     = nowMs };
 		}
 
 		/* Instance methods. */
 
 		RetransmissionBuffer::RetransmissionBuffer(
-		  uint16_t maxItems, int64_t maxRetransmissionDelayMs, uint32_t clockRate)
-		  : maxItems(maxItems), maxRetransmissionDelayMs(maxRetransmissionDelayMs), clockRate(clockRate)
+		  uint16_t maxItems,
+		  uint16_t absoluteMaxItems,
+		  int64_t minRetentionMs,
+		  int64_t maxRetransmissionDelayMs,
+		  uint32_t clockRate)
+		  : maxItems(maxItems),
+		    absoluteMaxItems(absoluteMaxItems),
+		    minRetentionMs(minRetentionMs),
+		    maxRetransmissionDelayMs(maxRetransmissionDelayMs),
+		    clockRate(clockRate)
 		{
 			MS_TRACE();
 
 			MS_ASSERT(maxItems > 0, "maxItems must be greater than 0");
-		}
-
-		RetransmissionBuffer::~RetransmissionBuffer()
-		{
-			MS_TRACE();
-
-			Clear();
+			MS_ASSERT(
+			  absoluteMaxItems >= maxItems,
+			  "absoluteMaxItems (%" PRIu16 ") must be equal or greater than maxItems (%" PRIu16 ")",
+			  absoluteMaxItems,
+			  maxItems);
 		}
 
 		void RetransmissionBuffer::Dump(int indentation) const
@@ -51,8 +57,10 @@ namespace RTC
 			MS_TRACE();
 
 			MS_DUMP_CLEAN(indentation, "<RetransmissionBuffer>");
-			MS_DUMP_CLEAN(
-			  indentation, "  buffer [size:%zu, maxSize:%" PRIu16 "]", this->buffer.size(), this->maxItems);
+			MS_DUMP_CLEAN(indentation, "  size: %zu", this->buffer.size());
+			MS_DUMP_CLEAN(indentation, "  maxSize: %" PRIu16, this->maxItems);
+			MS_DUMP_CLEAN(indentation, "  absoluteMaxSize: %" PRIu16, this->absoluteMaxItems);
+			MS_DUMP_CLEAN(indentation, "  minRetention: %" PRIi64 " ms", this->minRetentionMs);
 
 			if (!this->buffer.empty())
 			{
@@ -79,7 +87,7 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "</RetransmissionBuffer>");
 		}
 
-		RetransmissionBuffer::Item* RetransmissionBuffer::Get(uint16_t seq) const
+		RetransmissionBuffer::Item* RetransmissionBuffer::Get(uint16_t seq)
 		{
 			MS_TRACE();
 
@@ -102,7 +110,15 @@ namespace RTC
 				return nullptr;
 			}
 
-			return this->buffer.at(idx);
+			auto& item = this->buffer.at(idx);
+
+			// Blank slot.
+			if (!item.has_value())
+			{
+				return nullptr;
+			}
+
+			return std::addressof(item.value());
 		}
 
 		RetransmissionBuffer::Item* RetransmissionBuffer::Insert(const RTP::Packet* packet, int64_t nowMs)
@@ -122,9 +138,9 @@ namespace RTC
 			{
 				MS_DEBUG_DEV("buffer empty [seq:%" PRIu16 ", timestamp:%" PRIu32 "]", seq, timestamp);
 
-				item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-				this->buffer.push_back(item);
+				item = std::addressof(
+				  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+				  this->buffer.emplace_back(RetransmissionBuffer::CreateItem(packet, nowMs)).value());
 
 				return item;
 			}
@@ -148,9 +164,9 @@ namespace RTC
 
 				Clear();
 
-				item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-				this->buffer.push_back(item);
+				item = std::addressof(
+				  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+				  this->buffer.emplace_back(RetransmissionBuffer::CreateItem(packet, nowMs)).value());
 
 				return item;
 			}
@@ -178,9 +194,8 @@ namespace RTC
 					  seq,
 					  timestamp);
 
-					item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-					this->buffer.push_back(item);
+					item = std::addressof(
+					  this->buffer.emplace_back(RetransmissionBuffer::CreateItem(packet, nowMs)).value());
 
 					return item;
 				}
@@ -217,9 +232,9 @@ namespace RTC
 
 						Clear();
 
-						item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-						this->buffer.push_back(item);
+						item = std::addressof(
+						  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+						  this->buffer.emplace_back(RetransmissionBuffer::CreateItem(packet, nowMs)).value());
 
 						return item;
 					}
@@ -239,11 +254,16 @@ namespace RTC
 				// pushing new item to the back of the buffer.
 				uint16_t numBlankSlots = seq - newestItem->sequenceNumber - 1;
 
-				// We may have to remove oldest items not to exceed the maximum size of
-				// the buffer.
-				if (this->buffer.size() + numBlankSlots + 1 > this->maxItems)
+				const size_t requiredSize = this->buffer.size() + numBlankSlots + 1;
+
+				// We may have to remove oldest items. The buffer may exceed `maxItems`
+				// as long as its oldest items were stored less than `minRetentionMs`
+				// ago, but it never exceeds `absoluteMaxItems`.
+				if (requiredSize > this->maxItems)
 				{
-					const uint16_t numItemsToRemove = this->buffer.size() + numBlankSlots + 1 - this->maxItems;
+					// Items that must be removed regardless of when they were stored.
+					const size_t numItemsToRemove =
+					  requiredSize > this->absoluteMaxItems ? requiredSize - this->absoluteMaxItems : 0;
 
 					// If num of items to be removed exceed buffer size minus one (needed to
 					// allocate current packet) then we must clear the entire buffer.
@@ -264,27 +284,42 @@ namespace RTC
 					else
 					{
 						MS_DEBUG_DEV(
-						  "calling RemoveOldest(%" PRIu16 ") [bufferSize:%zu, numBlankSlots:%" PRIu16
-						  ", maxItems:%" PRIu16 "]",
+						  "calling RemoveOldest(%zu) [bufferSize:%zu, numBlankSlots:%" PRIu16
+						  ", absoluteMaxItems:%" PRIu16 "]",
 						  numItemsToRemove,
 						  this->buffer.size(),
 						  numBlankSlots,
-						  this->maxItems);
+						  this->absoluteMaxItems);
 
 						RemoveOldest(numItemsToRemove);
+
+						// While still exceeding `maxItems`, remove the oldest items stored
+						// more than `minRetentionMs` ago.
+						while (!this->buffer.empty() && this->buffer.size() + numBlankSlots + 1 > this->maxItems &&
+						       nowMs - GetOldest()->storedAtMs > this->minRetentionMs)
+						{
+							RemoveOldest();
+						}
+
+						// If no item is left, the blank slots would become the oldest
+						// elements of the buffer, which must always be an item.
+						if (this->buffer.empty())
+						{
+							numBlankSlots = 0;
+						}
 					}
 				}
 
 				// Push blank slots to the back.
 				for (uint16_t i{ 0 }; i < numBlankSlots; ++i)
 				{
-					this->buffer.push_back(nullptr);
+					this->buffer.emplace_back();
 				}
 
 				// Push the packet, which becomes the newest one in the buffer.
-				item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-				this->buffer.push_back(item);
+				item = std::addressof(
+				  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+				  this->buffer.emplace_back(RetransmissionBuffer::CreateItem(packet, nowMs)).value());
 			}
 			// Packet arrived out order and its seq is less than seq of the oldest
 			// stored packet, so will become the oldest one in the buffer.
@@ -327,8 +362,10 @@ namespace RTC
 				const uint16_t numBlankSlots = oldestItem->sequenceNumber - seq - 1;
 
 				// If adding this packet (and needed blank slots) to the front makes the
-				// buffer exceed its max size, discard this packet.
-				if (this->buffer.size() + numBlankSlots + 1 > this->maxItems)
+				// buffer exceed its absolute max size, discard this packet. It is not
+				// checked against `maxItems` since the packet is being stored right now,
+				// so it could not be removed for exceeding it anyway.
+				if (this->buffer.size() + numBlankSlots + 1 > this->absoluteMaxItems)
 				{
 					MS_WARN_TAG(
 					  rtp,
@@ -344,13 +381,13 @@ namespace RTC
 				// Push blank slots to the front.
 				for (uint16_t i{ 0 }; i < numBlankSlots; ++i)
 				{
-					this->buffer.push_front(nullptr);
+					this->buffer.emplace_front();
 				}
 
 				// Insert the packet, which becomes the oldest one in the buffer.
-				item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-				this->buffer.push_front(item);
+				item = std::addressof(
+				  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+				  this->buffer.emplace_front(RetransmissionBuffer::CreateItem(packet, nowMs)).value());
 			}
 			// Otherwise packet must be inserted between oldest and newest stored items
 			// so there is already an allocated slot for it.
@@ -381,16 +418,16 @@ namespace RTC
 				// the immediate older packet (if any).
 				for (int32_t idx2 = idx - 1; idx2 >= 0; --idx2)
 				{
-					const auto* const olderItem = this->buffer.at(idx2);
+					const auto& olderItem = this->buffer.at(idx2);
 
 					// Blank slot, continue.
-					if (!olderItem)
+					if (!olderItem.has_value())
 					{
 						continue;
 					}
 
 					// We are done.
-					if (timestamp >= olderItem->timestamp)
+					if (timestamp >= olderItem.value().timestamp)
 					{
 						break;
 					}
@@ -412,16 +449,16 @@ namespace RTC
 				// the immediate newer packet (if any).
 				for (size_t idx2 = idx + 1; idx2 < this->buffer.size(); ++idx2)
 				{
-					const auto* const newerItem = this->buffer.at(idx2);
+					const auto& newerItem = this->buffer.at(idx2);
 
 					// Blank slot, continue.
-					if (!newerItem)
+					if (!newerItem.has_value())
 					{
 						continue;
 					}
 
 					// We are done.
-					if (timestamp <= newerItem->timestamp)
+					if (timestamp <= newerItem.value().timestamp)
 					{
 						break;
 					}
@@ -440,17 +477,16 @@ namespace RTC
 				}
 
 				// Store the packet.
-				item = RetransmissionBuffer::CreateItem(packet, nowMs);
-
-				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-				this->buffer[idx] = item;
+				item = std::addressof(
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				  this->buffer[idx].emplace(RetransmissionBuffer::CreateItem(packet, nowMs)));
 			}
 
 			MS_ASSERT(
-			  this->buffer.size() <= this->maxItems,
-			  "buffer contains %zu items (more than %" PRIu16 " max items)",
+			  this->buffer.size() <= this->absoluteMaxItems,
+			  "buffer contains %zu items (more than %" PRIu16 " absolute max items)",
 			  this->buffer.size(),
-			  this->maxItems);
+			  this->absoluteMaxItems);
 
 			MS_ASSERT(item != nullptr, "inserted item doesn't exist");
 
@@ -460,19 +496,6 @@ namespace RTC
 		void RetransmissionBuffer::Clear()
 		{
 			MS_TRACE();
-
-			for (const auto* const item : this->buffer)
-			{
-				if (!item)
-				{
-					continue;
-				}
-
-				// NOTE: No need to reset the item here since deleting it destroys its
-				// `sharedPacket` member, which already decreases the RTP packet shared
-				// pointer counter.
-				delete item;
-			}
 
 			this->buffer.clear();
 		}
@@ -484,7 +507,7 @@ namespace RTC
 			return nowMs - item->storedAtMs > this->maxRetransmissionDelayMs;
 		}
 
-		RetransmissionBuffer::Item* RetransmissionBuffer::GetOldest() const
+		const RetransmissionBuffer::Item* RetransmissionBuffer::GetOldest() const
 		{
 			MS_TRACE();
 
@@ -493,10 +516,14 @@ namespace RTC
 				return nullptr;
 			}
 
-			return this->buffer.front();
+			// The oldest element is never a blank slot since `RemoveOldest()` removes
+			// the blank slots left at the front and `Insert()` always adds an item
+			// after the blank slots it adds to the front.
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			return std::addressof(this->buffer.front().value());
 		}
 
-		RetransmissionBuffer::Item* RetransmissionBuffer::GetNewest() const
+		const RetransmissionBuffer::Item* RetransmissionBuffer::GetNewest() const
 		{
 			MS_TRACE();
 
@@ -505,7 +532,10 @@ namespace RTC
 				return nullptr;
 			}
 
-			return this->buffer.back();
+			// The newest element is never a blank slot since `Insert()` always adds an
+			// item after the blank slots it adds to the back.
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			return std::addressof(this->buffer.back().value());
 		}
 
 		void RetransmissionBuffer::RemoveOldest()
@@ -517,22 +547,15 @@ namespace RTC
 				return;
 			}
 
-			const auto* const item = this->buffer.front();
-
-			// NOTE: No need to reset the item here since deleting it destroys its
-			// `sharedPacket` member, which already decreases the RTP packet shared
-			// pointer counter.
-			delete item;
-
 			this->buffer.pop_front();
 
 			MS_DEBUG_DEV("removed 1 item from the front");
 
-			// Remove all nullptr elements from the beginning of the buffer.
+			// Remove all blank slots from the beginning of the buffer.
 			// NOTE: Calling front on an empty container is undefined.
 			size_t numItemsRemoved{ 0 };
 
-			while (!this->buffer.empty() && this->buffer.front() == nullptr)
+			while (!this->buffer.empty() && !this->buffer.front().has_value())
 			{
 				this->buffer.pop_front();
 
@@ -545,14 +568,13 @@ namespace RTC
 			}
 		}
 
-		void RetransmissionBuffer::RemoveOldest(uint16_t numItems)
+		void RetransmissionBuffer::RemoveOldest(size_t numItems)
 		{
 			MS_TRACE();
 
 			MS_ASSERT(
 			  numItems <= this->buffer.size(),
-			  "attempting to remove more items than current buffer size [numItems:%" PRIu16
-			  ", bufferSize:%zu]",
+			  "attempting to remove more items than current buffer size [numItems:%zu, bufferSize:%zu]",
 			  numItems,
 			  this->buffer.size());
 

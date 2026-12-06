@@ -11,7 +11,7 @@ namespace RTC
 	namespace RTP
 	{
 		/**
-		 * Special container that stores `Item`* elements addressable by their
+		 * Special container that stores `Item` elements addressable by their
 		 * `uint16_t` sequence number, while only taking as little memory as
 		 * necessary to store the range covering a maximum of
 		 * `MaxRetransmissionDelayForVideoMs` or `MaxRetransmissionDelayForAudioMs`
@@ -71,16 +71,19 @@ namespace RTC
 			};
 
 		private:
-			static Item* CreateItem(const RTP::Packet* packet, int64_t nowMs);
+			static Item CreateItem(const RTP::Packet* packet, int64_t nowMs);
 
 		public:
-			RetransmissionBuffer(uint16_t maxItems, int64_t maxRetransmissionDelayMs, uint32_t clockRate);
-
-			~RetransmissionBuffer();
+			RetransmissionBuffer(
+			  uint16_t maxItems,
+			  uint16_t absoluteMaxItems,
+			  int64_t minRetentionMs,
+			  int64_t maxRetransmissionDelayMs,
+			  uint32_t clockRate);
 
 			void Dump(int indentation = 0) const;
 
-			Item* Get(uint16_t seq) const;
+			Item* Get(uint16_t seq);
 
 			/**
 			 * Insert the given packet into the buffer. Its seq is assumed to be
@@ -96,6 +99,10 @@ namespace RTC
 			 * - The returned item is owned by the buffer and is only valid until the
 			 *   next call that may evict items (`Insert()`, `Clear()` or the buffer
 			 *   destruction), so the caller must fill it right away.
+			 * - Once the buffer exceeds `maxItems`, only items stored more than
+			 *   `minRetentionMs` ago are removed. Once it would exceed
+			 *   `absoluteMaxItems`, the oldest items are removed regardless of when
+			 *   they were stored.
 			 */
 			Item* Insert(const RTP::Packet* packet, int64_t nowMs);
 
@@ -108,13 +115,13 @@ namespace RTC
 			bool IsTooOld(const Item* item, int64_t nowMs) const;
 
 		private:
-			Item* GetOldest() const;
+			const Item* GetOldest() const;
 
-			Item* GetNewest() const;
+			const Item* GetNewest() const;
 
 			void RemoveOldest();
 
-			void RemoveOldest(uint16_t numItems);
+			void RemoveOldest(size_t numItems);
 
 			bool ClearTooOldByTimestamp(uint32_t newestTimestamp);
 
@@ -123,11 +130,27 @@ namespace RTC
 		protected:
 			/**
 			 * Make buffer protected for testing purposes.
+			 *
+			 * @remarks
+			 * - A blank slot (a seq that is not stored) is `std::nullopt`.
 			 */
-			std::deque<Item*> buffer;
+			std::deque<std::optional<Item>> buffer;
 
 		private:
+			/**
+			 * Number of items (blank slots included) above which items stored more
+			 * than `minRetentionMs` ago are removed.
+			 */
 			const uint16_t maxItems;
+			/**
+			 * Number of items (blank slots included) that the buffer never exceeds.
+			 */
+			const uint16_t absoluteMaxItems;
+			/**
+			 * Time during which a stored item is not removed for exceeding
+			 * `maxItems`.
+			 */
+			const int64_t minRetentionMs;
 			const int64_t maxRetransmissionDelayMs;
 			const uint32_t clockRate;
 		};

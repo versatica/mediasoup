@@ -8,12 +8,14 @@
 void FuzzerRtcRtpRetransmissionBuffer::Fuzz(const uint8_t* data, size_t len)
 {
 	constexpr uint16_t MaxItems{ 2500 };
+	constexpr uint16_t AbsoluteMaxItems{ 5000 };
+	constexpr int64_t MinRetentionMs{ 1000 };
 	constexpr int64_t MaxRetransmissionDelayMs{ 2000 };
 	constexpr uint32_t ClockRate{ 90000 };
 
 	// Initialize our stuff just once.
 	static thread_local RTC::RTP::RetransmissionBuffer retransmissionBuffer(
-	  MaxItems, MaxRetransmissionDelayMs, ClockRate);
+	  MaxItems, AbsoluteMaxItems, MinRetentionMs, MaxRetransmissionDelayMs, ClockRate);
 
 	// clang-format off
 	uint8_t buffer[] =
