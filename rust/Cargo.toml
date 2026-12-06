@@ -46,7 +46,7 @@ version = "0.8.1"
 
 [dependencies.mediasoup-sys]
 path = "../worker"
-version = "0.25.0"
+version = "0.26.0"
 
 [dependencies.mediasoup-types]
 path = "./types"
