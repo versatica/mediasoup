@@ -2,6 +2,8 @@
 
 ### NEXT
 
+### 0.36.0
+
 - `RetransmissionBuffer`: Keep RTP retransmission buffer items for at least 1 second and store them by value ([PR #2097](https://github.com/versatica/mediasoup/pull/2097)).
 - Update Rust toolchain from 1.94.1 to 1.100.1 and update deps ([PR #2098](https://github.com/versatica/mediasoup/pull/2098)).
 - Update Rust deps ([PR #2101](https://github.com/versatica/mediasoup/pull/2101)).
