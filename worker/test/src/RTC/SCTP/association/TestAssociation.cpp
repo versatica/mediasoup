@@ -1698,7 +1698,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(
 		  sendMessage(a, 1, 53, std::vector<uint8_t>(600)) ==
 		  RTC::SCTP::Types::SendMessageStatus::ERROR_RESOURCE_EXHAUSTION);
-		// Being the threshold lower than the queue limit, the buffered amount of
+		// As the threshold is lower than the queue limit, the buffered amount of
 		// a stream whose message is rejected because of that limit is always
 		// above the threshold.
 		REQUIRE(a.association.GetStreamBufferedAmount(1) > 500);
@@ -1713,6 +1713,23 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		// buffered amount low event is the only one telling that the messages of
 		// stream 1 can be sent again.
 		REQUIRE(a.listener.CountOnTotalBufferedAmountLowCalls() == 0);
+	}
+
+	SECTION(
+	  "triggers OnAssociationStreamBufferedAmountLow when raising the threshold to or above the buffered amount")
+	{
+		AssociationUnderTest a;
+
+		// Nothing is sent before the association is connected, so the whole
+		// message stays queued, above the default threshold of zero.
+		sendMessage(a, 1, 53, std::vector<uint8_t>(1000));
+
+		REQUIRE(a.association.GetStreamBufferedAmount(1) == 1000);
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
+
+		a.association.SetStreamBufferedAmountLowThreshold(1, 2000);
+
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == true);
 	}
 
 	SECTION("detects the peer implementation")

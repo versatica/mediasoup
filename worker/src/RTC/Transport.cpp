@@ -158,9 +158,7 @@ namespace RTC
 			// A stream whose message is rejected because of its own queue limit must
 			// have its buffered amount above its threshold. Otherwise it would never
 			// get `OnAssociationStreamBufferedAmountLow()`.
-			if (
-			  options->sctpDefaultStreamBufferedAmountLowThreshold() >=
-			  options->sctpPerStreamSendQueueLimit())
+			if (options->sctpDefaultStreamBufferedAmountLowThreshold() >= options->sctpPerStreamSendQueueLimit())
 			{
 				MS_THROW_TYPE_ERROR(
 				  "sctpDefaultStreamBufferedAmountLowThreshold (%" PRIu32
@@ -204,7 +202,8 @@ namespace RTC
 				.maxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize(),
 				.defaultStreamBufferedAmountLowThreshold =
 				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
-				.totalBufferedAmountLowThreshold = static_cast<size_t>(options->sctpSendBufferSize()) * 9 / 10,
+				.totalBufferedAmountLowThreshold =
+				  static_cast<size_t>(uint64_t{ options->sctpSendBufferSize() } * 9 / 10),
 				.zeroChecksumAlternateErrorDetectionMethod = zeroChecksumAlternateErrorDetectionMethod,
 				.requireAuthenticatedCookie                = requireSctpStateCookieAuthentication
 			};
