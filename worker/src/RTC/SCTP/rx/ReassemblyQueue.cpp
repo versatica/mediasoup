@@ -93,7 +93,7 @@ namespace RTC
 
 				// TODO: SCTP: Once we upgrade to C++23, replace the above with:
 				// this->deferredResetStreams.value().deferredActions.emplace_back(
-				//   [this, tsn, data = std::move(data)]() mutable
+				//   [this, tsn, data = std::move(data)]() mutable -> void
 				//   {
 				// 	  this->queuedBytes -= data.GetPayloadLength();
 
