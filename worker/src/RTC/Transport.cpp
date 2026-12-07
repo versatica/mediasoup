@@ -179,6 +179,7 @@ namespace RTC
 				.maxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize(),
 				.defaultStreamBufferedAmountLowThreshold =
 				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
+				.totalBufferedAmountLowThreshold = static_cast<size_t>(options->sctpSendBufferSize()) * 9 / 10,
 				.zeroChecksumAlternateErrorDetectionMethod = zeroChecksumAlternateErrorDetectionMethod,
 				.requireAuthenticatedCookie                = requireSctpStateCookieAuthentication
 			};
@@ -3634,7 +3635,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* const dataConsumer = GetSctpDataConsumerByStreamId(streamId);
+		auto* const dataConsumer = GetSctpDataConsumerByStreamId(streamId);
 
 		if (!dataConsumer)
 		{
@@ -3648,9 +3649,27 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// TODO: SCTP: Here we should emit a new event to the upper layer saying
-		// that the transport SCTP total buffered amount is low. However we don't
-		// expose `SctpOptions::totalBufferedAmountLowThreshold` to Transport.
+		// A DataConsumer whose message was rejected because the send buffer was
+		// full may never get `OnAssociationStreamBufferedAmountLow()` if other
+		// streams were the ones filling the buffer. So tell it now that there is
+		// room again, unless its own stream is still above its threshold, in which
+		// case `OnAssociationStreamBufferedAmountLow()` will tell it later.
+		for (const auto& [streamId, dataConsumer] : this->mapSctpStreamIdDataConsumers)
+		{
+			if (!dataConsumer->IsSctpSendBufferFull())
+			{
+				continue;
+			}
+
+			const size_t bufferedAmount = this->sctpAssociation->GetStreamBufferedAmount(streamId);
+
+			if (bufferedAmount > this->sctpAssociation->GetStreamBufferedAmountLowThreshold(streamId))
+			{
+				continue;
+			}
+
+			dataConsumer->SctpBufferedAmountLow(static_cast<uint32_t>(bufferedAmount));
+		}
 	}
 
 	bool Transport::OnAssociationIsTransportReadyForSctp()

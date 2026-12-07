@@ -95,15 +95,24 @@ namespace RTC
 			return this->dataProducerPaused;
 		}
 
+		/**
+		 * Whether a message was rejected because the SCTP send buffer was full and
+		 * no `bufferedamountlow` event has been emitted since then.
+		 */
+		bool IsSctpSendBufferFull() const
+		{
+			return this->sctpSendBufferFull;
+		}
+
 		void DataProducerPaused();
 
 		void DataProducerResumed();
 
 		void SctpAssociationClosed();
 
-		void SctpBufferedAmountLow(uint32_t bufferedAmount) const;
+		void SctpBufferedAmountLow(uint32_t bufferedAmount);
 
-		void SctpSendBufferFull() const;
+		void SctpSendBufferFull();
 
 		void DataProducerClosed();
 
@@ -147,6 +156,7 @@ namespace RTC
 		const std::string protocol;
 		ankerl::unordered_dense::set<uint16_t> subchannels;
 		bool sctpAssociationClosed{ false };
+		bool sctpSendBufferFull{ false };
 		bool paused;
 		bool dataProducerPaused{ false };
 		bool dataProducerClosed{ false };

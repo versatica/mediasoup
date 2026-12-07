@@ -1631,6 +1631,51 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
 	}
 
+	SECTION(
+	  "only triggers total buffered amount low for a stream rejected because others filled the send buffer")
+	{
+		auto sctpOptions = MakeSctpOptions();
+
+		sctpOptions.maxSendBufferSize               = 4000;
+		sctpOptions.totalBufferedAmountLowThreshold = 3000;
+
+		AssociationUnderTest a(sctpOptions);
+		AssociationUnderTest z;
+
+		// Stream 2 fills the send buffer before the association is connected, so
+		// nothing is sent yet.
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		// Stream 1 has nothing queued, but its message is rejected because the
+		// send buffer is full.
+		REQUIRE(
+		  sendMessage(a, 1, 53, std::vector<uint8_t>(10)) ==
+		  RTC::SCTP::Types::SendMessageStatus::ERROR_RESOURCE_EXHAUSTION);
+		REQUIRE(a.association.GetStreamBufferedAmount(1) == 0);
+		REQUIRE(a.listener.CountOnTotalBufferedAmountLowCalls() == 0);
+
+		connectAssociations(a, z);
+		exchangeMessages(a, z);
+
+		REQUIRE(a.association.GetStreamBufferedAmount(2) == 0);
+		REQUIRE(a.listener.CountOnTotalBufferedAmountLowCalls() == 1);
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(2) == true);
+		// The buffered amount of stream 1 never went above its threshold, so the
+		// total buffered amount low event is the only one telling that its
+		// messages can be sent again.
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
+	}
+
 	SECTION("detects the peer implementation")
 	{
 		AssociationUnderTest a;
