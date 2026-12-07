@@ -1,8 +1,14 @@
 /* eslint-disable no-console */
 import { Device } from 'mediasoup-client';
-import { MediaKind, RtpCapabilities, RtpParameters } from 'mediasoup-client/lib/RtpParameters';
-import { DtlsParameters, TransportOptions, Transport } from 'mediasoup-client/lib/Transport';
-import { ConsumerOptions } from 'mediasoup-client/lib/Consumer';
+import type {
+	ConsumerOptions,
+	DtlsParameters,
+	MediaKind,
+	RtpCapabilities,
+	RtpParameters,
+	Transport,
+	TransportOptions,
+} from 'mediasoup-client/types';
 
 type Brand<K, T> = K & { __brand: T };
 

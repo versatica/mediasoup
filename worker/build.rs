@@ -35,7 +35,8 @@ fn main() {
 
     fs::write(
         format!("{out_dir}/fbs.rs"),
-        planus_codegen::generate_rust(&flatbuffers_declarations)
+        // Do not format the generated code so that apps using mediasoup do not need `rustfmt`.
+        planus_codegen::generate_rust(&flatbuffers_declarations, false)
             .expect("Failed to generate Rust code from flatbuffers"),
     )
     .expect("Failed to write generated Rust flatbuffers into fbs.rs");

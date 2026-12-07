@@ -5,7 +5,7 @@
     "sourceMap": true,
     "forceConsistentCasingInFileNames": true,
     "noImplicitReturns": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": false,
     "sourceRoot": "src",
     "baseUrl": "src",
@@ -18,7 +18,8 @@
       "es2015",
       "es2019",
       "dom"
-    ]
+    ],
+    "types": []
   },
   "include": [
     "src",
