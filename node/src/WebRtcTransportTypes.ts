@@ -94,14 +94,14 @@ type WebRtcTransportOptionsBase<WebRtcTransportAppData> = {
 
 	/**
 	 * Maximum SCTP send buffer used by DataConsumers (in bytes).
-	 * Default 2000000.
+	 * Default 2000000. It must be greater than 0.
 	 */
 	sctpSendBufferSize?: number;
 
 	/**
 	 * Per stream send queue size limit. Similar to `sctpSendBufferSize`, but
 	 * limiting the size of individual streams.
-	 * Default 2000000.
+	 * Default 2000000. It must be greater than 0.
 	 */
 	sctpPerStreamSendQueueLimit?: number;
 
@@ -117,7 +117,7 @@ type WebRtcTransportOptionsBase<WebRtcTransportAppData> = {
 	 * buffered amount of a DataConsumer stream drops to or below this value, the
 	 * 'bufferedamountlow' event is emitted. It can be overridden per DataConsumer
 	 * via `dataConsumer.setBufferedAmountLowThreshold()`.
-	 * Default 1024.
+	 * Default 1024. It must be lower than `sctpPerStreamSendQueueLimit`.
 	 */
 	sctpDefaultStreamBufferedAmountLowThreshold?: number;
 

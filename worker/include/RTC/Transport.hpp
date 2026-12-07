@@ -631,6 +631,10 @@ namespace RTC
 		 */
 		const size_t maxSendMessageSize;
 		const size_t maxReceiveMessageSize;
+		/**
+		 * For SCTP capable transports.
+		 */
+		const size_t sctpPerStreamSendQueueLimit;
 		TraceEventTypes traceEventTypes;
 #ifdef MS_RTC_LOGGER_SEND_BURST
 		RTC::RtcLogger::SendBurst sendBurstLogger;

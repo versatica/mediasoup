@@ -78,7 +78,8 @@ namespace RTC
 	    rtcpSsrc(Utils::Crypto::GetRandomUInt<uint32_t>(0, 0xFFFFFFFF)),
 	    rtcpCname(Utils::Crypto::GetRandomString(19)),
 	    maxSendMessageSize(options->maxSendMessageSize()),
-	    maxReceiveMessageSize(options->maxReceiveMessageSize())
+	    maxReceiveMessageSize(options->maxReceiveMessageSize()),
+	    sctpPerStreamSendQueueLimit(options->sctpPerStreamSendQueueLimit())
 #ifdef MS_RTC_LOGGER_SEND_BURST
 	    ,
 	    sendBurstLoggerTimer(shared->CreateTimer(this, "transport-send-burst"))
@@ -144,6 +145,28 @@ namespace RTC
 				  RTC::Consts::SctpReceiverWindowBufferMinSize);
 			}
 
+			if (options->sctpSendBufferSize() == 0)
+			{
+				MS_THROW_TYPE_ERROR("sctpSendBufferSize must be greater than 0");
+			}
+
+			if (options->sctpPerStreamSendQueueLimit() == 0)
+			{
+				MS_THROW_TYPE_ERROR("sctpPerStreamSendQueueLimit must be greater than 0");
+			}
+
+			// A stream whose message is rejected because of its own queue limit must
+			// have its buffered amount above its threshold. Otherwise it would never
+			// get `OnAssociationStreamBufferedAmountLow()`.
+			if (options->sctpDefaultStreamBufferedAmountLowThreshold() >= options->sctpPerStreamSendQueueLimit())
+			{
+				MS_THROW_TYPE_ERROR(
+				  "sctpDefaultStreamBufferedAmountLowThreshold (%" PRIu32
+				  ") must be lower than sctpPerStreamSendQueueLimit (%" PRIu32 ")",
+				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
+				  options->sctpPerStreamSendQueueLimit());
+			}
+
 			RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod
 			  zeroChecksumAlternateErrorDetectionMethod{
 				  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE
@@ -179,6 +202,8 @@ namespace RTC
 				.maxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize(),
 				.defaultStreamBufferedAmountLowThreshold =
 				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
+				.totalBufferedAmountLowThreshold =
+				  static_cast<size_t>(uint64_t{ options->sctpSendBufferSize() } * 9 / 10),
 				.zeroChecksumAlternateErrorDetectionMethod = zeroChecksumAlternateErrorDetectionMethod,
 				.requireAuthenticatedCookie                = requireSctpStateCookieAuthentication
 			};
@@ -3264,6 +3289,17 @@ namespace RTC
 		MS_ASSERT(
 		  dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP, "DataConsumer must have type SCTP");
 
+		// A stream whose message is rejected because of its own queue limit must
+		// have its buffered amount above its threshold. Otherwise it would never
+		// get `OnAssociationStreamBufferedAmountLow()`.
+		if (bytes >= this->sctpPerStreamSendQueueLimit)
+		{
+			MS_THROW_TYPE_ERROR(
+			  "threshold (%" PRIu32 ") must be lower than sctpPerStreamSendQueueLimit (%zu)",
+			  bytes,
+			  this->sctpPerStreamSendQueueLimit);
+		}
+
 		if (this->sctpAssociation)
 		{
 			this->sctpAssociation->SetStreamBufferedAmountLowThreshold(
@@ -3634,7 +3670,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto* const dataConsumer = GetSctpDataConsumerByStreamId(streamId);
+		auto* const dataConsumer = GetSctpDataConsumerByStreamId(streamId);
 
 		if (!dataConsumer)
 		{
@@ -3648,9 +3684,27 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// TODO: SCTP: Here we should emit a new event to the upper layer saying
-		// that the transport SCTP total buffered amount is low. However we don't
-		// expose `SctpOptions::totalBufferedAmountLowThreshold` to Transport.
+		// A DataConsumer whose message was rejected because the send buffer was
+		// full may never get `OnAssociationStreamBufferedAmountLow()` if other
+		// streams were the ones filling the buffer. So tell it now that there is
+		// room again, unless its own stream is still above its threshold, in which
+		// case `OnAssociationStreamBufferedAmountLow()` will tell it later.
+		for (const auto& [streamId, dataConsumer] : this->mapSctpStreamIdDataConsumers)
+		{
+			if (!dataConsumer->IsWaitingForSctpBufferedAmountLow())
+			{
+				continue;
+			}
+
+			const size_t bufferedAmount = this->sctpAssociation->GetStreamBufferedAmount(streamId);
+
+			if (bufferedAmount > this->sctpAssociation->GetStreamBufferedAmountLowThreshold(streamId))
+			{
+				continue;
+			}
+
+			dataConsumer->SctpBufferedAmountLow(static_cast<uint32_t>(bufferedAmount));
+		}
 	}
 
 	bool Transport::OnAssociationIsTransportReadyForSctp()

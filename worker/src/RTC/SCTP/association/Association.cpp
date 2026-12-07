@@ -427,6 +427,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			// Raising the threshold to or above the buffered amount triggers
+			// `OnAssociationStreamBufferedAmountLow()`.
+			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
+
 			this->sendQueue.SetStreamBufferedAmountLowThreshold(streamId, bytes);
 		}
 
