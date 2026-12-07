@@ -2,6 +2,8 @@
 
 ### NEXT
 
+- `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
+
 ### 0.36.0
 
 - `RetransmissionBuffer`: Keep RTP retransmission buffer items for at least 1 second and store them by value ([PR #2097](https://github.com/versatica/mediasoup/pull/2097)).

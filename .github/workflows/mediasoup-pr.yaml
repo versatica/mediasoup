@@ -42,7 +42,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          for f in CHANGELOG.md rust/CHANGELOG.md; do
+          for f in CHANGELOG.md rust/CHANGELOG.md rust/types/CHANGELOG.md; do
             sed -i "s~\[PR #XXXX\](https://github\.com/${REPO}/pull/XXXX)~[PR #${PR}](https://github.com/${REPO}/pull/${PR})~g" "$f"
           done
 
@@ -55,6 +55,6 @@ jobs:
           fi
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add CHANGELOG.md rust/CHANGELOG.md
+          git add CHANGELOG.md rust/CHANGELOG.md rust/types/CHANGELOG.md
           git commit -m "update CHANGELOG with PR number"
           git push

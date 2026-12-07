@@ -72,6 +72,8 @@ namespace RTC
 				/**
 				 * TODO: SCTP: Once we upgrade to C++23, replace with:
 				 * std::vector<std::move_only_function<void()>> deferredActions;
+				 * and make `deferredActions` and `action` non-const in
+				 * `ResetStreamsAndLeaveDeferredReset()`.
 				 */
 				std::vector<std::function<void()>> deferredActions;
 			};
