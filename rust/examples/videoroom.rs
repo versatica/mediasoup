@@ -3,7 +3,6 @@ use crate::room::RoomId;
 use crate::rooms_registry::RoomsRegistry;
 use actix_web::web::{Data, Payload, Query};
 use actix_web::{web, App, Error, HttpRequest, HttpResponse, HttpServer};
-use actix_web_actors::ws;
 use mediasoup::prelude::*;
 use serde::Deserialize;
 use std::num::{NonZeroU32, NonZeroU8};
@@ -318,24 +317,22 @@ mod rooms_registry {
 }
 
 mod participant {
-    use crate::participant::messages::{
-        ClientMessage, InternalMessage, ServerMessage, TransportOptions,
-    };
+    use crate::participant::messages::{ClientMessage, ServerMessage, TransportOptions};
     use crate::room::Room;
-    use actix::prelude::*;
-    use actix_web_actors::ws;
+    use actix_ws::{Message, MessageStream, ProtocolError, Session};
     use event_listener_primitives::HandlerId;
+    use futures_lite::future;
     use mediasoup::prelude::*;
     use serde::{Deserialize, Serialize};
     use std::collections::HashMap;
     use std::fmt;
     use std::net::{IpAddr, Ipv4Addr};
+    use std::ops::ControlFlow;
     use uuid::Uuid;
 
     mod messages {
         use crate::participant::ParticipantId;
         use crate::room::RoomId;
-        use actix::prelude::*;
         use mediasoup::prelude::*;
         use serde::{Deserialize, Serialize};
 
@@ -351,9 +348,8 @@ mod participant {
         }
 
         /// Server messages sent to the client
-        #[derive(Serialize, Message)]
+        #[derive(Serialize)]
         #[serde(tag = "action")]
-        #[rtype(result = "()")]
         #[allow(clippy::large_enum_variant)]
         pub enum ServerMessage {
             /// Initialization message with consumer/producer transport options and Router's RTP
@@ -400,9 +396,8 @@ mod participant {
         }
 
         /// Client messages sent to the server
-        #[derive(Deserialize, Message)]
+        #[derive(Deserialize)]
         #[serde(tag = "action")]
-        #[rtype(result = "()")]
         pub enum ClientMessage {
             /// Client-side initialization with its RTP capabilities, in this simple case we expect
             /// those to match server Router's RTP capabilities
@@ -427,18 +422,6 @@ mod participant {
             #[serde(rename_all = "camelCase")]
             ConsumerResume { id: ConsumerId },
         }
-
-        /// Internal actor messages for convenience
-        #[derive(Message)]
-        #[rtype(result = "()")]
-        pub enum InternalMessage {
-            /// Save producer in connection-specific hashmap to prevent it from being destroyed
-            SaveProducer(Producer),
-            /// Save consumer in connection-specific hashmap to prevent it from being destroyed
-            SaveConsumer(Consumer),
-            /// Stop/close the WebSocket connection
-            Stop,
-        }
     }
 
     #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, Ord, PartialOrd, Deserialize, Serialize)]
@@ -462,8 +445,8 @@ mod participant {
         producer: WebRtcTransport,
     }
 
-    /// Actor that will represent WebSocket connection from the client, it will handle inbound and
-    /// outbound WebSocket messages in JSON.
+    /// WebSocket connection from the client, it will handle inbound and outbound WebSocket messages
+    /// in JSON.
     ///
     /// See https://actix.rs/docs/websockets/ for official `actix-web` documentation.
     pub struct ParticipantConnection {
@@ -534,15 +517,104 @@ mod participant {
         }
     }
 
-    impl Actor for ParticipantConnection {
-        type Context = ws::WebsocketContext<Self>;
+    /// Event received while handling WebSocket connection.
+    #[allow(clippy::large_enum_variant)]
+    enum Event {
+        /// Message received from the client, `None` if the WebSocket stream has ended.
+        Client(Option<Result<Message, ProtocolError>>),
+        /// Notification from the room to be sent to the client.
+        Room(Result<ServerMessage, async_channel::RecvError>),
+    }
 
-        fn started(&mut self, ctx: &mut Self::Context) {
+    impl ParticipantConnection {
+        /// Handle WebSocket connection until it is closed.
+        pub async fn run(mut self, mut session: Session, mut stream: MessageStream) {
             println!("[participant_id {}] WebSocket connection created", self.id);
 
+            // Room notifications are emitted by synchronous event handlers, so they are passed to
+            // this task through a channel.
+            let (room_sender, room_receiver) = async_channel::unbounded::<ServerMessage>();
+
+            if self.start(&mut session, room_sender).await.is_continue() {
+                loop {
+                    // Wait for either a message from the client or a notification from the room.
+                    let event = future::or(async { Event::Client(stream.recv().await) }, async {
+                        Event::Room(room_receiver.recv().await)
+                    })
+                    .await;
+
+                    let msg = match event {
+                        Event::Client(Some(msg)) => msg,
+                        Event::Client(None) | Event::Room(Err(_)) => break,
+                        Event::Room(Ok(message)) => {
+                            if Self::send(&mut session, &message).await.is_break() {
+                                break;
+                            }
+
+                            continue;
+                        }
+                    };
+
+                    // Here we handle incoming WebSocket messages, intentionally not handling
+                    // continuation messages since we know all messages will fit into a single
+                    // frame, but in real-world apps you need to handle continuation frames too
+                    // (`Message::Continuation`).
+                    match msg {
+                        Ok(Message::Ping(msg)) => {
+                            if session.pong(&msg).await.is_err() {
+                                break;
+                            }
+                        }
+                        Ok(Message::Pong(_)) => {}
+                        Ok(Message::Text(text)) => {
+                            match serde_json::from_str::<ClientMessage>(&text) {
+                                Ok(message) => {
+                                    // Parse JSON into an enum and process it right away, it is
+                                    // much more convenient to just parse it in one place and have
+                                    // typed data structure everywhere else.
+                                    if self
+                                        .handle_client_message(message, &mut session)
+                                        .await
+                                        .is_break()
+                                    {
+                                        break;
+                                    }
+                                }
+                                Err(error) => {
+                                    eprintln!("Failed to parse client message: {error}\n{text}");
+                                }
+                            }
+                        }
+                        Ok(Message::Binary(bin)) => {
+                            eprintln!("Unexpected binary message: {bin:?}");
+                        }
+                        Ok(Message::Close(reason)) => {
+                            let _ = session.close(reason).await;
+
+                            println!("[participant_id {}] WebSocket connection closed", self.id);
+
+                            return;
+                        }
+                        _ => break,
+                    }
+                }
+            }
+
+            let _ = session.close(None).await;
+
+            println!("[participant_id {}] WebSocket connection closed", self.id);
+        }
+
+        /// Send initialization message to the client and subscribe to room notifications, returns
+        /// `ControlFlow::Break` if the WebSocket connection is closed.
+        async fn start(
+            &mut self,
+            session: &mut Session,
+            room_sender: async_channel::Sender<ServerMessage>,
+        ) -> ControlFlow<()> {
             // We know that both consumer and producer transports will be used, so we sent server
             // information about both in an initialization message alongside with router
-            // capabilities to the client right after WebSocket connection is established
+            // capabilities to the client right after WebSocket connection is established.
             let server_init_message = ServerMessage::Init {
                 room_id: self.room.id(),
                 consumer_transport_options: TransportOptions {
@@ -560,188 +632,159 @@ mod participant {
                 router_rtp_capabilities: self.room.router().rtp_capabilities().clone(),
             };
 
-            let address = ctx.address();
-            address.do_send(server_init_message);
+            if Self::send(session, &server_init_message).await.is_break() {
+                return ControlFlow::Break(());
+            }
 
-            // Listen for new producers added to the room
+            // Listen for new producers added to the room.
             self.attached_handlers.push(self.room.on_producer_add({
                 let own_participant_id = self.id;
-                let address = address.clone();
+                let room_sender = room_sender.clone();
 
                 move |participant_id, producer| {
                     if &own_participant_id == participant_id {
                         return;
                     }
-                    address.do_send(ServerMessage::ProducerAdded {
+                    let _ = room_sender.try_send(ServerMessage::ProducerAdded {
                         participant_id: *participant_id,
                         producer_id: producer.id(),
                     });
                 }
             }));
 
-            // Listen for producers removed from the the room
+            // Listen for producers removed from the the room.
             self.attached_handlers.push(self.room.on_producer_remove({
                 let own_participant_id = self.id;
-                let address = address.clone();
 
                 move |participant_id, producer_id| {
                     if &own_participant_id == participant_id {
                         return;
                     }
-                    address.do_send(ServerMessage::ProducerRemoved {
+                    let _ = room_sender.try_send(ServerMessage::ProducerRemoved {
                         participant_id: *participant_id,
                         producer_id: *producer_id,
                     });
                 }
             }));
 
-            // Notify client about any producers that already exist in the room
+            // Notify client about any producers that already exist in the room.
             for (participant_id, producer_id) in self.room.get_all_producers() {
-                address.do_send(ServerMessage::ProducerAdded {
-                    participant_id,
-                    producer_id,
-                });
+                if Self::send(
+                    session,
+                    &ServerMessage::ProducerAdded {
+                        participant_id,
+                        producer_id,
+                    },
+                )
+                .await
+                .is_break()
+                {
+                    return ControlFlow::Break(());
+                }
             }
+
+            ControlFlow::Continue(())
         }
 
-        fn stopped(&mut self, _ctx: &mut Self::Context) {
-            println!("[participant_id {0}] WebSocket connection closed", self.id);
-        }
-    }
+        /// Process a message received from the client, returns `ControlFlow::Break` if the
+        /// WebSocket connection must be closed.
+        async fn handle_client_message(
+            &mut self,
+            message: ClientMessage,
+            session: &mut Session,
+        ) -> ControlFlow<()> {
+            let participant_id = self.id;
 
-    impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for ParticipantConnection {
-        fn handle(&mut self, msg: Result<ws::Message, ws::ProtocolError>, ctx: &mut Self::Context) {
-            // Here we handle incoming WebSocket messages, intentionally not handling continuation
-            // messages since we know all messages will fit into a single frame, but in real-world
-            // apps you need to handle continuation frames too (`ws::Message::Continuation`)
-            match msg {
-                Ok(ws::Message::Ping(msg)) => {
-                    ctx.pong(&msg);
-                }
-                Ok(ws::Message::Pong(_)) => {}
-                Ok(ws::Message::Text(text)) => match serde_json::from_str::<ClientMessage>(&text) {
-                    Ok(message) => {
-                        // Parse JSON into an enum and just send it back to the actor to be
-                        // processed by another handler below, it is much more convenient to just
-                        // parse it in one place and have typed data structure everywhere else
-                        ctx.address().do_send(message);
-                    }
-                    Err(error) => {
-                        eprintln!("Failed to parse client message: {error}\n{text}");
-                    }
-                },
-                Ok(ws::Message::Binary(bin)) => {
-                    eprintln!("Unexpected binary message: {bin:?}");
-                }
-                Ok(ws::Message::Close(reason)) => {
-                    ctx.close(reason);
-                    ctx.stop();
-                }
-                _ => ctx.stop(),
-            }
-        }
-    }
-
-    impl Handler<ClientMessage> for ParticipantConnection {
-        type Result = ();
-
-        fn handle(&mut self, message: ClientMessage, ctx: &mut Self::Context) {
             match message {
                 ClientMessage::Init { rtp_capabilities } => {
                     // We need to know client's RTP capabilities, those are sent using
-                    // initialization message and are stored in connection struct for future use
+                    // initialization message and are stored in connection struct for future use.
                     self.client_rtp_capabilities.replace(rtp_capabilities);
+
+                    ControlFlow::Continue(())
                 }
                 ClientMessage::ConnectProducerTransport { dtls_parameters } => {
-                    let participant_id = self.id;
-                    let address = ctx.address();
-                    let transport = self.transports.producer.clone();
                     // Establish connection for producer transport using DTLS parameters received
-                    // from the client, but doing so in a background task since this handler is
-                    // synchronous
-                    actix::spawn(async move {
-                        match transport
-                            .connect(WebRtcTransportRemoteParameters { dtls_parameters })
-                            .await
-                        {
-                            Ok(_) => {
-                                address.do_send(ServerMessage::ConnectedProducerTransport);
-                                println!(
-                                    "[participant_id {participant_id}] Producer transport connected"
-                                );
-                            }
-                            Err(error) => {
-                                eprintln!("Failed to connect producer transport: {error}");
-                                address.do_send(InternalMessage::Stop);
-                            }
+                    // from the client.
+                    match self
+                        .transports
+                        .producer
+                        .connect(WebRtcTransportRemoteParameters { dtls_parameters })
+                        .await
+                    {
+                        Ok(_) => {
+                            println!(
+                                "[participant_id {participant_id}] Producer transport connected"
+                            );
+
+                            Self::send(session, &ServerMessage::ConnectedProducerTransport).await
                         }
-                    });
+                        Err(error) => {
+                            eprintln!("Failed to connect producer transport: {error}");
+
+                            ControlFlow::Break(())
+                        }
+                    }
                 }
                 ClientMessage::Produce {
                     kind,
                     rtp_parameters,
                 } => {
-                    let participant_id = self.id;
-                    let address = ctx.address();
-                    let transport = self.transports.producer.clone();
-                    let room = self.room.clone();
                     // Use producer transport to create a new producer on the server with given RTP
-                    // parameters
-                    actix::spawn(async move {
-                        match transport
-                            .produce(ProducerOptions::new(kind, rtp_parameters))
-                            .await
-                        {
-                            Ok(producer) => {
-                                let id = producer.id();
-                                address.do_send(ServerMessage::Produced { id });
-                                // Add producer to the room so that others can consume it
-                                room.add_producer(participant_id, producer.clone());
-                                // Producer is stored in a hashmap since if we don't do it, it will
-                                // get destroyed as soon as its instance goes out out scope
-                                address.do_send(InternalMessage::SaveProducer(producer));
-                                println!(
-                                    "[participant_id {participant_id}] {kind:?} producer created: {id}"
-                                );
-                            }
-                            Err(error) => {
-                                eprintln!(
-                                    "[participant_id {participant_id}] Failed to create {kind:?} producer: {error}"
-                                );
-                                address.do_send(InternalMessage::Stop);
-                            }
+                    // parameters.
+                    match self
+                        .transports
+                        .producer
+                        .produce(ProducerOptions::new(kind, rtp_parameters))
+                        .await
+                    {
+                        Ok(producer) => {
+                            let id = producer.id();
+                            // Add producer to the room so that others can consume it.
+                            self.room.add_producer(participant_id, producer.clone());
+                            // Producer is stored in a vector since if we don't do it, it will get
+                            // destroyed as soon as its instance goes out out scope.
+                            self.producers.push(producer);
+                            println!(
+                                "[participant_id {participant_id}] {kind:?} producer created: {id}"
+                            );
+
+                            Self::send(session, &ServerMessage::Produced { id }).await
                         }
-                    });
+                        Err(error) => {
+                            eprintln!(
+                                "[participant_id {participant_id}] Failed to create {kind:?} producer: {error}"
+                            );
+
+                            ControlFlow::Break(())
+                        }
+                    }
                 }
                 ClientMessage::ConnectConsumerTransport { dtls_parameters } => {
-                    let participant_id = self.id;
-                    let address = ctx.address();
-                    let transport = self.transports.consumer.clone();
-                    // The same as producer transport, but for consumer transport
-                    actix::spawn(async move {
-                        match transport
-                            .connect(WebRtcTransportRemoteParameters { dtls_parameters })
-                            .await
-                        {
-                            Ok(_) => {
-                                address.do_send(ServerMessage::ConnectedConsumerTransport);
-                                println!(
-                                    "[participant_id {participant_id}] Consumer transport connected"
-                                );
-                            }
-                            Err(error) => {
-                                eprintln!(
-                                    "[participant_id {participant_id}] Failed to connect consumer transport: {error}"
-                                );
-                                address.do_send(InternalMessage::Stop);
-                            }
+                    // The same as producer transport, but for consumer transport.
+                    match self
+                        .transports
+                        .consumer
+                        .connect(WebRtcTransportRemoteParameters { dtls_parameters })
+                        .await
+                    {
+                        Ok(_) => {
+                            println!(
+                                "[participant_id {participant_id}] Consumer transport connected"
+                            );
+
+                            Self::send(session, &ServerMessage::ConnectedConsumerTransport).await
                         }
-                    });
+                        Err(error) => {
+                            eprintln!(
+                                "[participant_id {participant_id}] Failed to connect consumer transport: {error}"
+                            );
+
+                            ControlFlow::Break(())
+                        }
+                    }
                 }
                 ClientMessage::Consume { producer_id } => {
-                    let participant_id = self.id;
-                    let address = ctx.address();
-                    let transport = self.transports.consumer.clone();
                     let rtp_capabilities = match self.client_rtp_capabilities.clone() {
                         Some(rtp_capabilities) => rtp_capabilities,
                         None => {
@@ -749,100 +792,81 @@ mod participant {
                                 "[participant_id {participant_id}] Client should send RTP capabilities before \
                                 consuming"
                             );
-                            return;
+
+                            return ControlFlow::Continue(());
                         }
                     };
                     // Create consumer for given producer ID, while first making sure that RTP
-                    // capabilities were sent by the client prior to that
-                    actix::spawn(async move {
-                        let mut options = ConsumerOptions::new(producer_id, rtp_capabilities);
-                        options.paused = true;
+                    // capabilities were sent by the client prior to that.
+                    let mut options = ConsumerOptions::new(producer_id, rtp_capabilities);
+                    options.paused = true;
 
-                        match transport.consume(options).await {
-                            Ok(consumer) => {
-                                let id = consumer.id();
-                                let kind = consumer.kind();
-                                let rtp_parameters = consumer.rtp_parameters().clone();
-                                address.do_send(ServerMessage::Consumed {
+                    match self.transports.consumer.consume(options).await {
+                        Ok(consumer) => {
+                            let id = consumer.id();
+                            let kind = consumer.kind();
+                            let rtp_parameters = consumer.rtp_parameters().clone();
+                            // Consumer is stored in a hashmap since if we don't do it, it will get
+                            // destroyed as soon as its instance goes out out scope.
+                            self.consumers.insert(id, consumer);
+                            println!(
+                                "[participant_id {participant_id}] {kind:?} consumer created: {id}"
+                            );
+
+                            Self::send(
+                                session,
+                                &ServerMessage::Consumed {
                                     id,
                                     producer_id,
                                     kind,
                                     rtp_parameters,
-                                });
-                                // Consumer is stored in a hashmap since if we don't do it, it will
-                                // get destroyed as soon as its instance goes out out scope
-                                address.do_send(InternalMessage::SaveConsumer(consumer));
+                                },
+                            )
+                            .await
+                        }
+                        Err(error) => {
+                            eprintln!(
+                                "[participant_id {participant_id}] Failed to create consumer: {error}"
+                            );
+
+                            ControlFlow::Break(())
+                        }
+                    }
+                }
+                ClientMessage::ConsumerResume { id } => {
+                    if let Some(consumer) = self.consumers.get(&id) {
+                        match consumer.resume().await {
+                            Ok(_) => {
                                 println!(
-                                    "[participant_id {participant_id}] {kind:?} consumer created: {id}"
+                                    "[participant_id {}] Successfully resumed {:?} consumer {}",
+                                    participant_id,
+                                    consumer.kind(),
+                                    consumer.id(),
                                 );
                             }
                             Err(error) => {
-                                eprintln!(
-                                    "[participant_id {participant_id}] Failed to create consumer: {error}"
+                                println!(
+                                    "[participant_id {}] Failed to resume {:?} consumer {}: {}",
+                                    participant_id,
+                                    consumer.kind(),
+                                    consumer.id(),
+                                    error,
                                 );
-                                address.do_send(InternalMessage::Stop);
                             }
                         }
-                    });
-                }
-                ClientMessage::ConsumerResume { id } => {
-                    if let Some(consumer) = self.consumers.get(&id).cloned() {
-                        let participant_id = self.id;
-                        actix::spawn(async move {
-                            match consumer.resume().await {
-                                Ok(_) => {
-                                    println!(
-                                        "[participant_id {}] Successfully resumed {:?} consumer {}",
-                                        participant_id,
-                                        consumer.kind(),
-                                        consumer.id(),
-                                    );
-                                }
-                                Err(error) => {
-                                    println!(
-                                        "[participant_id {}] Failed to resume {:?} consumer {}: {}",
-                                        participant_id,
-                                        consumer.kind(),
-                                        consumer.id(),
-                                        error,
-                                    );
-                                }
-                            }
-                        });
                     }
+
+                    ControlFlow::Continue(())
                 }
             }
         }
-    }
 
-    /// Simple handler that will transform typed server messages into JSON and send them over to the
-    /// client over WebSocket connection
-    impl Handler<ServerMessage> for ParticipantConnection {
-        type Result = ();
-
-        fn handle(&mut self, message: ServerMessage, ctx: &mut Self::Context) {
-            ctx.text(serde_json::to_string(&message).unwrap());
-        }
-    }
-
-    /// Convenience handler for internal messages, these actions require mutable access to the
-    /// connection struct and having such message handler makes it easy to use from background tasks
-    /// where otherwise Mutex would have to be used instead
-    impl Handler<InternalMessage> for ParticipantConnection {
-        type Result = ();
-
-        fn handle(&mut self, message: InternalMessage, ctx: &mut Self::Context) {
-            match message {
-                InternalMessage::Stop => {
-                    ctx.stop();
-                }
-                InternalMessage::SaveProducer(producer) => {
-                    // Retain producer to prevent it from being destroyed
-                    self.producers.push(producer);
-                }
-                InternalMessage::SaveConsumer(consumer) => {
-                    self.consumers.insert(consumer.id(), consumer);
-                }
+        /// Transform typed server message into JSON and send it to the client over WebSocket
+        /// connection, returns `ControlFlow::Break` if the WebSocket connection is closed.
+        async fn send(session: &mut Session, message: &ServerMessage) -> ControlFlow<()> {
+            match session.text(serde_json::to_string(message).unwrap()).await {
+                Ok(()) => ControlFlow::Continue(()),
+                Err(_) => ControlFlow::Break(()),
             }
         }
     }
@@ -910,7 +934,14 @@ async fn ws_index(
     };
 
     match ParticipantConnection::new(room).await {
-        Ok(echo_server) => ws::start(echo_server, &request, stream),
+        Ok(participant_connection) => {
+            let (response, session, stream) = actix_ws::handle(&request, stream)?;
+
+            // Handle WebSocket connection in a background task.
+            actix_web::rt::spawn(participant_connection.run(session, stream));
+
+            Ok(response)
+        }
         Err(error) => {
             eprintln!("{error}");
 
