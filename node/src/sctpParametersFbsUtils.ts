@@ -16,11 +16,6 @@ export function parseSctpParameters(
 		perStreamSendQueueLimit: binary.perStreamSendQueueLimit(),
 		maxReceiverWindowBufferSize: binary.maxReceiverWindowBufferSize(),
 		isDataChannel: binary.isDataChannel(),
-
-		// TODO: SCTP: For backwards compatibility. Remove them in the future.
-		OS: 65535,
-		MIS: 65535,
-		maxMessageSize: binary.maxReceiveMessageSize(),
 	};
 }
 
