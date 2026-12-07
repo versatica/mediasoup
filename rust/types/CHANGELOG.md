@@ -2,6 +2,8 @@
 
 ### NEXT
 
+- `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #XXXX](https://github.com/versatica/mediasoup/pull/XXXX)).
+
 ### 0.10.0
 
 - New built-in BWE related types ([task #1895](https://github.com/versatica/mediasoup/issues/1895)).

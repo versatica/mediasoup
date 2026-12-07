@@ -35,11 +35,6 @@ export type SctpParameters = {
 	 * in WebRTC transports.
 	 */
 	isDataChannel: boolean;
-
-	// TODO: SCTP: For backwards compatibility. Remove them in the future.
-	OS: number;
-	MIS: number;
-	maxMessageSize: number;
 };
 
 export type SctpNegotiatedCapabilities = {
