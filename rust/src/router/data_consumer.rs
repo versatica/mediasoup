@@ -786,6 +786,9 @@ impl DataConsumer {
 
     /// Whenever the underlying SCTP association buffered bytes drop to this value,
     /// `on_buffered_amount_low` callback is called.
+    ///
+    /// It must be lower than the `sctp_per_stream_send_queue_limit` of the transport, otherwise
+    /// the request fails.
     pub async fn set_buffered_amount_low_threshold(
         &self,
         threshold: u32,
@@ -871,6 +874,10 @@ impl DataConsumer {
 
     /// Emitted when the underlying SCTP association buffered bytes drop down to the value set with
     /// [`DataConsumer::set_buffered_amount_low_threshold`].
+    ///
+    /// It is also emitted after [`DataConsumer::on_sctp_send_buffer_full`] once the SCTP send
+    /// buffer has room again, even if the buffered bytes of this consumer were already at or
+    /// below that value.
     ///
     /// # Notes on usage
     /// Only applicable for consumers of type `Sctp`.

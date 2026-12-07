@@ -476,6 +476,76 @@ fn create_with_fixed_port_succeeds() {
 }
 
 #[test]
+fn create_with_wrong_sctp_buffer_options_fails() {
+    future::block_on(async move {
+        let (_worker, router) = init().await;
+
+        let plain_transport_options = || {
+            let mut plain_transport_options = PlainTransportOptions::new(ListenInfo {
+                protocol: Protocol::Udp,
+                ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                announced_address: None,
+                expose_internal_ip: false,
+                port: None,
+                port_range: None,
+                flags: None,
+                send_buffer_size: None,
+                recv_buffer_size: None,
+            });
+
+            plain_transport_options.enable_sctp = true;
+
+            plain_transport_options
+        };
+
+        // SCTP send buffer size of zero.
+        assert!(matches!(
+            router
+                .create_plain_transport({
+                    let mut plain_transport_options = plain_transport_options();
+
+                    plain_transport_options.sctp_send_buffer_size = 0;
+
+                    plain_transport_options
+                })
+                .await,
+            Err(RequestError::Response { .. }),
+        ));
+
+        // SCTP per stream send queue limit of zero.
+        assert!(matches!(
+            router
+                .create_plain_transport({
+                    let mut plain_transport_options = plain_transport_options();
+
+                    plain_transport_options.sctp_per_stream_send_queue_limit = 0;
+
+                    plain_transport_options
+                })
+                .await,
+            Err(RequestError::Response { .. }),
+        ));
+
+        // SCTP default stream buffered amount low threshold not lower than the
+        // SCTP per stream send queue limit.
+        assert!(matches!(
+            router
+                .create_plain_transport({
+                    let mut plain_transport_options = plain_transport_options();
+
+                    plain_transport_options.sctp_per_stream_send_queue_limit = 100_000;
+                    plain_transport_options.sctp_default_stream_buffered_amount_low_threshold =
+                        100_000;
+
+                    plain_transport_options
+                })
+                .await,
+            Err(RequestError::Response { .. }),
+        ));
+    });
+}
+
+#[test]
 fn weak() {
     future::block_on(async move {
         let (_worker, router) = init().await;

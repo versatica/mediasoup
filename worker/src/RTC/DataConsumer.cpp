@@ -444,7 +444,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		this->sctpSendBufferFull = false;
+		this->waitingForSctpBufferedAmountLow = false;
 
 		const auto bufferedAmountLowOffset = FBS::DataConsumer::CreateBufferedAmountLowNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), bufferedAmount);
@@ -460,7 +460,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		this->sctpSendBufferFull = true;
+		this->waitingForSctpBufferedAmountLow = true;
 
 		this->shared->GetChannelNotifier()->Emit(
 		  this->id, FBS::Notification::Event::DATACONSUMER_SCTP_SENDBUFFER_FULL);

@@ -78,7 +78,8 @@ namespace RTC
 	    rtcpSsrc(Utils::Crypto::GetRandomUInt<uint32_t>(0, 0xFFFFFFFF)),
 	    rtcpCname(Utils::Crypto::GetRandomString(19)),
 	    maxSendMessageSize(options->maxSendMessageSize()),
-	    maxReceiveMessageSize(options->maxReceiveMessageSize())
+	    maxReceiveMessageSize(options->maxReceiveMessageSize()),
+	    sctpPerStreamSendQueueLimit(options->sctpPerStreamSendQueueLimit())
 #ifdef MS_RTC_LOGGER_SEND_BURST
 	    ,
 	    sendBurstLoggerTimer(shared->CreateTimer(this, "transport-send-burst"))
@@ -142,6 +143,30 @@ namespace RTC
 				MS_THROW_TYPE_ERROR(
 				  "sctpMaxReceiverWindowBufferSize must be at least %zu",
 				  RTC::Consts::SctpReceiverWindowBufferMinSize);
+			}
+
+			if (options->sctpSendBufferSize() == 0)
+			{
+				MS_THROW_TYPE_ERROR("sctpSendBufferSize must be greater than 0");
+			}
+
+			if (options->sctpPerStreamSendQueueLimit() == 0)
+			{
+				MS_THROW_TYPE_ERROR("sctpPerStreamSendQueueLimit must be greater than 0");
+			}
+
+			// A stream whose message is rejected because of its own queue limit must
+			// have its buffered amount above its threshold. Otherwise it would never
+			// get `OnAssociationStreamBufferedAmountLow()`.
+			if (
+			  options->sctpDefaultStreamBufferedAmountLowThreshold() >=
+			  options->sctpPerStreamSendQueueLimit())
+			{
+				MS_THROW_TYPE_ERROR(
+				  "sctpDefaultStreamBufferedAmountLowThreshold (%" PRIu32
+				  ") must be lower than sctpPerStreamSendQueueLimit (%" PRIu32 ")",
+				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
+				  options->sctpPerStreamSendQueueLimit());
 			}
 
 			RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod
@@ -3265,6 +3290,17 @@ namespace RTC
 		MS_ASSERT(
 		  dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP, "DataConsumer must have type SCTP");
 
+		// A stream whose message is rejected because of its own queue limit must
+		// have its buffered amount above its threshold. Otherwise it would never
+		// get `OnAssociationStreamBufferedAmountLow()`.
+		if (bytes >= this->sctpPerStreamSendQueueLimit)
+		{
+			MS_THROW_TYPE_ERROR(
+			  "threshold (%" PRIu32 ") must be lower than sctpPerStreamSendQueueLimit (%zu)",
+			  bytes,
+			  this->sctpPerStreamSendQueueLimit);
+		}
+
 		if (this->sctpAssociation)
 		{
 			this->sctpAssociation->SetStreamBufferedAmountLowThreshold(
@@ -3656,7 +3692,7 @@ namespace RTC
 		// case `OnAssociationStreamBufferedAmountLow()` will tell it later.
 		for (const auto& [streamId, dataConsumer] : this->mapSctpStreamIdDataConsumers)
 		{
-			if (!dataConsumer->IsSctpSendBufferFull())
+			if (!dataConsumer->IsWaitingForSctpBufferedAmountLow())
 			{
 				continue;
 			}
