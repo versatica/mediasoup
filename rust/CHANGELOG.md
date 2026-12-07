@@ -2,7 +2,7 @@
 
 ### NEXT
 
-- `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #XXXX](https://github.com/versatica/mediasoup/pull/XXXX)).
+- `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
 
 ### 0.36.0
 
