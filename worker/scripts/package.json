@@ -13,6 +13,6 @@
 		"tidy-review-include": "node clang-scripts.mjs tidy-review-include"
 	},
 	"dependencies": {
-		"glob": "^15.0.0"
+		"glob": "^15.0.2"
 	}
 }
