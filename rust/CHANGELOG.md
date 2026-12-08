@@ -3,6 +3,7 @@
 ### NEXT
 
 - `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
+- SCTP: Fix DataConsumer never getting 'bufferedamountlow' after 'sctpsendbufferfull' ([PR #2103](https://github.com/versatica/mediasoup/pull/2103)).
 
 ### 0.36.0
 

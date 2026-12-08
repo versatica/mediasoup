@@ -1631,6 +1631,107 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
 	}
 
+	SECTION(
+	  "only triggers total buffered amount low for a stream rejected because others filled the send buffer")
+	{
+		auto sctpOptions = MakeSctpOptions();
+
+		sctpOptions.maxSendBufferSize               = 4000;
+		sctpOptions.totalBufferedAmountLowThreshold = 3000;
+
+		AssociationUnderTest a(sctpOptions);
+		AssociationUnderTest z;
+
+		// Stream 2 fills the send buffer before the association is connected, so
+		// nothing is sent yet.
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 2, 53, std::vector<uint8_t>(1000)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		// Stream 1 has nothing queued, but its message is rejected because the
+		// send buffer is full.
+		REQUIRE(
+		  sendMessage(a, 1, 53, std::vector<uint8_t>(10)) ==
+		  RTC::SCTP::Types::SendMessageStatus::ERROR_RESOURCE_EXHAUSTION);
+		REQUIRE(a.association.GetStreamBufferedAmount(1) == 0);
+		REQUIRE(a.listener.CountOnTotalBufferedAmountLowCalls() == 0);
+
+		connectAssociations(a, z);
+		exchangeMessages(a, z);
+
+		REQUIRE(a.association.GetStreamBufferedAmount(2) == 0);
+		REQUIRE(a.listener.CountOnTotalBufferedAmountLowCalls() == 1);
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(2) == true);
+		// The buffered amount of stream 1 never went above its threshold, so the
+		// total buffered amount low event is the only one telling that its
+		// messages can be sent again.
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
+	}
+
+	SECTION("triggers stream buffered amount low for a stream rejected because of its own queue limit")
+	{
+		auto sctpOptions = MakeSctpOptions();
+
+		sctpOptions.maxSendBufferSize                       = 4000;
+		sctpOptions.perStreamSendQueueLimit                 = 1000;
+		sctpOptions.defaultStreamBufferedAmountLowThreshold = 500;
+
+		AssociationUnderTest a(sctpOptions);
+		AssociationUnderTest z;
+
+		// Stream 1 reaches its own queue limit before the association is
+		// connected, so nothing is sent yet.
+		REQUIRE(
+		  sendMessage(a, 1, 53, std::vector<uint8_t>(600)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 1, 53, std::vector<uint8_t>(600)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+		REQUIRE(
+		  sendMessage(a, 1, 53, std::vector<uint8_t>(600)) ==
+		  RTC::SCTP::Types::SendMessageStatus::ERROR_RESOURCE_EXHAUSTION);
+		// As the threshold is lower than the queue limit, the buffered amount of
+		// a stream whose message is rejected because of that limit is always
+		// above the threshold.
+		REQUIRE(a.association.GetStreamBufferedAmount(1) > 500);
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
+
+		connectAssociations(a, z);
+		exchangeMessages(a, z);
+
+		REQUIRE(a.association.GetStreamBufferedAmount(1) == 0);
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == true);
+		// The total buffered amount never went above its threshold, so the stream
+		// buffered amount low event is the only one telling that the messages of
+		// stream 1 can be sent again.
+		REQUIRE(a.listener.CountOnTotalBufferedAmountLowCalls() == 0);
+	}
+
+	SECTION(
+	  "triggers OnAssociationStreamBufferedAmountLow when raising the threshold to or above the buffered amount")
+	{
+		AssociationUnderTest a;
+
+		// Nothing is sent before the association is connected, so the whole
+		// message stays queued, above the default threshold of zero.
+		sendMessage(a, 1, 53, std::vector<uint8_t>(1000));
+
+		REQUIRE(a.association.GetStreamBufferedAmount(1) == 1000);
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == false);
+
+		a.association.SetStreamBufferedAmountLowThreshold(1, 2000);
+
+		REQUIRE(a.listener.HasOnStreamBufferedAmountLowBeenCalledWithStreamId(1) == true);
+	}
+
 	SECTION("detects the peer implementation")
 	{
 		AssociationUnderTest a;

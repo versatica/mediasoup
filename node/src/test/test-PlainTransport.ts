@@ -222,6 +222,35 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 			sctpMaxReceiverWindowBufferSize: 65535,
 		})
 	).rejects.toThrow(TypeError);
+
+	// SCTP send buffer size of zero.
+	await expect(
+		ctx.router!.createPlainTransport({
+			listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+			enableSctp: true,
+			sctpSendBufferSize: 0,
+		})
+	).rejects.toThrow(TypeError);
+
+	// SCTP per stream send queue limit of zero.
+	await expect(
+		ctx.router!.createPlainTransport({
+			listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+			enableSctp: true,
+			sctpPerStreamSendQueueLimit: 0,
+		})
+	).rejects.toThrow(TypeError);
+
+	// SCTP default stream buffered amount low threshold not lower than the SCTP
+	// per stream send queue limit.
+	await expect(
+		ctx.router!.createPlainTransport({
+			listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+			enableSctp: true,
+			sctpPerStreamSendQueueLimit: 100000,
+			sctpDefaultStreamBufferedAmountLowThreshold: 100000,
+		})
+	).rejects.toThrow(TypeError);
 }, 2000);
 
 test('router.createPlainTransport() with enableSrtp succeeds', async () => {

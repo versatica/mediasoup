@@ -10,7 +10,7 @@ use mediasoup::router::{Router, RouterOptions};
 use mediasoup::webrtc_transport::{
     WebRtcTransport, WebRtcTransportListenInfos, WebRtcTransportOptions,
 };
-use mediasoup::worker::{Worker, WorkerSettings};
+use mediasoup::worker::{RequestError, Worker, WorkerSettings};
 use mediasoup::worker_manager::WorkerManager;
 use mediasoup_types::data_structures::{AppData, ListenInfo, Protocol};
 use mediasoup_types::sctp_parameters::SctpStreamParameters;
@@ -363,6 +363,59 @@ fn get_stats_succeeds() {
         assert_eq!(&stats[0].protocol, data_consumer.protocol());
         assert_eq!(stats[0].messages_sent, 0);
         assert_eq!(stats[0].bytes_sent, 0);
+    });
+}
+
+#[test]
+fn set_buffered_amount_low_threshold_succeeds() {
+    future::block_on(async move {
+        let (_worker, _router, webrtc_transport, sctp_data_producer) = init().await;
+
+        let data_consumer = webrtc_transport
+            .consume_data(DataConsumerOptions::new_sctp(sctp_data_producer.id()))
+            .await
+            .expect("Failed to consume data");
+
+        // Default SCTP per stream send queue limit is 2000000.
+        data_consumer
+            .set_buffered_amount_low_threshold(1_999_999)
+            .await
+            .expect("Failed to set buffered amount low threshold");
+
+        let dump = data_consumer
+            .dump()
+            .await
+            .expect("Data consumer dump failed");
+
+        assert_eq!(dump.buffered_amount_low_threshold, 1_999_999);
+    });
+}
+
+#[test]
+fn set_buffered_amount_low_threshold_with_wrong_threshold_fails() {
+    future::block_on(async move {
+        let (_worker, _router, webrtc_transport, sctp_data_producer) = init().await;
+
+        let data_consumer = webrtc_transport
+            .consume_data(DataConsumerOptions::new_sctp(sctp_data_producer.id()))
+            .await
+            .expect("Failed to consume data");
+
+        // Default SCTP per stream send queue limit is 2000000.
+        assert!(matches!(
+            data_consumer
+                .set_buffered_amount_low_threshold(2_000_000)
+                .await,
+            Err(RequestError::Response { .. }),
+        ));
+
+        let dump = data_consumer
+            .dump()
+            .await
+            .expect("Data consumer dump failed");
+
+        // Default per stream buffered amount threshold is 1024.
+        assert_eq!(dump.buffered_amount_low_threshold, 1024);
     });
 }
 
