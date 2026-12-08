@@ -4,6 +4,7 @@
 
 - `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
 - SCTP: Fix DataConsumer never getting 'bufferedamountlow' after 'sctpsendbufferfull' ([PR #2103](https://github.com/versatica/mediasoup/pull/2103)).
+- Support RED (RFC 2198) for Opus: `audio/red` codec can be added to Router media codecs, RED packets are forwarded to Consumers supporting RED and converted into regular Opus packets (primary block) for Consumers that don't support it ([Issue #481](https://github.com/versatica/mediasoup/issues/481)).
 
 ### 0.36.0
 

@@ -220,6 +220,15 @@ namespace RTC
 			return std::addressof(this->rtpStreamScores);
 		}
 
+		/**
+		 * Mapped payload type of the RED codec (as seen by Consumers), or 0 if this
+		 * Producer doesn't have a RED codec.
+		 */
+		uint8_t GetMappedRedPayloadType() const
+		{
+			return this->mappedRedPayloadType;
+		}
+
 		ReceiveRtpPacketResult ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs);
 
 		void ReceiveRtcpSenderReportPacket(
@@ -285,6 +294,9 @@ namespace RTC
 
 		void NotifyNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream);
 
+		[[nodiscard]] bool IsMediaPayloadType(
+		  const RTC::RTP::RtpCodecParameters& mediaCodec, uint8_t payloadType) const;
+
 		[[nodiscard]] bool MangleRtpPacket(RTC::RTP::Packet* packet, RTC::RTP::RtpStreamRecv* rtpStream) const;
 
 		/**
@@ -349,6 +361,9 @@ namespace RTC
 		const RTC::RTP::RtpParameters rtpParameters;
 		RTC::RTP::RtpParameters::Type type;
 		RtpMapping rtpMapping;
+		// Payload type of the RED codec (if any) and its mapped value.
+		uint8_t redPayloadType{ 0 };
+		uint8_t mappedRedPayloadType{ 0 };
 		std::vector<RTC::RTP::RtpStreamRecv*> rtpStreamByEncodingIdx;
 		std::vector<uint8_t> rtpStreamScores;
 		ankerl::unordered_dense::map<uint32_t, RTC::RTP::RtpStreamRecv*> mapRtxSsrcRtpStream;

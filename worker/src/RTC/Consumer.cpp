@@ -215,10 +215,11 @@ namespace RTC
 			}
 		}
 
-		// Fill supported codec payload types.
+		// Fill supported codec payload types (RED packets are also forwarded as
+		// they are if the Consumer supports RED).
 		for (const auto& codec : this->rtpParameters.codecs)
 		{
-			if (codec.mimeType.IsMediaCodec())
+			if (codec.mimeType.IsMediaCodec() || codec.mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::RED)
 			{
 				// NOTE: RTC::RTP::RtpCodecParameters constructor validates that payloadType
 				// is <= 127.

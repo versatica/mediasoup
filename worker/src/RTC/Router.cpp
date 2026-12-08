@@ -658,12 +658,9 @@ namespace RTC
 
 		if (!consumers.empty())
 		{
-			// Cloned ref-counted packet shared by all Consumers that need to store
-			// this packet, avoiding multiple allocations. Clone only happens if
-			// needed and only once.
-			std::shared_ptr<RTC::RTP::Packet> sharedPacket{ nullptr };
-
-			for (auto* const consumer : consumers)
+			const auto sendRtpPacket = [packet](
+			                             RTC::Consumer* consumer,
+			                             std::shared_ptr<RTC::RTP::Packet>& consumerSharedPacket) -> void
 			{
 				// Update MID RTP extension value.
 				const auto& mid = consumer->GetRtpParameters().mid;
@@ -673,13 +670,63 @@ namespace RTC
 					packet->UpdateMid(mid);
 				}
 
-				consumer->SendRtpPacket(packet, sharedPacket);
+				consumer->SendRtpPacket(packet, consumerSharedPacket);
 
-				// Assert that, if this Consumer filled sharedPacket or it was already
-				// filled, both packet and sharedPacket are the very same RTP packet.
-				if (sharedPacket)
+				// Assert that, if this Consumer filled `consumerSharedPacket` or it was
+				// already filled, both `packet` and `consumerSharedPacket` are the very
+				// same RTP packet.
+				if (consumerSharedPacket)
 				{
-					RTC::RTP::PacketUtils::AssertSamePacket(sharedPacket, packet);
+					RTC::RTP::PacketUtils::AssertSamePacket(consumerSharedPacket, packet);
+				}
+			};
+
+			const uint8_t redPayloadType = producer->GetMappedRedPayloadType();
+			const bool isRedPacket = redPayloadType != 0 && packet->GetPayloadType() == redPayloadType;
+
+			// Cloned ref-counted packet shared by all Consumers that need to store
+			// this packet, avoiding multiple allocations. Clone only happens if
+			// needed and only once.
+			std::shared_ptr<RTC::RTP::Packet> sharedPacket{ nullptr };
+			bool hasConsumersNotSupportingRed{ false };
+
+			for (auto* const consumer : consumers)
+			{
+				// Consumers that don't support RED are handled below.
+				if (isRedPacket && !consumer->SupportsPayloadType(redPayloadType))
+				{
+					hasConsumersNotSupportingRed = true;
+
+					continue;
+				}
+
+				sendRtpPacket(consumer, sharedPacket);
+			}
+
+			// Send the primary block of the RED packet as a regular RTP packet to
+			// Consumers that don't support RED. The packet is converted in place and
+			// restored afterwards, so it's not cloned unless needed (and just once).
+			if (hasConsumersNotSupportingRed)
+			{
+				const bool unwrapped =
+				  RTC::RTP::Codecs::RED::Unwrap(packet, std::addressof(this->redRemovedData));
+
+				std::shared_ptr<RTC::RTP::Packet> primarySharedPacket{ nullptr };
+
+				for (auto* const consumer : consumers)
+				{
+					if (consumer->SupportsPayloadType(redPayloadType))
+					{
+						continue;
+					}
+
+					// NOTE: If the RED packet is invalid the Consumer will discard it.
+					sendRtpPacket(consumer, unwrapped ? primarySharedPacket : sharedPacket);
+				}
+
+				if (unwrapped)
+				{
+					RTC::RTP::Codecs::RED::Restore(packet, this->redRemovedData);
 				}
 			}
 		}
