@@ -6,7 +6,7 @@
 #include "RTC/RTP/Codecs/Opus.hpp"
 #include <array>
 #include <cstring> // std::memcpy(), std::memmove()
-#include <utility> // std::pair
+#include <span>
 
 namespace RTC
 {
@@ -49,7 +49,8 @@ namespace RTC
 							return std::nullopt;
 						}
 
-						const size_t blockLength = ((data[offset + 2] & 0x03) << 8) | data[offset + 3];
+						const size_t blockLength =
+						  ((size_t{ data[offset + 2] } & 0x03) << 8) | size_t{ data[offset + 3] };
 
 						fn(offset);
 
@@ -87,10 +88,10 @@ namespace RTC
 
 				size_t lastBlockHeaderOffset{ 0 };
 
-				auto primaryBlockOffset = iterateBlockHeaders(
+				const auto primaryBlockOffset = iterateBlockHeaders(
 				  data,
 				  len,
-				  [&lastBlockHeaderOffset](size_t offset)
+				  [&lastBlockHeaderOffset](size_t offset) -> void
 				  {
 					  lastBlockHeaderOffset = offset;
 				  });
@@ -117,10 +118,10 @@ namespace RTC
 				size_t numBlocks{ 0 };
 				bool valid{ true };
 
-				auto primaryBlockOffset = iterateBlockHeaders(
+				const auto primaryBlockOffset = iterateBlockHeaders(
 				  data,
 				  len,
-				  [data, &mapping, &mappedBlocks, &numBlocks, &valid](size_t offset)
+				  [data, &mapping, &mappedBlocks, &numBlocks, &valid](size_t offset) -> void
 				  {
 					  if (!valid)
 					  {
@@ -137,7 +138,7 @@ namespace RTC
 					  }
 
 					  const uint8_t payloadType = data[offset] & 0x7F;
-					  auto it                   = mapping.find(payloadType);
+					  const auto it             = mapping.find(payloadType);
 
 					  if (it == mapping.end())
 					  {
@@ -148,7 +149,11 @@ namespace RTC
 						  return;
 					  }
 
-					  mappedBlocks[numBlocks++] = { offset, it->second };
+					  const uint8_t mappedPayloadType = it->second;
+
+					  // NOTE: `numBlocks` is lower than `MaxBlocks` here, as checked above.
+					  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					  mappedBlocks[numBlocks++] = { offset, mappedPayloadType };
 				  });
 
 				if (!primaryBlockOffset.has_value() || !valid)
@@ -156,11 +161,10 @@ namespace RTC
 					return false;
 				}
 
-				for (size_t i{ 0 }; i < numBlocks; ++i)
+				for (const auto& [offset, mappedPayloadType] : std::span(mappedBlocks).first(numBlocks))
 				{
-					const auto [offset, mappedPayloadType] = mappedBlocks[i];
-
-					data[offset] = (data[offset] & 0x80) | (mappedPayloadType & 0x7F);
+					data[offset] = static_cast<uint8_t>(
+					  (uint32_t{ data[offset] } & 0x80) | (uint32_t{ mappedPayloadType } & 0x7F));
 				}
 
 				return true;
@@ -170,8 +174,9 @@ namespace RTC
 			{
 				MS_TRACE();
 
+				const auto len = packet->GetPayloadLength();
+
 				auto* data = packet->GetPayload();
-				auto len   = packet->GetPayloadLength();
 				uint8_t payloadType;
 				size_t offset;
 
@@ -226,8 +231,9 @@ namespace RTC
 					case RTC::RTP::RtpCodecMimeType::Subtype::OPUS:
 					case RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS:
 					{
-						auto* data = packet->GetPayload();
-						auto len   = packet->GetPayloadLength();
+						const auto* data = packet->GetPayload();
+						const auto len   = packet->GetPayloadLength();
+
 						uint8_t payloadType;
 						size_t offset;
 

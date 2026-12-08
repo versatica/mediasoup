@@ -141,7 +141,7 @@ namespace RTC
 				continue;
 			}
 
-			auto it = this->rtpMapping.codecs.find(codec.payloadType);
+			const auto it = this->rtpMapping.codecs.find(codec.payloadType);
 
 			if (it == this->rtpMapping.codecs.end())
 			{

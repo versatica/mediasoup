@@ -100,6 +100,8 @@ namespace RTC
 
 		bool SupportsPayloadType(uint8_t payloadType) const
 		{
+			// NOTE: Masked to 7 bits, so it is always lower than the bitset size (128).
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			return this->supportedCodecPayloadTypes[payloadType & 0x7F];
 		}
 

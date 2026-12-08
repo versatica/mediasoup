@@ -658,13 +658,9 @@ namespace RTC
 
 		if (!consumers.empty())
 		{
-			// Cloned ref-counted packet shared by all Consumers that need to store
-			// this packet, avoiding multiple allocations. Clone only happens if
-			// needed and only once.
-			std::shared_ptr<RTC::RTP::Packet> sharedPacket{ nullptr };
-
-			auto sendRtpPacket =
-			  [packet](RTC::Consumer* consumer, std::shared_ptr<RTC::RTP::Packet>& consumerSharedPacket)
+			const auto sendRtpPacket = [packet](
+			                             RTC::Consumer* consumer,
+			                             std::shared_ptr<RTC::RTP::Packet>& consumerSharedPacket) -> void
 			{
 				// Update MID RTP extension value.
 				const auto& mid = consumer->GetRtpParameters().mid;
@@ -676,8 +672,8 @@ namespace RTC
 
 				consumer->SendRtpPacket(packet, consumerSharedPacket);
 
-				// Assert that, if this Consumer filled consumerSharedPacket or it was
-				// already filled, both packet and consumerSharedPacket are the very
+				// Assert that, if this Consumer filled `consumerSharedPacket` or it was
+				// already filled, both `packet` and `consumerSharedPacket` are the very
 				// same RTP packet.
 				if (consumerSharedPacket)
 				{
@@ -687,6 +683,11 @@ namespace RTC
 
 			const uint8_t redPayloadType = producer->GetMappedRedPayloadType();
 			const bool isRedPacket = redPayloadType != 0 && packet->GetPayloadType() == redPayloadType;
+
+			// Cloned ref-counted packet shared by all Consumers that need to store
+			// this packet, avoiding multiple allocations. Clone only happens if
+			// needed and only once.
+			std::shared_ptr<RTC::RTP::Packet> sharedPacket{ nullptr };
 			bool hasConsumersNotSupportingRed{ false };
 
 			for (auto* const consumer : consumers)
@@ -709,6 +710,7 @@ namespace RTC
 			{
 				const bool unwrapped =
 				  RTC::RTP::Codecs::RED::Unwrap(packet, std::addressof(this->redRemovedData));
+
 				std::shared_ptr<RTC::RTP::Packet> primarySharedPacket{ nullptr };
 
 				for (auto* const consumer : consumers)
