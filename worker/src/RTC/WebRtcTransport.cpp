@@ -14,10 +14,13 @@ namespace RTC
 	/* Static. */
 
 	static constexpr uint16_t IceCandidateDefaultLocalPriority{ 10000 };
+
 	// We just provide "host" candidates so type preference is fixed.
 	static constexpr uint16_t IceTypePreference{ 64 };
+
 	// We do not support non rtcp-mux so component is always 1.
 	static constexpr uint16_t IceComponent{ 1 };
+
 	// Time given to an accepted TCP connection to become an ICE tuple before it
 	// is closed.
 	static constexpr int64_t TcpConnectionValidationTimeoutMs{ 10000 };

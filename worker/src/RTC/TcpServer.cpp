@@ -3,12 +3,17 @@
 
 #include "RTC/TcpServer.hpp"
 #include "Logger.hpp"
+#include "RTC/Consts.hpp"
+#include <limits> // std::numeric_limits
 
 namespace RTC
 {
 	/* Static. */
 
-	static constexpr size_t TcpConnectionBufferSize{ 65536 };
+	// Room for the largest RFC 4571 frame, made of the 2 bytes LENGTH field plus
+	// the largest packet it can announce.
+	static constexpr size_t TcpConnectionBufferSize{ RTC::Consts::TcpFramingSize +
+	                                                 std::numeric_limits<uint16_t>::max() };
 
 	/* Instance methods. */
 

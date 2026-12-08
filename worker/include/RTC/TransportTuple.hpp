@@ -91,7 +91,7 @@ namespace RTC
 		    tcpConnection(tuple->tcpConnection),
 		    protocol(tuple->protocol)
 		{
-			if (protocol == TransportTuple::Protocol::UDP)
+			if (this->protocol == TransportTuple::Protocol::UDP)
 			{
 				StoreUdpRemoteAddress();
 			}

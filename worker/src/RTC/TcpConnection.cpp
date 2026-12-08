@@ -11,6 +11,7 @@ namespace RTC
 	/* Static. */
 
 	static constexpr size_t ReadBufferSize{ 65536 };
+
 	// NOTE: Buffer must be 4-byte aligned since RTP/RTCP/STUN packet parsing casts
 	// it to structs (e.g. RTP::Packet::FixedHeader) that require 4-byte alignment.
 	// Without this, accessing multi-byte fields would be undefined behavior on
@@ -103,7 +104,7 @@ namespace RTC
 			{
 				const uint8_t* const packet = this->buffer + this->frameStart + 2;
 
-				// Update received bytes and notify the listener.
+				// Notify the listener.
 				if (packetLen != 0)
 				{
 					// Copy the received packet into the static buffer so it can be expanded

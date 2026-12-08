@@ -16,6 +16,7 @@
 // Maximum time to wait for pending data to be sent when closing a connection
 // gracefully, after which the socket is closed anyway.
 static constexpr uint64_t ShutdownTimeoutMs{ 3000 };
+
 // Maximum size of the data queued in libuv waiting to be written, which only
 // grows when the peer does not read as fast as we write.
 static constexpr size_t MaxWriteQueueSize{ 4 * 1024 * 1024 };
