@@ -243,7 +243,8 @@ namespace RTC
 							return;
 						}
 
-						packet->SetPayloadDescriptorHandler(new Opus::PayloadDescriptorHandler(payloadDescriptor));
+						packet->SetPayloadDescriptorHandler(
+						  std::make_unique<Opus::PayloadDescriptorHandler>(payloadDescriptor));
 
 						break;
 					}
