@@ -636,7 +636,19 @@ namespace RTC
 
 		const auto* const tuple = this->iceServer->GetSelectedTuple();
 
-		return tuple ? tuple->GetPacketOverhead() : 0;
+		if (!tuple)
+		{
+			return 0;
+		}
+
+		size_t overhead = tuple->GetPacketOverhead();
+
+		if (this->srtpSendSession)
+		{
+			overhead += this->srtpSendSession->GetRtpProtectTrailerLength();
+		}
+
+		return overhead;
 	}
 
 	void WebRtcTransport::MayRunDtlsTransport()

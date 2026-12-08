@@ -41,6 +41,14 @@ namespace RTC
 		~SrtpSession();
 
 	public:
+		/**
+		 * Bytes that protecting an RTP packet adds to it (the authentication tag).
+		 */
+		size_t GetRtpProtectTrailerLength() const
+		{
+			return this->rtpProtectTrailerLength;
+		}
+
 		[[nodiscard]] bool EncryptRtp(const uint8_t** data, size_t* len);
 
 		[[nodiscard]] bool DecryptSrtp(uint8_t* data, size_t* len);
@@ -56,6 +64,7 @@ namespace RTC
 
 	private:
 		srtp_t session{ nullptr };
+		size_t rtpProtectTrailerLength;
 	};
 } // namespace RTC
 

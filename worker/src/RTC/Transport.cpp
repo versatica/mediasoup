@@ -1423,6 +1423,18 @@ namespace RTC
 		}
 	}
 
+	void Transport::PacketOverheadChanged()
+	{
+		MS_TRACE();
+
+		// NOTE: Before being connected there is no controller yet, and the one
+		// created later takes the overhead in use at that moment.
+		if (this->senderTransportCongestionController)
+		{
+			this->senderTransportCongestionController->SetPacketOverhead(GetPacketOverhead());
+		}
+	}
+
 	void Transport::ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs)
 	{
 		MS_TRACE();

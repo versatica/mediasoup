@@ -427,7 +427,19 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		return this->tuple ? this->tuple->GetPacketOverhead() : 0;
+		if (!this->tuple)
+		{
+			return 0;
+		}
+
+		size_t overhead = this->tuple->GetPacketOverhead();
+
+		if (this->srtpSendSession)
+		{
+			overhead += this->srtpSendSession->GetRtpProtectTrailerLength();
+		}
+
+		return overhead;
 	}
 
 	bool PipeTransport::HasSrtp() const

@@ -255,8 +255,8 @@ namespace RTC
 			void SetDesiredBitrate(int64_t desiredBitrate);
 
 			/**
-			 * Size of the overhead that every packet carries below RTP (bytes), which
-			 * the link bears along with the packets themselves.
+			 * Bytes that every packet carries on top of its own length once it's on
+			 * the network.
 			 */
 			void SetPacketOverhead(size_t packetOverhead);
 
@@ -375,8 +375,9 @@ namespace RTC
 			 */
 			RTC::RTP::RtpStreamSend probatorRtpStream;
 			/**
-			 * What every packet carries below RTP (bytes), which is added to the size
-			 * the rate control reasons about.
+			 * Bytes that every packet carries on top of its own length once it's on
+			 * the network. They are added to the size of each packet given to the
+			 * rate control.
 			 */
 			size_t packetOverhead{ 0 };
 			/**
