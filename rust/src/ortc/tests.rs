@@ -880,6 +880,7 @@ fn red_codec_succeeds() {
             &remote_rtp_capabilities,
             false,
             true,
+            false,
         )
         .expect("Failed to get consumer RTP parameters");
 
@@ -902,6 +903,7 @@ fn red_codec_succeeds() {
             &remote_rtp_capabilities,
             false,
             true,
+            false,
         )
         .expect("Failed to get consumer RTP parameters");
 
@@ -924,6 +926,7 @@ fn red_codec_succeeds() {
                 &remote_rtp_capabilities,
                 false,
                 true,
+                false,
             ),
             Err(ConsumerRtpParametersError::NoCompatibleMediaCodecs)
         ));
