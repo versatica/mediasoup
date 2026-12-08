@@ -497,6 +497,7 @@ test_sources = [
   'test/src/RTC/TestPipeProducerStreamManager.cpp',
   'test/src/RTC/TestSimpleProducerStreamManager.cpp',
   'test/src/RTC/TestSimulcastProducerStreamManager.cpp',
+  'test/src/RTC/TestSrtpSession.cpp',
   'test/src/RTC/TestSvcProducerStreamManager.cpp',
   'test/src/RTC/TestKeyFrameRequestManager.cpp',
   'test/src/RTC/TestNackGenerator.cpp',

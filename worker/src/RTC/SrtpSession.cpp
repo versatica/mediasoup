@@ -139,6 +139,9 @@ namespace RTC
 
 	/* Instance methods. */
 
+	// NOTE: `rtpProtectTrailerLength` is set by `srtp_get_protect_trailer_length()`
+	// through a pointer, or the constructor throws.
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 	SrtpSession::SrtpSession(Type type, CryptoSuite cryptoSuite, const uint8_t* key, size_t keyLen)
 	{
 		MS_TRACE();
@@ -285,6 +288,20 @@ namespace RTC
 		if (DepLibSRTP::IsError(err))
 		{
 			MS_THROW_ERROR("srtp_create() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
+		}
+
+		// NOTE: The session holds a single template policy for every SSRC, so this
+		// is already known before any stream exists, and it never changes.
+		err = srtp_get_protect_trailer_length(
+		  this->session, /*mki_index*/ 0, std::addressof(this->rtpProtectTrailerLength));
+
+		if (DepLibSRTP::IsError(err))
+		{
+			// The destructor does not run when the constructor throws.
+			srtp_dealloc(this->session);
+
+			MS_THROW_ERROR(
+			  "srtp_get_protect_trailer_length() failed: %s", DepLibSRTP::GetErrorString(err).c_str());
 		}
 	}
 

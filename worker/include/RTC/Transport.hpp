@@ -250,6 +250,13 @@ namespace RTC
 
 		virtual void RouteChanged() final;
 
+		/**
+		 * Must be called from the subclass whenever `GetPacketOverhead()` changes
+		 * for any reason other than a route change, such as an SRTP session
+		 * created or removed.
+		 */
+		virtual void PacketOverheadChanged() final;
+
 		virtual void DataReceived(size_t len) final
 		{
 			this->recvTransmission.Update(len, this->shared->GetTimeMs());
@@ -310,9 +317,16 @@ namespace RTC
 		virtual bool IsConnected() const = 0;
 
 		/**
-		 * Bytes that every packet sent through this transport carries on top of its
-		 * own length once it's on the network, or zero while no path has been
+		 * Bytes that every RTP packet sent through this transport carries on top of
+		 * its own length once it's on the network, or zero while no path has been
 		 * chosen yet.
+		 *
+		 * @remarks
+		 * - It is the IP and UDP or TCP headers of the path in use plus, if the
+		 *   transport uses SRTP, the authentication tag that SRTP appends to each
+		 *   RTP packet.
+		 * - Whenever it changes, the subclass must call `RouteChanged()` or
+		 *   `PacketOverheadChanged()`.
 		 */
 		virtual size_t GetPacketOverhead() const = 0;
 

@@ -719,6 +719,13 @@ namespace RTC
 				{
 					RTC::Transport::Connected();
 				}
+				// In comedia mode a received packet may have connected it already, so
+				// the SRTP sending session just created changes the overhead of a path
+				// already in use.
+				else if (wasConnected && this->srtpSendSession)
+				{
+					RTC::Transport::PacketOverheadChanged();
+				}
 
 				break;
 			}
@@ -750,7 +757,19 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		return this->tuple ? this->tuple->GetPacketOverhead() : 0;
+		if (!this->tuple)
+		{
+			return 0;
+		}
+
+		size_t overhead = this->tuple->GetPacketOverhead();
+
+		if (this->srtpSendSession)
+		{
+			overhead += this->srtpSendSession->GetRtpProtectTrailerLength();
+		}
+
+		return overhead;
 	}
 
 	bool PlainTransport::HasSrtp() const
