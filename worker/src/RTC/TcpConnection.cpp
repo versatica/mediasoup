@@ -11,6 +11,7 @@ namespace RTC
 	/* Static. */
 
 	static constexpr size_t ReadBufferSize{ 65536 };
+
 	// NOTE: Buffer must be 4-byte aligned since RTP/RTCP/STUN packet parsing casts
 	// it to structs (e.g. RTP::Packet::FixedHeader) that require 4-byte alignment.
 	// Without this, accessing multi-byte fields would be undefined behavior on
@@ -20,18 +21,45 @@ namespace RTC
 	/* Instance methods. */
 
 	TcpConnection::TcpConnection(
-	  Listener* listener, SharedInterface* shared, const std::string& announcedAddress, size_t bufferSize)
+	  Listener* listener,
+	  SharedInterface* shared,
+	  const std::string& announcedAddress,
+	  size_t bufferSize,
+	  int64_t validationTimeoutMs)
 	  : TcpConnectionHandle::TcpConnectionHandle(bufferSize),
 	    listener(listener),
 	    shared(shared),
-	    announcedAddress(announcedAddress)
+	    announcedAddress(announcedAddress),
+	    validationTimer(shared->CreateTimer(this, "tcp-connection-validation"))
 	{
 		MS_TRACE();
+
+		this->validationTimer->Start(validationTimeoutMs);
 	}
 
 	TcpConnection::~TcpConnection()
 	{
 		MS_TRACE();
+	}
+
+	void TcpConnection::Send(const uint8_t* data, size_t len, onSendCallback cb)
+	{
+		MS_TRACE();
+
+		// Write according to Framing RFC 4571.
+
+		uint8_t frameLen[2];
+
+		Utils::Byte::Set2Bytes(frameLen, 0, static_cast<uint16_t>(len));
+
+		TcpConnectionHandle::Write(frameLen, 2, data, len, std::move(cb));
+	}
+
+	void TcpConnection::Validate()
+	{
+		MS_TRACE();
+
+		this->validationTimer->Stop();
 	}
 
 	void TcpConnection::UserOnTcpConnectionRead()
@@ -67,14 +95,6 @@ namespace RTC
 		// Be ready to parse more than a single frame in a single TCP chunk.
 		while (true)
 		{
-			// We may receive multiple packets in the same TCP chunk. If one of them is
-			// a DTLS Close Alert this would be closed (Close() called) so we cannot call
-			// our listeners anymore.
-			if (IsClosed())
-			{
-				return;
-			}
-
 			const size_t dataLen = this->bufferDataLen - this->frameStart;
 			const size_t packetLen =
 			  dataLen >= 2 ? size_t{ Utils::Byte::Get2Bytes(this->buffer + this->frameStart, 0) } : 0;
@@ -84,7 +104,7 @@ namespace RTC
 			{
 				const uint8_t* const packet = this->buffer + this->frameStart + 2;
 
-				// Update received bytes and notify the listener.
+				// Notify the listener.
 				if (packetLen != 0)
 				{
 					// Copy the received packet into the static buffer so it can be expanded
@@ -167,16 +187,20 @@ namespace RTC
 		}
 	}
 
-	void TcpConnection::Send(const uint8_t* data, size_t len, onSendCallback cb)
+	void TcpConnection::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 
-		// Write according to Framing RFC 4571.
+		if (timer == this->validationTimer.get())
+		{
+			MS_WARN_TAG(
+			  info,
+			  "TCP connection not validated in time, closing it [remote:%s :%" PRIu16 "]",
+			  GetPeerIp().c_str(),
+			  GetPeerPort());
 
-		uint8_t frameLen[2];
-
-		Utils::Byte::Set2Bytes(frameLen, 0, static_cast<uint16_t>(len));
-
-		TcpConnectionHandle::Write(frameLen, 2, data, len, std::move(cb));
+			// NOTE: This destroys the connection.
+			TriggerClose();
+		}
 	}
 } // namespace RTC

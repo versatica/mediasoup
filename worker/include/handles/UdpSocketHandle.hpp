@@ -14,7 +14,7 @@ public:
 	 */
 	struct UvSendData
 	{
-		explicit UvSendData(size_t storeSize) : store(new uint8_t[storeSize])
+		explicit UvSendData(size_t storeSize) : store(new uint8_t[storeSize]), storeSize(storeSize)
 		{
 		}
 
@@ -31,6 +31,7 @@ public:
 
 		uv_udp_send_t req{};
 		uint8_t* const store;
+		const size_t storeSize;
 		onSendCallback cb;
 	};
 
@@ -106,7 +107,7 @@ public:
 
 	void OnUvRecv(ssize_t nread, const uv_buf_t* buf, const sockaddr* addr, unsigned int flags);
 
-	void OnUvSend(int status, const onSendCallback& cb);
+	void OnUvSend(int status, size_t len, const onSendCallback& cb);
 
 public:
 	// Pure virtual methods that must be implemented by the subclass.

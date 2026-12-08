@@ -24,7 +24,7 @@ public:
 	 */
 	struct UvWriteData
 	{
-		explicit UvWriteData(size_t storeSize) : store(new uint8_t[storeSize])
+		explicit UvWriteData(size_t storeSize) : store(new uint8_t[storeSize]), storeSize(storeSize)
 		{
 		}
 
@@ -41,6 +41,7 @@ public:
 
 		uv_write_t req{};
 		uint8_t* const store;
+		const size_t storeSize;
 		onSendCallback cb;
 	};
 
@@ -54,6 +55,10 @@ public:
 	virtual ~TcpConnectionHandle();
 
 public:
+	/**
+	 * Closes the connection and notifies the listener. The socket is closed once
+	 * pending data is sent, or after a few seconds if the peer does not accept it.
+	 */
 	void TriggerClose();
 
 	bool IsClosed() const
@@ -134,7 +139,7 @@ public:
 
 	void OnUvRead(ssize_t nread, const uv_buf_t* buf);
 
-	void OnUvWrite(int status, const onSendCallback& cb);
+	void OnUvWrite(int status, size_t len, const onSendCallback& cb);
 
 public:
 	// Pure virtual methods that must be implemented by the subclass.

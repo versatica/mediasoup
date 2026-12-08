@@ -32,7 +32,8 @@ namespace RTC
 		  std::string& ip,
 		  const std::string& announcedAddress,
 		  uint16_t port,
-		  const RTC::Transport::SocketFlags& flags);
+		  const RTC::Transport::SocketFlags& flags,
+		  int64_t validationTimeoutMs);
 
 		TcpServer(
 		  Listener* listener,
@@ -43,6 +44,7 @@ namespace RTC
 		  uint16_t minPort,
 		  uint16_t maxPort,
 		  const RTC::Transport::SocketFlags& flags,
+		  int64_t validationTimeoutMs,
 		  RTC::PortManager::PortRangeKey& portRangeKey);
 
 		~TcpServer() override;
@@ -64,6 +66,11 @@ namespace RTC
 		RTC::TcpConnection::Listener* const connListener;
 		SharedInterface* const shared;
 		const std::string announcedAddress;
+		/**
+		 * Time given to each accepted connection to be validated before it is
+		 * closed.
+		 */
+		const int64_t validationTimeoutMs;
 		const bool fixedPort;
 		const RTC::PortManager::PortRangeKey portRangeKey;
 	};

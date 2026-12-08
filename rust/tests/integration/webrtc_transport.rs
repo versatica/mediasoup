@@ -20,10 +20,12 @@ use mediasoup_types::sctp_parameters::{SctpNegotiatedCapabilities, SctpParameter
 use portpicker::pick_unused_port;
 use std::convert::TryInto;
 use std::env;
-use std::net::{IpAddr, Ipv4Addr};
+use std::io::{Read, Write};
+use std::net::{IpAddr, Ipv4Addr, TcpStream};
 use std::num::{NonZeroU32, NonZeroU8};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 struct CustomAppData {
     foo: &'static str,
@@ -939,5 +941,78 @@ fn close_event() {
         drop(transport);
 
         close_rx.await.expect("Failed to receive close event");
+    });
+}
+
+#[test]
+fn closes_tcp_connections_that_do_not_become_ice_tuples() {
+    future::block_on(async move {
+        let (_worker, router) = init().await;
+
+        let port = pick_unused_port().unwrap();
+
+        let _transport = router
+            .create_webrtc_transport(WebRtcTransportOptions::new(
+                WebRtcTransportListenInfos::new(ListenInfo {
+                    protocol: Protocol::Tcp,
+                    ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                    announced_address: None,
+                    expose_internal_ip: false,
+                    port: Some(port),
+                    port_range: None,
+                    flags: None,
+                    send_buffer_size: None,
+                    recv_buffer_size: None,
+                }),
+            ))
+            .await
+            .expect("Failed to create WebRTC transport");
+
+        // RFC 4571 framed non STUN data.
+        let non_stun_frame: &[u8] = &[0x00, 0x04, 0xff, 0xff, 0xff, 0xff];
+
+        // RFC 4571 framed STUN Binding request with USERNAME "foo:bar", which does
+        // not match the WebRtcTransport. It has no FINGERPRINT attribute, so the
+        // WebRtcTransport replies with a 400 error response.
+        let unknown_username_fragment_stun_frame: &[u8] = &[
+            // Frame length.
+            0x00, 0x20, //
+            // Binding request, message length 12, magic cookie.
+            0x00, 0x01, 0x00, 0x0c, 0x21, 0x12, 0xa4, 0x42, //
+            // Transaction ID.
+            0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, //
+            // USERNAME attribute, length 7, "foo:bar" plus 1 byte of padding.
+            0x00, 0x06, 0x00, 0x07, 0x66, 0x6f, 0x6f, 0x3a, 0x62, 0x61, 0x72, 0x00,
+        ];
+
+        let mut streams = Vec::new();
+
+        for data in [
+            None,
+            Some(non_stun_frame),
+            Some(unknown_username_fragment_stun_frame),
+        ] {
+            let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+                .expect("Failed to connect to WebRTC transport");
+
+            stream
+                .set_read_timeout(Some(Duration::from_secs(15)))
+                .expect("Failed to set read timeout");
+
+            if let Some(data) = data {
+                stream.write_all(data).expect("Failed to write data");
+            }
+
+            streams.push(stream);
+        }
+
+        for mut stream in streams {
+            let mut buffer = Vec::new();
+
+            // The worker closes the connection, so reading until EOF succeeds
+            // instead of hitting the read timeout. Whatever the worker sends
+            // before (the 400 error response) is discarded.
+            assert!(stream.read_to_end(&mut buffer).is_ok());
+        }
     });
 }

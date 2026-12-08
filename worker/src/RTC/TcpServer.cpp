@@ -3,12 +3,17 @@
 
 #include "RTC/TcpServer.hpp"
 #include "Logger.hpp"
+#include "RTC/Consts.hpp"
+#include <limits> // std::numeric_limits
 
 namespace RTC
 {
 	/* Static. */
 
-	static constexpr size_t TcpConnectionBufferSize{ 65536 };
+	// Room for the largest RFC 4571 frame, made of the 2-byte LENGTH field plus
+	// the largest packet it can announce.
+	static constexpr size_t TcpConnectionBufferSize{ RTC::Consts::TcpFramingSize +
+	                                                 std::numeric_limits<uint16_t>::max() };
 
 	/* Instance methods. */
 
@@ -19,13 +24,15 @@ namespace RTC
 	  std::string& ip,
 	  const std::string& announcedAddress,
 	  uint16_t port,
-	  const RTC::Transport::SocketFlags& flags)
+	  const RTC::Transport::SocketFlags& flags,
+	  int64_t validationTimeoutMs)
 	  : // This may throw.
 	    TcpServerHandle::TcpServerHandle(RTC::PortManager::BindTcp(ip, port, flags)),
 	    listener(listener),
 	    connListener(connListener),
 	    shared(shared),
 	    announcedAddress(announcedAddress),
+	    validationTimeoutMs(validationTimeoutMs),
 	    fixedPort(true)
 	{
 		MS_TRACE();
@@ -40,6 +47,7 @@ namespace RTC
 	  uint16_t minPort,
 	  uint16_t maxPort,
 	  const RTC::Transport::SocketFlags& flags,
+	  int64_t validationTimeoutMs,
 	  RTC::PortManager::PortRangeKey& portRangeKey)
 	  : // This may throw.
 	    TcpServerHandle::TcpServerHandle(
@@ -48,6 +56,7 @@ namespace RTC
 	    connListener(connListener),
 	    shared(shared),
 	    announcedAddress(announcedAddress),
+	    validationTimeoutMs(validationTimeoutMs),
 	    fixedPort(false),
 	    portRangeKey(portRangeKey)
 	{
@@ -72,7 +81,11 @@ namespace RTC
 		// accept it.
 		AcceptTcpConnection(
 		  std::make_unique<RTC::TcpConnection>(
-		    this->connListener, this->shared, this->announcedAddress, TcpConnectionBufferSize));
+		    this->connListener,
+		    this->shared,
+		    this->announcedAddress,
+		    TcpConnectionBufferSize,
+		    this->validationTimeoutMs));
 	}
 
 	void TcpServer::UserOnTcpConnectionClosed(TcpConnectionHandle* connection)
