@@ -10,7 +10,7 @@ namespace RTC
 {
 	/* Static. */
 
-	// Room for the largest RFC 4571 frame, made of the 2 bytes LENGTH field plus
+	// Room for the largest RFC 4571 frame, made of the 2-byte LENGTH field plus
 	// the largest packet it can announce.
 	static constexpr size_t TcpConnectionBufferSize{ RTC::Consts::TcpFramingSize +
 	                                                 std::numeric_limits<uint16_t>::max() };
