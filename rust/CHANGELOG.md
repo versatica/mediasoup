@@ -4,7 +4,7 @@
 
 - `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
 - SCTP: Fix DataConsumer never getting 'bufferedamountlow' after 'sctpsendbufferfull' ([PR #2103](https://github.com/versatica/mediasoup/pull/2103)).
-- `WebRtcServer` and `WebRtcTransport`: Close TCP connections that do not become an ICE tuple within 10 seconds ([PR #2105](https://github.com/versatica/mediasoup/pull/2105)).
+- `WebRtcServer` and `WebRtcTransport`: Close TCP connections that do not become an ICE tuple within 10 seconds ([PR #2106](https://github.com/versatica/mediasoup/pull/2106)).
 
 ### 0.36.0
 
