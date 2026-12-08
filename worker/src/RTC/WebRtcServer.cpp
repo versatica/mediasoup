@@ -17,6 +17,9 @@ namespace RTC
 	static constexpr uint16_t IceTypePreference{ 64 };
 	// We do not support non rtcp-mux so component is always 1.
 	static constexpr uint16_t IceComponent{ 1 };
+	// Time given to an accepted TCP connection to become an ICE tuple before it
+	// is closed.
+	static constexpr int64_t TcpConnectionValidationTimeoutMs{ 10000 };
 
 	static uint32_t generateIceCandidatePriority(uint16_t localPreference)
 	{
@@ -175,12 +178,20 @@ namespace RTC
 					  listenInfo->portRange()->min(),
 					  listenInfo->portRange()->max(),
 					  flags,
+					  TcpConnectionValidationTimeoutMs,
 					  portRangeKey);
 				}
 				else if (listenInfo->port() != 0)
 				{
 					tcpServerUniquePtr = std::make_unique<RTC::TcpServer>(
-					  this, this, this->shared, ip, announcedAddress, listenInfo->port(), flags);
+					  this,
+					  this,
+					  this->shared,
+					  ip,
+					  announcedAddress,
+					  listenInfo->port(),
+					  flags,
+					  TcpConnectionValidationTimeoutMs);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
 				// In the future this should throw since `port` or `portRange` will be
@@ -198,6 +209,7 @@ namespace RTC
 					  Settings::configuration.rtcMinPort,
 					  Settings::configuration.rtcMaxPort,
 					  flags,
+					  TcpConnectionValidationTimeoutMs,
 					  portRangeKey);
 				}
 

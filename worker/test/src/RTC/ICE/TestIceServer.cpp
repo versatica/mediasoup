@@ -47,8 +47,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 			this->removedUsernameFragments.push_back(usernameFragment);
 		}
 
-		void OnIceServerTupleAdded(
-		  RTC::ICE::IceServer* /*iceServer*/, const RTC::TransportTuple* /*tuple*/) override
+		void OnIceServerTupleAdded(RTC::ICE::IceServer* /*iceServer*/, RTC::TransportTuple* /*tuple*/) override
 		{
 			++this->tupleAddedCount;
 		}

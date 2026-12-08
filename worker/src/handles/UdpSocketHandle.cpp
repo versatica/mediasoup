@@ -66,7 +66,7 @@ static void onSend(uv_udp_send_t* req, int status)
 
 	if (socket)
 	{
-		socket->OnUvSend(status, sendData->cb);
+		socket->OnUvSend(status, sendData->storeSize, sendData->cb);
 	}
 
 	// Delete the UvSendData struct (it will delete the store too).
@@ -134,7 +134,6 @@ void UdpSocketHandle::Dump(int indentation) const
 	MS_DUMP_CLEAN(indentation, "<UdpSocketHandle>");
 	MS_DUMP_CLEAN(indentation, "  local IP: %s", this->localIp.c_str());
 	MS_DUMP_CLEAN(indentation, "  local port: %" PRIu16, static_cast<uint16_t>(this->localPort));
-	MS_DUMP_CLEAN(indentation, "  closed: %s", this->closed ? "yes" : "no");
 	MS_DUMP_CLEAN(indentation, "</UdpSocketHandle>");
 }
 
@@ -231,11 +230,6 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 
 		// Delete the UvSendData struct (it will delete the store too).
 		delete sendData;
-	}
-	else
-	{
-		// Update sent bytes.
-		this->sentBytes += len;
 	}
 }
 
@@ -411,12 +405,15 @@ void UdpSocketHandle::OnUvRecv(
 	}
 }
 
-void UdpSocketHandle::OnUvSend(int status, const onSendCallback& cb)
+void UdpSocketHandle::OnUvSend(int status, size_t len, const onSendCallback& cb)
 {
 	MS_TRACE();
 
 	if (status == 0)
 	{
+		// Update sent bytes.
+		this->sentBytes += len;
+
 		if (cb)
 		{
 			cb(true);

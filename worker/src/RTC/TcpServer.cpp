@@ -19,13 +19,15 @@ namespace RTC
 	  std::string& ip,
 	  const std::string& announcedAddress,
 	  uint16_t port,
-	  const RTC::Transport::SocketFlags& flags)
+	  const RTC::Transport::SocketFlags& flags,
+	  int64_t validationTimeoutMs)
 	  : // This may throw.
 	    TcpServerHandle::TcpServerHandle(RTC::PortManager::BindTcp(ip, port, flags)),
 	    listener(listener),
 	    connListener(connListener),
 	    shared(shared),
 	    announcedAddress(announcedAddress),
+	    validationTimeoutMs(validationTimeoutMs),
 	    fixedPort(true)
 	{
 		MS_TRACE();
@@ -40,6 +42,7 @@ namespace RTC
 	  uint16_t minPort,
 	  uint16_t maxPort,
 	  const RTC::Transport::SocketFlags& flags,
+	  int64_t validationTimeoutMs,
 	  RTC::PortManager::PortRangeKey& portRangeKey)
 	  : // This may throw.
 	    TcpServerHandle::TcpServerHandle(
@@ -48,6 +51,7 @@ namespace RTC
 	    connListener(connListener),
 	    shared(shared),
 	    announcedAddress(announcedAddress),
+	    validationTimeoutMs(validationTimeoutMs),
 	    fixedPort(false),
 	    portRangeKey(portRangeKey)
 	{
@@ -72,7 +76,11 @@ namespace RTC
 		// accept it.
 		AcceptTcpConnection(
 		  std::make_unique<RTC::TcpConnection>(
-		    this->connListener, this->shared, this->announcedAddress, TcpConnectionBufferSize));
+		    this->connListener,
+		    this->shared,
+		    this->announcedAddress,
+		    TcpConnectionBufferSize,
+		    this->validationTimeoutMs));
 	}
 
 	void TcpServer::UserOnTcpConnectionClosed(TcpConnectionHandle* connection)

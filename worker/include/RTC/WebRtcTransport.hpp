@@ -204,7 +204,7 @@ namespace RTC
 		void OnIceServerLocalUsernameFragmentRemoved(
 		  RTC::ICE::IceServer* iceServer, const std::string& usernameFragment) override;
 
-		void OnIceServerTupleAdded(RTC::ICE::IceServer* iceServer, const RTC::TransportTuple* tuple) override;
+		void OnIceServerTupleAdded(RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) override;
 
 		void OnIceServerTupleRemoved(RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) override;
 

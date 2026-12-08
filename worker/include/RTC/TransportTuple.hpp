@@ -108,14 +108,9 @@ namespace RTC
 
 		void CloseTcpConnection();
 
-		void StoreUdpRemoteAddress()
-		{
-			// Clone the given address into our address storage and make the sockaddr
-			// pointer point to it.
-			this->udpRemoteAddrStorage = Utils::IP::CopyAddress(this->udpRemoteAddr);
-			this->udpRemoteAddr = reinterpret_cast<sockaddr*>(std::addressof(this->udpRemoteAddrStorage));
-			this->tupleKey      = TupleKey(this->protocol, this->udpSocket, this->udpRemoteAddr);
-		}
+		void ValidateTcpConnection();
+
+		void StoreUdpRemoteAddress();
 
 		bool Compare(const TransportTuple* tuple) const
 		{

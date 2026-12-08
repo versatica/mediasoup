@@ -50,7 +50,7 @@ namespace RTC
 				  RTC::ICE::IceServer* iceServer, const std::string& usernameFragment) = 0;
 
 				virtual void OnIceServerTupleAdded(
-				  RTC::ICE::IceServer* iceServer, const RTC::TransportTuple* tuple) = 0;
+				  RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) = 0;
 
 				virtual void OnIceServerTupleRemoved(
 				  RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) = 0;

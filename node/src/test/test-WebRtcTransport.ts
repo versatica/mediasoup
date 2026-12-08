@@ -1,3 +1,4 @@
+import * as net from 'node:net';
 import { pickPort } from 'pick-port';
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
@@ -1092,3 +1093,64 @@ test('WebRtcTransport emits "routerclose" if Worker is closed', async () => {
 
 	await expect(webRtcTransport.dump()).rejects.toThrow(WorkerClosedError);
 }, 2000);
+
+test('WebRtcTransport closes TCP connections that do not become an ICE tuple', async () => {
+	const port = await pickPort({
+		type: 'tcp',
+		ip: '127.0.0.1',
+		reserveTimeout: 0,
+	});
+
+	await ctx.router!.createWebRtcTransport({
+		listenInfos: [{ protocol: 'tcp', ip: '127.0.0.1', port }],
+	});
+
+	// RFC 4571 framed non STUN data.
+	const nonStunFrame = Buffer.from([0x00, 0x04, 0xff, 0xff, 0xff, 0xff]);
+
+	// RFC 4571 framed STUN Binding request with USERNAME "foo:bar", which does
+	// not match the WebRtcTransport. It has no FINGERPRINT attribute, so the
+	// WebRtcTransport replies with a 400 error response.
+	const unknownUsernameFragmentStunFrame = Buffer.from([
+		// Frame length.
+		0x00, 0x20,
+		// Binding request, message length 12, magic cookie.
+		0x00, 0x01, 0x00, 0x0c, 0x21, 0x12, 0xa4, 0x42,
+		// Transaction ID.
+		0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c,
+		// USERNAME attribute, length 7, "foo:bar" plus 1 byte of padding.
+		0x00, 0x06, 0x00, 0x07, 0x66, 0x6f, 0x6f, 0x3a, 0x62, 0x61, 0x72, 0x00,
+	]);
+
+	const connectAndWaitForClose = async (
+		data: Buffer | undefined
+	): Promise<boolean> => {
+		const socket = net.connect({ host: '127.0.0.1', port });
+
+		await new Promise<void>((resolve, reject) => {
+			socket.once('connect', () => resolve());
+			socket.once('error', reject);
+		});
+
+		// Discard whatever the worker sends, otherwise the socket never emits
+		// 'end' and hence 'close'.
+		socket.resume();
+
+		if (data) {
+			socket.write(data);
+		}
+
+		return new Promise<boolean>(resolve =>
+			socket.once('close', hadError => resolve(hadError))
+		);
+	};
+
+	const hadErrors = await Promise.all([
+		connectAndWaitForClose(undefined),
+		connectAndWaitForClose(nonStunFrame),
+		connectAndWaitForClose(unknownUsernameFragmentStunFrame),
+	]);
+
+	// The worker closes the three connections gracefully.
+	expect(hadErrors).toEqual([false, false, false]);
+}, 15000);
