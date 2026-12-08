@@ -1,3 +1,4 @@
+#include "common.hpp"
 #include "handles/BackoffTimerHandleInterface.hpp"
 #include "RTC/SCTP/packet/Packet.hpp"
 #include "RTC/SCTP/packet/chunks/SackChunk.hpp"
@@ -10,19 +11,20 @@
 
 SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 {
+	constexpr uint32_t Arwnd{ 10000 };
+	constexpr uint64_t Mtu{ 1191 };
+	constexpr uint32_t InitialTsn{ 11 };
+
 	class MockBackoffTimerHandleListener : public BackoffTimerHandleInterface::Listener
 	{
-		/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from BackoffTimerHandleInterface::Listener.
+
 		void OnBackoffTimer(
 		  BackoffTimerHandleInterface* /*backoffTimer*/, int64_t& /*baseTimeoutMs*/, bool& /*stop*/) override
 		{
 		}
 	};
-
-	constexpr uint32_t Arwnd{ 10000 };
-	constexpr uint64_t Mtu{ 1191 };
-	constexpr uint32_t InitialTsn{ 11 };
 
 	MockBackoffTimerHandleListener backoffTimerHandleListener;
 	int64_t nowUs{ 10000 * 1000 };
@@ -41,27 +43,28 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		  .maxBackoffTimeoutMs = std::nullopt,
 		  .maxRestarts         = 0 }) };
 
-	auto* delayedAckTimer = delayedAckTimerUniquePtr.get();
+	auto* const delayedAckTimer = delayedAckTimerUniquePtr.get();
 
 	RTC::SCTP::DataTracker dataTracker(delayedAckTimer, InitialTsn);
 
-	const auto createPacket = []()
+	const auto createPacket = []() -> std::unique_ptr<RTC::SCTP::Packet>
 	{
 		return std::unique_ptr<RTC::SCTP::Packet>{ RTC::SCTP::Packet::Factory(
 			sctpCommon::FactoryBuffer, Mtu) };
 	};
 
-	const auto addSackChunk = [&dataTracker](RTC::SCTP::Packet* packet, size_t aRwnd)
+	const auto addSackChunk = [&dataTracker](
+	                            RTC::SCTP::Packet* packet, size_t aRwnd) -> const RTC::SCTP::SackChunk*
 	{
 		dataTracker.AddSackSelectiveAck(packet, aRwnd);
 
-		const auto* sackChunk = packet->GetFirstChunkOfType<RTC::SCTP::SackChunk>();
+		const auto* const sackChunk = packet->GetFirstChunkOfType<RTC::SCTP::SackChunk>();
 
 		return sackChunk;
 	};
 
 	const auto observe =
-	  [&dataTracker](std::initializer_list<uint32_t> tsns, bool expectAsDuplicate = false)
+	  [&dataTracker](std::initializer_list<uint32_t> tsns, bool expectAsDuplicate = false) -> void
 	{
 		for (const uint32_t tsn : tsns)
 		{
@@ -78,8 +81,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 	SECTION("empty")
 	{
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
@@ -91,8 +94,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 11 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 11);
@@ -104,8 +107,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 11, 12, 13 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 13);
@@ -117,8 +120,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 12, 13, 14, 11 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 14);
@@ -130,8 +133,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 12 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
@@ -146,8 +149,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 11, 12, 14, 15, 17 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 12);
@@ -163,8 +166,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 11 });
 
-		const auto packet1     = createPacket();
-		const auto* sackChunk1 = addSackChunk(packet1.get(), Arwnd);
+		const auto packet1           = createPacket();
+		const auto* const sackChunk1 = addSackChunk(packet1.get(), Arwnd);
 
 		REQUIRE(sackChunk1);
 		REQUIRE(sackChunk1->GetCumulativeTsnAck() == 11);
@@ -173,8 +176,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		// Receive old chunk.
 		observe({ 8 }, /*expectAsDuplicate*/ true);
 
-		const auto packet2     = createPacket();
-		const auto* sackChunk2 = addSackChunk(packet2.get(), Arwnd);
+		const auto packet2           = createPacket();
+		const auto* const sackChunk2 = addSackChunk(packet2.get(), Arwnd);
 
 		REQUIRE(sackChunk2);
 		REQUIRE(sackChunk2->GetCumulativeTsnAck() == 11);
@@ -185,21 +188,21 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 11, 13, 14, 15 });
 
-		const auto packet1     = createPacket();
-		const auto* sackChunk1 = addSackChunk(packet1.get(), Arwnd);
+		const auto packet1           = createPacket();
+		const auto* const sackChunk1 = addSackChunk(packet1.get(), Arwnd);
 
 		REQUIRE(sackChunk1);
 		REQUIRE(sackChunk1->GetCumulativeTsnAck() == 11);
 		REQUIRE(
 		  sackChunk1->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                     { 2, 4 },
-		});
+		                                     { 2, 4 }
+    });
 
 		// Fill in the hole.
 		observe({ 12, 16, 17, 18 });
 
-		const auto packet2     = createPacket();
-		const auto* sackChunk2 = addSackChunk(packet2.get(), Arwnd);
+		const auto packet2           = createPacket();
+		const auto* const sackChunk2 = addSackChunk(packet2.get(), Arwnd);
 
 		REQUIRE(sackChunk2);
 		REQUIRE(sackChunk2->GetCumulativeTsnAck() == 18);
@@ -209,8 +212,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 12 }, /*expectAsDuplicate*/ true);
 		observe({ 19, 20, 21 });
 
-		const auto packet3     = createPacket();
-		const auto* sackChunk3 = addSackChunk(packet3.get(), Arwnd);
+		const auto packet3           = createPacket();
+		const auto* const sackChunk3 = addSackChunk(packet3.get(), Arwnd);
 
 		REQUIRE(sackChunk3);
 		REQUIRE(sackChunk3->GetCumulativeTsnAck() == 21);
@@ -224,15 +227,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(13);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 13);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 2 },
-		});
+		                                    { 2, 2 }
+    });
 		REQUIRE(sackChunk->GetDuplicateTsns().empty());
 	}
 
@@ -243,8 +246,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(13);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 14);
@@ -261,15 +264,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(103);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 105);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 2 },
-		});
+		                                    { 2, 2 }
+    });
 	}
 
 	SECTION("empty all acks")
@@ -278,8 +281,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(100);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 100);
@@ -289,14 +292,14 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 	SECTION("sets arwnd correctly")
 	{
-		const auto packet1     = createPacket();
-		const auto* sackChunk1 = addSackChunk(packet1.get(), 100);
+		const auto packet1           = createPacket();
+		const auto* const sackChunk1 = addSackChunk(packet1.get(), 100);
 
 		REQUIRE(sackChunk1);
 		REQUIRE(sackChunk1->GetAdvertisedReceiverWindowCredit() == 100);
 
-		const auto packet2     = createPacket();
-		const auto* sackChunk2 = addSackChunk(packet2.get(), 101);
+		const auto packet2           = createPacket();
+		const auto* const sackChunk2 = addSackChunk(packet2.get(), 101);
 
 		REQUIRE(sackChunk2);
 		REQUIRE(sackChunk2->GetAdvertisedReceiverWindowCredit() == 101);
@@ -317,7 +320,7 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		REQUIRE(dataTracker.WillIncreaseCumAckTsn(17) == false);
 	}
 
-	SECTION("force should send sack immediately")
+	SECTION("force should send SACK immediately")
 	{
 		REQUIRE(dataTracker.ShouldSendAck() == false);
 
@@ -330,11 +333,11 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		// The initial TSN is always one more than the last, which is our base.
 		const uint32_t lastTsn = InitialTsn - 1;
-		const int limit = static_cast<int>(RTC::SCTP::DataTracker::MaxAcceptedOutstandingFragments);
+		const auto limit = static_cast<int32_t>(RTC::SCTP::DataTracker::MaxAcceptedOutstandingFragments);
 
-		for (int i{ -limit }; i <= limit; ++i)
+		for (int32_t i{ -limit }; i <= limit; ++i)
 		{
-			REQUIRE(dataTracker.IsTsnValid(lastTsn + i) == true);
+			REQUIRE(dataTracker.IsTsnValid(lastTsn + static_cast<uint32_t>(i)) == true);
 		}
 	}
 
@@ -355,8 +358,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 11, 12 });
 		observe({ 11 }, /*expectAsDuplicate*/ true);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 12);
@@ -370,8 +373,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 12, 13, 12, 13 }, /*expectAsDuplicate*/ true);
 		observe({ 15, 16 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 16);
@@ -385,26 +388,26 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 13, 14 }, /*expectAsDuplicate*/ true);
 		observe({ 15, 16 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 11);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 5 },
-		});
+		                                    { 2, 5 }
+    });
 		REQUIRE(sackChunk->GetDuplicateTsns() == std::vector<uint32_t>{ 13, 14 });
 	}
 
-	SECTION("clears duplicate tsns after creating sack")
+	SECTION("clears duplicate tsns after creating SACK")
 	{
 		observe({ 11, 12, 13, 14 });
 		observe({ 12, 13, 12, 13 }, /*expectAsDuplicate*/ true);
 		observe({ 15, 16 });
 
-		const auto packet1     = createPacket();
-		const auto* sackChunk1 = addSackChunk(packet1.get(), Arwnd);
+		const auto packet1           = createPacket();
+		const auto* const sackChunk1 = addSackChunk(packet1.get(), Arwnd);
 
 		REQUIRE(sackChunk1);
 		REQUIRE(sackChunk1->GetCumulativeTsnAck() == 16);
@@ -413,8 +416,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		observe({ 17 });
 
-		const auto packet2     = createPacket();
-		const auto* sackChunk2 = addSackChunk(packet2.get(), Arwnd);
+		const auto packet2           = createPacket();
+		const auto* const sackChunk2 = addSackChunk(packet2.get(), Arwnd);
 
 		REQUIRE(sackChunk2);
 		REQUIRE(sackChunk2->GetCumulativeTsnAck() == 17);
@@ -432,8 +435,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 			dataTracker.Observe(tsn, /*immediateAck*/ false);
 		}
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetGapAckBlocks().empty());
@@ -449,30 +452,53 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 			dataTracker.Observe(tsn, /*immediateAck*/ false);
 		}
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 11);
 		REQUIRE(sackChunk->GetGapAckBlocks().size() == RTC::SCTP::DataTracker::MaxGapAckBlocksReported);
 	}
 
-	SECTION("sends sack for first packet observed")
+	SECTION("SACK length matches the SACK chunk it adds")
+	{
+		// Gaps (so Gap Ack Blocks) and duplicates, more than the most that are
+		// reported of each.
+		for (uint32_t idx{ 0 }; idx < 25; ++idx)
+		{
+			const uint32_t tsn = InitialTsn + 1 + (2 * idx);
+
+			observe({ tsn });
+			observe({ tsn }, /*expectAsDuplicate*/ true);
+		}
+
+		const size_t sackLength     = dataTracker.GetSackSelectiveAckLength();
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
+
+		REQUIRE(sackChunk);
+		// 16 bytes of header plus 20 Gap Ack Blocks and 20 duplicate TSNs of 4
+		// bytes each.
+		REQUIRE(sackLength == 176);
+		REQUIRE(sackChunk->GetLength() == sackLength);
+	}
+
+	SECTION("sends SACK for first packet observed")
 	{
 		observe({ 11 });
 		dataTracker.ObservePacketEnd();
 
 		REQUIRE(dataTracker.ShouldSendAck() == true);
 
-		const auto* backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
+		const auto* const backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
 
 		REQUIRE(backoffTimer);
 		REQUIRE(backoffTimer->IsRunning() == false);
 	}
 
-	SECTION("sends sack every second packet when there is no packet loss")
+	SECTION("sends SACK every second packet when there is no packet loss")
 	{
-		auto* backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
+		const auto* const backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
 
 		REQUIRE(backoffTimer);
 
@@ -507,9 +533,9 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		REQUIRE(backoffTimer->IsRunning() == false);
 	}
 
-	SECTION("sends sack every packet on packet loss")
+	SECTION("sends SACK every packet on packet loss")
 	{
-		const auto* backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
+		const auto* const backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
 
 		REQUIRE(backoffTimer);
 
@@ -564,9 +590,9 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		REQUIRE(backoffTimer->IsRunning() == true);
 	}
 
-	SECTION("sends sack on duplicate data chunks")
+	SECTION("sends SACK on duplicate data chunks")
 	{
-		const auto* backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
+		const auto* const backoffTimer = shared.GetBackoffTimer("mock-sctp-delayed-ack");
 
 		REQUIRE(backoffTimer);
 
@@ -607,15 +633,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	{
 		observe({ 12 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 2 },
-		});
+		                                    { 2, 2 }
+    });
 	}
 
 	SECTION("gap-ack-block adds another")
@@ -623,16 +649,16 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 12 });
 		observe({ 14 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 2, 2 },
-		                                    { 4, 4 },
-		});
+                                        { 4, 4 }
+    });
 	}
 
 	SECTION("gap-ack-block adds duplicate")
@@ -640,15 +666,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 12 });
 		observe({ 12 }, /*expectAsDuplicate*/ true);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 2 },
-		});
+		                                    { 2, 2 }
+    });
 		REQUIRE(sackChunk->GetDuplicateTsns() == std::vector<uint32_t>{ 12 });
 	}
 
@@ -657,15 +683,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 12 });
 		observe({ 13 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 3 },
-		});
+		                                    { 2, 3 }
+    });
 	}
 
 	SECTION("gap-ack-block expands to right with other")
@@ -675,17 +701,17 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 30 });
 		observe({ 21 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 2,  2  },
-		                                    { 10, 11 },
-		                                    { 20, 20 },
-		});
+                                        { 10, 11 },
+                                        { 20, 20 }
+    });
 	}
 
 	SECTION("gap-ack-block expands to left")
@@ -693,15 +719,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 13 });
 		observe({ 12 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 2, 3 },
-		});
+		                                    { 2, 3 }
+    });
 	}
 
 	SECTION("gap-ack-block expands to left with other")
@@ -711,17 +737,17 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 30 });
 		observe({ 20 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 2,  2  },
-		                                    { 10, 11 },
-		                                    { 20, 20 },
-		});
+                                        { 10, 11 },
+                                        { 20, 20 }
+    });
 	}
 
 	SECTION("gap-ack-block expands to right and merges")
@@ -732,25 +758,25 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		observe({ 30 });
 		observe({ 21 });
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 2,  2  },
-		                                    { 10, 12 },
-		                                    { 20, 20 },
-		});
+                                        { 10, 12 },
+                                        { 20, 20 }
+    });
 	}
 
 	SECTION("gap-ack-block merges many blocks into one")
 	{
-		const auto getGapAckBlocks = [&]()
+		const auto getGapAckBlocks = [&]() -> std::vector<RTC::SCTP::SackChunk::GapAckBlock>
 		{
-			const auto packet     = createPacket();
-			const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+			const auto packet           = createPacket();
+			const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 			REQUIRE(sackChunk);
 
@@ -769,65 +795,65 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 12 },
-		                         { 20, 20 },
-		});
+                             { 20, 20 }
+    });
 
 		observe({ 24 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 12 },
-		                         { 14, 14 },
-		                         { 20, 20 },
-		});
+                             { 14, 14 },
+                             { 20, 20 }
+    });
 
 		observe({ 28 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 12 },
-		                         { 14, 14 },
-		                         { 18, 18 },
-		                         { 20, 20 },
-		});
+                             { 14, 14 },
+                             { 18, 18 },
+                             { 20, 20 }
+    });
 
 		observe({ 26 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 12 },
-		                         { 14, 14 },
-		                         { 16, 16 },
-		                         { 18, 18 },
-		                         { 20, 20 },
-		});
+                             { 14, 14 },
+                             { 16, 16 },
+                             { 18, 18 },
+                             { 20, 20 }
+    });
 
 		observe({ 29 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 12 },
-		                         { 14, 14 },
-		                         { 16, 16 },
-		                         { 18, 20 },
-		});
+                             { 14, 14 },
+                             { 16, 16 },
+                             { 18, 20 }
+    });
 
 		observe({ 23 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 14 },
-		                         { 16, 16 },
-		                         { 18, 20 },
-		});
+                             { 16, 16 },
+                             { 18, 20 }
+    });
 
 		observe({ 27 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 12, 14 },
-		                         { 16, 20 },
-		});
+                             { 16, 20 }
+    });
 
 		observe({ 25 });
 
@@ -841,25 +867,25 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 10, 10 },
-		                         { 12, 20 },
-		});
+                             { 12, 20 }
+    });
 
 		observe({ 32 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 10, 10 },
-		                         { 12, 20 },
-		                         { 22, 22 },
-		});
+                             { 12, 20 },
+                             { 22, 22 }
+    });
 
 		observe({ 21 });
 
 		REQUIRE(
 		  getGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                         { 10, 20 },
-		                         { 22, 22 },
-		});
+                             { 22, 22 }
+    });
 
 		observe({ 31 });
 
@@ -875,17 +901,17 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(8);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 10);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 2,  4  },
-		                                    { 10, 12 },
-		                                    { 20, 21 },
-		});
+                                        { 10, 12 },
+                                        { 20, 21 }
+    });
 	}
 
 	SECTION("gap-ack-block remove before first block")
@@ -894,16 +920,16 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(11);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 14);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 6,  8  },
-		                                    { 16, 17 },
-		});
+                                        { 16, 17 }
+    });
 	}
 
 	SECTION("gap-ack-block remove at beginning of first block")
@@ -912,16 +938,16 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(12);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 14);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 6,  8  },
-		                                    { 16, 17 },
-		});
+                                        { 16, 17 }
+    });
 	}
 
 	SECTION("gap-ack-block remove at middle of first block")
@@ -930,16 +956,16 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(13);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 14);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 6,  8  },
-		                                    { 16, 17 },
-		});
+                                        { 16, 17 }
+    });
 	}
 
 	SECTION("gap-ack-block remove at end of first block")
@@ -948,16 +974,16 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(14);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 14);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 6,  8  },
-		                                    { 16, 17 },
-		});
+                                        { 16, 17 }
+    });
 	}
 
 	SECTION("gap-ack-block remove right after first block")
@@ -966,16 +992,16 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(18);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 18);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
 		                                    { 2,  4  },
-		                                    { 12, 13 },
-		});
+                                        { 12, 13 }
+    });
 	}
 
 	SECTION("gap-ack-block remove right before second block")
@@ -984,15 +1010,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(19);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 22);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 8, 9 },
-		});
+		                                    { 8, 9 }
+    });
 	}
 
 	SECTION("gap-ack-block remove right at start of second block")
@@ -1001,15 +1027,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(20);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 22);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 8, 9 },
-		});
+		                                    { 8, 9 }
+    });
 	}
 
 	SECTION("gap-ack-block remove right at middle of second block")
@@ -1018,15 +1044,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(21);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 22);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 8, 9 },
-		});
+		                                    { 8, 9 }
+    });
 	}
 
 	SECTION("gap-ack-block remove right at end of second block")
@@ -1035,15 +1061,15 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(22);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 22);
 		REQUIRE(
 		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
-		                                    { 8, 9 },
-		});
+		                                    { 8, 9 }
+    });
 	}
 
 	SECTION("gap-ack-block remove far after all blocks")
@@ -1052,8 +1078,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		dataTracker.HandleForwardTsn(40);
 
-		const auto packet     = createPacket();
-		const auto* sackChunk = addSackChunk(packet.get(), Arwnd);
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
 
 		REQUIRE(sackChunk);
 		REQUIRE(sackChunk->GetCumulativeTsnAck() == 40);
@@ -1073,8 +1099,8 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 	SECTION("does not accept data at forward tsn")
 	{
 		observe({ 12, 13, 14, 15, 17 });
-
 		dataTracker.ObservePacketEnd();
+
 		dataTracker.HandleForwardTsn(16);
 
 		REQUIRE(dataTracker.Observe(16, /*immediateAck*/ false) == false);
@@ -1082,14 +1108,14 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 	SECTION("does not accept data before cumulative ack tsn")
 	{
-		REQUIRE(InitialTsn == 11);
+		static_assert(InitialTsn == 11);
 
 		REQUIRE(dataTracker.Observe(10, /*immediateAck*/ false) == false);
 	}
 
 	SECTION("does not accept contiguous duplicate data")
 	{
-		REQUIRE(InitialTsn == 11);
+		static_assert(InitialTsn == 11);
 
 		REQUIRE(dataTracker.Observe(11, /*immediateAck*/ false) == true);
 		REQUIRE(dataTracker.Observe(11, /*immediateAck*/ false) == false);
@@ -1101,7 +1127,7 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 	SECTION("does not accept gaps with duplicate data")
 	{
-		REQUIRE(InitialTsn == 11);
+		static_assert(InitialTsn == 11);
 
 		REQUIRE(dataTracker.Observe(11, /*immediateAck*/ false) == true);
 		REQUIRE(dataTracker.Observe(11, /*immediateAck*/ false) == false);
@@ -1114,5 +1140,29 @@ SCENARIO("SCTP DataTracker", "[sctp][datatracker]")
 
 		REQUIRE(dataTracker.Observe(12, /*immediateAck*/ false) == true);
 		REQUIRE(dataTracker.Observe(12, /*immediateAck*/ false) == false);
+	}
+
+	SECTION("only accepts TSNs that fit in a gap-ack-block")
+	{
+		// The offsets of a gap-ack-block are 16 bits, relative to the cumulative
+		// TSN ack. A TSN farther than that could not be reported, and reporting it
+		// truncated would ack a TSN that was never received.
+		const uint32_t lastTsn = InitialTsn - 1;
+
+		REQUIRE(dataTracker.IsTsnValid(lastTsn + 65536) == false);
+		REQUIRE(dataTracker.IsTsnValid(lastTsn + 70001) == false);
+		REQUIRE(dataTracker.IsTsnValid(lastTsn + 65535) == true);
+
+		observe({ lastTsn + 65535 });
+
+		const auto packet           = createPacket();
+		const auto* const sackChunk = addSackChunk(packet.get(), Arwnd);
+
+		REQUIRE(sackChunk);
+		REQUIRE(sackChunk->GetCumulativeTsnAck() == lastTsn);
+		REQUIRE(
+		  sackChunk->GetGapAckBlocks() == std::vector<RTC::SCTP::SackChunk::GapAckBlock>{
+		                                    { 65535, 65535 }
+    });
 	}
 }

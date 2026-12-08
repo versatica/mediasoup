@@ -60,7 +60,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool IsAssociationEstablished() const override
 			{
@@ -92,7 +92,7 @@ namespace RTC
 			 * chunk.
 			 *
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			uint32_t GetLocalInitialTsn() const override
 			{
@@ -104,7 +104,7 @@ namespace RTC
 			 * INIT-ACK chunk.
 			 *
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			uint32_t GetRemoteInitialTsn() const override
 			{
@@ -112,8 +112,8 @@ namespace RTC
 			}
 
 			/**
-			 * The value of the Advertised Receiver Window Credit field we put in our
-			 * INIT or INIT-ACK chunk.
+			 * The value of the Advertised Receiver Window Credit field the peer put in
+			 * its INIT or INIT-ACK chunk.
 			 */
 			uint32_t GetRemoteAdvertisedReceiverWindowCredit() const
 			{
@@ -138,7 +138,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			void ObserveRttUs(int64_t rttUs) override;
 
@@ -149,7 +149,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			int64_t GetCurrentRtoUs() const override
 			{
@@ -163,7 +163,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			std::unique_ptr<Packet> CreatePacket() const override;
 
@@ -171,7 +171,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool SendPacket(Packet* packet) override;
 
@@ -227,14 +227,15 @@ namespace RTC
 
 			/**
 			 * May add a FORWARD-TSN or I-FORWARD-TSN chunk to the given packet if it
-			 * is needed and allowed (rate-limited).
+			 * is needed. One that advances the cumulative TSN is always added, while a
+			 * duplicate of the last one sent is rate limited.
 			 */
 			void MayAddForwardTsnChunk(Packet* packet, int64_t nowUs);
 
-			void MaySendFastRetransmit();
+			void MaySendFastRetransmit(int64_t nowUs);
 
 			/**
-			 * Create and fill packets with control and DATA/I-DATA chunks, and sends
+			 * Creates and fills packets with control and DATA/I-DATA chunks, and sends
 			 * them as much as can be allowed by the congestion control algorithm.
 			 *
 			 * @remarks
@@ -247,7 +248,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool IncrementTxErrorCounter(std::string_view reason) override
 			{
@@ -269,7 +270,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			void ClearTxErrorCounter() override
 			{
@@ -278,7 +279,7 @@ namespace RTC
 
 			/**
 			 * @remarks
-			 * - Implements TransmissionControlBlockContextInterface.
+			 * - Implements `TransmissionControlBlockContextInterface`.
 			 */
 			bool HasTooManyTxErrors() const override
 			{
@@ -290,38 +291,48 @@ namespace RTC
 
 			void OnDelayedAckTimer(int64_t& baseTimeoutMs, bool& stop);
 
-			/* Pure virtual methods inherited from RetransmissionQueue::Listener. */
 		public:
-			void OnRetransmissionQueueNewRttUs(int64_t newRttUs) override;
-			void OnRetransmissionQueueClearRetransmissionCounter() override;
-			;
+			// Pure virtual methods inherited from RetransmissionQueue::Listener.
 
-			/* Pure virtual methods inherited from BackoffTimerHandleInterface::Listener. */
+			void OnRetransmissionQueueNewRttUs(int64_t newRttUs) override;
+
+			void OnRetransmissionQueueClearRetransmissionCounter() override;
+
 		public:
+			// Pure virtual methods inherited from BackoffTimerHandleInterface::Listener.
+
 			void OnBackoffTimer(
 			  BackoffTimerHandleInterface* backoffTimer, int64_t& baseTimeoutMs, bool& stop) override;
 
 		private:
-			TransmissionControlBlockContextInterface::Listener* listener;
+			TransmissionControlBlockContextInterface::Listener* const listener;
 			AssociationListenerDeferrer& associationListenerDeferrer;
 			const SctpOptions sctpOptions;
-			SharedInterface* shared;
+			SharedInterface* const shared;
 			PacketSender& packetSender;
-			uint32_t localVerificationTag;
-			uint32_t remoteVerificationTag;
-			uint32_t localInitialTsn;
-			uint32_t remoteInitialTsn;
-			uint32_t remoteAdvertisedReceiverWindowCredit;
-			// Nonce, used to detect reconnections.
-			uint64_t tieTag;
-			NegotiatedCapabilities negotiatedCapabilities;
-			// Max SCTP packet length.
+			const uint32_t localVerificationTag;
+			const uint32_t remoteVerificationTag;
+			const uint32_t localInitialTsn;
+			const uint32_t remoteInitialTsn;
+			const uint32_t remoteAdvertisedReceiverWindowCredit;
+			/**
+			 * Nonce, used to detect reconnections.
+			 */
+			const uint64_t tieTag;
+			const NegotiatedCapabilities negotiatedCapabilities;
+			/**
+			 * Max SCTP packet length.
+			 */
 			const size_t maxPacketLength;
-			std::function<bool()> isAssociationEstablished;
-			// The data retransmission timer.
+			const std::function<bool()> isAssociationEstablished;
+			/**
+			 * The data retransmission timer.
+			 */
 			const std::unique_ptr<BackoffTimerHandleInterface> t3RtxTimer;
-			// Delayed ack timer, which triggers when acks should be sent (when
-			// delayed).
+			/**
+			 * Delayed ack timer, which triggers when acks should be sent (when
+			 * delayed).
+			 */
 			const std::unique_ptr<BackoffTimerHandleInterface> delayedAckTimer;
 			RetransmissionTimeout rto;
 			RetransmissionErrorCounter txErrorCounter;
@@ -330,14 +341,21 @@ namespace RTC
 			RetransmissionQueue retransmissionQueue;
 			StreamResetHandler streamResetHandler;
 			HeartbeatHandler heartbeatHandler;
-			// Rate limiting of FORWARD-TSN. Next can be sent at or after this
-			// timestamp.
+			/**
+			 * Rate limiting of duplicate FORWARD-TSN. A FORWARD-TSN with the same
+			 * cumulative TSN as `lastSentForwardTsn` can be sent at or after this
+			 * timestamp.
+			 */
 			int64_t limitForwardTsnUntilUs{ 0 };
-			// Only valid when state is State::COOKIE_ECHOED. In this state, the
-			// association must wait for COOKIE-ACK to continue sending any packets (not
-			// including a COOKIE-ECHO). So if this state cookie is present, the
-			// `SendBufferedChunks()` method will always only send one packet, with
-			// a CookieEchoChunk containing this cookie as the first chunk in the packet.
+			uint32_t lastSentForwardTsn{ this->localInitialTsn - 1 };
+			/**
+			 * Only valid when state is `State::COOKIE_ECHOED`. In this state, the
+			 * association must wait for COOKIE-ACK to continue sending any packets (not
+			 * including a COOKIE-ECHO). So if this state cookie is present, the
+			 * `SendBufferedPackets()` method will always only send one packet, with
+			 * a `CookieEchoChunk` containing this cookie as the first chunk in the
+			 * packet.
+			 */
 			std::optional<std::vector<uint8_t>> remoteStateCookie;
 		};
 	} // namespace SCTP

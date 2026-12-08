@@ -2,11 +2,12 @@
 #define MS_RTC_BWE_SENDER_TRANSPORT_CONGESTION_CONTROLLER_HPP
 
 #include "common.hpp"
-#include "handles/TimerHandle.hpp"
+#include "handles/TimerHandleInterface.hpp"
 #include "RTC/BWE/AlrDetector.hpp"
 #include "RTC/BWE/BweTypes.hpp"
 #include "RTC/BWE/DelayBasedBwe.hpp"
 #include "RTC/BWE/FeedbackAdapter.hpp"
+#include "RTC/BWE/LossBasedController.hpp"
 #include "RTC/BWE/ProbeBitrateEstimator.hpp"
 #include "RTC/BWE/ProbeController.hpp"
 #include "RTC/BWE/ProbingScheduler.hpp"
@@ -14,8 +15,11 @@
 #include "RTC/BWE/SendPacketHistory.hpp"
 #include "RTC/BWE/TargetRateController.hpp"
 #include "RTC/Consts.hpp"
-#include "RTC/RTCP/FeedbackRtpTransport.hpp"
+#include "RTC/RTCP/packet/AnyReportPacket.hpp"
+#include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpStream.hpp"
+#include "RTC/RTP/RtpStreamSend.hpp"
 #include "SharedInterface.hpp"
 #include <vector>
 
@@ -35,6 +39,7 @@ namespace RTC
 		 * to be measured beyond what the media alone can tell.
 		 */
 		class SenderTransportCongestionController : public ProbingScheduler::Listener,
+		                                            public RTC::RTP::RtpStreamSend::Listener,
 		                                            public TimerHandleInterface::Listener
 		{
 		public:
@@ -57,7 +62,9 @@ namespace RTC
 				 *
 				 * @param sequenceNumber - The one given to the packet, which has to be
 				 *   given back through `OnRtpPacketSent()` once the packet has actually
-				 *   left, just like for a packet of media.
+				 *   left, just like for a packet of media. There is none when the remote
+				 *   peer does not report on each packet, in which case nothing was taken
+				 *   note of and only the bytes of the packet count.
 				 *
 				 * @remarks
 				 * - The packet must be sent before returning, since the next one is
@@ -66,7 +73,7 @@ namespace RTC
 				virtual void OnSenderTransportCongestionControllerSendRtpProbePacket(
 				  SenderTransportCongestionController* senderTransportCongestionController,
 				  RTC::RTP::Packet* packet,
-				  int64_t sequenceNumber) = 0;
+				  std::optional<int64_t> sequenceNumber) = 0;
 			};
 
 			/**
@@ -83,7 +90,8 @@ namespace RTC
 				 */
 				bool isRetransmission{ false };
 				/**
-				 * SSRC of the stream it retransmits, when it goes out over RTX.
+				 * SSRC of the media stream it retransmits, whether it goes out over RTX
+				 * or not. It has no value unless it is a retransmission.
 				 */
 				std::optional<uint32_t> originalSsrc;
 			};
@@ -145,14 +153,35 @@ namespace RTC
 			~SenderTransportCongestionController() override = default;
 
 			SenderTransportCongestionController(const SenderTransportCongestionController&) = delete;
+
 			SenderTransportCongestionController& operator=(const SenderTransportCongestionController&) = delete;
 
 			/**
-			 * Tell whether the transport can carry anything at all. Nothing is probed
-			 * until it can, so forgetting this leaves the initial probing waiting
-			 * forever.
+			 * Tell whether the transport can carry anything at all.
+			 *
+			 * @remarks
+			 * - The initial probing waits for it, so forgetting it leaves it undone.
 			 */
 			void SetNetworkAvailable(bool networkAvailable);
+
+			/**
+			 * Tell whether the probing may run, which only makes sense once the remote
+			 * peer can measure a burst and report back on it.
+			 *
+			 * @remarks
+			 * - While it is off no burst goes out, whatever the estimator decides.
+			 */
+			void SetEnableProbing(bool enableProbing);
+
+			/**
+			 * Tell whether the remote peer negotiated transport-cc, which is what
+			 * decides whether a packet can be reported on at all.
+			 *
+			 * @remarks
+			 * - The room for the sequence number travels in every packet whatever the
+			 *   peer negotiated, so the packet itself does not tell this apart.
+			 */
+			void SetTransportCcFeedbackSupported(bool transportCcFeedbackSupported);
 
 			/**
 			 * Take note of a packet that is about to be sent, and write into it the
@@ -161,8 +190,8 @@ namespace RTC
 			 *
 			 * @returns The sequence number given to the packet, which has to be given
 			 *   back once the packet has actually left, or no value when the packet
-			 *   carries no room for it. A packet without that extension cannot be
-			 *   reported on, so nothing is taken note of and only its bytes count.
+			 *   carries no room for it or the remote peer cannot report on it. Such a
+			 *   packet is not taken note of and only its bytes count.
 			 */
 			std::optional<int64_t> OnRtpPacketToBeSent(
 			  RTC::RTP::Packet* packet, const RtpPacketToBeSentOptions& options);
@@ -181,7 +210,7 @@ namespace RTC
 			 * based estimation is drawn from.
 			 */
 			void ReceiveTransportWideCcFeedback(
-			  const RTC::RTCP::FeedbackRtpTransportPacket* feedback, int64_t receivedAtUs);
+			  const RTC::RTCP::TransportWideCcPacket* feedback, int64_t receivedAtUs);
 
 			/**
 			 * Feed what the RTCP Receiver Reports of a received RTCP packet measured,
@@ -189,14 +218,22 @@ namespace RTC
 			 * what we send is taken from.
 			 *
 			 * @remarks
-			 * - The loss may be negative, since a report gives back what a previous one
-			 *   was overcharged for.
+			 * - The loss is never negative nor above the packets expected, since it only
+			 *   counts what was lost on the way from us to the remote endpoint and not
+			 *   on the uplink of the sender of each stream.
 			 */
 			void ReceiveRtcpReceiverReport(int64_t lostPackets, int64_t expectedPackets);
 
 			/**
-			 * Feed a received REMB, which is what the remote endpoint says it is
-			 * willing to receive.
+			 * @returns What the RTP probator stream lost since the previous report
+			 *   block about it, and the round trip time measured with it.
+			 */
+			RTC::RTP::RtpStreamSend::ReceiverReportResult ReceiveProbatorRtcpReportBlock(
+			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs);
+
+			/**
+			 * Feed a received REMB, the bitrate the remote endpoint says it is willing
+			 * to receive.
 			 */
 			void ReceiveEstimatedBitrate(int64_t bitrate);
 
@@ -213,7 +250,7 @@ namespace RTC
 
 			/**
 			 * Feed the total bitrate that the streams being sent would like to have
-			 * (bps), which is what tells whether there is any point in probing higher.
+			 * (bps). It tells whether there is any point in probing higher.
 			 */
 			void SetDesiredBitrate(int64_t desiredBitrate);
 
@@ -226,23 +263,50 @@ namespace RTC
 			/**
 			 * Latest target bitrate (bps).
 			 */
-			int64_t GetAvailableBitrate() const;
+			int64_t GetAvailableBitrate() const
+			{
+				return this->targetRateController.GetTargetBitrate();
+			}
 
-			/* Pure virtual methods inherited from ProbingScheduler::Listener. */
+			/**
+			 * Stream the probing packets are sent on.
+			 */
+			RTC::RTP::RtpStreamSend* GetProbatorRtpStream()
+			{
+				return std::addressof(this->probatorRtpStream);
+			}
+
 		public:
+			// Pure virtual methods inherited from ProbingScheduler::Listener.
+
 			void OnProbingSchedulerSendRtpPacket(
 			  ProbingScheduler* probingScheduler,
 			  RTC::RTP::Packet* packet,
 			  const Types::ProbeCluster& probeCluster) override;
 
-			/* Pure virtual methods inherited from RTC::TimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from RTC::RTP::RtpStreamSend::Listener.
+
+			void OnRtpStreamScore(RTC::RTP::RtpStream* rtpStream, uint8_t score, uint8_t previousScore) override;
+
+			void OnRtpStreamRetransmitRtpPacket(
+			  RTC::RTP::RtpStreamSend* rtpStream, RTC::RTP::Packet* packet) override;
+
+		public:
+			// Pure virtual methods inherited from RTC::TimerHandleInterface::Listener.
+
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:
 			/**
-			 * Take note of a packet about to be sent and write its two extensions,
-			 * which is the same work for a packet of media and for one of a probe.
+			 * Take note of a packet about to be sent and write its extensions, which
+			 * is the same work for a packet of media and for one of a probe.
+			 *
+			 * @remarks
+			 * - The two extensions are written apart from each other, since they
+			 *   answer to different estimations.
+			 * - 'abs-send-time' goes on every packet that has room for it and is not
+			 *   audio.
 			 *
 			 * @returns No value when the packet has no room for the transport wide
 			 *   sequence number, in which case nothing is taken note of.
@@ -294,12 +358,9 @@ namespace RTC
 			void ResetConstraints(int64_t nowUs, bool applyStartBitrate);
 
 		private:
-			// Passed by argument.
-			Listener* listener{ nullptr };
-			SharedInterface* shared{ nullptr };
-			// Allocated by this.
+			Listener* const listener;
+			SharedInterface* const shared;
 			const std::unique_ptr<TimerHandleInterface> processTimer;
-			// Others.
 			SendPacketHistory sendPacketHistory;
 			FeedbackAdapter feedbackAdapter;
 			DelayBasedBwe delayBasedBwe;
@@ -309,32 +370,58 @@ namespace RTC
 			ProbeController probeController;
 			ProbeBitrateEstimator probeBitrateEstimator;
 			ProbingScheduler probingScheduler;
-			// What every packet carries below RTP (bytes), which is added to the size
-			// the rate control reasons about.
+			/**
+			 * Stream the probing packets are sent on.
+			 */
+			RTC::RTP::RtpStreamSend probatorRtpStream;
+			/**
+			 * What every packet carries below RTP (bytes), which is added to the size
+			 * the rate control reasons about.
+			 */
 			size_t packetOverhead{ 0 };
-			// Bounds in force, already brought into a range the pieces below accept.
-			// The one to start from is kept because a change of the other two has to
-			// be handed down along with it, and it is raised to the minimum where it
-			// is used rather than here, so that it stays what was asked for.
-			int64_t minBitrate{ 0 };
+			/**
+			 * Bounds in force, already brought into a range the pieces below accept.
+			 * The one to start from is kept because a change of the other two has to
+			 * be handed down along with it, and it is raised to the minimum where it
+			 * is used rather than here, so that it stays what was asked for.
+			 */
+			int64_t minBitrate;
 			const int64_t startBitrate;
-			int64_t maxBitrate{ Types::BitrateInfinite };
-			// Whether anything has been sent and whether any transport-cc feedback has
-			// arrived, which tell apart a transport that is not being used from one
-			// whose remote endpoint does not report.
+			int64_t maxBitrate;
+			/**
+			 * Whether the probing may run, which the transport tells out of what its
+			 * remote endpoint can measure.
+			 */
+			bool enableProbing{ false };
+			/**
+			 * Whether the remote peer negotiated transport-cc. While it did not, no
+			 * packet is taken note of, since none of them can ever be reported on.
+			 */
+			bool transportCcFeedbackSupported{ false };
+			/**
+			 * Whether anything has been sent and whether any transport-cc feedback has
+			 * arrived, which tell apart a transport that is not being used from one
+			 * whose remote endpoint does not report.
+			 */
 			bool firstPacketSent{ false };
 			bool firstTransportFeedbackReceived{ false };
-			// Whether the sender was not filling the link when the latest feedback was
-			// handled, so that the instant it stopped being so can be told.
+			/**
+			 * Whether the sender was not filling the link when the latest feedback was
+			 * handled, so that the instant it stopped being so can be told.
+			 */
 			bool previouslyInAlr{ false };
-			// What the listener was last told about, which is what tells whether there
-			// is anything new to tell.
+			/**
+			 * What the listener was last told about, which is what tells whether there
+			 * is anything new to tell.
+			 */
 			std::optional<int64_t> lastTargetBitrate;
 			uint8_t lastFractionLost{ 0 };
 			int64_t lastRttUs{ 0 };
 			LossBasedController::State lastLossBasedState{ LossBasedController::State::DELAY_BASED_ESTIMATE };
 			bool lastIsBandwidthLimited{ true };
-			// What the call being served leaves to be done once it is over.
+			/**
+			 * What the call being served leaves to be done once it is over.
+			 */
 			PendingUpdate pendingUpdate;
 		};
 	} // namespace BWE

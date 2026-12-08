@@ -11,7 +11,7 @@ namespace RTC
 	namespace SCTP
 	{
 		/**
-		 * Base class for ForwardTsnChunk and IForwardTsnChunk.
+		 * Base class for `ForwardTsnChunk` and `IForwardTsnChunk`.
 		 */
 
 		class AnyForwardTsnChunk : public Chunk
@@ -48,8 +48,8 @@ namespace RTC
 
 				bool operator==(const SkippedStream& other) const
 				{
-					return streamId == other.streamId && ssn == other.ssn && mid == other.mid &&
-					       unordered == other.unordered;
+					return this->streamId == other.streamId && this->ssn == other.ssn &&
+					       this->mid == other.mid && this->unordered == other.unordered;
 				}
 			};
 

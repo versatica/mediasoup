@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRED_HPP
-#define MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRED_HPP
+#ifndef MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRER_HPP
+#define MS_RTC_SCTP_ASSOCIATION_LISTENER_DEFERRER_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/public/AssociationListenerInterface.hpp"
@@ -42,8 +42,10 @@ namespace RTC
 				std::string errorMessage;
 			};
 
-			// Use a pre-sized variant for storage to avoid double heap allocation. This
-			// variant can hold all cases of stored data.
+			/**
+			 * Use a pre-sized variant for storage to avoid double heap allocation. This
+			 * variant can hold all cases of stored data.
+			 */
 			using CallbackData = std::variant<std::monostate, Message, Error, StreamReset, uint16_t>;
 
 			using Callback = std::function<void(CallbackData, AssociationListenerInterface*)>;
@@ -57,7 +59,8 @@ namespace RTC
 			void TriggerDeferredCallbacks();
 
 		public:
-			/* Pure virtual methods inherited from RTC::STCP::AssociationListenerInterface. */
+			// Pure virtual methods inherited from RTC::SCTP::AssociationListenerInterface.
+
 			bool OnAssociationSendData(const uint8_t* data, size_t len) override;
 
 			void OnAssociationConnecting() override;
@@ -96,7 +99,7 @@ namespace RTC
 			void OnAssociationLifecycleMessageEnd(uint64_t lifecycleId) override;
 
 		private:
-			AssociationListenerInterface* innerListener;
+			AssociationListenerInterface* const innerListener;
 			bool ready{ false };
 			std::vector<std::pair<Callback, CallbackData>> deferredCallbacks;
 		};

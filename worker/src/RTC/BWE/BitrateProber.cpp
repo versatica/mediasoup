@@ -73,6 +73,28 @@ namespace RTC
 			  this->state == State::ACTIVE ? "true" : "false");
 		}
 
+		void BitrateProber::StopProbing()
+		{
+			MS_TRACE();
+
+			// A burst that has already begun is left to finish, since a feedback that
+			// covered only a part of it would measure a burst that never went out.
+			if (IsProbing())
+			{
+				const Cluster cluster = this->clusters.front();
+
+				this->clusters = {};
+
+				this->clusters.push(cluster);
+
+				return;
+			}
+
+			this->clusters = {};
+
+			this->nextProbeTimeUs.reset();
+		}
+
 		std::optional<int64_t> BitrateProber::GetNextProbeTimeUs(int64_t nowUs) const
 		{
 			MS_TRACE();
@@ -142,9 +164,9 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// NOTE: Reporting a shot means one was asked for with GetCurrentCluster(),
-			// which only answers while a burst is being emitted, and that state is
-			// only left from within this class.
+			// NOTE: Reporting a shot means one was asked for with
+			// `GetCurrentCluster()`, which only answers while a burst is being
+			// emitted, and that state is only left from within this class.
 			MS_ASSERT(this->state == State::ACTIVE, "no burst is being emitted");
 			// NOTE: A shot out of which no byte left is not reported at all, since
 			// there would be nothing to measure the burst with.

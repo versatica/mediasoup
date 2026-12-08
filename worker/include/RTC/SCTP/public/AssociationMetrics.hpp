@@ -60,7 +60,7 @@ namespace RTC
 			int64_t srttMs{ 0 };
 
 			/**
-			 * Number of data items in the retransmission queue that haven’t been
+			 * Number of data items in the retransmission queue that haven't been
 			 * acked/nacked yet and are in-flight. Corresponding to `sstat_unackdata`
 			 * defined in RFC 6458. This may be an approximation when there are
 			 * messages in the send queue that haven't been fragmented/packetized yet.
@@ -68,7 +68,7 @@ namespace RTC
 			size_t unackDataCount{ 0 };
 
 			/**
-			 * The peer’s last announced receiver window size, corresponding to
+			 * The peer's last announced receiver window size, corresponding to
 			 * `sstat_rwnd` defined in RFC 6458.
 			 */
 			uint32_t peerRwndBytes{ 0 };
@@ -81,15 +81,15 @@ namespace RTC
 
 			/**
 			 * The number of negotiated outbound streams, which is configured locally
-			 * as `SctpOptions::maxOutboundStreams`, and which will be signaled by the
-			 * remote during connection.
+			 * as `SctpOptions::announcedMaxOutboundStreams`, and which will be
+			 * signaled by the remote during connection.
 			 */
 			uint16_t negotiatedMaxOutboundStreams{ 0 };
 
 			/**
 			 * The number of negotiated inbound streams, which is configured locally
-			 * as `SctpOptions::maxInboundStreams`, and which will be signaled by the
-			 * remote during connection.
+			 * as `SctpOptions::announcedMaxInboundStreams`, and which will be
+			 * signaled by the remote during connection.
 			 */
 			uint16_t negotiatedMaxInboundStreams{ 0 };
 

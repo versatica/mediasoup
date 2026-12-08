@@ -70,13 +70,13 @@ namespace RTC
 		 *   received in duplicate since the last SACK chunk was sent.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class SackChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
+
+		public:
+			static constexpr size_t SackChunkHeaderLength{ 16 };
 
 		public:
 			struct GapAckBlock
@@ -87,48 +87,51 @@ namespace RTC
 
 				GapAckBlock() = default;
 
-				uint16_t start;
-				uint16_t end;
+				uint16_t start{ 0 };
+				uint16_t end{ 0 };
 
 				bool operator==(const GapAckBlock& other) const
 				{
-					return start == other.start && end == other.end;
+					return this->start == other.start && this->end == other.end;
 				}
 			};
 
 		public:
-			static constexpr size_t SackChunkHeaderLength{ 16 };
-
-		public:
 			/**
-			 * Parse a SackChunk.
+			 * Parse a `SackChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static SackChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a SackChunk.
+			 * Create a `SackChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static SackChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
+			/**
+			 * Length (in bytes) of a `SackChunk` with the given number of Gap Ack
+			 * Blocks and duplicate TSNs.
+			 */
+			static size_t ComputeLengthFor(size_t numGapAckBlocks, size_t numDuplicateTsns);
+
 		private:
 			/**
-			 * Parse a SackChunk.
+			 * Parse a `SackChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static SackChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			SackChunk(uint8_t* buffer, size_t bufferLength);
 

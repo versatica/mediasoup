@@ -1,6 +1,7 @@
-#ifndef MS_KEY_FRAME_REQUEST_MANAGER_HPP
-#define MS_KEY_FRAME_REQUEST_MANAGER_HPP
+#ifndef MS_RTC_KEY_FRAME_REQUEST_MANAGER_HPP
+#define MS_RTC_KEY_FRAME_REQUEST_MANAGER_HPP
 
+#include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
 #include "SharedInterface.hpp"
 #include <ankerl/unordered_dense.h>
@@ -16,38 +17,40 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnKeyFrameRequestTimeout(PendingKeyFrameInfo* keyFrameRequestInfo) = 0;
+			virtual void OnKeyFrameRequestTimeout(PendingKeyFrameInfo* pendingKeyFrameInfo) = 0;
 		};
 
 	public:
 		PendingKeyFrameInfo(Listener* listener, SharedInterface* shared, uint32_t ssrc);
+
 		~PendingKeyFrameInfo() override;
 
 		uint32_t GetSsrc() const
 		{
 			return this->ssrc;
 		}
-		void SetRetryOnTimeout(bool notify)
-		{
-			this->retryOnTimeout = notify;
-		}
-		bool GetRetryOnTimeout() const
+
+		void SetRetryOnTimeout(bool retryOnTimeout);
+
+		bool IsRetryOnTimeoutEnabled() const
 		{
 			return this->retryOnTimeout;
 		}
+
 		void Restart()
 		{
 			this->timer->Restart();
 		}
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
-		Listener* listener{ nullptr };
-		uint32_t ssrc;
-		TimerHandleInterface* timer{ nullptr };
+		Listener* const listener;
+		const uint32_t ssrc;
+		const std::unique_ptr<TimerHandleInterface> timer;
 		bool retryOnTimeout{ true };
 	};
 
@@ -65,29 +68,30 @@ namespace RTC
 
 	public:
 		KeyFrameRequestDelayer(Listener* listener, SharedInterface* shared, uint32_t ssrc, int64_t delayMs);
+
 		~KeyFrameRequestDelayer() override;
 
 		uint32_t GetSsrc() const
 		{
 			return this->ssrc;
 		}
-		bool GetKeyFrameRequested() const
+
+		bool IsKeyFrameRequested() const
 		{
 			return this->keyFrameRequested;
 		}
-		void SetKeyFrameRequested(bool flag)
-		{
-			this->keyFrameRequested = flag;
-		}
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
+		void SetKeyFrameRequested(bool keyFrameRequested);
+
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
-		Listener* listener{ nullptr };
-		uint32_t ssrc;
-		TimerHandleInterface* timer{ nullptr };
+		Listener* const listener;
+		const uint32_t ssrc;
+		const std::unique_ptr<TimerHandleInterface> timer;
 		bool keyFrameRequested{ false };
 	};
 
@@ -105,28 +109,36 @@ namespace RTC
 		};
 
 	public:
-		explicit KeyFrameRequestManager(
-		  Listener* listener, SharedInterface* shared, int64_t keyFrameRequestDelayMs);
+		KeyFrameRequestManager(Listener* listener, SharedInterface* shared, int64_t keyFrameRequestDelayMs);
+
 		~KeyFrameRequestManager() override;
 
 		void KeyFrameNeeded(uint32_t ssrc);
+
 		void ForceKeyFrameNeeded(uint32_t ssrc);
+
 		void KeyFrameReceived(uint32_t ssrc);
 
-		/* Pure virtual methods inherited from PendingKeyFrameInfo::Listener. */
 	public:
+		// Pure virtual methods inherited from PendingKeyFrameInfo::Listener.
+
 		void OnKeyFrameRequestTimeout(PendingKeyFrameInfo* pendingKeyFrameInfo) override;
 
-		/* Pure virtual methods inherited from PendingKeyFrameInfo::Listener. */
 	public:
+		// Pure virtual methods inherited from KeyFrameRequestDelayer::Listener.
+
 		void OnKeyFrameDelayTimeout(KeyFrameRequestDelayer* keyFrameRequestDelayer) override;
 
 	private:
-		Listener* listener{ nullptr };
-		SharedInterface* shared{ nullptr };
-		int64_t keyFrameRequestDelayMs{ 0 }; // 0 means disabled.
-		ankerl::unordered_dense::map<uint32_t, PendingKeyFrameInfo*> mapSsrcPendingKeyFrameInfo;
-		ankerl::unordered_dense::map<uint32_t, KeyFrameRequestDelayer*> mapSsrcKeyFrameRequestDelayer;
+		Listener* const listener;
+		SharedInterface* const shared;
+		/**
+		 * 0 means disabled.
+		 */
+		const int64_t keyFrameRequestDelayMs;
+		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<PendingKeyFrameInfo>> mapSsrcPendingKeyFrameInfo;
+		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<KeyFrameRequestDelayer>>
+		  mapSsrcKeyFrameRequestDelayer;
 	};
 } // namespace RTC
 

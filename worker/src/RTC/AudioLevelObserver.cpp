@@ -4,9 +4,10 @@
 #include "RTC/AudioLevelObserver.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include <cmath> // std::lround()
 #include <map>   // std::multimap
+#include <vector>
 
 namespace RTC
 {
@@ -17,29 +18,18 @@ namespace RTC
 	  const std::string& id,
 	  RTC::RtpObserver::Listener* listener,
 	  const FBS::AudioLevelObserver::AudioLevelObserverOptions* options)
-	  : RTC::RtpObserver(shared, id, listener)
+	  : RTC::RtpObserver(shared, id, listener),
+	    maxEntries(options->maxEntries()),
+	    threshold(options->threshold()),
+	    intervalMs(std::clamp<int64_t>(options->interval(), 250, 5000)),
+	    periodicTimer(shared->CreateTimer(this, "audio-level-observer"))
 	{
 		MS_TRACE();
-
-		this->maxEntries = options->maxEntries();
-		this->threshold  = options->threshold();
-		this->intervalMs = options->interval();
 
 		if (this->threshold > 0)
 		{
 			MS_THROW_TYPE_ERROR("invalid threshold value %" PRIi8, this->threshold);
 		}
-
-		if (this->intervalMs < 250)
-		{
-			this->intervalMs = 250;
-		}
-		else if (this->intervalMs > 5000)
-		{
-			this->intervalMs = 5000;
-		}
-
-		this->periodicTimer = this->shared->CreateTimer(this, "audio-level-observer");
 
 		this->periodicTimer->Start(this->intervalMs, this->intervalMs);
 
@@ -55,15 +45,13 @@ namespace RTC
 		MS_TRACE();
 
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
-
-		delete this->periodicTimer;
 	}
 
 	void AudioLevelObserver::AddProducer(RTC::Producer* producer)
 	{
 		MS_TRACE();
 
-		if (producer->GetKind() != RTC::Media::Kind::AUDIO)
+		if (producer->GetKind() != RTC::RTP::Media::Kind::AUDIO)
 		{
 			MS_THROW_TYPE_ERROR("not an audio Producer");
 		}
@@ -149,17 +137,15 @@ namespace RTC
 
 		std::multimap<int8_t, RTC::Producer*> mapDBovsProducer;
 
-		for (auto& kv : this->mapProducerDBovs)
+		for (const auto& [producer, dBovs] : this->mapProducerDBovs)
 		{
-			auto* producer = kv.first;
-			auto& dBovs    = kv.second;
-
 			if (dBovs.count < 10)
 			{
 				continue;
 			}
 
-			auto avgDBov = -1 * static_cast<int8_t>(std::lround(dBovs.totalSum / dBovs.count));
+			const auto avgDBov = static_cast<int8_t>(
+			  -std::lround(static_cast<double>(dBovs.totalSum) / static_cast<double>(dBovs.count)));
 
 			if (avgDBov >= this->threshold)
 			{
@@ -181,15 +167,15 @@ namespace RTC
 
 			for (; idx < this->maxEntries && rit != mapDBovsProducer.crend(); ++idx, ++rit)
 			{
+				const auto& [avgDBov, producer] = *rit;
+
 				volumes.emplace_back(
 				  FBS::AudioLevelObserver::CreateVolumeDirect(
-				    this->shared->GetChannelNotifier()->GetBufferBuilder(),
-				    rit->second->id.c_str(),
-				    rit->first));
+				    this->shared->GetChannelNotifier()->GetBufferBuilder(), producer->id.c_str(), avgDBov));
 			}
 
-			auto notification = FBS::AudioLevelObserver::CreateVolumesNotificationDirect(
-			  this->shared->GetChannelNotifier()->GetBufferBuilder(), &volumes);
+			const auto notification = FBS::AudioLevelObserver::CreateVolumesNotificationDirect(
+			  this->shared->GetChannelNotifier()->GetBufferBuilder(), std::addressof(volumes));
 
 			this->shared->GetChannelNotifier()->Emit(
 			  this->id,
@@ -219,10 +205,13 @@ namespace RTC
 		}
 	}
 
-	inline void AudioLevelObserver::OnTimer(TimerHandleInterface* /*timer*/)
+	void AudioLevelObserver::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 
-		Update();
+		if (timer == this->periodicTimer.get())
+		{
+			Update();
+		}
 	}
 } // namespace RTC

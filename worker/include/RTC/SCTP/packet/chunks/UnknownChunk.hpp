@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_DATA_UNKNOWN_HPP
-#define MS_RTC_SCTP_DATA_UNKNOWN_HPP
+#ifndef MS_RTC_SCTP_UNKNOWN_CHUNK_HPP
+#define MS_RTC_SCTP_UNKNOWN_CHUNK_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
@@ -22,36 +22,33 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class UnknownChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a UnknownChunk.
+			 * Parse an `UnknownChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static UnknownChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a UnknownChunk.
+			 * Parse an `UnknownChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static UnknownChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()` and `ParseStrict()` static methods.
 			 */
 			UnknownChunk(uint8_t* buffer, size_t bufferLength);
 

@@ -243,7 +243,7 @@ namespace RTC
 			 * Bounds set by the application, plus the bitrate to start from.
 			 *
 			 * @param maxBitrate - `Types::BitrateInfinite` for no limit, in which case
-			 * the highest bitrate that may be probed applies instead.
+			 *   the highest bitrate that may be probed applies instead.
 			 */
 			[[nodiscard]] std::vector<Types::ProbeClusterConfig> SetBitrates(
 			  int64_t minBitrate, int64_t startBitrate, int64_t maxBitrate, int64_t nowUs);
@@ -268,20 +268,11 @@ namespace RTC
 			 * Whether the initial bursts keep being repeated for a while, which only
 			 * makes sense until there is traffic of its own to measure.
 			 */
-			void EnableRepeatedInitialProbing(bool enable)
-			{
-				this->repeatedInitialProbingEnabled = enable;
-			}
+			void EnableRepeatedInitialProbing(bool enable);
 
-			void SetAlrStartTimeUs(std::optional<int64_t> alrStartTimeUs)
-			{
-				this->alrStartTimeUs = alrStartTimeUs;
-			}
+			void SetAlrStartTimeUs(std::optional<int64_t> alrStartTimeUs);
 
-			void SetAlrEndedTimeUs(int64_t alrEndedTimeUs)
-			{
-				this->alrEndedTimeUs = alrEndedTimeUs;
-			}
+			void SetAlrEndedTimeUs(int64_t alrEndedTimeUs);
 
 			/**
 			 * Ask for a burst after the estimate has come back up from a large drop,
@@ -298,12 +289,7 @@ namespace RTC
 			 *   the link capacity estimator answers while it has no estimate, and is
 			 *   kept as no bound at all rather than as an enormous one.
 			 */
-			void SetLinkCapacityUpperBound(int64_t linkCapacityUpperBound)
-			{
-				this->linkCapacityUpperBound = linkCapacityUpperBound != Types::BitrateInfinite
-				                                 ? std::optional<int64_t>(linkCapacityUpperBound)
-				                                 : std::nullopt;
-			}
+			void SetLinkCapacityUpperBound(int64_t linkCapacityUpperBound);
 
 			/**
 			 * Forget what was probed, leaving the settings alone, so that the climbing
@@ -328,7 +314,7 @@ namespace RTC
 			 * holding the estimate back.
 			 *
 			 * @param probeFurther - Whether the result of these bursts may lead to
-			 * another one.
+			 *   another one.
 			 */
 			[[nodiscard]] std::vector<Types::ProbeClusterConfig> InitiateProbing(
 			  int64_t nowUs, const std::vector<int64_t>& bitratesToProbe, bool probeFurther);
@@ -342,35 +328,45 @@ namespace RTC
 			Types::ProbeClusterConfig CreateProbeClusterConfig(int64_t nowUs, int64_t bitrate);
 
 		private:
-			// Passed by argument.
 			const ProbeControllerOptions options;
-			// Others.
 			State state{ State::INIT };
 			bool networkAvailable{ false };
 			bool repeatedInitialProbingEnabled{ false };
 			BandwidthLimitedCause bandwidthLimitedCause{ BandwidthLimitedCause::DELAY_BASED_LIMITED };
-			// Instant until which the initial bursts keep being repeated.
+			/**
+			 * Instant until which the initial bursts keep being repeated.
+			 */
 			std::optional<int64_t> lastAllowedRepeatedInitialProbeAtUs;
-			// Bitrate a burst has to beat for another one to follow it, or
-			// `Types::BitrateInfinite` while nothing is to follow.
+			/**
+			 * Bitrate a burst has to beat for another one to follow it, or
+			 * `Types::BitrateInfinite` while nothing is to follow.
+			 */
 			int64_t minBitrateToProbeFurther{ Types::BitrateInfinite };
 			std::optional<int64_t> lastProbingInitiatedAtUs;
 			int64_t estimatedBitrate{ 0 };
-			// Upper bound of the link capacity as measured elsewhere, or no value
-			// while nothing measured it.
+			/**
+			 * Upper bound of the link capacity as measured elsewhere, or no value
+			 * while nothing measured it.
+			 */
 			std::optional<int64_t> linkCapacityUpperBound;
 			int64_t startBitrate{ 0 };
-			int64_t maxBitrate{ Types::BitrateInfinite };
+			int64_t maxBitrate;
 			std::optional<int64_t> lastBweDropProbingAtUs;
 			std::optional<int64_t> alrStartTimeUs;
 			std::optional<int64_t> alrEndedTimeUs;
-			// Instant of the latest large drop of the estimate, and what it was worth
-			// just before it.
+			/**
+			 * Instant of the latest large drop of the estimate, and what it was worth
+			 * just before it.
+			 */
 			std::optional<int64_t> lastLargeDropAtUs;
 			int64_t bitrateBeforeLastLargeDrop{ 0 };
-			// Total of what the application wants to send.
+			/**
+			 * Total of what the application wants to send.
+			 */
 			int64_t maxTotalAllocatedBitrate{ 0 };
-			// Id given to the next burst, which never repeats.
+			/**
+			 * Id given to the next burst, which never repeats.
+			 */
 			int64_t nextProbeClusterId{ 1 };
 		};
 	} // namespace BWE

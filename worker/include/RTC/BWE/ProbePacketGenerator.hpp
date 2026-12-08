@@ -79,10 +79,13 @@ namespace RTC
 
 			~ProbePacketGenerator() = default;
 
-			// NOTE: The packet is written over a buffer of this very instance, so one
-			// that was copied or moved would keep writing over the buffer of the one
-			// it came from.
-			ProbePacketGenerator(const ProbePacketGenerator&)            = delete;
+			/**
+			 * NOTE: The packet is written over a buffer of this very instance, so one
+			 * that was copied or moved would keep writing over the buffer of the one
+			 * it came from.
+			 */
+			ProbePacketGenerator(const ProbePacketGenerator&) = delete;
+
 			ProbePacketGenerator& operator=(const ProbePacketGenerator&) = delete;
 
 			/**
@@ -97,28 +100,42 @@ namespace RTC
 			/**
 			 * Hand over the packets that carry the given count of bytes.
 			 *
+			 * @param size - Bytes to carry.
+			 * @param nowUs - Current time, which the RTP timestamp of the packets
+			 *   follows.
+			 *
 			 * @remarks
 			 * - What goes out is at least what was asked for, since a burst falling
 			 *   short of the bytes it was meant to carry measures something else, and
 			 *   the last packet can't be smaller than a header.
 			 */
-			void GeneratePackets(size_t size);
+			void GeneratePackets(size_t size, int64_t nowUs);
 
 		private:
-			// Passed by argument.
-			Listener* listener{ nullptr };
-			// Others.
-			// Bytes the packet is written over. It belongs to this instance rather
-			// than being shared, since the packet's header lives in it and the
-			// sequence number of the next packet is read back from there. The empty
-			// braces zero it, so the payload never carries whatever was in that
-			// memory before.
-			std::array<uint8_t, MaxPacketLength> packetBuffer{};
-			// Allocated by this.
-			std::unique_ptr<RTC::RTP::Packet> packet;
-			// Length of the packet with no payload at all, so its header and its
-			// extensions.
-			size_t minPacketLength{ 0 };
+			Listener* const listener;
+			/**
+			 * Bytes the packet is written over. It belongs to this instance rather
+			 * than being shared, since the packet's header lives in it and the
+			 * sequence number of the next packet is read back from there. The empty
+			 * braces zero it, so the payload never carries whatever was in that
+			 * memory before.
+			 */
+			alignas(4) std::array<uint8_t, MaxPacketLength> packetBuffer{};
+			/**
+			 * Length of the packet with no payload at all, so its header and its
+			 * extensions.
+			 */
+			size_t minPacketLength;
+			const std::unique_ptr<RTC::RTP::Packet> packet;
+			/**
+			 * RTP timestamp that time zero maps to.
+			 */
+			const uint32_t baseTimestamp;
+			/**
+			 * Clock ticks since time zero of the RTP timestamp of the last packet
+			 * handed over.
+			 */
+			std::optional<int64_t> lastTimestampTicks;
 		};
 	} // namespace BWE
 } // namespace RTC

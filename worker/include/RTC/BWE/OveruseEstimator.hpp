@@ -37,7 +37,8 @@ namespace RTC
 
 			~OveruseEstimator() = default;
 
-			OveruseEstimator(const OveruseEstimator&)            = delete;
+			OveruseEstimator(const OveruseEstimator&) = delete;
+
 			OveruseEstimator& operator=(const OveruseEstimator&) = delete;
 
 			/**
@@ -93,13 +94,19 @@ namespace RTC
 
 		private:
 			int64_t numOfDeltas{ 0 };
-			// How much of the extra delay a bigger group explains (ms per byte).
+			/**
+			 * How much of the extra delay a bigger group explains (ms per byte).
+			 */
 			double slopeMsPerByte{ 8.0 / 512.0 };
-			// What is left of it once that is taken out (ms).
+			/**
+			 * What is left of it once that is taken out (ms).
+			 */
 			double offsetMs{ 0.0 };
 			double prevOffsetMs{ 0.0 };
-			// Covariance of the two values above, and how much they are allowed to
-			// move on their own between samples.
+			/**
+			 * Covariance of the two values above, and how much they are allowed to
+			 * move on their own between samples.
+			 */
 			double e[2][2]{
 				{ 100.0, 0.0  },
         { 0.0,   1e-1 }

@@ -2,7 +2,8 @@
 #define MS_RTC_BWE_REMB_GENERATOR_HPP
 
 #include "common.hpp"
-#include "RTC/RTCP/FeedbackPsRemb.hpp"
+#include "RTC/RTCP/packet/RembPacket.hpp"
+#include <array>
 #include <vector>
 
 namespace RTC
@@ -32,13 +33,22 @@ namespace RTC
 				 *   returns.
 				 */
 				virtual void OnRembGeneratorSendPacket(
-				  RembGenerator* rembGenerator, RTC::RTCP::FeedbackPsRembPacket* packet) = 0;
+				  RembGenerator* rembGenerator, const RTC::RTCP::RembPacket* packet) = 0;
+			};
+
+			struct RembGeneratorOptions
+			{
+				/**
+				 * Sender SSRC of the REMB packets.
+				 */
+				uint32_t rtcpSenderSsrc{ 0 };
 			};
 
 		public:
-			explicit RembGenerator(Listener* listener);
+			RembGenerator(Listener* listener, RembGeneratorOptions options);
 
-			RembGenerator(const RembGenerator&)            = delete;
+			RembGenerator(const RembGenerator&) = delete;
+
 			RembGenerator& operator=(const RembGenerator&) = delete;
 
 			/**
@@ -76,20 +86,36 @@ namespace RTC
 			void SendRemb(int64_t bitrate, const std::vector<uint32_t>& ssrcs);
 
 		private:
-			// Passed by argument.
-			Listener* listener{ nullptr };
-			// Others.
-			// Instant the latest REMB was sent at, or no value until one is.
+			Listener* const listener;
+			const RembGeneratorOptions options;
+			/**
+			 * Instant the latest REMB was sent at, or no value until one is.
+			 */
 			std::optional<int64_t> lastRembSentAtMs;
-			// Bitrate the latest REMB carried, or no value until one is sent. Zero is
-			// a value of its own, since that is how a REMB says there is no limit.
+			/**
+			 * Bitrate the latest REMB carried, or no value until one is sent. Zero is
+			 * a value of its own, since that is how a REMB says there is no limit.
+			 */
 			std::optional<int64_t> lastSentRembBitrate;
-			// Most that may be announced, or no value when there is no cap.
+			/**
+			 * Most that may be announced, or no value when there is no cap.
+			 */
 			std::optional<int64_t> maxIncomingBitrate;
-			// Instant the cap was last announced at, or no value until it is.
+			/**
+			 * Instant the cap was last announced at, or no value until it is.
+			 */
 			std::optional<int64_t> limitationRembSentAtMs;
-			// How many REMBs announcing that the cap is gone are still owed.
+			/**
+			 * How many REMBs announcing that the cap is gone are still owed.
+			 */
 			uint8_t unlimitedRembCounter{ 0 };
+			/**
+			 * Buffer every REMB is built in, big enough for the most SSRCs a REMB
+			 * can carry.
+			 */
+			alignas(4) std::array<
+			  uint8_t,
+			  RTC::RTCP::RembPacket::ComputeLengthFor(RTC::RTCP::RembPacket::MaxSsrcs)> packetBuffer{};
 		};
 	} // namespace BWE
 } // namespace RTC

@@ -14,7 +14,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 	constexpr int64_t MinRttVarianceMs{ 220 };
 
 	// NOTE: No need to pass const integers to the lambda.
-	const auto makeSctpOptions = []()
+	const auto makeSctpOptions = []() -> RTC::SCTP::SctpOptions
 	{
 		RTC::SCTP::SctpOptions sctpOptions{ .maxRttMs         = MaxRttMs,
 		                                    .initialRtoMs     = InitialRtoMs,
@@ -30,6 +30,13 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 		const RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
 		REQUIRE(rto.GetRtoUs() == InitialRtoMs * 1000);
+	}
+
+	SECTION("has valid initial SRTT")
+	{
+		const RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
+
+		REQUIRE(rto.GetSrttUs() == InitialRtoMs * 1000);
 	}
 
 	SECTION("too large values don't affect RTO")
@@ -51,7 +58,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 
 	SECTION("sub-millisecond RTT is observed")
 	{
-		// A RTT below a millisecond is a normal measurement over a LAN or over
+		// An RTT below a millisecond is a normal measurement over a LAN or over
 		// loopback, and it must take part in the RTO computation.
 		RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
@@ -63,43 +70,49 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 		REQUIRE(rto.GetSrttUs() == 500);
 	}
 
-	SECTION("zero and negative values don't affect RTO")
+	SECTION("negative values don't affect RTO")
 	{
 		RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
-		rto.ObserveRttUs(0);
+		// Initial negative value.
+		rto.ObserveRttUs(-10 * 1000);
 
 		REQUIRE(rto.GetRtoUs() == InitialRtoMs * 1000);
 
-		rto.ObserveRttUs(-1);
+		rto.ObserveRttUs(124 * 1000);
 
-		REQUIRE(rto.GetRtoUs() == InitialRtoMs * 1000);
+		REQUIRE(rto.GetRtoUs() == 372000);
+
+		// Subsequent negative value.
+		rto.ObserveRttUs(-10 * 1000);
+
+		REQUIRE(rto.GetRtoUs() == 372000);
 	}
 
 	SECTION("will never go below minimum RTO")
 	{
 		RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
-		for (int i{ 0 }; i < 1000; ++i)
+		for (uint32_t i{ 0 }; i < 1000; ++i)
 		{
 			rto.ObserveRttUs(1 * 1000);
 		}
 
-		REQUIRE(rto.GetRtoUs() <= MinRtoMs * 1000);
+		REQUIRE(rto.GetRtoUs() >= MinRtoMs * 1000);
 	}
 
 	SECTION("will never go above maximum RTO")
 	{
 		RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
-		for (int i{ 0 }; i < 1000; ++i)
+		for (uint32_t i{ 0 }; i < 1000; ++i)
 		{
 			rto.ObserveRttUs((MaxRttMs - 1) * 1000);
-			// Adding jitter, which would make it RTO be well above RTT.
+			// Adding jitter, which would make the RTO be well above the RTT.
 			rto.ObserveRttUs((MaxRttMs - 100) * 1000);
 		}
 
-		REQUIRE(rto.GetRtoUs() >= MaxRtoMs * 1000);
+		REQUIRE(rto.GetRtoUs() <= MaxRtoMs * 1000);
 	}
 
 	SECTION("calculates RTO for stable RTT")
@@ -205,13 +218,13 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 	{
 		// In simulations, it's quite common to have a very stable RTT, and having
 		// an RTO at the same value will cause issues as expiry timers will be
-		// scheduled to be expire exactly when a packet is supposed to arrive. The
+		// scheduled to expire exactly when a packet is supposed to arrive. The
 		// RTO must be larger than the RTT. In non-simulated environments, this is
 		// a non-issue as any jitter will increase the RTO.
 
 		RTC::SCTP::RetransmissionTimeout rto(makeSctpOptions());
 
-		for (int i{ 0 }; i < 1000; ++i)
+		for (uint32_t i{ 0 }; i < 1000; ++i)
 		{
 			rto.ObserveRttUs(124 * 1000);
 		}
@@ -227,7 +240,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 
 		RTC::SCTP::RetransmissionTimeout rto(sctpOptions);
 
-		for (int i{ 0 }; i < 1000; ++i)
+		for (uint32_t i{ 0 }; i < 1000; ++i)
 		{
 			rto.ObserveRttUs(124 * 1000);
 		}
@@ -243,7 +256,7 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 
 		RTC::SCTP::RetransmissionTimeout rto(sctpOptions);
 
-		for (int i{ 0 }; i < 1000; ++i)
+		for (uint32_t i{ 0 }; i < 1000; ++i)
 		{
 			rto.ObserveRttUs(124 * 1000);
 		}

@@ -3,7 +3,6 @@
 
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "Logger.hpp"
-#include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include <string>
 
 namespace RTC
@@ -29,6 +28,10 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "  per stream send queue limit: %zu", this->perStreamSendQueueLimit);
 			MS_DUMP_CLEAN(indentation, "  max receive message size: %zu", this->maxReceiveMessageSize);
 			MS_DUMP_CLEAN(indentation, "  max receiver window size: %zu", this->maxReceiverWindowBufferSize);
+			MS_DUMP_CLEAN(
+			  indentation,
+			  "  default stream buffered amount low threshold: %zu",
+			  this->defaultStreamBufferedAmountLowThreshold);
 			MS_DUMP_CLEAN(
 			  indentation,
 			  "  total buffered amount low threshold: %zu",
@@ -80,7 +83,8 @@ namespace RTC
 			  this->heartbeatIntervalIncludeRtt ? "yes" : "no");
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  zero checksum alternate error detection method: %s",
+			  "  zero checksum alternate error detection method: 0x%08" PRIX32 " (%s)",
+			  static_cast<uint32_t>(this->zeroChecksumAlternateErrorDetectionMethod),
 			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
 			    this->zeroChecksumAlternateErrorDetectionMethod)
 			    .c_str());

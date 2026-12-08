@@ -22,36 +22,33 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class UnknownParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UnknownParameter.
+			 * Parse an `UnknownParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static UnknownParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a UnknownParameter.
+			 * Parse an `UnknownParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static UnknownParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse() and ParseStrict() static methods.
+			 * Only used by `Parse()` and `ParseStrict()` static methods.
 			 */
 			UnknownParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -67,7 +64,7 @@ namespace RTC
 				return true;
 			}
 
-			virtual bool HasUnknownValue() const final
+			bool HasUnknownValue() const
 			{
 				return HasVariableLengthValue();
 			}

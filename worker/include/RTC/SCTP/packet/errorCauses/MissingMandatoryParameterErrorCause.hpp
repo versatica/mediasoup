@@ -5,6 +5,7 @@
 #include "RTC/SCTP/packet/ErrorCause.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "Utils.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -29,12 +30,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class MissingMandatoryParameterErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -42,34 +40,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a MissingMandatoryParameterErrorCause.
+			 * Parse a `MissingMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the error cause.
+			 * - `bufferLength` may exceed the exact length of the error cause.
 			 */
 			static MissingMandatoryParameterErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a MissingMandatoryParameterErrorCause.
+			 * Create a `MissingMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the error cause real length.
+			 * - `bufferLength` could be greater than the error cause real length.
 			 */
 			static MissingMandatoryParameterErrorCause* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a MissingMandatoryParameterErrorCause.
+			 * Parse a `MissingMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseErrorCauses()`.
+			 * - To be used only by `Chunk::ParseErrorCauses()`.
 			 */
 			static MissingMandatoryParameterErrorCause* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t causeLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			MissingMandatoryParameterErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -106,9 +104,9 @@ namespace RTC
 				return MissingMandatoryParameterErrorCause::MissingMandatoryParameterErrorCauseHeaderLength;
 			}
 
-			virtual const std::string ContentToString() const override final;
-
 		private:
+			std::string ContentToString() const final;
+
 			void SetNumberOfMissingParameters(uint32_t value);
 		};
 	} // namespace SCTP

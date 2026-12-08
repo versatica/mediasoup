@@ -45,7 +45,7 @@ namespace RTC
 		 * Take a Producer of this sender into account to choose the source.
 		 *
 		 * @param absCaptureTimeNegotiated - Whether the Producer negotiated the
-		 * `abs-capture-time` RTP header extension.
+		 *   'abs-capture-time' RTP header extension.
 		 */
 		void UpdateSource(bool absCaptureTimeNegotiated);
 
@@ -101,21 +101,29 @@ namespace RTC
 		void MayFallBackToSenderReport(const RTC::RTP::RtpStreamRecv* rtpStream, int64_t nowUs);
 
 	private:
-		// Offset between the wall clock of the sender and our monotonic one.
+		/**
+		 * Offset between the wall clock of the sender and our monotonic one.
+		 */
 		RTC::RemoteClockOffsetEstimator clockOffsetEstimator;
-		// Source the capture instant is read from, for every stream of this sender.
+		/**
+		 * Source the capture instant is read from, for every stream of this sender.
+		 */
 		std::optional<Source> source;
-		// Instant the first packet of this sender was asked about, or no value until
-		// then. The fall back to Sender Report is measured against it, so it must be
-		// something that exists even when the extension never arrives.
-		//
-		// NOTE: Not every packet is asked about, only the one holding the highest RTP
-		// timestamp of its stream, so this is the first one that got here rather than
-		// the first one that arrived.
+		/**
+		 * Instant the first packet of this sender was asked about, or no value until
+		 * then. The fall back to Sender Report is measured against it, so it must be
+		 * something that exists even when the extension never arrives.
+		 *
+		 * NOTE: Not every packet is asked about, only the one holding the highest RTP
+		 * timestamp of its stream, so this is the first one that got here rather than
+		 * the first one that arrived.
+		 */
 		std::optional<int64_t> firstPacketAtUs;
-		// Whether any stream of this sender has ever carried 'abs-capture-time', which
-		// is what tells a sender that does not send it from a stream whose first
-		// packets carrying it are still on their way.
+		/**
+		 * Whether any stream of this sender has ever carried 'abs-capture-time', which
+		 * is what tells a sender that does not send it from a stream whose first
+		 * packets carrying it are still on their way.
+		 */
 		bool absCaptureTimeReceived{ false };
 	};
 } // namespace RTC

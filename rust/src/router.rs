@@ -141,21 +141,21 @@ pub struct PipeToRouterOptions {
     /// Default 262_144.
     pub max_receive_message_size: u32,
     /// Maximum SCTP send buffer used by DataConsumers (in bytes).
-    /// Default 2_000_000.
+    /// Default 2_000_000. It must be greater than 0.
     pub sctp_send_buffer_size: u32,
     /// Per stream send queue size limit. Similar to `sctp_send_buffer_size`, but
     /// limiting the size of individual streams.
-    /// Default 2_000_000.
+    /// Default 2_000_000. It must be greater than 0.
     pub sctp_per_stream_send_queue_limit: u32,
     /// Maximum received window buffer size (in bytes). This should be a bit larger
     /// than the largest sized message you want to be able to receive.
-    /// Default 5_242_880.
+    /// Default 5_242_880. Minimum 65_536.
     pub sctp_max_receiver_window_buffer_size: u32,
     /// SCTP default stream buffered amount low threshold (in bytes). When the
     /// buffered amount of a DataConsumer stream drops to or below this value, the
     /// buffered amount low event is emitted. It can be overridden per DataConsumer
     /// via DataConsumer::set_buffered_amount_low_threshold().
-    /// Default 1024.
+    /// Default 1024. It must be lower than `sctp_per_stream_send_queue_limit`.
     pub sctp_default_stream_buffered_amount_low_threshold: u32,
     /// SCTP Zero Checksum (RFC 9653) alternate error detection method to announce.
     ///
@@ -727,6 +727,7 @@ impl Router {
             Arc::clone(&self.inner.executor),
             self.inner.channel.clone(),
             data,
+            webrtc_transport_options.enable_bwe,
             webrtc_transport_options.app_data,
             self.clone(),
             match webrtc_transport_options.listen {
@@ -867,6 +868,7 @@ impl Router {
             Arc::clone(&self.inner.executor),
             self.inner.channel.clone(),
             data,
+            plain_transport_options.enable_bwe,
             plain_transport_options.app_data,
             self.clone(),
         );

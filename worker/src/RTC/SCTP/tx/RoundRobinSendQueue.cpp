@@ -5,362 +5,17 @@
 #include "Logger.hpp"
 #include "RTC/SCTP/packet/UserData.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
-#include <set>
 #include <span>
+#ifdef MS_TEST
+#include <set>
 #include <string>
-#include <tuple> // std::forward_as_tuple()
+#endif
 
 namespace RTC
 {
 	namespace SCTP
 	{
 		/* Instance methods. */
-
-		RoundRobinSendQueue::RoundRobinSendQueue(
-		  AssociationListenerInterface& associationListener,
-		  size_t mtu,
-		  uint16_t defaultPriority,
-		  size_t defaultStreamBufferedAmountLowThreshold,
-		  size_t totalBufferedAmountLowThreshold)
-		  : associationListener(associationListener),
-		    defaultPriority(defaultPriority),
-		    defaultStreamBufferedAmountLowThreshold(defaultStreamBufferedAmountLowThreshold),
-		    scheduler(mtu),
-		    totalBufferedAmountThresholdWatcher(
-		      [this]()
-		      {
-			      this->associationListener.OnAssociationTotalBufferedAmountLow();
-		      })
-		{
-			MS_TRACE();
-
-			this->totalBufferedAmountThresholdWatcher.SetLowThreshold(totalBufferedAmountLowThreshold);
-		}
-
-		RoundRobinSendQueue::~RoundRobinSendQueue()
-		{
-			MS_TRACE();
-		}
-
-		void RoundRobinSendQueue::AddMessage(
-		  int64_t nowUs, Message message, const SendMessageOptions& sendMessageOptions)
-		{
-			MS_TRACE();
-
-			MS_ASSERT(message.GetPayloadLength(), "message payload cannot be empty");
-
-			// Any limited lifetime should start counting from now - when the message
-			// has been added to the queue.
-			// `expiresAtUs` is the time when it expires. Which is slightly larger
-			// than the message's lifetime, as the message is alive during its entire
-			// lifetime (which may be zero).
-			// NOTE: `lifetimeMs` is in milliseconds, being it given by the API.
-			const MessageAttributes attributes = {
-				.isUnordered        = sendMessageOptions.unordered,
-				.maxRetransmissions = sendMessageOptions.maxRetransmissions.has_value()
-				                        ? sendMessageOptions.maxRetransmissions.value()
-				                        : Types::MaxRetransmitsNoLimit,
-				.expiresAtUs        = sendMessageOptions.lifetimeMs.has_value()
-				                        ? nowUs + (sendMessageOptions.lifetimeMs.value() * 1000) + 1
-				                        : Types::ExpiresAtUsInfinite,
-				.lifecycleId        = sendMessageOptions.lifecycleId,
-			};
-
-			const uint16_t streamId = message.GetStreamId();
-
-			GetOrCreateStreamInfo(streamId).AddMessage(std::move(message), attributes);
-
-			AssertIsConsistent();
-		}
-
-		uint16_t RoundRobinSendQueue::GetStreamPriority(uint16_t streamId) const
-		{
-			MS_TRACE();
-
-			const auto it = this->streams.find(streamId);
-
-			if (it == this->streams.end())
-			{
-				return this->defaultPriority;
-			}
-
-			return it->second.GetPriority();
-		}
-
-		void RoundRobinSendQueue::SetStreamPriority(uint16_t streamId, uint16_t priority)
-		{
-			MS_TRACE();
-
-			OutgoingStream& stream = GetOrCreateStreamInfo(streamId);
-
-			stream.SetPriority(priority);
-
-			AssertIsConsistent();
-		}
-
-		std::optional<SendQueueInterface::DataToSend> RoundRobinSendQueue::Produce(
-		  int64_t nowUs, size_t maxLength)
-		{
-			MS_TRACE();
-
-			return this->scheduler.Produce(nowUs, maxLength);
-		}
-
-		bool RoundRobinSendQueue::Discard(uint16_t streamId, uint32_t outgoingMessageId)
-		{
-			MS_TRACE();
-
-			const bool hasDiscarded = GetOrCreateStreamInfo(streamId).Discard(outgoingMessageId);
-
-			AssertIsConsistent();
-
-			return hasDiscarded;
-		}
-
-		void RoundRobinSendQueue::PrepareResetStream(uint16_t streamId)
-		{
-			MS_TRACE();
-
-			GetOrCreateStreamInfo(streamId).Pause();
-
-			AssertIsConsistent();
-		}
-
-		bool RoundRobinSendQueue::HasStreamsReadyToBeReset() const
-		{
-			MS_TRACE();
-
-			return std::ranges::any_of(
-			  this->streams,
-			  [](const auto& entry)
-			  {
-				  const auto& stream = entry.second;
-
-				  return stream.IsReadyToBeReset();
-			  });
-		}
-
-		std::vector<uint16_t> RoundRobinSendQueue::GetStreamsReadyToBeReset()
-		{
-			MS_TRACE();
-
-			MS_ASSERT(
-			  std::ranges::count_if(
-			    this->streams,
-			    [](const auto& s)
-			    {
-				    const auto& stream = s.second;
-
-				    return stream.IsResetting();
-			    }) == 0,
-			  "none of the streams can be resetting");
-
-			std::vector<uint16_t /*streamId*/> readyStreams;
-
-			for (auto& [streamId, stream] : this->streams)
-			{
-				if (stream.IsReadyToBeReset())
-				{
-					stream.SetAsResetting();
-					readyStreams.push_back(streamId);
-				}
-			}
-
-			return readyStreams;
-		}
-
-		void RoundRobinSendQueue::CommitResetStreams()
-		{
-			MS_TRACE();
-
-			MS_ASSERT(
-			  std::ranges::count_if(
-			    this->streams,
-			    [](const auto& s)
-			    {
-				    const auto& stream = s.second;
-
-				    return stream.IsResetting();
-			    }) > 0,
-			  "at least one stream must be resetting");
-
-			for (auto& [unused, stream] : this->streams)
-			{
-				if (stream.IsResetting())
-				{
-					stream.Reset();
-				}
-			}
-
-			AssertIsConsistent();
-		}
-
-		void RoundRobinSendQueue::RollbackResetStreams()
-		{
-			MS_TRACE();
-
-			MS_ASSERT(
-			  std::ranges::count_if(
-			    this->streams,
-			    [](const auto& s)
-			    {
-				    const auto& stream = s.second;
-
-				    return stream.IsResetting();
-			    }) > 0,
-			  "at least one stream must be resetting");
-
-			for (auto& [unused, stream] : this->streams)
-			{
-				if (stream.IsResetting())
-				{
-					stream.Resume();
-				}
-			}
-
-			AssertIsConsistent();
-		}
-
-		void RoundRobinSendQueue::Reset()
-		{
-			MS_TRACE();
-
-			// Recalculate buffered amount, as partially sent messages may have been
-			// put fully back in the queue.
-			for (auto& [unused, stream] : this->streams)
-			{
-				stream.Reset();
-			}
-
-			this->scheduler.ForceReschedule();
-		}
-
-		size_t RoundRobinSendQueue::GetStreamBufferedAmount(uint16_t streamId) const
-		{
-			MS_TRACE();
-
-			const auto it = this->streams.find(streamId);
-
-			if (it == this->streams.end())
-			{
-				return 0;
-			}
-
-			const auto& stream = it->second;
-
-			return stream.GetBufferedAmount().GetValue();
-		}
-
-		size_t RoundRobinSendQueue::GetStreamBufferedAmountLowThreshold(uint16_t streamId) const
-		{
-			MS_TRACE();
-
-			const auto it = this->streams.find(streamId);
-
-			if (it == this->streams.end())
-			{
-				// The stream is created lazily (on first send or when its threshold is
-				// explicitly set), so report the default that it will be created with.
-				return this->defaultStreamBufferedAmountLowThreshold;
-			}
-
-			const auto& stream = it->second;
-
-			return stream.GetBufferedAmount().GetLowThreshold();
-		}
-
-		void RoundRobinSendQueue::SetStreamBufferedAmountLowThreshold(uint16_t streamId, size_t bytes)
-		{
-			MS_TRACE();
-
-			GetOrCreateStreamInfo(streamId).GetBufferedAmount().SetLowThreshold(bytes);
-		}
-
-		RoundRobinSendQueue::OutgoingStream& RoundRobinSendQueue::GetOrCreateStreamInfo(uint16_t streamId)
-		{
-			MS_TRACE();
-
-			const auto it = this->streams.find(streamId);
-
-			if (it != this->streams.end())
-			{
-				auto& stream = it->second;
-
-				return stream;
-			}
-
-			const auto [it2, inserted] = this->streams.emplace(
-			  std::piecewise_construct,
-			  std::forward_as_tuple(streamId),
-			  std::forward_as_tuple(
-			    this,
-			    std::addressof(this->scheduler),
-			    streamId,
-			    this->defaultPriority,
-			    [this, streamId]()
-			    {
-				    this->associationListener.OnAssociationStreamBufferedAmountLow(streamId);
-			    }));
-
-			auto& stream = it2->second;
-
-			stream.GetBufferedAmount().SetLowThreshold(this->defaultStreamBufferedAmountLowThreshold);
-
-			return stream;
-		}
-
-		void RoundRobinSendQueue::AssertIsConsistent() const
-		{
-			MS_TRACE();
-
-			std::set<uint16_t> expectedActiveStreamIds;
-			const std::set<uint16_t> actualActiveStreamIds = this->scheduler.GetActiveStreamsForTesting();
-
-			size_t totalBufferedAmount{ 0 };
-
-			for (const auto& [streamId, stream] : this->streams)
-			{
-				totalBufferedAmount += stream.GetBufferedAmount().GetValue();
-
-				if (stream.GetBytesToSendInNextMessage() > 0)
-				{
-					expectedActiveStreamIds.emplace(streamId);
-				}
-			}
-
-			if (expectedActiveStreamIds != actualActiveStreamIds)
-			{
-				const auto join = [](const auto& set)
-				{
-					std::string out;
-
-					size_t i{ 0 };
-					for (const auto& v : set)
-					{
-						if (i++ != 0)
-						{
-							out += ",";
-						}
-
-						out += std::to_string(v);
-					}
-
-					return out;
-				};
-
-				MS_ASSERT(
-				  expectedActiveStreamIds == actualActiveStreamIds,
-				  "active streams mismatch [actual=[%s], expected=[%s]]",
-				  join(actualActiveStreamIds).c_str(),
-				  join(expectedActiveStreamIds).c_str());
-			}
-
-			MS_ASSERT(
-			  totalBufferedAmount == this->totalBufferedAmountThresholdWatcher.GetValue(),
-			  "total buffered amount mismatch [actual=[%zu], expected=[%zu]]",
-			  totalBufferedAmount,
-			  this->totalBufferedAmountThresholdWatcher.GetValue());
-		}
 
 		void RoundRobinSendQueue::ThresholdWatcher::Decrease(size_t bytes)
 		{
@@ -450,6 +105,7 @@ namespace RTC
 					item.mid = mid;
 					mid += 1;
 				}
+
 				if (!item.attributes.isUnordered && !item.ssn.has_value())
 				{
 					item.ssn = this->nextSsn;
@@ -487,7 +143,7 @@ namespace RTC
 				  UserData(
 				    streamId,
 				    item.ssn.value_or(0),
-				    *item.mid,
+				    item.mid.value(),
 				    fsn,
 				    ppid,
 				    std::move(payload),
@@ -556,7 +212,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			bool result = false;
+			bool result{ false };
 
 			if (!this->items.empty())
 			{
@@ -620,10 +276,10 @@ namespace RTC
 			// always deliver all the fragments before actually resetting the stream.
 			for (auto it = this->items.begin(); it != this->items.end();)
 			{
-				if (it->remainingOffset == 0)
-				{
-					auto& item = *it;
+				auto& item = *it;
 
+				if (item.remainingOffset == 0)
+				{
 					HandleMessageExpired(item);
 
 					it = this->items.erase(it);
@@ -720,6 +376,13 @@ namespace RTC
 			return this->items.front().mid.has_value();
 		}
 
+		void RoundRobinSendQueue::OutgoingStream::SetPriority(uint16_t priority)
+		{
+			MS_TRACE();
+
+			this->schedulerStream->SetPriority(priority);
+		}
+
 		void RoundRobinSendQueue::OutgoingStream::HandleMessageExpired(
 		  RoundRobinSendQueue::OutgoingStream::Item& item)
 		{
@@ -732,7 +395,8 @@ namespace RTC
 			if (item.attributes.lifecycleId.has_value())
 			{
 				MS_DEBUG_DEV(
-				  "triggering OnAssociationLifecycleMessageExpired(%" PRIu64 "), /*maybeDelivered*/ false)",
+				  "triggering OnAssociationLifecycleMessageExpired() [lifecycleId:%" PRIu64
+				  ", maybeDelivered:false]",
 				  item.attributes.lifecycleId.value());
 
 				this->parent.associationListener.OnAssociationLifecycleMessageExpired(
@@ -746,6 +410,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			// NOTE: This check walks every queued item, so it only runs in tests.
+#ifdef MS_TEST
 			size_t bytes{ 0 };
 
 			for (const auto& item : this->items)
@@ -756,6 +422,364 @@ namespace RTC
 			MS_ASSERT(
 			  bytes == this->bufferedAmountThresholdWatcher.GetValue(),
 			  "bytes != this->bufferedAmountThresholdWatcher.GetValue()");
+#endif
+		}
+
+		RoundRobinSendQueue::RoundRobinSendQueue(
+		  AssociationListenerInterface& associationListener,
+		  size_t mtu,
+		  uint16_t defaultPriority,
+		  size_t defaultStreamBufferedAmountLowThreshold,
+		  size_t totalBufferedAmountLowThreshold)
+		  : associationListener(associationListener),
+		    defaultPriority(defaultPriority),
+		    defaultStreamBufferedAmountLowThreshold(defaultStreamBufferedAmountLowThreshold),
+		    scheduler(mtu),
+		    totalBufferedAmountThresholdWatcher(
+		      [this]() -> void
+		      {
+			      this->associationListener.OnAssociationTotalBufferedAmountLow();
+		      })
+		{
+			MS_TRACE();
+
+			this->totalBufferedAmountThresholdWatcher.SetLowThreshold(totalBufferedAmountLowThreshold);
+		}
+
+		RoundRobinSendQueue::~RoundRobinSendQueue()
+		{
+			MS_TRACE();
+		}
+
+		void RoundRobinSendQueue::AddMessage(
+		  int64_t nowUs, Message message, const SendMessageOptions& sendMessageOptions)
+		{
+			MS_TRACE();
+
+			MS_ASSERT(message.GetPayloadLength() > 0, "message payload cannot be empty");
+
+			// Any limited lifetime should start counting from now - when the message
+			// has been added to the queue.
+			// `expiresAtUs` is the time when it expires. Which is slightly larger
+			// than the message's lifetime, as the message is alive during its entire
+			// lifetime (which may be zero).
+			// NOTE: `lifetimeMs` is in milliseconds, being it given by the API.
+			const MessageAttributes attributes = {
+				.isUnordered        = sendMessageOptions.unordered,
+				.maxRetransmissions = sendMessageOptions.maxRetransmissions.has_value()
+				                        ? sendMessageOptions.maxRetransmissions.value()
+				                        : Types::MaxRetransmitsNoLimit,
+				.expiresAtUs        = sendMessageOptions.lifetimeMs.has_value()
+				                        ? nowUs + (sendMessageOptions.lifetimeMs.value() * 1000) + 1
+				                        : Types::ExpiresAtUsInfinite,
+				.lifecycleId        = sendMessageOptions.lifecycleId
+			};
+
+			const uint16_t streamId = message.GetStreamId();
+
+			GetOrCreateStreamInfo(streamId).AddMessage(std::move(message), attributes);
+
+			AssertIsConsistent();
+		}
+
+		uint16_t RoundRobinSendQueue::GetStreamPriority(uint16_t streamId) const
+		{
+			MS_TRACE();
+
+			const auto it = this->streams.find(streamId);
+
+			if (it == this->streams.end())
+			{
+				return this->defaultPriority;
+			}
+
+			const OutgoingStream& stream = it->second;
+
+			return stream.GetPriority();
+		}
+
+		void RoundRobinSendQueue::SetStreamPriority(uint16_t streamId, uint16_t priority)
+		{
+			MS_TRACE();
+
+			OutgoingStream& stream = GetOrCreateStreamInfo(streamId);
+
+			stream.SetPriority(priority);
+
+			AssertIsConsistent();
+		}
+
+		std::optional<SendQueueInterface::DataToSend> RoundRobinSendQueue::Produce(
+		  int64_t nowUs, size_t maxLength)
+		{
+			MS_TRACE();
+
+			return this->scheduler.Produce(nowUs, maxLength);
+		}
+
+		bool RoundRobinSendQueue::Discard(uint16_t streamId, uint32_t outgoingMessageId)
+		{
+			MS_TRACE();
+
+			const bool hasDiscarded = GetOrCreateStreamInfo(streamId).Discard(outgoingMessageId);
+
+			AssertIsConsistent();
+
+			return hasDiscarded;
+		}
+
+		void RoundRobinSendQueue::PrepareResetStream(uint16_t streamId)
+		{
+			MS_TRACE();
+
+			GetOrCreateStreamInfo(streamId).Pause();
+
+			AssertIsConsistent();
+		}
+
+		bool RoundRobinSendQueue::HasStreamsReadyToBeReset() const
+		{
+			MS_TRACE();
+
+			return std::ranges::any_of(
+			  this->streams,
+			  [](const std::pair<const uint16_t, OutgoingStream>& entry) -> bool
+			  {
+				  const auto& stream = entry.second;
+
+				  return stream.IsReadyToBeReset();
+			  });
+		}
+
+		size_t RoundRobinSendQueue::GetNumberOfStreamsReadyToBeReset() const
+		{
+			MS_TRACE();
+
+			return static_cast<size_t>(std::ranges::count_if(
+			  this->streams,
+			  [](const std::pair<const uint16_t, OutgoingStream>& entry) -> bool
+			  {
+				  const auto& stream = entry.second;
+
+				  return stream.IsReadyToBeReset();
+			  }));
+		}
+
+		std::vector<uint16_t> RoundRobinSendQueue::GetStreamsReadyToBeReset()
+		{
+			MS_TRACE();
+
+			MS_ASSERT(
+			  std::ranges::count_if(
+			    this->streams,
+			    [](const std::pair<const uint16_t, OutgoingStream>& entry) -> bool
+			    {
+				    const auto& stream = entry.second;
+
+				    return stream.IsResetting();
+			    }) == 0,
+			  "none of the streams can be resetting");
+
+			std::vector<uint16_t /*streamId*/> readyStreams;
+
+			for (auto& [streamId, stream] : this->streams)
+			{
+				if (stream.IsReadyToBeReset())
+				{
+					stream.SetAsResetting();
+					readyStreams.push_back(streamId);
+				}
+			}
+
+			return readyStreams;
+		}
+
+		void RoundRobinSendQueue::CommitResetStreams()
+		{
+			MS_TRACE();
+
+			MS_ASSERT(
+			  std::ranges::count_if(
+			    this->streams,
+			    [](const std::pair<const uint16_t, OutgoingStream>& entry) -> bool
+			    {
+				    const auto& stream = entry.second;
+
+				    return stream.IsResetting();
+			    }) > 0,
+			  "at least one stream must be resetting");
+
+			for (auto& [unused, stream] : this->streams)
+			{
+				if (stream.IsResetting())
+				{
+					stream.Reset();
+				}
+			}
+
+			AssertIsConsistent();
+		}
+
+		void RoundRobinSendQueue::RollbackResetStreams()
+		{
+			MS_TRACE();
+
+			MS_ASSERT(
+			  std::ranges::count_if(
+			    this->streams,
+			    [](const std::pair<const uint16_t, OutgoingStream>& entry) -> bool
+			    {
+				    const auto& stream = entry.second;
+
+				    return stream.IsResetting();
+			    }) > 0,
+			  "at least one stream must be resetting");
+
+			for (auto& [unused, stream] : this->streams)
+			{
+				if (stream.IsResetting())
+				{
+					stream.Resume();
+				}
+			}
+
+			AssertIsConsistent();
+		}
+
+		void RoundRobinSendQueue::Reset()
+		{
+			MS_TRACE();
+
+			// Recalculate buffered amount, as partially sent messages may have been
+			// put fully back in the queue.
+			for (auto& [unused, stream] : this->streams)
+			{
+				stream.Reset();
+			}
+
+			this->scheduler.ForceReschedule();
+		}
+
+		size_t RoundRobinSendQueue::GetStreamBufferedAmount(uint16_t streamId) const
+		{
+			MS_TRACE();
+
+			const auto it = this->streams.find(streamId);
+
+			if (it == this->streams.end())
+			{
+				return 0;
+			}
+
+			const auto& stream = it->second;
+
+			return stream.GetBufferedAmount().GetValue();
+		}
+
+		size_t RoundRobinSendQueue::GetStreamBufferedAmountLowThreshold(uint16_t streamId) const
+		{
+			MS_TRACE();
+
+			const auto it = this->streams.find(streamId);
+
+			if (it == this->streams.end())
+			{
+				// The stream is created lazily (on first send or when its threshold is
+				// explicitly set), so report the default that it will be created with.
+				return this->defaultStreamBufferedAmountLowThreshold;
+			}
+
+			const auto& stream = it->second;
+
+			return stream.GetBufferedAmount().GetLowThreshold();
+		}
+
+		void RoundRobinSendQueue::SetStreamBufferedAmountLowThreshold(uint16_t streamId, size_t bytes)
+		{
+			MS_TRACE();
+
+			GetOrCreateStreamInfo(streamId).GetBufferedAmount().SetLowThreshold(bytes);
+		}
+
+		RoundRobinSendQueue::OutgoingStream& RoundRobinSendQueue::GetOrCreateStreamInfo(uint16_t streamId)
+		{
+			MS_TRACE();
+
+			const auto [it, inserted] = this->streams.try_emplace(
+			  streamId,
+			  this,
+			  std::addressof(this->scheduler),
+			  streamId,
+			  this->defaultPriority,
+			  [this, streamId]() -> void
+			  {
+				  this->associationListener.OnAssociationStreamBufferedAmountLow(streamId);
+			  });
+
+			auto& stream = it->second;
+
+			if (inserted)
+			{
+				stream.GetBufferedAmount().SetLowThreshold(this->defaultStreamBufferedAmountLowThreshold);
+			}
+
+			return stream;
+		}
+
+		void RoundRobinSendQueue::AssertIsConsistent() const
+		{
+			MS_TRACE();
+
+			// NOTE: This check walks every stream, so it only runs in tests.
+#ifdef MS_TEST
+			const std::set<uint16_t> actualActiveStreamIds = this->scheduler.GetActiveStreamsForTesting();
+
+			std::set<uint16_t> expectedActiveStreamIds;
+			size_t totalBufferedAmount{ 0 };
+
+			for (const auto& [streamId, stream] : this->streams)
+			{
+				totalBufferedAmount += stream.GetBufferedAmount().GetValue();
+
+				if (stream.GetBytesToSendInNextMessage() > 0)
+				{
+					expectedActiveStreamIds.emplace(streamId);
+				}
+			}
+
+			if (expectedActiveStreamIds != actualActiveStreamIds)
+			{
+				const auto join = [](const std::set<uint16_t>& set) -> std::string
+				{
+					std::string out;
+					size_t i{ 0 };
+
+					for (const auto& v : set)
+					{
+						if (i++ != 0)
+						{
+							out += ',';
+						}
+
+						out += std::to_string(v);
+					}
+
+					return out;
+				};
+
+				MS_ASSERT(
+				  expectedActiveStreamIds == actualActiveStreamIds,
+				  "active streams mismatch [actual=[%s], expected=[%s]]",
+				  join(actualActiveStreamIds).c_str(),
+				  join(expectedActiveStreamIds).c_str());
+			}
+
+			MS_ASSERT(
+			  totalBufferedAmount == this->totalBufferedAmountThresholdWatcher.GetValue(),
+			  "total buffered amount mismatch [actual=[%zu], expected=[%zu]]",
+			  totalBufferedAmount,
+			  this->totalBufferedAmountThresholdWatcher.GetValue());
+#endif
 		}
 	} // namespace SCTP
 } // namespace RTC

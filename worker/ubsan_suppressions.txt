@@ -1,3 +1,7 @@
+# OpenSSL calls some of its functions through pointers to a different function
+# type (for example, a typed callback called through a `void*` signature). That
+# is undefined behavior for `-fsanitize=function`, but it is harmless and lives
+# in OpenSSL, not in mediasoup.
 function:err_string_data_hash
 function:err_string_data_cmp
 function:value_free_hash
@@ -10,3 +14,11 @@ function:doall_util_fn
 function:sa_doall
 function:OPENSSL_sk_pop_free
 function:EVP_DigestUpdate
+function:ASN1_i2d_bio
+function:filter_on_operation_id
+function:OPENSSL_sk_deep_copy
+function:der2key_decode
+function:ASN1_item_ex_i2d
+function:PEM_ASN1_read_bio
+function:ossl_bsearch
+function:PEM_ASN1_write_bio_internal

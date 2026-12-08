@@ -1,10 +1,9 @@
 #include "common.hpp"
 #include "RTC/BWE/TransportWideCcFeedbackGenerator.hpp"
-#include "RTC/Consts.hpp"
-#include "RTC/RTCP/FeedbackRtpTransport.hpp"
-#include "RTC/RTP/HeaderExtensionIds.hpp"
+#include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
+#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -14,17 +13,26 @@
 
 SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackgenerator]")
 {
+	constexpr uint32_t Ssrc{ 1111 };
+	constexpr uint8_t TransportWideCc01Id{ 5 };
+	// Instant the scenarios below start at, which is irrelevant other than for
+	// being far from zero.
+	constexpr int64_t BaseTimeUs{ 1000 * 1000 };
+	// Size used by the scenarios that don't care about it.
+	constexpr size_t DefaultPayloadSize{ 1000 };
+	constexpr std::string_view TimerLabel{ "transport-wide-cc-feedback-generator-send" };
+
 	struct TestInput
 	{
-		uint16_t wideSeqNumber;
-		int64_t arrivalTimeUs;
+		const uint16_t wideSeqNumber;
+		const int64_t arrivalTimeUs;
 	};
 
 	struct TestPacketStatus
 	{
-		uint16_t wideSeqNumber;
-		bool received;
-		int64_t timestampUs;
+		const uint16_t wideSeqNumber;
+		const bool received;
+		const int64_t timestampUs;
 	};
 
 	using TestResults = std::deque<std::vector<TestPacketStatus>>;
@@ -35,41 +43,37 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	public:
 		void OnTransportWideCcFeedbackGeneratorSendPacket(
 		  RTC::BWE::TransportWideCcFeedbackGenerator* /*transportWideCcFeedbackGenerator*/,
-		  RTC::RTCP::FeedbackRtpTransportPacket* packet) override
+		  const RTC::RTCP::TransportWideCcPacket* packet) override
 		{
+			const int64_t baseTimeUs = packet->GetBaseTimeUs();
+
 			std::vector<TestPacketStatus> statuses;
 
-			for (const auto& packetStatus : packet->GetPacketStatuses())
-			{
-				// The reconstructed times sit in the frame of the reference time,
-				// which is shifted by a whole wrap period so that it's positive
-				// regardless of the sign of the reference time on the wire.
-				statuses.push_back(
-				  TestPacketStatus{ .wideSeqNumber = packetStatus.sequenceNumber,
-					                  .received      = packetStatus.received,
-					                  .timestampUs = packetStatus.received
-					                                   ? packetStatus.receivedAtUs -
-					                                       RTC::RTCP::FeedbackRtpTransportPacket::TimeWrapPeriodUs
-					                                   : 0 });
-			}
+			packet->ForAllRtpPackets(
+			  [&statuses, baseTimeUs](uint16_t sequenceNumber, std::optional<int64_t> deltaSinceBaseUs) -> void
+			  {
+				  // The reconstructed times sit in the frame of the reference time,
+				  // which is shifted by a whole wrap period so that it's positive
+				  // regardless of the sign of the reference time on the wire.
+				  statuses.push_back(
+				    TestPacketStatus{ .wideSeqNumber = sequenceNumber,
+						                  .received      = deltaSinceBaseUs.has_value(),
+						                  .timestampUs = deltaSinceBaseUs.has_value()
+						                                   ? baseTimeUs + deltaSinceBaseUs.value() -
+						                                       RTC::RTCP::TransportWideCcPacket::TimeWrapPeriodUs
+						                                   : 0 });
+			  });
 
+			this->senderSsrcs.push_back(packet->GetSenderSsrc());
 			this->baseSequenceNumbers.push_back(packet->GetBaseSequenceNumber());
 			this->feedbacks.push_back(statuses);
 		}
 
 	public:
+		std::vector<uint32_t> senderSsrcs;
 		std::vector<uint16_t> baseSequenceNumbers;
 		std::vector<std::vector<TestPacketStatus>> feedbacks;
 	};
-
-	constexpr uint32_t Ssrc{ 1111 };
-	constexpr uint8_t TransportWideCc01Id{ 5 };
-	// Instant the scenarios below start at, which is irrelevant other than for
-	// being far from zero.
-	constexpr int64_t BaseTimeUs{ 1000 * 1000 };
-	// Size used by the scenarios that don't care about it.
-	constexpr size_t DefaultPayloadSize{ 1000 };
-	constexpr std::string_view TimerLabel{ "transport-wide-cc-feedback-generator-send" };
 
 	int64_t nowUs{ BaseTimeUs };
 
@@ -95,18 +99,18 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		packet->SetSsrc(Ssrc);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
 			 TransportWideCc01Id, /*len*/ 2,
 			 rtpCommon::DataBuffer }
 		};
 
-		packet->SetExtensions(RTC::RTP::Packet::ExtensionsType::OneByte, extensions);
+		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::HeaderExtensionIds headerExtensionIds;
+		RTC::RTP::ExtensionMapping extensionMapping;
 
-		headerExtensionIds.transportWideCc01 = TransportWideCc01Id;
+		extensionMapping.transportWideCc01 = TransportWideCc01Id;
 
-		packet->AssignExtensionIds(headerExtensionIds);
+		packet->SetExtensionMapping(extensionMapping);
 		packet->SetPayloadLength(payloadSize);
 
 		REQUIRE(packet->UpdateTransportWideCc01(wideSeqNumber));
@@ -167,11 +171,13 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	                        const std::vector<TestInput>& inputs,
 	                        const TestResults& expectedResults) -> void
 	{
+		constexpr int64_t FeedbackSendIntervalUs{ 100 * 1000 };
+
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
-
-		static constexpr int64_t FeedbackSendIntervalUs{ 100 * 1000 };
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		int64_t startTsUs = inputs.at(0).arrivalTimeUs;
 
@@ -200,21 +206,15 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 			{ .wideSeqNumber = 2, .arrivalTimeUs = 1050000 },
 			{ .wideSeqNumber = 3, .arrivalTimeUs = 1100000 },
 			{ .wideSeqNumber = 4, .arrivalTimeUs = 1150000 },
-			{ .wideSeqNumber = 5, .arrivalTimeUs = 1200000 },
+			{ .wideSeqNumber = 5, .arrivalTimeUs = 1200000 }
 		};
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
-			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1050000 },
-			 },
-			{
-			 { .wideSeqNumber = 3, .received = true, .timestampUs = 1100000 },
-			 { .wideSeqNumber = 4, .received = true, .timestampUs = 1150000 },
-			 },
-			{
-			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1200000 },
-			 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
+			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1050000 } },
+			{ { .wideSeqNumber = 3, .received = true, .timestampUs = 1100000 },
+			 { .wideSeqNumber = 4, .received = true, .timestampUs = 1150000 } },
+			{ { .wideSeqNumber = 5, .received = true, .timestampUs = 1200000 } }
 		};
 
 		validate(inputs, expectedResults);
@@ -226,20 +226,16 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 			{ .wideSeqNumber = 1, .arrivalTimeUs = 1000000 },
 			{ .wideSeqNumber = 3, .arrivalTimeUs = 1050000 },
 			{ .wideSeqNumber = 5, .arrivalTimeUs = 1100000 },
-			{ .wideSeqNumber = 6, .arrivalTimeUs = 1150000 },
+			{ .wideSeqNumber = 6, .arrivalTimeUs = 1150000 }
 		};
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
 			 { .wideSeqNumber = 2, .received = false, .timestampUs = 0 },
-			 { .wideSeqNumber = 3, .received = true, .timestampUs = 1050000 },
-			 },
-			{
-			 { .wideSeqNumber = 4, .received = false, .timestampUs = 0 },
+			 { .wideSeqNumber = 3, .received = true, .timestampUs = 1050000 } },
+			{ { .wideSeqNumber = 4, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1100000 },
-			 { .wideSeqNumber = 6, .received = true, .timestampUs = 1150000 },
-			 },
+			 { .wideSeqNumber = 6, .received = true, .timestampUs = 1150000 } }
 		};
 
 		validate(inputs, expectedResults);
@@ -253,20 +249,14 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 			{ .wideSeqNumber = 2, .arrivalTimeUs = 1100000 },
 			{ .wideSeqNumber = 3, .arrivalTimeUs = 1150000 },
 			{ .wideSeqNumber = 3, .arrivalTimeUs = 1200000 },
-			{ .wideSeqNumber = 4, .arrivalTimeUs = 1250000 },
+			{ .wideSeqNumber = 4, .arrivalTimeUs = 1250000 }
 		};
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
-			 },
-			{
-			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1100000 },
-			 { .wideSeqNumber = 3, .received = true, .timestampUs = 1150000 },
-			 },
-			{
-			 { .wideSeqNumber = 4, .received = true, .timestampUs = 1250000 },
-			 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 } },
+			{ { .wideSeqNumber = 2, .received = true, .timestampUs = 1100000 },
+			 { .wideSeqNumber = 3, .received = true, .timestampUs = 1150000 } },
+			{ { .wideSeqNumber = 4, .received = true, .timestampUs = 1250000 } }
 		};
 
 		validate(inputs, expectedResults);
@@ -281,25 +271,19 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 			{ .wideSeqNumber = 5, .arrivalTimeUs = 1150000 },
 			// Out of order.
 			{ .wideSeqNumber = 3, .arrivalTimeUs = 1200000 },
-			{ .wideSeqNumber = 6, .arrivalTimeUs = 1250000 },
+			{ .wideSeqNumber = 6, .arrivalTimeUs = 1250000 }
 		};
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
-			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1050000 },
-			 },
-			{
-			 { .wideSeqNumber = 3, .received = false, .timestampUs = 0 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
+			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1050000 } },
+			{ { .wideSeqNumber = 3, .received = false, .timestampUs = 0 },
+			 { .wideSeqNumber = 4, .received = true, .timestampUs = 1100000 },
+			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1150000 } },
+			{ { .wideSeqNumber = 3, .received = true, .timestampUs = 1200000 },
 			 { .wideSeqNumber = 4, .received = true, .timestampUs = 1100000 },
 			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1150000 },
-			 },
-			{
-			 { .wideSeqNumber = 3, .received = true, .timestampUs = 1200000 },
-			 { .wideSeqNumber = 4, .received = true, .timestampUs = 1100000 },
-			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1150000 },
-			 { .wideSeqNumber = 6, .received = true, .timestampUs = 1250000 },
-			 },
+			 { .wideSeqNumber = 6, .received = true, .timestampUs = 1250000 } }
 		};
 
 		validate(inputs, expectedResults);
@@ -309,7 +293,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		feedPacket(transportWideCcFeedbackGenerator, 12, 1000000, DefaultPayloadSize);
 
@@ -328,19 +314,13 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		transportWideCcFeedbackGenerator.FillAndSendFeedback();
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 12, .received = true, .timestampUs = 1000000 },
-			 },
-			{
-			 { .wideSeqNumber = 13, .received = true, .timestampUs = 1500000 },
-			 },
-			{
-			 { .wideSeqNumber = 10, .received = true, .timestampUs = 1499000 },
+			{ { .wideSeqNumber = 12, .received = true, .timestampUs = 1000000 } },
+			{ { .wideSeqNumber = 13, .received = true, .timestampUs = 1500000 } },
+			{ { .wideSeqNumber = 10, .received = true, .timestampUs = 1499000 },
 			 { .wideSeqNumber = 11, .received = true, .timestampUs = 1499500 },
 			 // Forgotten above, so no longer known to have arrived.
 			  { .wideSeqNumber = 12, .received = false, .timestampUs = 0 },
-			 { .wideSeqNumber = 13, .received = true, .timestampUs = 1500000 },
-			 },
+			 { .wideSeqNumber = 13, .received = true, .timestampUs = 1500000 } }
 		};
 
 		checkFeedbacks(listener, expectedResults);
@@ -354,7 +334,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		feedPacket(transportWideCcFeedbackGenerator, 1, 1000000, DefaultPayloadSize);
 		feedPacket(transportWideCcFeedbackGenerator, 2, 1000000, DefaultPayloadSize);
@@ -372,20 +354,14 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		transportWideCcFeedbackGenerator.FillAndSendFeedback();
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
-			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1000000 },
-			 },
-			{
-			 { .wideSeqNumber = 3, .received = false, .timestampUs = 0 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
+			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1000000 } },
+			{ { .wideSeqNumber = 3, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 4, .received = false, .timestampUs = 0 },
-			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1000000 },
-			 },
+			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1000000 } },
 			// Only the one still known. Without moving the start up to it, 6 to 9
 			// would go out as lost having merely been forgotten.
-			{
-			 { .wideSeqNumber = 10, .received = true, .timestampUs = 1600000 },
-			 },
+			{ { .wideSeqNumber = 10, .received = true, .timestampUs = 1600000 } }
 		};
 
 		checkFeedbacks(listener, expectedResults);
@@ -397,7 +373,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		feedPacket(transportWideCcFeedbackGenerator, 1, 1000000, DefaultPayloadSize);
 		feedPacket(transportWideCcFeedbackGenerator, 2, 1000000, DefaultPayloadSize);
@@ -413,20 +391,16 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		transportWideCcFeedbackGenerator.FillAndSendFeedback();
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
-			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1000000 },
-			 },
-			{
-			 { .wideSeqNumber = 3, .received = false, .timestampUs = 0 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
+			 { .wideSeqNumber = 2, .received = true, .timestampUs = 1000000 } },
+			{ { .wideSeqNumber = 3, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 4, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 5, .received = true, .timestampUs = 1000000 },
 			 { .wideSeqNumber = 6, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 7, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 8, .received = false, .timestampUs = 0 },
 			 { .wideSeqNumber = 9, .received = false, .timestampUs = 0 },
-			 { .wideSeqNumber = 10, .received = true, .timestampUs = 1600000 },
-			 },
+			 { .wideSeqNumber = 10, .received = true, .timestampUs = 1600000 } }
 		};
 
 		checkFeedbacks(listener, expectedResults);
@@ -436,7 +410,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		feedPacket(transportWideCcFeedbackGenerator, 10, 1000000, DefaultPayloadSize);
 		// Ahead of the one above by more than half the sequence space, so it goes
@@ -473,7 +449,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		feedPacket(transportWideCcFeedbackGenerator, 1, 1000000, DefaultPayloadSize);
 		// Nine seconds later, which no delta of a feedback packet can express.
@@ -482,18 +460,63 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		transportWideCcFeedbackGenerator.FillAndSendFeedback();
 
 		const TestResults expectedResults{
-			{
-			 { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 },
-			 },
-			{
-			 { .wideSeqNumber = 2, .received = true, .timestampUs = 10000000 },
-			 },
+			{ { .wideSeqNumber = 1, .received = true, .timestampUs = 1000000 } },
+			{ { .wideSeqNumber = 2, .received = true, .timestampUs = 10000000 } }
 		};
 
 		checkFeedbacks(listener, expectedResults);
 
 		REQUIRE(listener.baseSequenceNumbers.at(0) == 1);
 		REQUIRE(listener.baseSequenceNumbers.at(1) == 2);
+	}
+
+	SECTION("the next report starts right after the last received packet of the previous one")
+	{
+		// Room for the 20 bytes of fixed header, the chunk of the first 16 packets,
+		// their 16 one byte deltas and the chunk of the 3 lost ones that follow, but
+		// not for one more delta.
+		constexpr size_t MaxRtcpPacketLen{ 40 };
+
+		TestTransportWideCcFeedbackGeneratorListener listener;
+		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{
+		    .maxRtcpPacketLen = MaxRtcpPacketLen });
+
+		TestResults expectedResults(2);
+
+		for (uint16_t wideSeqNumber{ 1 }; wideSeqNumber <= 16; ++wideSeqNumber)
+		{
+			const int64_t arrivalTimeUs = 1000000 + ((wideSeqNumber - 1) * 10000);
+
+			feedPacket(transportWideCcFeedbackGenerator, wideSeqNumber, arrivalTimeUs, DefaultPayloadSize);
+
+			expectedResults.at(0).push_back(
+			  { .wideSeqNumber = wideSeqNumber, .received = true, .timestampUs = arrivalTimeUs });
+		}
+
+		// 17, 18 and 19 are lost. The chunk that reports them still fits in the
+		// first feedback packet, but the delta of 20 does not, so the first packet
+		// ends with 16 and the lost ones go with 20 into a second one.
+		feedPacket(transportWideCcFeedbackGenerator, 20, 1160000, DefaultPayloadSize);
+
+		transportWideCcFeedbackGenerator.FillAndSendFeedback();
+
+		for (uint16_t wideSeqNumber{ 17 }; wideSeqNumber <= 19; ++wideSeqNumber)
+		{
+			expectedResults.at(1).push_back(
+			  { .wideSeqNumber = wideSeqNumber, .received = false, .timestampUs = 0 });
+		}
+
+		expectedResults.at(1).push_back({ .wideSeqNumber = 20, .received = true, .timestampUs = 1160000 });
+
+		checkFeedbacks(listener, expectedResults);
+
+		// The lost ones are reported once, by the second report, which starts
+		// right after 16.
+		REQUIRE(listener.baseSequenceNumbers.at(0) == 1);
+		REQUIRE(listener.baseSequenceNumbers.at(1) == 17);
 	}
 
 	SECTION("the send interval follows the bitrate it reports on")
@@ -511,11 +534,36 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		REQUIRE(RTC::BWE::TransportWideCcFeedbackGenerator::ComputeSendIntervalMs(0) == 250);
 	}
 
+	SECTION("the feedback carries the sender SSRC given in the options")
+	{
+		TestTransportWideCcFeedbackGeneratorListener listener;
+		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{
+		    .rtcpSenderSsrc = 1234 });
+
+		feedPacket(transportWideCcFeedbackGenerator, 1, BaseTimeUs, 1000);
+
+		auto* timer = shared.GetTimer(TimerLabel);
+
+		REQUIRE(timer);
+
+		nowUs = timer->GetExpiresAtMs() * 1000;
+
+		REQUIRE(timer->EvaluateHasExpired());
+
+		REQUIRE(listener.senderSsrcs.size() == 1);
+		REQUIRE(listener.senderSsrcs.at(0) == 1234);
+	}
+
 	SECTION("nothing is sent periodically until a packet carrying the extension arrives")
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		auto* timer = shared.GetTimer(TimerLabel);
 
@@ -538,7 +586,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		// A thousand bytes every 20 ms is around 400 kbps, well past what the
 		// shortest interval covers.
@@ -562,7 +612,9 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 	{
 		TestTransportWideCcFeedbackGeneratorListener listener;
 		RTC::BWE::TransportWideCcFeedbackGenerator transportWideCcFeedbackGenerator(
-		  std::addressof(listener), std::addressof(shared), RTC::Consts::MtuSize);
+		  std::addressof(listener),
+		  std::addressof(shared),
+		  RTC::BWE::TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{});
 
 		// Two hundred and fifty bytes every 100 ms is around 20 kbps, well below
 		// what the longest interval covers.

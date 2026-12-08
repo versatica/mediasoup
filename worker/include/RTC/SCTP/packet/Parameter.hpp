@@ -44,6 +44,9 @@ namespace RTC
 			friend class Chunk;
 
 		public:
+			static constexpr size_t ParameterHeaderLength{ 4 };
+
+		public:
 			/**
 			 * Parameter Type.
 			 */
@@ -64,7 +67,7 @@ namespace RTC
 				RECONFIGURATION_RESPONSE     = 0x0010, // Type 16, RFC 6525
 				ADD_OUTGOING_STREAMS_REQUEST = 0x0011, // Type 17, RFC 6525
 				ADD_INCOMING_STREAMS_REQUEST = 0x0012, // Type 18, RFC 6525
-				ZERO_CHECKSUM_ACCEPTABLE     = 0x8001, // Type 32769, RFC 9653
+				ZERO_CHECKSUM_ACCEPTABLE     = 0x8001  // Type 32769, RFC 9653
 			};
 
 			/**
@@ -99,22 +102,19 @@ namespace RTC
 			};
 
 		public:
-			static constexpr size_t ParameterHeaderLength{ 4 };
-
-		public:
 			static const std::string& ParameterTypeToString(ParameterType parameterType);
 
 		protected:
 			/**
-			 * Whether given buffer could be a a valid parameter.
+			 * Whether given buffer could be a valid parameter.
 			 *
 			 * @param buffer
 			 * @param bufferLength - Can be greater than real parameter length.
 			 * @param parameterType - If given buffer is a valid parameter then
-			 *   `parameterType` is rewritten to parsed ParameterType.
+			 *   `parameterType` is rewritten to parsed `ParameterType`.
 			 * @param parameterLength - If given buffer is a valid parameter then
 			 *   `parameterLength` is rewritten to the value of the parameter length
-			 *    field.
+			 *   field.
 			 * @param padding - If given buffer is a valid parameter then `padding`
 			 *   is rewritten to the number of padding bytes in the parameter (only
 			 *   the necessary ones to make total length multiple of 4).
@@ -132,7 +132,7 @@ namespace RTC
 		protected:
 			/**
 			 * Constructor is protected because we only want to create parameter
-			 * instances via Parse() and Factory() in subclasses.
+			 * instances via `Parse()` and `Factory()` in subclasses.
 			 */
 			Parameter(uint8_t* buffer, size_t bufferLength);
 
@@ -151,11 +151,12 @@ namespace RTC
 
 			virtual ParameterType GetType() const final
 			{
+				// NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
 				return static_cast<ParameterType>(ntohs(static_cast<uint16_t>(GetHeaderPointer()->type)));
 			}
 
 			/**
-			 * False by default. UnknownParameter class overrides this method to
+			 * False by default. `UnknownParameter` class overrides this method to
 			 * return true instead.
 			 */
 			virtual bool HasUnknownType() const
@@ -165,12 +166,12 @@ namespace RTC
 
 			virtual ActionForUnknownParameterType GetActionForUnknownParameterType() const final
 			{
-				return static_cast<ActionForUnknownParameterType>(GetBuffer()[0] >> 6);
+				return static_cast<ActionForUnknownParameterType>(uint32_t{ GetBuffer()[0] } >> 6);
 			}
 
 		protected:
 			/**
-			 * Subclasses must invoke this method within their Dump() method.
+			 * Subclasses must invoke this method within their `Dump()` method.
 			 */
 			void DumpCommon(int indentation) const final;
 
@@ -194,8 +195,9 @@ namespace RTC
 
 		private:
 			/**
-			 * NOTE: Return ParameterHeader* instead of const ParameterHeader* since
-			 * we may want to modify its fields.
+			 * @remarks
+			 * - Return ParameterHeader* instead of const ParameterHeader* since we
+			 *   may want to modify its fields.
 			 */
 			virtual ParameterHeader* GetHeaderPointer() const final
 			{

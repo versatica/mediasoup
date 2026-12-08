@@ -13,9 +13,9 @@ namespace RTC
 	{
 		/**
 		 * A parameterized stream scheduler. Currently, it implements the round robin
-		 *  scheduling algorithm using virtual finish time. It is to be used as a
-		 *  part of a send queue and will track all active streams (streams that have
-		 *  any data that can be sent).
+		 * scheduling algorithm using virtual finish time. It is to be used as a part
+		 * of a send queue and will track all active streams (streams that have any
+		 * data that can be sent).
 		 *
 		 * The stream scheduler works with the concept of associating active streams
 		 * with a "virtual finish time", which is the time when a stream is allowed
@@ -29,14 +29,14 @@ namespace RTC
 		 *
 		 * In WFQ scheduling algorithm, a stream's virtual finish time will be
 		 * defined as the number of bytes in the next fragment to be sent, multiplied
-		 * by theinverse of the stream's priority, meaning that a high priority - or
+		 * by the inverse of the stream's priority, meaning that a high priority - or
 		 * a smaller fragment - results in a closer virtual finish time, compared to
 		 * a stream with either a lower priority or a larger fragment to be sent.
 		 *
 		 * @remarks
 		 * - When message interleaving is enabled, the WFQ (Weighted Fair Queueing)
-		 * 	 scheduling algorithm will be used. And when it's not, round-robin
-		 * 	 scheduling will be used instead.
+		 *   scheduling algorithm will be used. And when it's not, round-robin
+		 *   scheduling will be used instead.
 		 */
 		class StreamScheduler
 		{
@@ -152,7 +152,9 @@ namespace RTC
 				const uint16_t streamId;
 				uint16_t priority;
 				double inverseWeight;
-				// This outgoing stream's "current" virtual time.
+				/**
+				 * This outgoing stream's "current" virtual time.
+				 */
 				double currentVirtualTime{ 0.0 };
 				double nextFinishTime{ 0.0 };
 			};
@@ -160,7 +162,9 @@ namespace RTC
 		private:
 			struct ActiveStreamComparator
 			{
-				// Ordered by virtual finish time (primary), stream-id (secondary).
+				/**
+				 * Ordered by virtual finish time (primary), stream-id (secondary).
+				 */
 				bool operator()(Stream* a, Stream* b) const
 				{
 					const double aVft = a->GetNextFinishTime();
@@ -217,16 +221,24 @@ namespace RTC
 
 		private:
 			const size_t maxPayloadBytes;
-			// The current virtual time, as defined in the WFQ algorithm.
+			/**
+			 * The current virtual time, as defined in the WFQ algorithm.
+			 */
 			double virtualTime{ 0.0 };
-			// The current stream to send chunks from.
+			/**
+			 * The current stream to send chunks from.
+			 */
 			Stream* currentStream{ nullptr };
 			bool enableMessageInterleaving{ false };
-			// Indicates if the streams is currently sending a message, and should
-			// then (if message interleaving is not enabled) continue sending from
-			// this stream until that message has been sent in full.
+			/**
+			 * Indicates if the stream is currently sending a message, and should
+			 * then (if message interleaving is not enabled) continue sending from
+			 * this stream until that message has been sent in full.
+			 */
 			bool currentlySendingAMessage{ false };
-			// The currently active streams, ordered by virtual finish time.
+			/**
+			 * The currently active streams, ordered by virtual finish time.
+			 */
 			std::set<Stream*, ActiveStreamComparator> activeStreams;
 		};
 	} // namespace SCTP

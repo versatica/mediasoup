@@ -9,10 +9,10 @@ namespace RTC
 	/* Instance methods. */
 
 	PipeProducerStreamManager::PipeProducerStreamManager(
-	  const std::vector<RTC::RtpEncodingParameters>& consumableRtpEncodings,
+	  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
 	  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-	  RTC::Media::Kind kind,
+	  RTC::RTP::Media::Kind kind,
 	  bool keyFrameSupported,
 	  Listener* listener,
 	  SharedInterface* shared)
@@ -57,7 +57,7 @@ namespace RTC
 	}
 
 	void PipeProducerStreamManager::ProducerRtpStreamScore(
-	  RTC::RTP::RtpStreamRecv* /*rtpStream*/, uint8_t /*score*/, uint8_t /*previousScore*/)
+	  const RTC::RTP::RtpStreamRecv* /*rtpStream*/, uint8_t /*score*/, uint8_t /*previousScore*/)
 	{
 		MS_TRACE();
 
@@ -65,18 +65,20 @@ namespace RTC
 	}
 
 	void PipeProducerStreamManager::ProducerRtcpSenderReport(
-	  RTC::RTP::RtpStreamRecv* /*rtpStream*/, bool /*first*/)
+	  const RTC::RTP::RtpStreamRecv* /*rtpStream*/, bool /*first*/)
 	{
 		MS_TRACE();
 
 		// Do nothing.
 	}
 
-#ifdef MS_USE_BUILTIN_BWE
-	int64_t PipeProducerStreamManager::GetOutputBitrate(int64_t nowMs)
+	RTC::BWE::BitrateAllocator::Candidate::BitrateOptions PipeProducerStreamManager::GetBitrateOptions(
+	  int64_t nowMs) const
 	{
 		MS_TRACE();
 
+		// Pipe forwards every stream it is given, always, so it offers the single
+		// point it is putting out.
 		int64_t outputBitrate{ 0 };
 
 		for (const auto& kv : this->mapMappedSsrcProducerRtpStream)
@@ -86,46 +88,35 @@ namespace RTC
 			outputBitrate += producerRtpStream->GetBitrate(nowMs);
 		}
 
-		return outputBitrate;
+		return { .options = { { .bitrate = outputBitrate, .layers = {} } }, .currentOption = 0 };
 	}
 
-	int64_t PipeProducerStreamManager::TakeBitrate(int64_t /*bitrate*/, int64_t /*nowMs*/)
+	void PipeProducerStreamManager::SetBitrateOption(
+	  const RTC::BWE::BitrateAllocator::Candidate::BitrateOption& /*option*/)
 	{
 		MS_TRACE();
 
-		MS_ABORT("not an adaptable bitrate");
+		MS_ABORT("a single point to run at, so it is never given any");
 	}
 
-	void PipeProducerStreamManager::ApplyBitrateAllocation(int64_t /*rtpStreamActiveMs*/)
+	int64_t PipeProducerStreamManager::GetDesiredBitrate(int64_t nowMs) const
 	{
 		MS_TRACE();
 
-		MS_ABORT("not an adaptable bitrate");
-	}
-#else
-	int64_t PipeProducerStreamManager::IncreaseLayer(
-	  int64_t /*bitrate*/, bool /*considerLoss*/, float /*lossPercentage*/, int64_t /*nowMs*/)
-	{
-		MS_TRACE();
+		// What it is putting out is what it wants, since it has no way of wanting
+		// anything else. Leaving it out would ask the estimator for less than what
+		// is going to be sent, while the allocation takes its bitrate off the top
+		// all the same.
+		int64_t desiredBitrate{ 0 };
 
-		// Pipe does not play the BWE game.
-		return 0;
-	}
+		for (const auto& kv : this->mapMappedSsrcProducerRtpStream)
+		{
+			auto* const producerRtpStream = kv.second;
 
-	void PipeProducerStreamManager::ApplyLayers(int64_t /*rtpStreamActiveMs*/)
-	{
-		MS_TRACE();
+			desiredBitrate += producerRtpStream->GetBitrate(nowMs);
+		}
 
-		// Pipe does not play the BWE game.
-	}
-#endif
-
-	int64_t PipeProducerStreamManager::GetDesiredBitrate(int64_t /*nowMs*/) const
-	{
-		MS_TRACE();
-
-		// Pipe does not play the BWE game.
-		return 0;
+		return desiredBitrate;
 	}
 
 	ProducerStreamManager::RtpPacketProcessResult PipeProducerStreamManager::ProcessRtpPacket(
@@ -136,13 +127,12 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		RtpPacketProcessResult result;
-
-		auto it = this->mapMappedSsrcSyncRequired.find(packet->GetSsrc());
+		const auto it = this->mapMappedSsrcSyncRequired.find(packet->GetSsrc());
 
 		MS_ASSERT(it != this->mapMappedSsrcSyncRequired.end(), "unknown mapped SSRC");
 
 		bool& syncRequired = it->second;
+		RtpPacketProcessResult result;
 
 		// If sync required and key frames supported, buffer non-key-frame packets.
 		if (syncRequired && this->keyFrameSupported && !packet->IsKeyFrame())
@@ -186,14 +176,14 @@ namespace RTC
 			}
 
 			result.isSyncPacket = true;
-			result.syncSeqValue = packet->GetSequenceNumber() - 1;
+			result.syncSeqValue = static_cast<uint16_t>(packet->GetSequenceNumber() - 1);
 
 			syncRequired = false;
 		}
 
 		// Pipe passes timestamp and marker through unchanged.
 		result.type     = RtpPacketProcessResult::Type::FORWARD;
-		result.tsOffset = 0u;
+		result.tsOffset = 0;
 		result.marker   = packet->HasMarker();
 
 		return result;
@@ -203,7 +193,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->kind != RTC::Media::Kind::VIDEO)
+		if (this->kind != RTC::RTP::Media::Kind::VIDEO)
 		{
 			return;
 		}
@@ -250,7 +240,9 @@ namespace RTC
 
 		for (auto& kv : this->mapMappedSsrcSyncRequired)
 		{
-			kv.second = true;
+			auto& syncRequired = kv.second;
+
+			syncRequired = true;
 		}
 
 		if (IsActive())
@@ -265,7 +257,9 @@ namespace RTC
 
 		for (auto& kv : this->mapMappedSsrcSyncRequired)
 		{
-			kv.second = false;
+			auto& syncRequired = kv.second;
+
+			syncRequired = false;
 		}
 	}
 
@@ -275,7 +269,17 @@ namespace RTC
 
 		for (auto& kv : this->mapMappedSsrcSyncRequired)
 		{
-			kv.second = false;
+			auto& syncRequired = kv.second;
+
+			syncRequired = false;
+		}
+
+		// This one never adapts, so the bitrate allocation takes what it puts out off
+		// the top instead of bidding for it. Now that it puts out nothing, that whole
+		// amount is there for the others.
+		if (this->bweManaged)
+		{
+			this->listener->OnProducerStreamManagerNeedBitrateChange();
 		}
 	}
 
@@ -285,13 +289,21 @@ namespace RTC
 
 		for (auto& kv : this->mapMappedSsrcSyncRequired)
 		{
-			kv.second = true;
+			auto& syncRequired = kv.second;
+
+			syncRequired = true;
 		}
 
 		if (IsActive())
 		{
 			RequestKeyFrame();
+
+			// It is taking that amount off the top again, so what the others were given
+			// while it was quiet no longer fits.
+			if (this->bweManaged)
+			{
+				this->listener->OnProducerStreamManagerNeedBitrateChange();
+			}
 		}
 	}
-
 } // namespace RTC

@@ -27,6 +27,11 @@ namespace RTC
 		  this->id,
 		  /*channelRequestHandler*/ this,
 		  /*channelNotificationHandler*/ this);
+
+		// NOTE: A DirectTransport is connected from the moment it exists, and this is
+		// the earliest point at which it can be told, since the parent constructor
+		// cannot reach the methods of this class.
+		RTC::Transport::Connected();
 	}
 
 	DirectTransport::~DirectTransport()
@@ -46,7 +51,7 @@ namespace RTC
 		MS_TRACE();
 
 		// Add base transport dump.
-		auto base = Transport::FillBuffer(builder);
+		const auto base = Transport::FillBufferBase(builder);
 
 		return FBS::DirectTransport::CreateDumpResponse(builder, base);
 	}
@@ -57,7 +62,7 @@ namespace RTC
 		MS_TRACE();
 
 		// Base Transport stats.
-		auto base = Transport::FillBufferStats(builder);
+		const auto base = Transport::FillBufferStatsBase(builder);
 
 		return FBS::DirectTransport::CreateGetStatsResponse(builder, base);
 	}
@@ -70,7 +75,7 @@ namespace RTC
 		{
 			case Channel::ChannelRequest::Method::TRANSPORT_GET_STATS:
 			{
-				auto responseOffset = FillBufferStats(request->GetBufferBuilder());
+				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
 
 				request->Accept(FBS::Response::Body::DirectTransport_GetStatsResponse, responseOffset);
 
@@ -79,7 +84,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
 			{
-				auto dumpOffset = FillBuffer(request->GetBufferBuilder());
+				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
 				request->Accept(FBS::Response::Body::DirectTransport_DumpResponse, dumpOffset);
 
@@ -98,26 +103,34 @@ namespace RTC
 	{
 		MS_TRACE();
 
+		// NOTE: We want a switch here, as in every other notification handler.
+		// NOLINTNEXTLINE(readability-trivial-switch)
 		switch (notification->data->event())
 		{
 			case Channel::ChannelNotification::Event::TRANSPORT_SEND_RTCP:
 			{
 				const auto* body = notification->data->body_as<FBS::Transport::SendRtcpNotification>();
-				auto len         = body->data()->size();
+				const size_t len = body->data()->size();
 
 				// Increase receive transmission.
 				RTC::Transport::DataReceived(len);
 
-				if (len > RTC::Consts::MtuSize + 100)
+				if (len > RTC::Consts::IncomingRtcpPacketMaxSize)
 				{
-					MS_WARN_TAG(rtp, "given RTCP packet exceeds maximum size [len:%i]", len);
+					MS_WARN_TAG(
+					  rtcp,
+					  "ignoring RTCP packet exceeding maximum size [len:%zu, max len:%zu]",
+					  len,
+					  RTC::Consts::IncomingRtcpPacketMaxSize);
 
 					return;
 				}
 
-				auto* packet = RTC::RTCP::Packet::Parse(body->data()->data(), len);
+				const std::unique_ptr<RTC::RTCP::CompoundPacket> compoundPacket{
+					RTC::RTCP::CompoundPacket::Parse(body->data()->data(), len)
+				};
 
-				if (!packet)
+				if (!compoundPacket)
 				{
 					MS_WARN_TAG(rtcp, "received data is not a valid RTCP compound or single packet");
 
@@ -125,7 +138,7 @@ namespace RTC
 				}
 
 				// Pass the packet to the parent transport.
-				RTC::Transport::ReceiveRtcpPacket(packet, notification->receivedAtUs);
+				RTC::Transport::ReceiveRtcpCompoundPacket(compoundPacket.get(), notification->receivedAtUs);
 
 				break;
 			}
@@ -138,14 +151,14 @@ namespace RTC
 		}
 	}
 
-	inline bool DirectTransport::IsConnected() const
+	bool DirectTransport::IsConnected() const
 	{
 		MS_TRACE();
 
 		return true;
 	}
 
-	inline size_t DirectTransport::GetPacketOverhead() const
+	size_t DirectTransport::GetPacketOverhead() const
 	{
 		MS_TRACE();
 
@@ -173,8 +186,7 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  packet->GetBuffer(), packet->GetLength());
-
-		auto notification = FBS::Consumer::CreateRtpNotification(
+		const auto notification = FBS::Consumer::CreateRtpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
 		this->shared->GetChannelNotifier()->Emit(
@@ -192,15 +204,13 @@ namespace RTC
 		RTC::Transport::DataSent(packet->GetLength());
 	}
 
-	void DirectTransport::SendRtcpPacket(RTC::RTCP::Packet* packet)
+	void DirectTransport::SendRtcpPacket(const RTC::RTCP::Packet* packet)
 	{
 		MS_TRACE();
 
-		// Notify the Node DirectTransport.
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
-		  packet->GetData(), packet->GetSize());
-
-		auto notification = FBS::DirectTransport::CreateRtcpNotification(
+		  packet->GetBuffer(), packet->GetLength());
+		const auto notification = FBS::DirectTransport::CreateRtcpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
 		this->shared->GetChannelNotifier()->Emit(
@@ -210,19 +220,16 @@ namespace RTC
 		  notification);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(packet->GetSize());
+		RTC::Transport::DataSent(packet->GetLength());
 	}
 
-	void DirectTransport::SendRtcpCompoundPacket(RTC::RTCP::CompoundPacket* packet)
+	void DirectTransport::SendRtcpCompoundPacket(const RTC::RTCP::CompoundPacket* compoundPacket)
 	{
 		MS_TRACE();
 
-		packet->Serialize(RTC::RTCP::SerializationBuffer);
-
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
-		  packet->GetData(), packet->GetSize());
-
-		auto notification = FBS::DirectTransport::CreateRtcpNotification(
+		  compoundPacket->GetBuffer(), compoundPacket->GetLength());
+		const auto notification = FBS::DirectTransport::CreateRtcpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
 		this->shared->GetChannelNotifier()->Emit(
@@ -230,6 +237,9 @@ namespace RTC
 		  FBS::Notification::Event::DIRECTTRANSPORT_RTCP,
 		  FBS::Notification::Body::DirectTransport_RtcpNotification,
 		  notification);
+
+		// Increase send transmission.
+		RTC::Transport::DataSent(compoundPacket->GetLength());
 	}
 
 	void DirectTransport::SendMessage(
@@ -237,11 +247,9 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Notify the Node DirectTransport.
-		auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
+		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  message.GetPayload().data(), message.GetPayloadLength());
-
-		auto notification = FBS::DataConsumer::CreateMessageNotification(
+		const auto notification = FBS::DataConsumer::CreateMessageNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), message.GetPayloadProtocolId(), data);
 
 		this->shared->GetChannelNotifier()->Emit(

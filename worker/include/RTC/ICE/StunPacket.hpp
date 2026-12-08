@@ -20,6 +20,17 @@ namespace RTC
 		class StunPacket : public Serializable
 		{
 		public:
+			static constexpr size_t FixedHeaderLength{ 20 };
+			static constexpr size_t TransactionIdLength{ 12 };
+			static constexpr size_t UsernameAttributeMaxLength{ 512 };
+			static constexpr size_t XorMappedAddressIPv4Length{ 8 };
+			static constexpr size_t XorMappedAddressIPv6Length{ 20 };
+			static constexpr size_t SoftwareAttributeMaxLength{ 763 };
+			static constexpr size_t ErrorCodeReasonPhraseMaxLength{ 763 };
+			static constexpr size_t MessageIntegrityAttributeLength{ 20 };
+			static constexpr size_t FingerprintAttributeLength{ 4 };
+
+		public:
 			/**
 			 * STUN Message Header.
 			 *
@@ -86,7 +97,11 @@ namespace RTC
 
 			/**
 			 * STUN message method.
+			 *
+			 * @remarks
+			 * - `uint16_t` because the field takes 2 bytes.
 			 */
+			// NOLINTNEXTLINE(performance-enum-size)
 			enum class Method : uint16_t
 			{
 				BINDING = 1,
@@ -114,7 +129,7 @@ namespace RTC
 				ICE_CONTROLLED     = 0x8029,
 				ICE_CONTROLLING    = 0x802A,
 				/**
-				 * In libwebrtc native code, STUN_ATTR_NOMINATION is defined as 0xC001.
+				 * In libwebrtc native code, `STUN_ATTR_NOMINATION` is defined as 0xC001.
 				 * However that value is not defined in any RFC/draft, not even in the
 				 * draft that defines the NOMINATION attribute.
 				 *
@@ -130,12 +145,23 @@ namespace RTC
 				NOMINATION = 0x0030
 			};
 
-			// Authentication result.
+			/**
+			 * Authentication result.
+			 */
 			enum class AuthenticationResult : uint8_t
 			{
 				OK           = 0,
 				UNAUTHORIZED = 1,
 				BAD_MESSAGE  = 2
+			};
+
+			/**
+			 * Content of the ERROR-CODE attribute.
+			 */
+			struct ErrorCode
+			{
+				uint16_t code;
+				std::string_view reasonPhrase;
 			};
 
 		private:
@@ -148,7 +174,9 @@ namespace RTC
 			struct Attribute
 			{
 				Attribute(AttributeType type, uint16_t len, size_t offset)
-				  : type(type), len(len), offset(offset) {};
+				  : type(type), len(len), offset(offset)
+				{
+				}
 
 				/**
 				 * Attribute type.
@@ -165,15 +193,6 @@ namespace RTC
 			};
 
 		public:
-			static constexpr size_t FixedHeaderLength{ 20 };
-			static constexpr size_t TransactionIdLength{ 12 };
-			static constexpr size_t UsernameAttributeMaxLength{ 513 };
-			static constexpr size_t XorMappedAddressIPv4Length{ 8 };
-			static constexpr size_t XorMappedAddressIPv6Length{ 20 };
-			static constexpr size_t SoftwareAttributeMaxLength{ 763 };
-			static constexpr size_t MessageIntegrityAttributeLength{ 20 };
-			static constexpr size_t FingerprintAttributeLength{ 4 };
-
 			/**
 			 * Whether given buffer could be a valid STUN packet.
 			 */
@@ -210,7 +229,7 @@ namespace RTC
 		private:
 			/**
 			 * Constructor is private because we only want to create STUN packet
-			 * instances via Parse() and Factory().
+			 * instances via `Parse()` and `Factory()`.
 			 */
 			StunPacket(uint8_t* buffer, size_t bufferLength);
 
@@ -236,31 +255,28 @@ namespace RTC
 				return GetTransactionIdPointer();
 			}
 
-			void SetTransactionId(const uint8_t* transactionId);
-
 			bool HasAttribute(StunPacket::AttributeType type) const
 			{
-				return this->attributes.find(type) != this->attributes.end();
+				return this->attributes.contains(type);
 			}
 
-			const std::string_view GetUsername() const
+			std::string_view GetUsername() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::USERNAME);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::USERNAME);
 
 				if (!attribute)
 				{
 					return {};
 				}
 
-				return std::string_view(
-				  reinterpret_cast<const char*>(GetAttributeValue(attribute)), attribute->len);
+				return { reinterpret_cast<const char*>(GetAttributeValue(attribute)), attribute->len };
 			}
 
-			void AddUsername(const std::string_view username);
+			void AddUsername(std::string_view username);
 
 			uint32_t GetPriority() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::PRIORITY);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::PRIORITY);
 
 				if (!attribute)
 				{
@@ -274,7 +290,7 @@ namespace RTC
 
 			uint64_t GetIceControlling() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::ICE_CONTROLLING);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::ICE_CONTROLLING);
 
 				if (!attribute)
 				{
@@ -288,7 +304,7 @@ namespace RTC
 
 			uint64_t GetIceControlled() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::ICE_CONTROLLED);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::ICE_CONTROLLED);
 
 				if (!attribute)
 				{
@@ -304,7 +320,7 @@ namespace RTC
 
 			uint32_t GetNomination() const
 			{
-				auto* attribute = GetAttribute(StunPacket::AttributeType::NOMINATION);
+				const auto* attribute = GetAttribute(StunPacket::AttributeType::NOMINATION);
 
 				if (!attribute)
 				{
@@ -321,39 +337,40 @@ namespace RTC
 
 			void AddNomination(uint32_t nomination);
 
-			const std::string_view GetSoftware() const
+			std::string_view GetSoftware() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::SOFTWARE);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::SOFTWARE);
 
 				if (!attribute)
 				{
 					return {};
 				}
 
-				return std::string_view(
-				  reinterpret_cast<const char*>(GetAttributeValue(attribute)), attribute->len);
+				return { reinterpret_cast<const char*>(GetAttributeValue(attribute)), attribute->len };
 			}
 
-			void AddSoftware(const std::string_view software);
+			void AddSoftware(std::string_view software);
 
-			bool GetXorMappedAddress(struct sockaddr_storage* xorMappedAddressStorage) const;
+			[[nodiscard]] bool GetXorMappedAddress(sockaddr_storage* xorMappedAddressStorage) const;
 
-			void AddXorMappedAddress(const struct sockaddr* xorMappedAddress);
+			void AddXorMappedAddress(const sockaddr* xorMappedAddress);
 
-			uint16_t GetErrorCode(std::string_view& reasonPhrase) const
+			StunPacket::ErrorCode GetErrorCode() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::ERROR_CODE);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::ERROR_CODE);
 
 				if (!attribute)
 				{
-					return 0;
+					return { .code = 0, .reasonPhrase = {} };
 				}
 
-				const auto* attributeValue = GetAttributeValue(attribute);
-
-				const uint8_t errorClass  = Utils::Byte::Get1Byte(attributeValue, 2) & 0b00000111;
+				const auto* const attributeValue = GetAttributeValue(attribute);
+				const auto errorClass =
+				  static_cast<uint8_t>(uint32_t{ Utils::Byte::Get1Byte(attributeValue, 2) } & 0b00000111);
 				const uint8_t errorNumber = Utils::Byte::Get1Byte(attributeValue, 3);
 				const auto errorCode      = static_cast<uint16_t>((errorClass * 100) + errorNumber);
+
+				std::string_view reasonPhrase;
 
 				// Reason Phrase comes after the first 4 bytes (it could be zero
 				// length).
@@ -362,26 +379,22 @@ namespace RTC
 					reasonPhrase = std::string_view(
 					  reinterpret_cast<const char*>(GetAttributeValue(attribute) + 4), attribute->len - 4);
 				}
-				else
-				{
-					reasonPhrase = {};
-				}
 
-				return errorCode;
+				return { .code = errorCode, .reasonPhrase = reasonPhrase };
 			}
 
-			void AddErrorCode(uint16_t errorCode, const std::string_view reasonPhrase);
+			void AddErrorCode(uint16_t errorCode, std::string_view reasonPhrase);
 
 			/**
 			 * Check authentication of the STUN request or notification.
 			 */
-			StunPacket::AuthenticationResult CheckAuthentication(
-			  const std::string_view usernameFragment1, const std::string_view& password) const;
+			[[nodiscard]] StunPacket::AuthenticationResult CheckAuthentication(
+			  std::string_view usernameFragment1, const std::string_view& password) const;
 
 			/**
 			 * Check authentication of the STUN success response or error response.
 			 */
-			StunPacket::AuthenticationResult CheckAuthentication(std::string_view password) const;
+			[[nodiscard]] StunPacket::AuthenticationResult CheckAuthentication(std::string_view password) const;
 
 			/**
 			 * Whether the STUN packet is protected, meaning that it has
@@ -403,11 +416,11 @@ namespace RTC
 			 *   and MUST NOT modify any field of the STUN packet after calling
 			 *   this method.
 			 *
-			 * @throw MediaSoupTypeError - If there is no enough space in the buffer.
+			 * @throw MediaSoupTypeError - If there is not enough space in the buffer.
 			 * @throw MediaSoupError - If the STUN packet already has MESSAGE-INTEGRITY
 			 *   or FINGERPRINT attributes.
 			 */
-			void Protect(const std::string_view password);
+			void Protect(std::string_view password);
 
 			void Protect();
 
@@ -420,7 +433,7 @@ namespace RTC
 
 			/**
 			 * Creates a STUN error response for the current STUN request. It uses
-			 * given `errorCode` and `reasonPhrase` to add a ERROR-CODE attribute.
+			 * given `errorCode` and `reasonPhrase` to add an ERROR-CODE attribute.
 			 *
 			 * @throw MediaSoupError - If the STUN packet is not a STUN request.
 			 */
@@ -441,10 +454,7 @@ namespace RTC
 				return Utils::Byte::Get2Bytes(GetFixedHeaderPointer(), 2);
 			}
 
-			void SetMessageLength(uint16_t msgLength)
-			{
-				Utils::Byte::Set2Bytes(GetFixedHeaderPointer(), 2, msgLength);
-			}
+			void SetMessageLength(uint16_t msgLength);
 
 			uint8_t* GetTransactionIdPointer() const
 			{
@@ -469,7 +479,7 @@ namespace RTC
 #ifdef MS_TEST
 		public:
 #endif
-			bool Validate(bool storeAttributes);
+			[[nodiscard]] bool Validate(bool storeAttributes);
 #ifdef MS_TEST
 		private:
 #endif
@@ -478,16 +488,17 @@ namespace RTC
 			 * Parses attributes. Returns `true` if they are valid. It also stores
 			 * internal containers holding attributes if `storeAttributes` is `true`.
 			 */
-			bool ParseAttributes(bool storeAttributes);
+			[[nodiscard]] bool ParseAttributes(bool storeAttributes);
 
 			/**
 			 * Stores the parsed attribute data into the map of attributes.
 			 *
-			 * @return `true` if the attribute was stored and `false` if it couldn't
+			 * @returns `true` if the attribute was stored and `false` if it couldn't
 			 *   be stored because there was already an attribute with same type in
 			 *   the map.
 			 */
-			bool StoreParsedAttribute(StunPacket::AttributeType type, uint16_t len, size_t offset);
+			[[nodiscard]] bool StoreParsedAttribute(
+			  StunPacket::AttributeType type, uint16_t len, size_t offset);
 
 			/**
 			 * Stores a new attribute data into the map of attributes.
@@ -504,7 +515,9 @@ namespace RTC
 
 				if (it != this->attributes.end())
 				{
-					return std::addressof(it->second);
+					const StunPacket::Attribute& attribute = it->second;
+
+					return std::addressof(attribute);
 				}
 
 				return nullptr;
@@ -520,7 +533,7 @@ namespace RTC
 #endif
 			const uint8_t* GetMessageIntegrity() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::MESSAGE_INTEGRITY);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::MESSAGE_INTEGRITY);
 
 				if (!attribute)
 				{
@@ -532,7 +545,7 @@ namespace RTC
 
 			uint32_t GetFingerprint() const
 			{
-				const auto* attribute = GetAttribute(StunPacket::AttributeType::FINGERPRINT);
+				const auto* const attribute = GetAttribute(StunPacket::AttributeType::FINGERPRINT);
 
 				if (!attribute)
 				{
@@ -550,7 +563,9 @@ namespace RTC
 		private:
 			StunPacket::Class klass{ StunPacket::Class::UNSET };
 			StunPacket::Method method{ StunPacket::Method::UNSET };
-			// Map of STUN attributes indexed by attribute type.
+			/**
+			 * Map of STUN attributes indexed by attribute type.
+			 */
 			ankerl::unordered_dense::map<StunPacket::AttributeType, StunPacket::Attribute> attributes;
 		};
 	} // namespace ICE

@@ -2,11 +2,12 @@
 #define MS_RTC_DTLS_TRANSPORT_HPP
 
 #include "common.hpp"
-#include "FBS/webRtcTransport.h"
 #include "handles/TimerHandleInterface.hpp"
 #include "RTC/SrtpSession.hpp"
 #include "SharedInterface.hpp"
+#include <FBS/webRtcTransport.h>
 #include <openssl/bio.h>
+#include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 #include <ankerl/unordered_dense.h>
@@ -25,6 +26,16 @@ namespace RTC
 			CONNECTED,
 			FAILED,
 			CLOSED
+		};
+
+	public:
+		enum class DtlsVersion : uint8_t
+		{
+			DTLS_1_2 = 1,
+			// TODO: Never negotiated until mediasoup uses OpenSSL >= 4.1.0 and raises
+			// the maximum DTLS version to `DTLS1_3_VERSION`. See
+			// https://github.com/versatica/mediasoup/issues/2092.
+			DTLS_1_3
 		};
 
 	public:
@@ -66,56 +77,87 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			// DTLS is in the process of negotiating a secure connection. Incoming
-			// media can flow through.
-			// NOTE: The caller MUST NOT call any method during this callback.
-			virtual void OnDtlsTransportConnecting(const RTC::DtlsTransport* dtlsTransport) = 0;
-			// DTLS has completed negotiation of a secure connection (including DTLS-SRTP
-			// and remote fingerprint verification). Outgoing media can now flow through.
-			// NOTE: The caller MUST NOT call any method during this callback.
+			/**
+			 * DTLS is in the process of negotiating a secure connection. Incoming
+			 * media can flow through.
+			 *
+			 * @remarks
+			 * - The caller MUST NOT call any method during this callback.
+			 */
+			virtual void OnDtlsTransportConnecting(RTC::DtlsTransport* dtlsTransport) = 0;
+
+			/**
+			 * DTLS has completed negotiation of a secure connection (including
+			 * DTLS-SRTP and remote fingerprint verification). Outgoing media can now
+			 * flow through.
+			 *
+			 * @remarks
+			 * - The listener may call `SendApplicationData()` during this callback.
+			 *   If sending fails, the DTLS transport may get closed (and
+			 *   `OnDtlsTransportClosed()` called) before this callback returns.
+			 */
 			virtual void OnDtlsTransportConnected(
-			  const RTC::DtlsTransport* dtlsTransport,
+			  RTC::DtlsTransport* dtlsTransport,
 			  RTC::SrtpSession::CryptoSuite srtpCryptoSuite,
-			  uint8_t* srtpLocalKey,
+			  const uint8_t* srtpLocalKey,
 			  size_t srtpLocalKeyLen,
-			  uint8_t* srtpRemoteKey,
+			  const uint8_t* srtpRemoteKey,
 			  size_t srtpRemoteKeyLen,
-			  std::string& remoteCert) = 0;
-			// The DTLS connection has been closed as the result of an error (such as a
-			// DTLS alert or a failure to validate the remote fingerprint).
-			virtual void OnDtlsTransportFailed(const RTC::DtlsTransport* dtlsTransport) = 0;
-			// The DTLS connection has been closed due to receipt of a close_notify alert.
-			virtual void OnDtlsTransportClosed(const RTC::DtlsTransport* dtlsTransport) = 0;
-			// Need to send DTLS data to the peer.
+			  const std::string& remoteCert) = 0;
+
+			/**
+			 * The DTLS connection has been closed as the result of an error (such as a
+			 * DTLS alert or a failure to validate the remote fingerprint).
+			 */
+			virtual void OnDtlsTransportFailed(RTC::DtlsTransport* dtlsTransport) = 0;
+
+			/**
+			 * The DTLS connection has been closed due to receipt of a close_notify
+			 * alert.
+			 */
+			virtual void OnDtlsTransportClosed(RTC::DtlsTransport* dtlsTransport) = 0;
+
+			/**
+			 * Need to send DTLS data to the peer.
+			 *
+			 * @remarks
+			 * - The listener must not call any method of the DTLS transport during
+			 *   this callback.
+			 */
 			virtual void OnDtlsTransportSendData(
-			  const RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len) = 0;
-			// DTLS application data received.
+			  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len) = 0;
+
+			/**
+			 * DTLS application data received.
+			 */
 			virtual void OnDtlsTransportApplicationDataReceived(
-			  const RTC::DtlsTransport* dtlsTransport,
-			  const uint8_t* data,
-			  size_t len,
-			  int64_t receivedAtUs) = 0;
+			  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len, int64_t receivedAtUs) = 0;
 		};
 
 	public:
 		static void ClassInit();
+
 		static void ClassDestroy();
+
 		static Role RoleFromFbs(FBS::WebRtcTransport::DtlsRole role);
+
 		static FBS::WebRtcTransport::DtlsRole RoleToFbs(Role role);
+
 		static FBS::WebRtcTransport::DtlsState StateToFbs(DtlsState state);
+
 		static FingerprintAlgorithm AlgorithmFromFbs(FBS::WebRtcTransport::FingerprintAlgorithm algorithm);
+
 		static FBS::WebRtcTransport::FingerprintAlgorithm AlgorithmToFbs(FingerprintAlgorithm algorithm);
+
 		static bool IsDtls(const uint8_t* data, size_t len)
 		{
-			// clang-format off
 			return (
-				// Minimum DTLS record length is 13 bytes.
-				(len >= 13) &&
-				// @see RFC 7983.
-				(data[0] > 19 && data[0] < 64)
-			);
-			// clang-format on
+			  // Minimum DTLS record length is 13 bytes.
+			  (len >= 13) &&
+			  // @see RFC 7983.
+			  (data[0] > 19 && data[0] < 64));
 		}
+
 		static const std::vector<Fingerprint>& GetLocalFingerprints()
 		{
 			return DtlsTransport::localFingerprints;
@@ -123,42 +165,55 @@ namespace RTC
 
 	private:
 		static void GenerateCertificateAndPrivateKey();
+
 		static void ReadCertificateAndPrivateKeyFromFiles();
+
 		static void CreateSslCtx();
+
 		static void GenerateFingerprints();
 
 	private:
 		static thread_local X509* certificate;
 		static thread_local EVP_PKEY* privateKey;
 		static thread_local SSL_CTX* sslCtx;
-		static thread_local uint8_t sslReadBuffer[];
-		static const ankerl::unordered_dense::map<std::string, Role> String2Role;
 		static const ankerl::unordered_dense::map<std::string, FingerprintAlgorithm> String2FingerprintAlgorithm;
-		static const ankerl::unordered_dense::map<FingerprintAlgorithm, std::string> FingerprintAlgorithm2String;
 		static thread_local std::vector<Fingerprint> localFingerprints;
 		static const std::vector<SrtpCryptoSuiteMapEntry> SrtpCryptoSuites;
 
 	public:
-		explicit DtlsTransport(Listener* listener, SharedInterface* shared);
+		DtlsTransport(Listener* listener, SharedInterface* shared);
+
 		~DtlsTransport() override;
 
 	public:
 		void Dump(int indentation = 0) const;
+
 		void Run(Role localRole);
+
 		bool SetRemoteFingerprint(const Fingerprint& fingerprint);
+
 		void ProcessDtlsData(const uint8_t* data, size_t len, int64_t receivedAtUs);
+
 		DtlsState GetState() const
 		{
 			return this->state;
 		}
+
 		std::optional<Role> GetLocalRole() const
 		{
 			return this->localRole;
 		}
-		// Returns a boolean indicating whether the data could be sent.
+
+		/**
+		 * @returns The DTLS version negotiated in the handshake, or `std::nullopt`
+		 *   if the handshake is not done.
+		 */
+		std::optional<DtlsVersion> GetNegotiatedDtlsVersion() const;
+
+		/**
+		 * @returns Whether the data could be sent.
+		 */
 		bool SendApplicationData(const uint8_t* data, size_t len);
-		// This method must be public since it's called within an OpenSSL callback.
-		void SendDtlsData(const uint8_t* data, size_t len);
 
 	private:
 		bool IsRunning() const
@@ -188,31 +243,60 @@ namespace RTC
 		}
 
 		void Reset();
-		bool CheckStatus(int returnCode);
-		bool SetTimeout();
-		bool ProcessHandshake();
-		bool CheckRemoteFingerprint();
-		void ExtractSrtpKeys(RTC::SrtpSession::CryptoSuite srtpCryptoSuite);
-		std::optional<RTC::SrtpSession::CryptoSuite> GetNegotiatedSrtpCryptoSuite();
 
-		/* Callbacks fired by OpenSSL events. */
+		/**
+		 * Checks the result of an OpenSSL operation on `ssl` and handles a closure
+		 * or a failure of the DTLS session, or the end of the handshake.
+		 *
+		 * @param returnCode - Value returned by the OpenSSL operation.
+		 *
+		 * @returns Whether the DTLS transport can go on.
+		 *
+		 * @remarks
+		 * - `SSL_get_error()` reads the OpenSSL error queue of the thread, so it
+		 *   must be empty before the operation, and no error must be taken from it
+		 *   between the operation and this call.
+		 */
+		bool CheckStatus(int returnCode);
+
+		/**
+		 * Sends to the peer, one by one, the datagrams that OpenSSL has written
+		 * into `sslBioToNetwork`.
+		 */
+		void SendPendingOutgoingDtlsData();
+
+		bool SetTimeout();
+
+		bool ProcessHandshake();
+
+		bool CheckRemoteFingerprint();
+
+		void ExtractSrtpKeys(RTC::SrtpSession::CryptoSuite srtpCryptoSuite);
+
+		std::optional<RTC::SrtpSession::CryptoSuite> GetNegotiatedSrtpCryptoSuite() const;
+
 	public:
+		// Callbacks fired by OpenSSL events.
+
 		void OnSslInfo(int where, int ret);
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
-		// Passed by argument.
-		Listener* listener{ nullptr };
-		SharedInterface* shared{ nullptr };
-		// Allocated by this.
-		SSL* ssl{ nullptr };
-		BIO* sslBioFromNetwork{ nullptr }; // The BIO from which ssl reads.
-		BIO* sslBioToNetwork{ nullptr };   // The BIO in which ssl writes.
-		TimerHandleInterface* timer{ nullptr };
-		// Others.
+		Listener* const listener;
+		SSL* const ssl;
+		/**
+		 * The BIO from which `ssl` reads.
+		 */
+		BIO* sslBioFromNetwork{ nullptr };
+		/**
+		 * The BIO in which `ssl` writes.
+		 */
+		BIO* sslBioToNetwork{ nullptr };
+		const std::unique_ptr<TimerHandleInterface> timer;
 		DtlsState state{ DtlsState::NEW };
 		std::optional<Role> localRole;
 		std::optional<Fingerprint> remoteFingerprint;

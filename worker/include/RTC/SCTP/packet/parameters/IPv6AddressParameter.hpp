@@ -9,7 +9,7 @@ namespace RTC
 	namespace SCTP
 	{
 		/**
-		 * SCTP IPv6 Adress Parameter (IPV6-ADDRESS) (6).
+		 * SCTP IPv6 Address Parameter (IPV6-ADDRESS) (6).
 		 *
 		 * @see RFC 9260.
 		 *
@@ -25,12 +25,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class IPv6AddressParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -38,34 +35,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a IPv6AddressParameter.
+			 * Parse an `IPv6AddressParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static IPv6AddressParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a IPv6AddressParameter.
+			 * Create an `IPv6AddressParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static IPv6AddressParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a IPv6AddressParameter.
+			 * Parse an `IPv6AddressParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static IPv6AddressParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			IPv6AddressParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -77,7 +74,7 @@ namespace RTC
 			IPv6AddressParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
 			/**
-			 * @return A pointer to a 16 bytes unsigned integer in network order
+			 * @returns A pointer to a 16 bytes unsigned integer in network order
 			 * representing the binary encoded IPv6 value.
 			 */
 			const uint8_t* GetIPv6Address() const

@@ -4,6 +4,8 @@
 #include "RTC/BWE/SenderTransportCongestionController.hpp"
 #include "Logger.hpp"
 #include "RTC/BWE/BitrateUtils.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -25,14 +27,16 @@ namespace RTC
 		/* Static methods. */
 
 		/**
-		 * What is holding the target back, which is what tells the probe controller
-		 * whether a probe would make any sense right now.
+		 * What is holding the target back. The probe controller decides with it
+		 * whether a probe makes sense right now.
 		 */
 		static ProbeController::BandwidthLimitedCause getBandwidthLimitedCause(
 		  LossBasedController::State lossBasedState,
 		  bool isRttAboveLimit,
 		  Types::BandwidthUsage bandwidthUsage)
 		{
+			MS_TRACE();
+
 			if (bandwidthUsage == Types::BandwidthUsage::OVERUSING || bandwidthUsage == Types::BandwidthUsage::UNDERUSING)
 			{
 				return ProbeController::BandwidthLimitedCause::DELAY_BASED_LIMITED_DELAY_INCREASED;
@@ -66,6 +70,27 @@ namespace RTC
 			}
 		}
 
+		/**
+		 * Parameters of the stream the probing packets are sent on.
+		 */
+		static RTC::RTP::RtpStream::Params getProbatorRtpStreamParams()
+		{
+			MS_TRACE();
+
+			RTC::RTP::RtpStream::Params params;
+
+			params.ssrc             = RTC::Consts::BweProbeRtpSsrc;
+			params.payloadType      = RTC::Consts::BweProbeRtpPayloadType;
+			params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+			params.clockRate        = RTC::Consts::BweProbeRtpClockRate;
+			params.cname            = std::string(RTC::Consts::BweProbeRtpCname);
+
+			params.mimeType.UpdateMimeType();
+
+			return params;
+		}
+
 		/* Instance methods. */
 
 		SenderTransportCongestionController::SenderTransportCongestionController(
@@ -82,12 +107,13 @@ namespace RTC
 		    // against a figure from long ago.
 		    probeController({ .enablePeriodicAlrProbing = true }),
 		    probingScheduler(this, shared),
-		    startBitrate(options.startBitrate)
+		    probatorRtpStream(
+		      this, shared, getProbatorRtpStreamParams(), std::string(RTC::Consts::BweProbeRtpMid)),
+		    minBitrate(options.minBitrate),
+		    startBitrate(options.startBitrate),
+		    maxBitrate(options.maxBitrate)
 		{
 			MS_TRACE();
-
-			this->minBitrate = options.minBitrate;
-			this->maxBitrate = options.maxBitrate;
 
 			ResetConstraints(this->shared->GetTimeUs(), /*applyStartBitrate*/ true);
 
@@ -109,6 +135,34 @@ namespace RTC
 			AddProbeClusters(this->probeController.OnNetworkAvailability(networkAvailable, nowUs));
 
 			ApplyPendingUpdate();
+		}
+
+		void SenderTransportCongestionController::SetEnableProbing(bool enableProbing)
+		{
+			MS_TRACE();
+
+			if (enableProbing == this->enableProbing)
+			{
+				return;
+			}
+
+			this->enableProbing = enableProbing;
+
+			// Nothing is taken back from the estimator, which keeps deciding whether a
+			// burst is due and gives up on its own when the result of one never comes.
+			// What stops is the sending, and what it decides meanwhile is dropped.
+			if (!this->enableProbing)
+			{
+				this->probingScheduler.StopProbing();
+			}
+		}
+
+		void SenderTransportCongestionController::SetTransportCcFeedbackSupported(
+		  bool transportCcFeedbackSupported)
+		{
+			MS_TRACE();
+
+			this->transportCcFeedbackSupported = transportCcFeedbackSupported;
 		}
 
 		std::optional<int64_t> SenderTransportCongestionController::OnRtpPacketToBeSent(
@@ -163,7 +217,7 @@ namespace RTC
 		}
 
 		void SenderTransportCongestionController::ReceiveTransportWideCcFeedback(
-		  const RTC::RTCP::FeedbackRtpTransportPacket* feedback, int64_t receivedAtUs)
+		  const RTC::RTCP::TransportWideCcPacket* feedback, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
@@ -326,6 +380,14 @@ namespace RTC
 			  lostPackets, expectedPackets, this->shared->GetTimeUs());
 		}
 
+		RTC::RTP::RtpStreamSend::ReceiverReportResult SenderTransportCongestionController::ReceiveProbatorRtcpReportBlock(
+		  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs)
+		{
+			MS_TRACE();
+
+			return this->probatorRtpStream.ReceiveRtcpReportBlock(reportBlock, receivedAtUs);
+		}
+
 		void SenderTransportCongestionController::ReceiveEstimatedBitrate(int64_t bitrate)
 		{
 			MS_TRACE();
@@ -386,13 +448,6 @@ namespace RTC
 			this->probingScheduler.SetPacketOverhead(packetOverhead);
 		}
 
-		int64_t SenderTransportCongestionController::GetAvailableBitrate() const
-		{
-			MS_TRACE();
-
-			return this->targetRateController.GetTargetBitrate();
-		}
-
 		void SenderTransportCongestionController::OnProbingSchedulerSendRtpPacket(
 		  ProbingScheduler* /*probingScheduler*/,
 		  RTC::RTP::Packet* packet,
@@ -405,12 +460,25 @@ namespace RTC
 			// previous one carried.
 			const auto sequenceNumber = AddRtpPacket(packet, RtpPacketToBeSentOptions{}, probeCluster);
 
-			// The generator builds every packet with room for both extensions, so
-			// there is always a sequence number to hand over.
-			MS_ASSERT(sequenceNumber.has_value(), "probe packet has no transport wide sequence number");
+			this->probatorRtpStream.ReceivePacket(packet);
 
+			// A packet without a sequence number was not taken note of, so there is
+			// nothing to be reported back about it and only its bytes count. Whether
+			// a burst is worth emitting at all is not decided here.
 			this->listener->OnSenderTransportCongestionControllerSendRtpProbePacket(
-			  this, packet, sequenceNumber.value());
+			  this, packet, sequenceNumber);
+		}
+
+		void SenderTransportCongestionController::OnRtpStreamScore(
+		  RTC::RTP::RtpStream* /*rtpStream*/, uint8_t /*score*/, uint8_t /*previousScore*/)
+		{
+			MS_TRACE();
+		}
+
+		void SenderTransportCongestionController::OnRtpStreamRetransmitRtpPacket(
+		  RTC::RTP::RtpStreamSend* /*rtpStream*/, RTC::RTP::Packet* /*packet*/)
+		{
+			MS_TRACE();
 		}
 
 		void SenderTransportCongestionController::OnTimer(TimerHandleInterface* timer)
@@ -430,6 +498,25 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			const int64_t nowUs = this->shared->GetTimeUs();
+
+			// NOTE: Audio packets are left without it on purpose, since the REMB
+			// estimators out there, libwebrtc's included, ignore an audio packet that
+			// only carries abs-send-time.
+			if (!options.isAudio)
+			{
+				packet->UpdateAbsSendTime(Utils::Time::TimeUsToAbsSendTime(nowUs));
+			}
+
+			// A peer that did not negotiate transport-cc reports on no packet at all,
+			// so taking note of one would only fill the history with entries no
+			// feedback can ever name. The room for the sequence number travels in the
+			// packet all the same, with the zero the Producer wrote in it.
+			if (!this->transportCcFeedbackSupported)
+			{
+				return std::nullopt;
+			}
+
 			// Whatever the packet carries there now, which is only read to find out
 			// whether it has room for the sequence number at all. Without it the
 			// remote endpoint cannot report on this packet, so taking note of it
@@ -440,8 +527,6 @@ namespace RTC
 			{
 				return std::nullopt;
 			}
-
-			const int64_t nowUs = this->shared->GetTimeUs();
 
 			const int64_t sequenceNumber = this->sendPacketHistory.AddPacket(
 			  SendPacketHistory::AddPacketOptions{
@@ -457,7 +542,6 @@ namespace RTC
 			    .createdAtUs      = nowUs });
 
 			packet->UpdateTransportWideCc01(static_cast<uint16_t>(sequenceNumber));
-			packet->UpdateAbsSendTime(Utils::Time::TimeUsToAbsSendTime(nowUs));
 
 			return sequenceNumber;
 		}
@@ -486,6 +570,13 @@ namespace RTC
 		  const std::vector<Types::ProbeClusterConfig>& clusterConfigs)
 		{
 			MS_TRACE();
+
+			// A burst that must not go out is dropped here rather than kept waiting,
+			// since by the time probing is allowed again it would be stale.
+			if (!this->enableProbing)
+			{
+				return;
+			}
 
 			this->pendingUpdate.probeClusterConfigs.insert(
 			  this->pendingUpdate.probeClusterConfigs.end(), clusterConfigs.begin(), clusterConfigs.end());

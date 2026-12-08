@@ -23,15 +23,6 @@ namespace bweHelpers
 		static constexpr uint32_t DefaultSsrc{ 1 };
 
 	public:
-		RemoteBitrateEstimatorAbsSendTimeTestHelper();
-
-		~RemoteBitrateEstimatorAbsSendTimeTestHelper() override = default;
-
-		RemoteBitrateEstimatorAbsSendTimeTestHelper(const RemoteBitrateEstimatorAbsSendTimeTestHelper&) =
-		  delete;
-		RemoteBitrateEstimatorAbsSendTimeTestHelper& operator=(
-		  const RemoteBitrateEstimatorAbsSendTimeTestHelper&) = delete;
-
 		/**
 		 * Turn an instant into the 24 bits of the 'abs-send-time' extension,
 		 * rounded upwards.
@@ -45,6 +36,17 @@ namespace bweHelpers
 		 * Add two of those values together, keeping the result within 24 bits.
 		 */
 		static uint32_t AddAbsSendTime(uint32_t t1, uint32_t t2);
+
+	public:
+		RemoteBitrateEstimatorAbsSendTimeTestHelper();
+
+		~RemoteBitrateEstimatorAbsSendTimeTestHelper() override = default;
+
+		RemoteBitrateEstimatorAbsSendTimeTestHelper(const RemoteBitrateEstimatorAbsSendTimeTestHelper&) =
+		  delete;
+
+		RemoteBitrateEstimatorAbsSendTimeTestHelper& operator=(
+		  const RemoteBitrateEstimatorAbsSendTimeTestHelper&) = delete;
 
 		void AddDefaultStream();
 
@@ -77,7 +79,7 @@ namespace bweHelpers
 		 */
 		int64_t SteadyStateRun(
 		  uint32_t ssrc,
-		  int maxNumberOfFrames,
+		  uint32_t maxNumberOfFrames,
 		  int64_t startBitrate,
 		  int64_t minBitrate,
 		  int64_t maxBitrate,
@@ -87,35 +89,44 @@ namespace bweHelpers
 
 		void RateIncreaseReorderingTestHelper(int64_t expectedBitrate);
 
-		void RateIncreaseRtpTimestampsTestHelper(int expectedIterations);
+		void RateIncreaseRtpTimestampsTestHelper(uint32_t expectedIterations);
 
 		void CapacityDropTestHelper(
-		  int numberOfStreams,
+		  uint32_t numberOfStreams,
 		  bool wrapTimestamp,
 		  int64_t expectedBitrateDropDeltaMs,
 		  int64_t receiverClockOffsetChangeMs);
 
 		void TestTimestampGroupingTestHelper();
 
-		void TestWrappingHelper(int silenceTimeS);
+		void TestWrappingHelper(uint32_t silenceTimeS);
 
-		/* Pure virtual methods inherited from RemoteBitrateEstimatorAbsSendTime::Listener. */
 	public:
+		// Pure virtual methods inherited from RemoteBitrateEstimatorAbsSendTime::Listener.
+
 		void OnRemoteBitrateEstimatorAbsSendTimeBitrateChanged(
 		  RTC::BWE::RemoteBitrateEstimatorAbsSendTime* remoteBitrateEstimator,
 		  const std::vector<uint32_t>& ssrcs,
 		  int64_t bitrate) override;
 
 	private:
-		// Current instant, which the scenarios move forward themselves since no
-		// class of the module reads a clock.
+		/**
+		 * Current instant, which the scenarios move forward themselves since no
+		 * class of the module reads a clock.
+		 */
 		int64_t nowUs;
-		// Added to the arrival time of every packet, so that a scenario can move
-		// the receiver's clock mid-run.
+		/**
+		 * Added to the arrival time of every packet, so that a scenario can move
+		 * the receiver's clock mid-run.
+		 */
 		int64_t arrivalTimeOffsetMs{ 0 };
-		// Whether the estimation was reported since the latest reset.
+		/**
+		 * Whether the estimation was reported since the latest reset.
+		 */
 		bool updated{ false };
-		// Latest estimation reported (bps).
+		/**
+		 * Latest estimation reported (bps).
+		 */
 		int64_t latestBitrate{ 0 };
 		LinkSimulator linkSimulator;
 		RTC::BWE::RemoteBitrateEstimatorAbsSendTime remoteBitrateEstimator;

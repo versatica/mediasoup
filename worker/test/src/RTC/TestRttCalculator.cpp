@@ -13,13 +13,16 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 	class TestRttCalculatorListener : public RTC::RttCalculator::Listener
 	{
 	public:
-		void OnRttCalculatorRttUpdated(RTC::RttCalculator* /*rttCalculator*/, int64_t avgRttMs) override
+		void OnRttCalculatorRttUpdated(
+		  RTC::RttCalculator* /*rttCalculator*/, int64_t avgRttMs, int64_t maxRttMs) override
 		{
 			this->avgRttsMs.push_back(avgRttMs);
+			this->maxRttsMs.push_back(maxRttMs);
 		}
 
 	public:
 		std::vector<int64_t> avgRttsMs;
+		std::vector<int64_t> maxRttsMs;
 	};
 
 	int64_t nowUs{ BaseTimeUs };
@@ -38,10 +41,9 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 	SECTION("nothing is said and nothing wakes up until something is measured")
 	{
 		TestRttCalculatorListener listener;
-
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		const auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 		REQUIRE(!timer->IsActive());
@@ -64,9 +66,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		rttCalculator.AddRtt(100, shared.GetTimeMs());
 
 		REQUIRE(listener.avgRttsMs == std::vector<int64_t>{ 100 });
-
-		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-		REQUIRE(rttCalculator.GetAvgRttMs().value() == 100);
+		REQUIRE(rttCalculator.GetAvgRttMs() == 100);
 	}
 
 	SECTION("measurements age out of the window and the average follows them down")
@@ -74,7 +74,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -106,7 +106,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 
@@ -129,6 +129,30 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		REQUIRE(timer->EvaluateHasExpired());
 
 		REQUIRE(listener.avgRttsMs == std::vector<int64_t>{ 100, 100, 97, 91 });
+	}
+
+	SECTION("the highest measurement within the window goes along with the average")
+	{
+		TestRttCalculatorListener listener;
+		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
+
+		auto* const timer = shared.GetTimer(TimerLabel);
+
+		REQUIRE(timer);
+
+		rttCalculator.AddRtt(100, shared.GetTimeMs());
+
+		advanceNowMs(1000);
+
+		// Both are within the window, and the first one is the highest.
+		rttCalculator.AddRtt(40, shared.GetTimeMs());
+
+		advanceNowMs(1000);
+
+		// The first one ages out, leaving only the 40.
+		REQUIRE(timer->EvaluateHasExpired());
+
+		REQUIRE(listener.maxRttsMs == std::vector<int64_t>{ 100, 100, 40 });
 	}
 
 	SECTION("two measurements taken at the same instant both count")
@@ -156,7 +180,7 @@ SCENARIO("RttCalculator", "[rttcalculator]")
 		TestRttCalculatorListener listener;
 		RTC::RttCalculator rttCalculator(std::addressof(listener), std::addressof(shared));
 
-		auto* timer = shared.GetTimer(TimerLabel);
+		auto* const timer = shared.GetTimer(TimerLabel);
 
 		REQUIRE(timer);
 

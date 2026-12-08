@@ -1,6 +1,8 @@
 #include "common.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
+#include "RTC/SCTP/packet/UserData.hpp"
+#include "RTC/SCTP/packet/chunks/AnyDataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/IDataChunk.hpp"
 #include "test/include/RTC/SCTP/sctpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -18,18 +20,18 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		{
 			// Type:64 (I-DATA), I:1, U:0, B:1, E:0, Length: 23
 			0x40, 0b00001010, 0x00, 0x17,
-			// TSN: 0x11223344,
+			// TSN: 0x11223344
 			0x11, 0x22, 0x33, 0x44,
-			// Stream Identifier: 5001
+			// Stream Identifier: 5001, Reserved: 0
 			0x13, 0x89, 0x00, 0x00,
 			// Message Identifier: 1234567890
 			0x49, 0x96, 0x02, 0xD2,
 			// Payload Protocol Identifier / Fragment Sequence Number: 99887766 (PPID)
 			0x05, 0xF4, 0x2A, 0x96,
-			// User Data (3 bytes): 0xABCDED, 1 byte of padding
+			// User Data (3 bytes): 0xABCDEF, 1 byte of padding
 			0xAB, 0xCD, 0xEF, 0x00,
 			// Extra bytes that should be ignored
-			0xAA, 0xBB, 0xCC, 0xDD,
+			0xAA, 0xBB, 0xCC, 0xDD
 		};
 		// clang-format on
 
@@ -70,7 +72,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 
 		auto userData = chunk->MakeUserData();
 
-		std::vector<uint8_t> expectedPayload = { 0xAB, 0xCD, 0xEF };
+		const std::vector<uint8_t> expectedPayload = { 0xAB, 0xCD, 0xEF };
 
 		REQUIRE(userData.GetStreamId() == 5001);
 		REQUIRE(userData.GetStreamSequenceNumber() == 0);
@@ -81,7 +83,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		// NOLINTNEXTLINE(bugprone-use-after-move, hicpp-invalid-access-moved)
 		REQUIRE(std::move(userData).ReleasePayload() == expectedPayload);
 
-		// Bit B is not set so cannot set FSN.
+		// Bit B is set so cannot set FSN.
 		REQUIRE_THROWS_AS(chunk->SetFragmentSequenceNumber(1234), MediaSoupError);
 
 		/* Serialize it. */
@@ -346,7 +348,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 
 	SECTION("IDataChunk::SetUserDataPayload() throws if userDataPayloadLength is too big")
 	{
-		std::unique_ptr<RTC::SCTP::IDataChunk> chunk{ RTC::SCTP::IDataChunk::Factory(
+		const std::unique_ptr<RTC::SCTP::IDataChunk> chunk{ RTC::SCTP::IDataChunk::Factory(
 			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		CHECK_SCTP_CHUNK(
@@ -378,12 +380,29 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		  /*parametersCount*/ 0,
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
+
+		// A length that does not fit in 16 bits must throw too, not be truncated.
+		REQUIRE_THROWS_AS(chunk->SetUserDataPayload(sctpCommon::DataBuffer, 65539), MediaSoupError);
+
+		CHECK_SCTP_CHUNK(
+		  /*chunk*/ chunk.get(),
+		  /*buffer*/ sctpCommon::FactoryBuffer,
+		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
+		  /*length*/ 20,
+		  /*chunkType*/ RTC::SCTP::Chunk::ChunkType::I_DATA,
+		  /*unknownType*/ false,
+		  /*actionForUnknownChunkType*/ RTC::SCTP::Chunk::ActionForUnknownChunkType::STOP_AND_REPORT,
+		  /*flags*/ 0b00000000,
+		  /*canHaveParameters*/ false,
+		  /*parametersCount*/ 0,
+		  /*canHaveErrorCauses*/ false,
+		  /*errorCausesCount*/ 0);
 	}
 
 	SECTION("IDataChunk::SetUserData() succeeds")
 	{
-		auto* chunk =
-		  RTC::SCTP::IDataChunk::Factory(sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer));
+		const std::unique_ptr<RTC::SCTP::IDataChunk> chunk{ RTC::SCTP::IDataChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		RTC::SCTP::UserData userData(
 		  /*streamId*/ 123,
@@ -402,10 +421,14 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		REQUIRE(userData.GetFragmentSequenceNumber() == 6666);
 		REQUIRE(userData.GetPayloadProtocolId() == 56789);
 		REQUIRE(userData.GetPayloadLength() == 4);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(userData.GetPayload()[0] == 1);
 		REQUIRE(userData.GetPayload()[1] == 2);
 		REQUIRE(userData.GetPayload()[2] == 3);
 		REQUIRE(userData.GetPayload()[3] == 4);
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+
 		REQUIRE(userData.IsBeginning() == true);
 		REQUIRE(userData.IsEnd() == true);
 		REQUIRE(userData.IsUnordered() == true);
@@ -413,7 +436,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		chunk->SetUserData(std::move(userData));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 20 + 4,
@@ -428,7 +451,7 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 
 		auto gotUserData = chunk->MakeUserData();
 
-		std::vector<uint8_t> expectedPayload = { 1, 2, 3, 4 };
+		const std::vector<uint8_t> expectedPayload = { 1, 2, 3, 4 };
 
 		REQUIRE(gotUserData.GetStreamId() == 123);
 		REQUIRE(gotUserData.GetStreamSequenceNumber() == 0);
@@ -437,16 +460,35 @@ SCENARIO("SCTP I-Data Chunk (64)", "[serializable][sctp][chunk]")
 		REQUIRE(gotUserData.GetFragmentSequenceNumber() == 0);
 		REQUIRE(gotUserData.GetPayloadProtocolId() == 56789);
 		REQUIRE(gotUserData.GetPayloadLength() == 4);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(gotUserData.GetPayload()[0] == 1);
 		REQUIRE(gotUserData.GetPayload()[1] == 2);
 		REQUIRE(gotUserData.GetPayload()[2] == 3);
 		REQUIRE(gotUserData.GetPayload()[3] == 4);
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+
 		REQUIRE(gotUserData.IsBeginning() == true);
 		REQUIRE(gotUserData.IsEnd() == true);
 		REQUIRE(gotUserData.IsUnordered() == true);
 		// NOLINTNEXTLINE(bugprone-use-after-move, hicpp-invalid-access-moved)
 		REQUIRE(std::move(gotUserData).ReleasePayload() == expectedPayload);
+	}
 
-		delete chunk;
+	SECTION("IDataChunk::ComputeLengthFor() succeeds")
+	{
+		REQUIRE(RTC::SCTP::IDataChunk::ComputeLengthFor(0) == 20);
+
+		const std::unique_ptr<RTC::SCTP::IDataChunk> chunk{ RTC::SCTP::IDataChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
+
+		// A payload whose length is not a multiple of 4, so the chunk needs padding.
+		chunk->SetUserDataPayload(sctpCommon::DataBuffer, 5);
+
+		REQUIRE(RTC::SCTP::IDataChunk::ComputeLengthFor(5) == 28);
+		REQUIRE(chunk->GetLength() == RTC::SCTP::IDataChunk::ComputeLengthFor(5));
+		REQUIRE(
+		  RTC::SCTP::AnyDataChunk::ComputeLengthFor(/*useMessageInterleaving*/ true, 5) ==
+		  RTC::SCTP::IDataChunk::ComputeLengthFor(5));
 	}
 }

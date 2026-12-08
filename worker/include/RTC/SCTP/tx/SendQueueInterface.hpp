@@ -117,6 +117,11 @@ namespace RTC
 			virtual bool HasStreamsReadyToBeReset() const = 0;
 
 			/**
+			 * Number of streams that `GetStreamsReadyToBeReset()` would return.
+			 */
+			virtual size_t GetNumberOfStreamsReadyToBeReset() const = 0;
+
+			/**
 			 * Returns a list of streams that are ready to be included in an outgoing
 			 * stream reset request. Any streams that are returned here must be
 			 * included in an outgoing stream reset request, and there must not be
@@ -136,7 +141,7 @@ namespace RTC
 			 * `GetStreamsReadyToBeReset()`. Will resume the paused streams without
 			 * resetting the stream sequence numbers (SSNs) or message identifiers
 			 * (MIDs). Note that the non-partial messages that were discarded when
-			 * calling `PrepareResetStreams()` will not be recovered, to better match
+			 * calling `PrepareResetStream()` will not be recovered, to better match
 			 * the intention from the sender to "close the channel".
 			 */
 			virtual void RollbackResetStreams() = 0;
@@ -169,8 +174,6 @@ namespace RTC
 
 			/**
 			 * Sets a limit for the `OnAssociationStreamBufferedAmountLow()` event.
-			 * @param streamId [description]
-			 * @param bytes    [description]
 			 */
 			virtual void SetStreamBufferedAmountLowThreshold(uint16_t streamId, size_t bytes) = 0;
 		};

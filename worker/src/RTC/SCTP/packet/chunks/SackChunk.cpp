@@ -44,7 +44,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new SackChunk(buffer, bufferLength);
+			auto* const chunk = new SackChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::SACK, 0, SackChunk::SackChunkHeaderLength);
 
@@ -54,10 +54,19 @@ namespace RTC
 			chunk->SetNumberOfGapAckBlocks(0);
 			chunk->SetNumberOfDuplicateTsns(0);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum SackChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `SackChunk` length.
 
 			return chunk;
+		}
+
+		size_t SackChunk::ComputeLengthFor(size_t numGapAckBlocks, size_t numDuplicateTsns)
+		{
+			MS_TRACE();
+
+			// Each Gap Ack Block (start and end, 16 bits each) and each duplicate TSN
+			// (32 bits) takes 4 bytes, so the chunk never needs padding.
+			return SackChunk::SackChunkHeaderLength + (numGapAckBlocks * 4) + (numDuplicateTsns * 4);
 		}
 
 		SackChunk* SackChunk::ParseStrict(
@@ -75,7 +84,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* chunk = new SackChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new SackChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
 			// In this chunk we must validate that some fields have correct values.
 			if (
@@ -86,11 +95,12 @@ namespace RTC
 				  sctp, "wrong values in Number of Gap Ack Blocks and/or Number of Duplicate TSNs fields");
 
 				delete chunk;
+
 				return nullptr;
 			}
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -139,7 +149,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new SackChunk(buffer, bufferLength);
+			auto* const clonedChunk = new SackChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -166,6 +176,7 @@ namespace RTC
 			MS_TRACE();
 
 			const uint16_t numberOfGapAckBlocks = GetNumberOfGapAckBlocks();
+
 			std::vector<SackChunk::GapAckBlock> gapAckBlocks;
 
 			gapAckBlocks.reserve(numberOfGapAckBlocks);
@@ -183,6 +194,7 @@ namespace RTC
 			MS_TRACE();
 
 			const uint16_t numberOfGapAckBlocks = GetNumberOfGapAckBlocks();
+
 			std::vector<SackChunk::GapAckBlock> gapAckBlocks;
 
 			gapAckBlocks.reserve(numberOfGapAckBlocks);
@@ -223,18 +235,24 @@ namespace RTC
 			std::ranges::sort(gapAckBlocks, {}, &SackChunk::GapAckBlock::start);
 
 			// Merge overlapping ranges.
+			// NOTE: `writeIdx` is always lower than `readIdx`, since both grow by one
+			// at most per iteration and `writeIdx` starts one behind.
 			size_t writeIdx{ 0 };
 
 			for (size_t readIdx{ 1 }; readIdx < gapAckBlocks.size(); ++readIdx)
 			{
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				if (gapAckBlocks[writeIdx].end + 1 >= gapAckBlocks[readIdx].start)
 				{
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					gapAckBlocks[writeIdx].end =
+					  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					  std::max(gapAckBlocks[writeIdx].end, gapAckBlocks[readIdx].end);
 				}
 				else
 				{
 					++writeIdx;
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					gapAckBlocks[writeIdx] = gapAckBlocks[readIdx];
 				}
 			}
@@ -249,6 +267,7 @@ namespace RTC
 			MS_TRACE();
 
 			const uint32_t numberOfDuplicateTsns = GetNumberOfDuplicateTsns();
+
 			std::vector<uint32_t> duplicateTsns;
 
 			duplicateTsns.reserve(numberOfDuplicateTsns);
@@ -300,7 +319,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new SackChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk = new SackChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

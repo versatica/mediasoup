@@ -4,7 +4,6 @@
 #include "RTC/DataProducer.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <vector>
 
 namespace RTC
 {
@@ -16,7 +15,13 @@ namespace RTC
 	  size_t maxMessageSize,
 	  RTC::DataProducer::Listener* listener,
 	  const FBS::Transport::ProduceDataRequest* data)
-	  : id(id), shared(shared), maxMessageSize(maxMessageSize), listener(listener)
+	  : id(id),
+	    shared(shared),
+	    maxMessageSize(maxMessageSize),
+	    listener(listener),
+	    label(flatbuffers::GetString(data->label())),
+	    protocol(flatbuffers::GetString(data->protocol())),
+	    paused(data->paused())
 	{
 		MS_TRACE();
 
@@ -35,6 +40,11 @@ namespace RTC
 
 				break;
 			}
+
+			default:
+			{
+				MS_THROW_TYPE_ERROR("invalid type");
+			}
 		}
 
 		if (this->type == DataProducer::Type::SCTP)
@@ -46,20 +56,8 @@ namespace RTC
 			}
 
 			// This may throw.
-			this->sctpStreamParameters = RTC::SctpStreamParameters(data->sctpStreamParameters());
+			this->sctpStreamParameters = RTC::SCTP::SctpStreamParameters(data->sctpStreamParameters());
 		}
-
-		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ProduceDataRequest::VT_LABEL))
-		{
-			this->label = data->label()->str();
-		}
-
-		if (flatbuffers::IsFieldPresent(data, FBS::Transport::ProduceDataRequest::VT_PROTOCOL))
-		{
-			this->protocol = data->protocol()->str();
-		}
-
-		this->paused = data->paused();
 
 		// NOTE: This may throw.
 		this->shared->GetChannelMessageRegistrator()->RegisterHandler(
@@ -126,7 +124,7 @@ namespace RTC
 		{
 			case Channel::ChannelRequest::Method::DATAPRODUCER_DUMP:
 			{
-				auto dumpOffset = FillBuffer(request->GetBufferBuilder());
+				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
 				request->Accept(FBS::Response::Body::DataProducer_DumpResponse, dumpOffset);
 
@@ -135,7 +133,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DATAPRODUCER_GET_STATS:
 			{
-				auto responseOffset = FillBufferStats(request->GetBufferBuilder());
+				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
 
 				request->Accept(FBS::Response::Body::DataProducer_GetStatsResponse, responseOffset);
 
@@ -193,13 +191,15 @@ namespace RTC
 	{
 		MS_TRACE();
 
+		// NOTE: We want a switch here, as in every other notification handler.
+		// NOLINTNEXTLINE(readability-trivial-switch)
 		switch (notification->data->event())
 		{
 			case Channel::ChannelNotification::Event::DATAPRODUCER_SEND:
 			{
-				const auto* body    = notification->data->body_as<FBS::DataProducer::SendNotification>();
-				const uint8_t* data = body->data()->Data();
-				const size_t len    = body->data()->size();
+				const auto* const body = notification->data->body_as<FBS::DataProducer::SendNotification>();
+				const uint8_t* const data = body->data()->Data();
+				const size_t len          = body->data()->size();
 
 				if (len > this->maxMessageSize)
 				{
@@ -213,6 +213,12 @@ namespace RTC
 
 				if (flatbuffers::IsFieldPresent(body, FBS::DataProducer::SendNotification::VT_SUBCHANNELS))
 				{
+					if (body->subchannels()->size() > 0xFFFF)
+					{
+						MS_THROW_TYPE_ERROR(
+						  "too many subchannels [count:%" PRIu32 "]", body->subchannels()->size());
+					}
+
 					subchannels.reserve(body->subchannels()->size());
 
 					for (const auto subchannel : *body->subchannels())
@@ -221,20 +227,8 @@ namespace RTC
 					}
 				}
 
-				std::optional<uint16_t> requiredSubchannel{ std::nullopt };
-
-				if (body->requiredSubchannel().has_value())
-				{
-					requiredSubchannel = body->requiredSubchannel();
-				}
-
-				std::optional<uint16_t> ignoredSubchannel{ std::nullopt };
-
-				if (body->ignoredSubchannel().has_value())
-				{
-					ignoredSubchannel = body->ignoredSubchannel();
-				}
-
+				const std::optional<uint16_t> requiredSubchannel = body->requiredSubchannel();
+				const std::optional<uint16_t> ignoredSubchannel  = body->ignoredSubchannel();
 				const uint16_t streamId =
 				  this->type == DataProducer::Type::SCTP ? this->sctpStreamParameters.streamId : 0;
 
@@ -259,7 +253,7 @@ namespace RTC
 
 	void DataProducer::ReceiveMessage(
 	  RTC::SCTP::Message message,
-	  std::vector<uint16_t>& subchannels,
+	  const std::vector<uint16_t>& subchannels,
 	  std::optional<uint16_t> requiredSubchannel,
 	  std::optional<uint16_t> ignoredSubchannel)
 	{

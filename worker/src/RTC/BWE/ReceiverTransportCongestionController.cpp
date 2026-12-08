@@ -14,15 +14,20 @@ namespace RTC
 		  Listener* listener, SharedInterface* shared, ReceiverTransportCongestionControllerOptions options)
 		  : listener(listener),
 		    shared(shared),
-		    transportWideCcFeedbackGenerator(this, shared, options.maxRtcpPacketLen),
+		    transportWideCcFeedbackGenerator(
+		      this,
+		      shared,
+		      TransportWideCcFeedbackGenerator::TransportWideCcFeedbackGeneratorOptions{
+		        .maxRtcpPacketLen = options.maxRtcpPacketLen, .rtcpSenderSsrc = options.rtcpSenderSsrc }),
 		    remoteBitrateEstimator(this),
-		    rembGenerator(this)
+		    rembGenerator(
+		      this, RembGenerator::RembGeneratorOptions{ .rtcpSenderSsrc = options.rtcpSenderSsrc })
 		{
 			MS_TRACE();
 		}
 
 		void ReceiverTransportCongestionController::ReceiveRtpPacket(
-		  const RTC::RTP::Packet* packet, std::optional<RTC::Media::Kind> kind, int64_t receivedAtUs)
+		  const RTC::RTP::Packet* packet, std::optional<RTC::RTP::Media::Kind> kind, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
@@ -38,7 +43,7 @@ namespace RTC
 			// Audio packets take no part in the estimation of the incoming link, so
 			// their streams are not announced in the REMB either, and a packet whose
 			// stream is gone cannot be told apart from an audio one.
-			else if (kind.has_value() && kind.value() != RTC::Media::Kind::AUDIO)
+			else if (kind.has_value() && kind.value() != RTC::RTP::Media::Kind::AUDIO)
 			{
 				this->remoteBitrateEstimator.ReceiveRtpPacket(packet, receivedAtUs, this->shared->GetTimeUs());
 			}
@@ -63,20 +68,11 @@ namespace RTC
 			this->remoteBitrateEstimator.RemoveStream(ssrc);
 		}
 
-		void ReceiverTransportCongestionController::SetMaxIncomingBitrate(int64_t bitrate)
+		void ReceiverTransportCongestionController::SetMaxIncomingBitrate(std::optional<int64_t> bitrate)
 		{
 			MS_TRACE();
 
-			// NOTE: Zero is how the application asks for no cap at all, while the
-			// generator expresses that as no value.
-			std::optional<int64_t> maxIncomingBitrate;
-
-			if (bitrate != 0)
-			{
-				maxIncomingBitrate = bitrate;
-			}
-
-			this->rembGenerator.SetMaxIncomingBitrate(this->shared->GetTimeMs(), maxIncomingBitrate);
+			this->rembGenerator.SetMaxIncomingBitrate(this->shared->GetTimeMs(), bitrate);
 		}
 
 		std::optional<int64_t> ReceiverTransportCongestionController::GetAvailableBitrate() const
@@ -99,7 +95,7 @@ namespace RTC
 
 		void ReceiverTransportCongestionController::OnTransportWideCcFeedbackGeneratorSendPacket(
 		  TransportWideCcFeedbackGenerator* /*transportWideCcFeedbackGenerator*/,
-		  RTC::RTCP::FeedbackRtpTransportPacket* packet)
+		  const RTC::RTCP::TransportWideCcPacket* packet)
 		{
 			MS_TRACE();
 
@@ -117,7 +113,7 @@ namespace RTC
 		}
 
 		void ReceiverTransportCongestionController::OnRembGeneratorSendPacket(
-		  RembGenerator* /*rembGenerator*/, RTC::RTCP::FeedbackPsRembPacket* packet)
+		  RembGenerator* /*rembGenerator*/, const RTC::RTCP::RembPacket* packet)
 		{
 			MS_TRACE();
 

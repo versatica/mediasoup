@@ -435,21 +435,6 @@ def libmediasoup_worker(ctx):
         )
 
 
-@task(pre=[flatc])
-def xcode(ctx):
-    """
-    Setup Xcode project
-    """
-
-    with cd_worker():
-        ctx.run(
-            f'"{MESON}" setup --buildtype {MEDIASOUP_BUILDTYPE.lower()} --backend xcode "{MEDIASOUP_OUT_DIR}/xcode"',
-            echo=True,
-            pty=PTY_SUPPORTED,
-            shell=SHELL,
-        )
-
-
 def _install_ruff(ctx):
     """
     Install ruff via pip into our custom location.
@@ -538,11 +523,11 @@ def tidy_setup(ctx):
 @task(pre=[tidy_setup])
 def tidy_normalize_compile_commands(ctx):
     """
-    Rewrite the paths of the compile_commands.json that `tidy` uses so that
-    third party clang-tidy runners can resolve them
+    Make the include paths of the compile_commands.json that `tidy` uses
+    absolute and add an entry for each header
 
-    NOTE: Just needed by CI, since it doesn't run `tidy` but its own clang-tidy
-    over the files of the pull request.
+    NOTE: Just needed by CI, since it doesn't run `tidy` (which already does it)
+    but its own clang-tidy over the files of the pull request.
     """
 
     with cd_worker():
@@ -585,6 +570,44 @@ def tidy_fix(ctx):
     with cd_worker():
         ctx.run(
             f'"{NPM}" run tidy:fix --prefix scripts/',
+            echo=True,
+            pty=PTY_SUPPORTED,
+            shell=SHELL,
+            # NOTE: Tell the script which build directory holds the
+            # compile_commands.json to use.
+            env={**os.environ, "BUILD_DIR": TEST_BUILD_DIR},
+        )
+
+
+@task(pre=[tidy_setup])
+def tidy_changes(ctx):
+    """
+    Performs C++ code checks according to `worker/.clang-tidy` rules on the
+    files that are new or modified in the local git repository
+    """
+
+    with cd_worker():
+        ctx.run(
+            f'"{NPM}" run tidy-changes --prefix scripts/',
+            echo=True,
+            pty=PTY_SUPPORTED,
+            shell=SHELL,
+            # NOTE: Tell the script which build directory holds the
+            # compile_commands.json to use.
+            env={**os.environ, "BUILD_DIR": TEST_BUILD_DIR},
+        )
+
+
+@task(pre=[tidy_setup])
+def tidy_changes_fix(ctx):
+    """
+    Performs C++ code checks according to `worker/.clang-tidy` rules on the
+    files that are new or modified in the local git repository and applies fixes
+    """
+
+    with cd_worker():
+        ctx.run(
+            f'"{NPM}" run tidy-changes:fix --prefix scripts/',
             echo=True,
             pty=PTY_SUPPORTED,
             shell=SHELL,

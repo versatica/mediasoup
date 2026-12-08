@@ -650,11 +650,11 @@ test('transport.consume() can be created with user provided mid', async () => {
 
 	const audioConsumer2 = await ctx.webRtcTransport2!.consume({
 		producerId: ctx.audioProducer!.id,
-		mid: 'custom-mid',
+		mid: 'some-mid',
 		rtpCapabilities: ctx.consumerDeviceCapabilities,
 	});
 
-	expect(audioConsumer2.rtpParameters.mid).toBe('custom-mid');
+	expect(audioConsumer2.rtpParameters.mid).toBe('some-mid');
 
 	const audioConsumer3 = await ctx.webRtcTransport2!.consume({
 		producerId: ctx.audioProducer!.id,
@@ -744,19 +744,13 @@ test('consumer.dump() succeeds', async () => {
 	});
 	expect(dump1.rtpParameters.codecs[0]!.rtcpFeedback).toEqual([]);
 	expect(Array.isArray(dump1.rtpParameters.headerExtensions)).toBe(true);
-	expect(dump1.rtpParameters.headerExtensions!.length).toBe(3);
+	expect(dump1.rtpParameters.headerExtensions!.length).toBe(2);
 	expect(dump1.rtpParameters.headerExtensions).toEqual([
 		{
 			uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
 			id: 1,
 			encrypt: false,
 			parameters: {},
-		},
-		{
-			uri: 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time',
-			id: 4,
-			parameters: {},
-			encrypt: false,
 		},
 		{
 			uri: 'urn:ietf:params:rtp-hdrext:ssrc-audio-level',

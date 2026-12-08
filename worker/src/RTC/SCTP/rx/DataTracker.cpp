@@ -4,12 +4,118 @@
 #include "RTC/SCTP/rx/DataTracker.hpp"
 #include "Logger.hpp"
 #include "RTC/SCTP/packet/chunks/SackChunk.hpp"
-#include <ranges>
 
 namespace RTC
 {
 	namespace SCTP
 	{
+		/* Instance methods. */
+
+		bool DataTracker::AdditionalTsnBlocks::Add(Types::UnwrappedTsn tsn)
+		{
+			MS_TRACE();
+
+			// Find any block to expand. It will look for any block that includes (also
+			// when expanded) the provided `tsn`. It will return the block that is greater
+			// than, or equal to `tsn`.
+			const auto it = std::ranges::lower_bound(
+			  this->blocks,
+			  tsn,
+			  std::less<Types::UnwrappedTsn>{},
+			  [](const TsnRange& e) -> Types::UnwrappedTsn
+			  {
+				  return e.lastTsn.GetNextValue();
+			  });
+
+			// No matching block found. There is no greater than, or equal block,
+			// which means that this TSN is greater than any block. It can then be
+			// inserted at the end.
+			if (it == this->blocks.end())
+			{
+				this->blocks.emplace_back(tsn, tsn);
+
+				return true;
+			}
+
+			// `tsn` is already in this block.
+			if (tsn >= it->firstTsn && tsn <= it->lastTsn)
+			{
+				return false;
+			}
+
+			// This block can be expanded to the right, or merged with the next.
+			if (it->lastTsn.GetNextValue() == tsn)
+			{
+				const auto nextIt = it + 1;
+
+				if (nextIt != this->blocks.end() && tsn.GetNextValue() == nextIt->firstTsn)
+				{
+					// Expanding it would make it adjacent to next block, merge those.
+					it->lastTsn = nextIt->lastTsn;
+
+					this->blocks.erase(nextIt);
+
+					return true;
+				}
+
+				// Expand to the right.
+				it->lastTsn = tsn;
+
+				return true;
+			}
+
+			// This block can be expanded to the left. Merging to the left would've
+			// been covered by the above "merge to the right". Both blocks (expand a
+			// right-most block to the left and expand a left-most block to the right)
+			// would match, but the left-most would be returned by std::lower_bound.
+			if (it->firstTsn == tsn.GetNextValue())
+			{
+				MS_ASSERT(
+				  it == this->blocks.begin() || (it - 1)->lastTsn.GetNextValue() != tsn,
+				  "got wrong iterator");
+
+				it->firstTsn = tsn;
+
+				return true;
+			}
+
+			// Need to create a new block in the middle.
+			this->blocks.emplace(it, tsn, tsn);
+
+			return true;
+		}
+
+		void DataTracker::AdditionalTsnBlocks::EraseTo(Types::UnwrappedTsn tsn)
+		{
+			MS_TRACE();
+
+			// Find the block that is greater than or equals `tsn`.
+			const auto it = std::ranges::lower_bound(
+			  this->blocks, tsn, std::less<Types::UnwrappedTsn>{}, &TsnRange::lastTsn);
+
+			// The block that is found is greater or equal (or possibly ::end(), when
+			// no block is greater or equal). All blocks before this block can be
+			// safely removed. The TSN might be within this block, so possibly truncate
+			// it.
+			const bool tsnIsWithinBlock = it != this->blocks.end() && tsn >= it->firstTsn;
+
+			this->blocks.erase(this->blocks.begin(), it);
+
+			if (tsnIsWithinBlock)
+			{
+				this->blocks.front().firstTsn = tsn.GetNextValue();
+			}
+		}
+
+		void DataTracker::AdditionalTsnBlocks::PopFront()
+		{
+			MS_TRACE();
+
+			MS_ASSERT(!this->blocks.empty(), "this->blocks is empty");
+
+			this->blocks.erase(this->blocks.begin());
+		}
+
 		DataTracker::DataTracker(BackoffTimerHandleInterface* delayedAckTimer, uint32_t remoteInitialTsn)
 		  : delayedAckTimer(delayedAckTimer),
 		    lastCumulativeAckedTsn(this->tsnUnwrapper.Unwrap(remoteInitialTsn - 1))
@@ -47,9 +153,9 @@ namespace RTC
 			MS_ASSERT(
 			  Types::UnwrappedTsn::Difference(unwrappedTsn, this->lastCumulativeAckedTsn) <=
 			    DataTracker::MaxAcceptedOutstandingFragments,
-			  "Types::UnwrappedTsn::Difference(unwrappedTsn, this->lastCumulativeAckedTsn) >     DataTracker::MaxAcceptedOutstandingFragments");
+			  "Types::UnwrappedTsn::Difference(unwrappedTsn, this->lastCumulativeAckedTsn) > DataTracker::MaxAcceptedOutstandingFragments");
 
-			bool isDuplicate = false;
+			bool isDuplicate{ false };
 
 			// Old chunk already seen before?
 			if (unwrappedTsn <= this->lastCumulativeAckedTsn)
@@ -69,45 +175,42 @@ namespace RTC
 
 				isDuplicate = true;
 			}
+			else if (unwrappedTsn == this->lastCumulativeAckedTsn.GetNextValue())
+			{
+				this->lastCumulativeAckedTsn = unwrappedTsn;
+
+				// The cumulative acked `tsn` may be moved even further, if a gap was
+				// filled.
+				if (
+				  !this->additionalTsnBlocks.IsEmpty() &&
+				  this->additionalTsnBlocks.Front().firstTsn == this->lastCumulativeAckedTsn.GetNextValue())
+				{
+					this->lastCumulativeAckedTsn = this->additionalTsnBlocks.Front().lastTsn;
+					this->additionalTsnBlocks.PopFront();
+				}
+			}
 			else
 			{
-				if (unwrappedTsn == this->lastCumulativeAckedTsn.GetNextValue())
+				const bool inserted = this->additionalTsnBlocks.Add(unwrappedTsn);
+
+				if (!inserted)
 				{
-					this->lastCumulativeAckedTsn = unwrappedTsn;
-
-					// The cumulative acked `tsn` may be moved even further, if a gap was
-					// filled.
-					if (
-					  !this->additionalTsnBlocks.IsEmpty() && this->additionalTsnBlocks.Front().firstTsn ==
-					                                            this->lastCumulativeAckedTsn.GetNextValue())
+					// Already seen before.
+					if (this->duplicateTsns.size() < DataTracker::MaxDuplicateTsnReported)
 					{
-						this->lastCumulativeAckedTsn = this->additionalTsnBlocks.Front().lastTsn;
-						this->additionalTsnBlocks.PopFront();
+						this->duplicateTsns.insert(unwrappedTsn.Wrap());
 					}
-				}
-				else
-				{
-					const bool inserted = this->additionalTsnBlocks.Add(unwrappedTsn);
 
-					if (!inserted)
-					{
-						// Already seen before.
-						if (this->duplicateTsns.size() < DataTracker::MaxDuplicateTsnReported)
-						{
-							this->duplicateTsns.insert(unwrappedTsn.Wrap());
-						}
-
-						// https://datatracker.ietf.org/doc/html/rfc9260#section-6.2
-						//
-						// "When a packet arrives with duplicate DATA chunk(s) and with no
-						// new DATA chunk(s), the endpoint MUST immediately send a SACK with
-						// no delay. If a packet arrives with duplicate DATA chunk(s)
-						// bundled with new DATA chunks, the endpoint MAY immediately send a
-						// SACK."
-						//
-						// No need to do this. SACKs are sent immediately on packet loss below.
-						isDuplicate = true;
-					}
+					// https://datatracker.ietf.org/doc/html/rfc9260#section-6.2
+					//
+					// "When a packet arrives with duplicate DATA chunk(s) and with no
+					// new DATA chunk(s), the endpoint MUST immediately send a SACK with
+					// no delay. If a packet arrives with duplicate DATA chunk(s)
+					// bundled with new DATA chunks, the endpoint MAY immediately send a
+					// SACK."
+					//
+					// No need to do this. SACKs are sent immediately on packet loss below.
+					isDuplicate = true;
 				}
 			}
 
@@ -227,7 +330,7 @@ namespace RTC
 
 			MS_DEBUG_DEV(
 			  "Forward TSN [prevLastCumAckTsn:%" PRIu32 ", newCumulativeTsn:%" PRIu32
-			  ", lastCumulativeAckedTsn:%" PRIu32,
+			  ", lastCumulativeAckedTsn:%" PRIu32 "]",
 			  prevLastCumAckTsn.Wrap(),
 			  newCumulativeTsn,
 			  this->lastCumulativeAckedTsn.Wrap());
@@ -270,8 +373,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// NOTE: Assign directly instead of going through UpdateAckState() to avoid
-			// its side effect of stopping the delayed-ack timer.
+			// NOTE: Assign directly instead of going through `UpdateAckState()` to
+			// avoid its side effect of stopping the delayed-ack timer.
 			this->ackState = AckState::IMMEDIATE;
 		}
 
@@ -282,6 +385,16 @@ namespace RTC
 			const Types::UnwrappedTsn unwrappedTsn = this->tsnUnwrapper.PeekUnwrap(tsn);
 
 			return unwrappedTsn == this->lastCumulativeAckedTsn.GetNextValue();
+		}
+
+		size_t DataTracker::GetSackSelectiveAckLength() const
+		{
+			MS_TRACE();
+
+			const size_t numGapAckBlocks =
+			  std::min(this->additionalTsnBlocks.GetBlocks().size(), DataTracker::MaxGapAckBlocksReported);
+
+			return SackChunk::ComputeLengthFor(numGapAckBlocks, this->duplicateTsns.size());
 		}
 
 		void DataTracker::AddSackSelectiveAck(Packet* packet, size_t aRwnd)
@@ -295,7 +408,7 @@ namespace RTC
 			// https://ieeexplore.ieee.org/document/4697037 and which there is an RFC
 			// draft at https://tools.ietf.org/html/draft-tuexen-tsvwg-sctp-multipath-17.
 
-			auto* sackChunk = packet->BuildChunkInPlace<SackChunk>();
+			auto* const sackChunk = packet->BuildChunkInPlace<SackChunk>();
 
 			sackChunk->SetCumulativeTsnAck(this->lastCumulativeAckedTsn.Wrap());
 			sackChunk->SetAdvertisedReceiverWindowCredit(aRwnd);
@@ -305,8 +418,10 @@ namespace RTC
 			for (size_t i{ 0 }; i < tsnBlocks.size() && i < DataTracker::MaxGapAckBlocksReported; ++i)
 			{
 				const auto startDiff =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				  Types::UnwrappedTsn::Difference(tsnBlocks[i].firstTsn, this->lastCumulativeAckedTsn);
 				const auto endDiff =
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				  Types::UnwrappedTsn::Difference(tsnBlocks[i].lastTsn, this->lastCumulativeAckedTsn);
 
 				sackChunk->AddAckBlock(startDiff, endDiff);
@@ -342,8 +457,8 @@ namespace RTC
 			if (newAckState != this->ackState)
 			{
 #if MS_LOG_DEV_LEVEL == 3
-				const auto& previousAckStateStrView = DataTracker::AckStateToString(this->ackState);
-				const auto& newAckStateStrView      = DataTracker::AckStateToString(newAckState);
+				const auto previousAckStateStrView = DataTracker::AckStateToString(this->ackState);
+				const auto newAckStateStrView      = DataTracker::AckStateToString(newAckState);
 
 				MS_DEBUG_DEV(
 				  "ack state changed from %.*s to %.*s due to %.*s",
@@ -366,111 +481,6 @@ namespace RTC
 
 				this->ackState = newAckState;
 			}
-		}
-
-		bool DataTracker::AdditionalTsnBlocks::Add(Types::UnwrappedTsn tsn)
-		{
-			MS_TRACE();
-
-			// Find any block to expand. It will look for any block that includes (also
-			// when expanded) the provided `tsn`. It will return the block that is greater
-			// than, or equal to `tsn`.
-			const auto it = std::ranges::lower_bound(
-			  this->blocks,
-			  tsn,
-			  std::less<Types::UnwrappedTsn>{},
-			  [](const TsnRange& e)
-			  {
-				  return e.lastTsn.GetNextValue();
-			  });
-
-			// No matching block found. There is no greater than, or equal block,
-			// which means that this TSN is greater than any block. It can then be
-			// inserted at the end.
-			if (it == this->blocks.end())
-			{
-				this->blocks.emplace_back(tsn, tsn);
-
-				return true;
-			}
-
-			// `tsn` is already in this block.
-			if (tsn >= it->firstTsn && tsn <= it->lastTsn)
-			{
-				return false;
-			}
-
-			// This block can be expanded to the right, or merged with the next.
-			if (it->lastTsn.GetNextValue() == tsn)
-			{
-				const auto nextIt = it + 1;
-
-				if (nextIt != this->blocks.end() && tsn.GetNextValue() == nextIt->firstTsn)
-				{
-					// Expanding it would make it adjacent to next block, merge those.
-					it->lastTsn = nextIt->lastTsn;
-
-					this->blocks.erase(nextIt);
-
-					return true;
-				}
-
-				// Expand to the right.
-				it->lastTsn = tsn;
-
-				return true;
-			}
-
-			// This block can be expanded to the left. Merging to the left would've
-			// been covered by the above "merge to the right". Both blocks (expand a
-			// right-most block to the left and expand a left-most block to the right)
-			// would match, but the left-most would be returned by std::lower_bound.
-			if (it->firstTsn == tsn.GetNextValue())
-			{
-				MS_ASSERT(
-				  it == this->blocks.begin() || (it - 1)->lastTsn.GetNextValue() != tsn,
-				  "got wrong iterator");
-
-				it->firstTsn = tsn;
-
-				return true;
-			}
-
-			// Need to create a new block in the middle.
-			this->blocks.emplace(it, tsn, tsn);
-
-			return true;
-		}
-
-		void DataTracker::AdditionalTsnBlocks::EraseTo(Types::UnwrappedTsn tsn)
-		{
-			MS_TRACE();
-
-			// Find the block that is greater than or equals `tsn`.
-			const auto it = std::ranges::lower_bound(
-			  this->blocks, tsn, std::less<Types::UnwrappedTsn>{}, &TsnRange::lastTsn);
-
-			// The block that is found is greater or equal (or possibly ::end(), when
-			// no block is greater or equal). All blocks before this block can be
-			// safely removed. The TSN might be within this block, so possibly truncate
-			// it.
-			const bool tsnIsWithinBlock = it != this->blocks.end() && tsn >= it->firstTsn;
-
-			this->blocks.erase(this->blocks.begin(), it);
-
-			if (tsnIsWithinBlock)
-			{
-				this->blocks.front().firstTsn = tsn.GetNextValue();
-			}
-		}
-
-		void DataTracker::AdditionalTsnBlocks::PopFront()
-		{
-			MS_TRACE();
-
-			MS_ASSERT(!this->blocks.empty(), "this->blocks is empty");
-
-			this->blocks.erase(this->blocks.begin());
 		}
 	} // namespace SCTP
 } // namespace RTC

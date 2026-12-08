@@ -4,38 +4,41 @@
 #include "RTC/DtlsTransport.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include "RTC/Consts.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
+#include <openssl/e_ostime.h> // timeval
 #include <openssl/err.h>
-#include <openssl/evp.h>
-#include <uv.h>
-#include <cstdio>  // std::snprintf(), std::fopen()
-#include <cstring> // std::memcpy(), std::strcmp()
+#include <openssl/pem.h>
+#include <cerrno>  // errno
+#include <cstdio>  // std::snprintf(), std::fopen(), std::fclose()
+#include <cstring> // std::memcpy(), std::strcmp(), std::strerror()
 
-// clang-format off
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
-#define LOG_OPENSSL_ERROR(desc) \
-	do \
-	{ \
-		if (ERR_peek_error() == 0) \
-		{ \
-			MS_WARN_TAG(dtls, "OpenSSL error [desc:'%s']", desc); \
-		} \
-		else \
-		{ \
-			int64_t err; \
-			while ((err = ERR_get_error()) != 0) \
-			{ \
-				MS_WARN_TAG(dtls, "OpenSSL error [desc:'%s', error:'%s']", desc, ERR_error_string(err, nullptr)); \
-			} \
-			ERR_clear_error(); \
-		} \
+#define LOG_OPENSSL_ERROR(desc)                                                                    \
+	do                                                                                               \
+	{                                                                                                \
+		if (ERR_peek_error() == 0)                                                                     \
+		{                                                                                              \
+			MS_WARN_TAG(dtls, "OpenSSL error [desc:'%s']", desc);                                        \
+		}                                                                                              \
+		else                                                                                           \
+		{                                                                                              \
+			int64_t err;                                                                                 \
+                                                                                                   \
+			while ((err = ERR_get_error()) != 0)                                                         \
+			{                                                                                            \
+				MS_WARN_TAG(                                                                               \
+				  dtls, "OpenSSL error [desc:'%s', error:'%s']", desc, ERR_error_string(err, nullptr));    \
+			}                                                                                            \
+                                                                                                   \
+			ERR_clear_error();                                                                           \
+		}                                                                                              \
 	} while (false)
-// clang-format on
 
 /* Static methods for OpenSSL callbacks. */
 
-inline static int onSslCertificateVerify(int /*preverifyOk*/, X509_STORE_CTX* /*ctx*/)
+static int onSslCertificateVerify(int /*preverifyOk*/, X509_STORE_CTX* /*ctx*/)
 {
 	MS_TRACE();
 
@@ -43,60 +46,24 @@ inline static int onSslCertificateVerify(int /*preverifyOk*/, X509_STORE_CTX* /*
 	return 1;
 }
 
-inline static void onSslInfo(const SSL* ssl, int where, int ret)
+static void onSslInfo(const SSL* ssl, int where, int ret)
 {
 	MS_TRACE();
 
 	static_cast<RTC::DtlsTransport*>(SSL_get_ex_data(ssl, 0))->OnSslInfo(where, ret);
 }
 
-/**
- * This callback is called by OpenSSL when it wants to send DTLS data to the
- * endpoint. Such a data could be a full DTLS message, various DTLS messages,
- * a DTLS message fragment, various DTLS message fragments or a combination of
- * these. It's guaranteed (by observation) that |len| argument corresponds to
- * the entire content of our BIO mem buffer |this->sslBioToNetwork| and it
- * never exceeds our |DtlsMtu| limit.
- */
-inline static long onSslBioOut(
-  BIO* bio,
-  int operationType,
-  const char* argp,
-  size_t len,
-  int /*argi*/,
-  long /*argl*/,
-  int ret,
-  size_t* /*processed*/)
+static unsigned int onSslDtlsTimer(SSL* /*ssl*/, unsigned int timerUs)
 {
 	MS_TRACE();
 
-	const long resultOfcallback = (operationType == BIO_CB_RETURN) ? static_cast<long>(ret) : 1;
-
-	// This callback is called twice for write operations:
-	// - First one with operationType = BIO_CB_WRITE.
-	// - Second one with operationType = BIO_CB_RETURN | BIO_CB_WRITE.
-	// We only care about the former.
-	if ((operationType == BIO_CB_WRITE) && argp && len > 0)
+	if (timerUs == 0)
 	{
-		auto* dtlsTransport = reinterpret_cast<RTC::DtlsTransport*>(BIO_get_callback_arg(bio));
-
-		dtlsTransport->SendDtlsData(reinterpret_cast<const uint8_t*>(argp), len);
+		return 100000;
 	}
-
-	return resultOfcallback;
-}
-
-inline static unsigned int onSslDtlsTimer(SSL* /*ssl*/, unsigned int timerUs)
-{
-	MS_TRACE();
-
-	if (timerUs == 0u)
+	else if (timerUs >= 4000000)
 	{
-		return 100000u;
-	}
-	else if (timerUs >= 4000000u)
-	{
-		return 4000000u;
+		return 4000000;
 	}
 	else
 	{
@@ -108,29 +75,32 @@ namespace RTC
 {
 	/* Static. */
 
-	static constexpr int DtlsMtu{ 1350 };
 	static constexpr int SslReadBufferSize{ 65536 };
+	static constexpr int BioReadBufferSize{ 65536 };
 	// AES-HMAC: http://tools.ietf.org/html/rfc3711
-	static constexpr size_t SrtpMasterKeyLength{ 16u };
-	static constexpr size_t SrtpMasterSaltLength{ 14u };
+	static constexpr size_t SrtpMasterKeyLength{ 16 };
+	static constexpr size_t SrtpMasterSaltLength{ 14 };
 	static constexpr size_t SrtpMasterLength{ SrtpMasterKeyLength + SrtpMasterSaltLength };
 	// AES-GCM: http://tools.ietf.org/html/rfc7714
-	static constexpr size_t SrtpAesGcm256MasterKeyLength{ 32u };
-	static constexpr size_t SrtpAesGcm256MasterSaltLength{ 12u };
+	static constexpr size_t SrtpAesGcm256MasterKeyLength{ 32 };
+	static constexpr size_t SrtpAesGcm256MasterSaltLength{ 12 };
 	static constexpr size_t SrtpAesGcm256MasterLength{ SrtpAesGcm256MasterKeyLength +
 	                                                   SrtpAesGcm256MasterSaltLength };
-	static constexpr size_t SrtpAesGcm128MasterKeyLength{ 16u };
-	static constexpr size_t SrtpAesGcm128MasterSaltLength{ 12u };
+	static constexpr size_t SrtpAesGcm128MasterKeyLength{ 16 };
+	static constexpr size_t SrtpAesGcm128MasterSaltLength{ 12 };
 	static constexpr size_t SrtpAesGcm128MasterLength{ SrtpAesGcm128MasterKeyLength +
 	                                                   SrtpAesGcm128MasterSaltLength };
+
+	static thread_local uint8_t SslReadBuffer[SslReadBufferSize];
+	static thread_local uint8_t BioReadBuffer[BioReadBufferSize];
 
 	/* Class variables. */
 
 	thread_local X509* DtlsTransport::certificate{ nullptr };
 	thread_local EVP_PKEY* DtlsTransport::privateKey{ nullptr };
 	thread_local SSL_CTX* DtlsTransport::sslCtx{ nullptr };
-	thread_local uint8_t DtlsTransport::sslReadBuffer[SslReadBufferSize];
 	const ankerl::unordered_dense::map<std::string, DtlsTransport::FingerprintAlgorithm>
+	  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 	  DtlsTransport::String2FingerprintAlgorithm = {
 		  { "sha-1",   DtlsTransport::FingerprintAlgorithm::SHA1   },
 		  { "sha-224", DtlsTransport::FingerprintAlgorithm::SHA224 },
@@ -138,25 +108,17 @@ namespace RTC
 		  { "sha-384", DtlsTransport::FingerprintAlgorithm::SHA384 },
 		  { "sha-512", DtlsTransport::FingerprintAlgorithm::SHA512 }
 	};
-	const ankerl::unordered_dense::map<DtlsTransport::FingerprintAlgorithm, std::string>
-	  DtlsTransport::FingerprintAlgorithm2String = {
-		  { DtlsTransport::FingerprintAlgorithm::SHA1,   "sha-1"   },
-		  { DtlsTransport::FingerprintAlgorithm::SHA224, "sha-224" },
-		  { DtlsTransport::FingerprintAlgorithm::SHA256, "sha-256" },
-		  { DtlsTransport::FingerprintAlgorithm::SHA384, "sha-384" },
-		  { DtlsTransport::FingerprintAlgorithm::SHA512, "sha-512" }
-	};
-	const ankerl::unordered_dense::map<std::string, DtlsTransport::Role> DtlsTransport::String2Role = {
-		{ "auto",   DtlsTransport::Role::AUTO   },
-		{ "client", DtlsTransport::Role::CLIENT },
-		{ "server", DtlsTransport::Role::SERVER }
-	};
 	thread_local std::vector<DtlsTransport::Fingerprint> DtlsTransport::localFingerprints;
+	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 	const std::vector<DtlsTransport::SrtpCryptoSuiteMapEntry> DtlsTransport::SrtpCryptoSuites = {
-		{ RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM,        "SRTP_AEAD_AES_256_GCM"  },
-		{ RTC::SrtpSession::CryptoSuite::AEAD_AES_128_GCM,        "SRTP_AEAD_AES_128_GCM"  },
-		{ RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80, "SRTP_AES128_CM_SHA1_80" },
-		{ RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32, "SRTP_AES128_CM_SHA1_32" }
+		{ .cryptoSuite = RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM,
+		 .name        = "SRTP_AEAD_AES_256_GCM"  },
+		{ .cryptoSuite = RTC::SrtpSession::CryptoSuite::AEAD_AES_128_GCM,
+		 .name        = "SRTP_AEAD_AES_128_GCM"  },
+		{ .cryptoSuite = RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80,
+		 .name        = "SRTP_AES128_CM_SHA1_80" },
+		{ .cryptoSuite = RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32,
+		 .name        = "SRTP_AES128_CM_SHA1_32" }
 	};
 
 	/* Class methods. */
@@ -191,17 +153,25 @@ namespace RTC
 		if (DtlsTransport::privateKey)
 		{
 			EVP_PKEY_free(DtlsTransport::privateKey);
+
+			DtlsTransport::privateKey = nullptr;
 		}
 
 		if (DtlsTransport::certificate)
 		{
 			X509_free(DtlsTransport::certificate);
+
+			DtlsTransport::certificate = nullptr;
 		}
 
 		if (DtlsTransport::sslCtx)
 		{
 			SSL_CTX_free(DtlsTransport::sslCtx);
+
+			DtlsTransport::sslCtx = nullptr;
 		}
+
+		DtlsTransport::localFingerprints.clear();
 	}
 
 	DtlsTransport::Role DtlsTransport::RoleFromFbs(FBS::WebRtcTransport::DtlsRole role)
@@ -225,7 +195,10 @@ namespace RTC
 				return DtlsTransport::Role::SERVER;
 			}
 
-				NO_DEFAULT();
+			default:
+			{
+				MS_THROW_TYPE_ERROR("invalid DTLS role [value:%" PRIu8 "]", static_cast<uint8_t>(role));
+			}
 		}
 	}
 
@@ -321,7 +294,11 @@ namespace RTC
 				return DtlsTransport::FingerprintAlgorithm::SHA512;
 			}
 
-				NO_DEFAULT();
+			default:
+			{
+				MS_THROW_TYPE_ERROR(
+				  "invalid fingerprint algorithm [value:%" PRIu8 "]", static_cast<uint8_t>(algorithm));
+			}
 		}
 	}
 
@@ -365,11 +342,12 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		int ret{ 0 };
-		X509_NAME* certName{ nullptr };
 		const std::string subject =
 		  std::string("mediasoup") +
 		  std::to_string(Utils::Crypto::GetRandomUInt<uint32_t>(100000, 999999));
+
+		int ret{ 0 };
+		X509_NAME* certName{ nullptr };
 
 		// Create key with curve.
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
@@ -456,11 +434,15 @@ namespace RTC
 		if (DtlsTransport::privateKey)
 		{
 			EVP_PKEY_free(DtlsTransport::privateKey);
+
+			DtlsTransport::privateKey = nullptr;
 		}
 
 		if (DtlsTransport::certificate)
 		{
 			X509_free(DtlsTransport::certificate);
+
+			DtlsTransport::certificate = nullptr;
 		}
 
 		MS_THROW_ERROR("DTLS certificate and private key generation failed");
@@ -472,7 +454,7 @@ namespace RTC
 
 		FILE* file{ nullptr };
 
-		file = fopen(Settings::configuration.dtlsCertificateFile.c_str(), "r");
+		file = std::fopen(Settings::configuration.dtlsCertificateFile.c_str(), "r");
 
 		if (!file)
 		{
@@ -490,9 +472,9 @@ namespace RTC
 			goto error;
 		}
 
-		fclose(file);
+		std::fclose(file);
 
-		file = fopen(Settings::configuration.dtlsPrivateKeyFile.c_str(), "r");
+		file = std::fopen(Settings::configuration.dtlsPrivateKeyFile.c_str(), "r");
 
 		if (!file)
 		{
@@ -510,11 +492,16 @@ namespace RTC
 			goto error;
 		}
 
-		fclose(file);
+		std::fclose(file);
 
 		return;
 
 	error:
+
+		if (file)
+		{
+			std::fclose(file);
+		}
 
 		MS_THROW_ERROR("error reading DTLS certificate and private key PEM files");
 	}
@@ -528,12 +515,35 @@ namespace RTC
 
 		/* Set the global DTLS context. */
 
-		// Both DTLS 1.0 and 1.2 (requires OpenSSL >= 1.1.0).
 		DtlsTransport::sslCtx = SSL_CTX_new(DTLS_method());
 
 		if (!DtlsTransport::sslCtx)
 		{
 			LOG_OPENSSL_ERROR("SSL_CTX_new() failed");
+
+			goto error;
+		}
+
+		// Only DTLS 1.2. DTLS 1.0 is obsolete (RFC 8996) and DTLS 1.1 does not
+		// exist.
+		// NOTE: DTLS 1.3 is only available in OpenSSL >= 4.1.0. Once mediasoup uses
+		// it, the maximum version must be raised to `DTLS1_3_VERSION` while the
+		// minimum stays at `DTLS1_2_VERSION`, so peers that only support DTLS 1.2
+		// can still connect. See https://github.com/versatica/mediasoup/issues/2092.
+		ret = SSL_CTX_set_min_proto_version(DtlsTransport::sslCtx, DTLS1_2_VERSION);
+
+		if (ret == 0)
+		{
+			LOG_OPENSSL_ERROR("SSL_CTX_set_min_proto_version() failed");
+
+			goto error;
+		}
+
+		ret = SSL_CTX_set_max_proto_version(DtlsTransport::sslCtx, DTLS1_2_VERSION);
+
+		if (ret == 0)
+		{
+			LOG_OPENSSL_ERROR("SSL_CTX_set_max_proto_version() failed");
 
 			goto error;
 		}
@@ -569,7 +579,7 @@ namespace RTC
 		SSL_CTX_set_options(
 		  DtlsTransport::sslCtx,
 		  SSL_OP_CIPHER_SERVER_PREFERENCE | SSL_OP_NO_TICKET | SSL_OP_SINGLE_ECDH_USE |
-		    SSL_OP_NO_QUERY_MTU);
+		    SSL_OP_NO_QUERY_MTU | SSL_OP_NO_RENEGOTIATION);
 
 		// Don't use sessions cache.
 		SSL_CTX_set_session_cache_mode(DtlsTransport::sslCtx, SSL_SESS_CACHE_OFF);
@@ -601,18 +611,14 @@ namespace RTC
 		// not call SSL_CTX_set_ecdh_auto() or similar APIs anymore."
 
 		// Set the "use_srtp" DTLS extension.
-		for (auto it = DtlsTransport::SrtpCryptoSuites.begin();
-		     it != DtlsTransport::SrtpCryptoSuites.end();
-		     ++it)
+		for (const auto& cryptoSuiteEntry : DtlsTransport::SrtpCryptoSuites)
 		{
-			if (it != DtlsTransport::SrtpCryptoSuites.begin())
+			if (!dtlsSrtpCryptoSuites.empty())
 			{
-				dtlsSrtpCryptoSuites += ":";
+				dtlsSrtpCryptoSuites += ':';
 			}
 
-			const SrtpCryptoSuiteMapEntry* cryptoSuiteEntry = std::addressof(*it);
-
-			dtlsSrtpCryptoSuites += cryptoSuiteEntry->name;
+			dtlsSrtpCryptoSuites += cryptoSuiteEntry.name;
 		}
 
 		MS_DEBUG_2TAGS(
@@ -647,45 +653,48 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		for (const auto& kv : DtlsTransport::String2FingerprintAlgorithm)
+		for (const auto& [algorithmString, algorithm] : DtlsTransport::String2FingerprintAlgorithm)
 		{
-			const std::string& algorithmString   = kv.first;
-			const FingerprintAlgorithm algorithm = kv.second;
+			const EVP_MD* hashFunction;
+
 			uint8_t binaryFingerprint[EVP_MAX_MD_SIZE];
 			unsigned int size{ 0 };
 			char hexFingerprint[(EVP_MAX_MD_SIZE * 3) + 1];
-			const EVP_MD* hashFunction;
-			int ret;
 
 			switch (algorithm)
 			{
 				case FingerprintAlgorithm::SHA1:
 				{
 					hashFunction = EVP_sha1();
+
 					break;
 				}
 
 				case FingerprintAlgorithm::SHA224:
 				{
 					hashFunction = EVP_sha224();
+
 					break;
 				}
 
 				case FingerprintAlgorithm::SHA256:
 				{
 					hashFunction = EVP_sha256();
+
 					break;
 				}
 
 				case FingerprintAlgorithm::SHA384:
 				{
 					hashFunction = EVP_sha384();
+
 					break;
 				}
 
 				case FingerprintAlgorithm::SHA512:
 				{
 					hashFunction = EVP_sha512();
+
 					break;
 				}
 
@@ -695,12 +704,13 @@ namespace RTC
 				}
 			}
 
-			ret = X509_digest(
+			const int ret = X509_digest(
 			  DtlsTransport::certificate, hashFunction, binaryFingerprint, std::addressof(size));
 
 			if (ret == 0 || size == 0)
 			{
 				MS_ERROR("X509_digest() failed");
+
 				MS_THROW_ERROR("Fingerprints generation failed");
 			}
 
@@ -709,15 +719,13 @@ namespace RTC
 			{
 				std::snprintf(hexFingerprint + (i * 3), 4, "%.2X:", binaryFingerprint[i]);
 			}
+
 			hexFingerprint[(size * 3) - 1] = '\0';
 
 			MS_DEBUG_TAG(dtls, "%-7s fingerprint: %s", algorithmString.c_str(), hexFingerprint);
 
 			// Store it in the vector.
-			DtlsTransport::Fingerprint fingerprint;
-
-			fingerprint.algorithm = algorithm;
-			fingerprint.value     = hexFingerprint;
+			const DtlsTransport::Fingerprint fingerprint{ .algorithm = algorithm, .value = hexFingerprint };
 
 			DtlsTransport::localFingerprints.push_back(fingerprint);
 		}
@@ -726,7 +734,9 @@ namespace RTC
 	/* Instance methods. */
 
 	DtlsTransport::DtlsTransport(Listener* listener, SharedInterface* shared)
-	  : listener(listener), shared(shared), ssl(SSL_new(DtlsTransport::sslCtx))
+	  : listener(listener),
+	    ssl(SSL_new(DtlsTransport::sslCtx)),
+	    timer(shared->CreateTimer(this, "dtls-transport"))
 	{
 		MS_TRACE();
 
@@ -740,53 +750,39 @@ namespace RTC
 		// Set this as custom data.
 		SSL_set_ex_data(this->ssl, 0, static_cast<void*>(this));
 
-		this->sslBioFromNetwork = BIO_new(BIO_s_mem());
+		this->sslBioFromNetwork = BIO_new(BIO_s_dgram_mem());
 
 		if (!this->sslBioFromNetwork)
 		{
 			LOG_OPENSSL_ERROR("BIO_new() failed");
 
-			SSL_free(this->ssl);
-
 			goto error;
 		}
 
-		this->sslBioToNetwork = BIO_new(BIO_s_mem());
+		this->sslBioToNetwork = BIO_new(BIO_s_dgram_mem());
 
 		if (!this->sslBioToNetwork)
 		{
 			LOG_OPENSSL_ERROR("BIO_new() failed");
-
-			BIO_free(this->sslBioFromNetwork);
-			SSL_free(this->ssl);
 
 			goto error;
 		}
 
 		// Set the MTU so that we don't send packets that are too large with no
 		// fragmentation.
-		SSL_set_mtu(this->ssl, DtlsMtu);
-		DTLS_set_link_mtu(this->ssl, DtlsMtu);
+		SSL_set_mtu(this->ssl, static_cast<long>(RTC::Consts::OutgoingDtlsPacketMaxSize));
+		DTLS_set_link_mtu(this->ssl, static_cast<long>(RTC::Consts::OutgoingDtlsPacketMaxSize));
 
-		// We want to monitor OpenSSL write operations into our |sslBioToNetwork|
-		// buffer so we can immediately send those DTLS bytes (containing full DTLS
-		// messages, or valid DTLS fragment messages, or combination of them) to
-		// the endpoint, and hence we honor the configured DTLS MTU.
-		BIO_set_callback_ex(this->sslBioToNetwork, onSslBioOut);
-		BIO_set_callback_arg(this->sslBioToNetwork, reinterpret_cast<char*>(this));
 		SSL_set_bio(this->ssl, this->sslBioFromNetwork, this->sslBioToNetwork);
 
 		// Set callback handler for setting DTLS timer interval.
 		DTLS_set_timer_cb(this->ssl, onSslDtlsTimer);
 
-		// Set the DTLS timer.
-		this->timer = this->shared->CreateTimer(this, "dtls-transport");
-
 		return;
 
 	error:
 
-		// NOTE: At this point SSL_set_bio() was not called so we must free BIOs as
+		// NOTE: At this point `SSL_set_bio()` was not called so we must free BIOs as
 		// well.
 		if (this->sslBioFromNetwork)
 		{
@@ -803,7 +799,7 @@ namespace RTC
 			SSL_free(this->ssl);
 		}
 
-		// NOTE: If this is not catched by the caller the program will abort, but
+		// NOTE: If this is not caught by the caller the program will abort, but
 		// this should never happen.
 		MS_THROW_ERROR("DtlsTransport instance creation failed");
 	}
@@ -812,23 +808,16 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (IsRunning())
+		// Send a close alert to the peer if the DTLS session was established.
+		if (IsRunning() && SSL_is_init_finished(this->ssl))
 		{
-			// Send close alert to the peer.
 			SSL_shutdown(this->ssl);
+
+			// Send the close alert that `SSL_shutdown()` has written.
+			SendPendingOutgoingDtlsData();
 		}
 
-		if (this->ssl)
-		{
-			SSL_free(this->ssl);
-
-			this->ssl               = nullptr;
-			this->sslBioFromNetwork = nullptr;
-			this->sslBioToNetwork   = nullptr;
-		}
-
-		// Close the DTLS timer.
-		delete this->timer;
+		SSL_free(this->ssl);
 	}
 
 	void DtlsTransport::Dump(int indentation) const
@@ -836,31 +825,35 @@ namespace RTC
 		MS_TRACE();
 
 		std::string state{ "new" };
-		std::string role{ "none " };
+		std::string role{ "none" };
 
 		switch (this->state)
 		{
 			case DtlsState::CONNECTING:
 			{
 				state = "connecting";
+
 				break;
 			}
 
 			case DtlsState::CONNECTED:
 			{
 				state = "connected";
+
 				break;
 			}
 
 			case DtlsState::FAILED:
 			{
 				state = "failed";
+
 				break;
 			}
 
 			case DtlsState::CLOSED:
 			{
 				state = "closed";
+
 				break;
 			}
 
@@ -874,18 +867,21 @@ namespace RTC
 				case Role::AUTO:
 				{
 					role = "auto";
+
 					break;
 				}
 
 				case Role::SERVER:
 				{
 					role = "server";
+
 					break;
 				}
 
 				case Role::CLIENT:
 				{
 					role = "client";
+
 					break;
 				}
 			}
@@ -937,8 +933,6 @@ namespace RTC
 				MS_DEBUG_TAG(dtls, "running [role:client]");
 
 				SSL_set_connect_state(this->ssl);
-				SSL_do_handshake(this->ssl);
-				SetTimeout();
 
 				break;
 			}
@@ -948,7 +942,6 @@ namespace RTC
 				MS_DEBUG_TAG(dtls, "running [role:server]");
 
 				SSL_set_accept_state(this->ssl);
-				SSL_do_handshake(this->ssl);
 
 				break;
 			}
@@ -958,6 +951,20 @@ namespace RTC
 				MS_ABORT("invalid local DTLS role");
 			}
 		}
+
+		// See the same call in `ProcessDtlsData()`.
+		ERR_clear_error();
+
+		const int ret = SSL_do_handshake(this->ssl);
+
+		// Send the ClientHello if the local role is 'client' (as 'server' it waits
+		// for the ClientHello of the peer and has written nothing).
+		SendPendingOutgoingDtlsData();
+
+		if (CheckStatus(ret))
+		{
+			SetTimeout();
+		}
 	}
 
 	bool DtlsTransport::SetRemoteFingerprint(const Fingerprint& fingerprint)
@@ -966,7 +973,7 @@ namespace RTC
 
 		this->remoteFingerprint = fingerprint;
 
-		// The remote fingerpring may have been set after DTLS handshake was done,
+		// The remote fingerprint may have been set after DTLS handshake was done,
 		// so we may need to process it now.
 		if (this->handshakeDone && this->state != DtlsState::CONNECTED)
 		{
@@ -982,9 +989,6 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		int written;
-		int read;
-
 		if (!IsRunning())
 		{
 			MS_ERROR("cannot process data while not running");
@@ -992,52 +996,99 @@ namespace RTC
 			return;
 		}
 
-		// Write the received DTLS data into the sslBioFromNetwork.
-		written =
+		// Write the received DTLS data into the `sslBioFromNetwork`.
+		const int written =
 		  BIO_write(this->sslBioFromNetwork, static_cast<const void*>(data), static_cast<int>(len));
 
-		if (written != static_cast<int>(len))
+		if (std::cmp_not_equal(written, len))
 		{
 			MS_WARN_TAG(
-			  dtls,
-			  "OpenSSL BIO_write() wrote less (%zu bytes) than given data (%zu bytes)",
-			  static_cast<size_t>(written),
-			  len);
+			  dtls, "OpenSSL BIO_write() wrote less (%d bytes) than given data (%zu bytes)", written, len);
 		}
 
-		// Must call SSL_read() to process received DTLS data.
-		read = SSL_read(this->ssl, static_cast<void*>(DtlsTransport::sslReadBuffer), SslReadBufferSize);
-
-		// Check SSL status and return if it is bad/closed.
-		if (!CheckStatus(read))
+		// Each `SSL_read()` processes a single DTLS record, and a datagram may carry
+		// several of them, so read until nothing is left.
+		while (true)
 		{
-			return;
-		}
+			// `SSL_get_error()` in `CheckStatus()` reads the error queue of the
+			// thread, so it must be empty before the operation whose result it
+			// checks.
+			ERR_clear_error();
 
-		// Set/update the DTLS timeout.
-		if (!SetTimeout())
-		{
-			return;
-		}
+			// Must call `SSL_read()` to process received DTLS data.
+			const int read = SSL_read(this->ssl, static_cast<void*>(SslReadBuffer), SslReadBufferSize);
 
-		// Application data received. Notify to the listener.
-		if (read > 0)
-		{
-			// It is allowed to receive DTLS data even before validating remote
-			// fingerprint.
+			// Send what OpenSSL has written while processing the received data
+			// (handshake messages or an alert), before `CheckStatus()` may notify the
+			// listener.
+			SendPendingOutgoingDtlsData();
+
+			// Check SSL status and return if it is bad/closed.
+			if (!CheckStatus(read))
+			{
+				return;
+			}
+
+			// Set/update the DTLS timeout.
+			if (!SetTimeout())
+			{
+				return;
+			}
+
+			// No application data and nothing left to read.
+			if (read <= 0)
+			{
+				return;
+			}
+
+			// Application data is delivered once the handshake is done, even if the
+			// remote fingerprint is not validated yet.
 			if (!this->handshakeDone)
 			{
 				MS_WARN_TAG(dtls, "ignoring application data received while DTLS handshake not done");
 
-				return;
+				continue;
 			}
 
 			// Notify the listener.
 			this->listener->OnDtlsTransportApplicationDataReceived(
-			  this,
-			  static_cast<const uint8_t*>(DtlsTransport::sslReadBuffer),
-			  static_cast<size_t>(read),
-			  receivedAtUs);
+			  this, static_cast<const uint8_t*>(SslReadBuffer), static_cast<size_t>(read), receivedAtUs);
+
+			// The listener may have closed the DTLS transport while being notified.
+			if (!IsRunning())
+			{
+				return;
+			}
+		}
+	}
+
+	std::optional<DtlsTransport::DtlsVersion> DtlsTransport::GetNegotiatedDtlsVersion() const
+	{
+		MS_TRACE();
+
+		if (!this->handshakeDone)
+		{
+			return std::nullopt;
+		}
+
+		// NOTE: We want a switch here.
+		// NOLINTNEXTLINE(readability-trivial-switch)
+		switch (SSL_version(this->ssl))
+		{
+			case DTLS1_2_VERSION:
+			{
+				return DtlsVersion::DTLS_1_2;
+			}
+
+				// TODO: Add a `DTLS1_3_VERSION` case returning `DtlsVersion::DTLS_1_3`
+				// once mediasoup uses OpenSSL >= 4.1.0 and raises the maximum DTLS
+				// version to `DTLS1_3_VERSION`. See
+				// https://github.com/versatica/mediasoup/issues/2092.
+
+			default:
+			{
+				return std::nullopt;
+			}
 		}
 	}
 
@@ -1061,18 +1112,25 @@ namespace RTC
 			return false;
 		}
 
+		// See the same call in `ProcessDtlsData()`.
+		ERR_clear_error();
+
 		const int written = SSL_write(this->ssl, static_cast<const void*>(data), static_cast<int>(len));
 
-		if (written < 0)
-		{
-			LOG_OPENSSL_ERROR("SSL_write() failed");
+		// Send the record with the application data, or the alert that OpenSSL has
+		// written if it failed.
+		SendPendingOutgoingDtlsData();
 
-			if (!CheckStatus(written))
-			{
-				return false;
-			}
+		if (written <= 0)
+		{
+			MS_WARN_TAG(dtls, "OpenSSL SSL_write() failed");
+
+			CheckStatus(written);
+
+			return false;
 		}
-		else if (written != static_cast<int>(len))
+
+		if (std::cmp_not_equal(written, len))
 		{
 			MS_WARN_TAG(
 			  dtls, "OpenSSL SSL_write() wrote less (%d bytes) than given data (%zu bytes)", written, len);
@@ -1083,36 +1141,9 @@ namespace RTC
 		return true;
 	}
 
-	/**
-	 * This method is called within our |onSslBioOut| callback above. As told
-	 * there, it's guaranteed that OpenSSL invokes that callback with all the
-	 * bytes currently written in our BIO mem buffer |this->sslBioToNetwork| so
-	 * we can safely reset/clear that buffer once we have sent the data to the
-	 * endpoint.
-	 */
-	void DtlsTransport::SendDtlsData(const uint8_t* data, size_t len)
-	{
-		MS_TRACE();
-
-		MS_DEBUG_DEV("%zu bytes of DTLS data ready to be sent", len);
-
-		// Notify the listener.
-		this->listener->OnDtlsTransportSendData(this, data, len);
-
-		// Clear the BIO buffer.
-		auto ret = BIO_reset(this->sslBioToNetwork);
-
-		if (ret != 1)
-		{
-			MS_ERROR("BIO_reset() failed [ret:%d]", ret);
-		}
-	}
-
 	void DtlsTransport::Reset()
 	{
 		MS_TRACE();
-
-		int ret;
 
 		if (!IsRunning())
 		{
@@ -1124,11 +1155,14 @@ namespace RTC
 		// Stop the DTLS timer.
 		this->timer->Stop();
 
-		// NOTE: We need to reset the SSL instance so we need to "shutdown" it, but
-		// we don't want to send a DTLS Close Alert to the peer. However this is
-		// gonna happen since SSL_shutdown() will trigger a DTLS Close Alert and
-		// we'll have our onSslBioOut() callback called to deliver it.
-		SSL_shutdown(this->ssl);
+		// Send a close alert to the peer if the DTLS session was established.
+		if (SSL_is_init_finished(this->ssl))
+		{
+			SSL_shutdown(this->ssl);
+
+			// Send the close alert that `SSL_shutdown()` has written.
+			SendPendingOutgoingDtlsData();
+		}
 
 		this->localRole.reset();
 		this->state            = DtlsState::NEW;
@@ -1136,14 +1170,11 @@ namespace RTC
 		this->handshakeDoneNow = false;
 
 		// Reset SSL status.
-		// NOTE: For this to properly work, SSL_shutdown() must be called before.
-		// NOTE: This may fail if not enough DTLS handshake data has been received,
-		// but we don't care so just clear the error queue.
-		ret = SSL_clear(this->ssl);
+		const int ret = SSL_clear(this->ssl);
 
 		if (ret == 0)
 		{
-			ERR_clear_error();
+			LOG_OPENSSL_ERROR("SSL_clear() failed");
 		}
 	}
 
@@ -1164,6 +1195,7 @@ namespace RTC
 			case SSL_ERROR_SSL:
 			{
 				LOG_OPENSSL_ERROR("SSL status: SSL_ERROR_SSL");
+
 				break;
 			}
 
@@ -1175,18 +1207,21 @@ namespace RTC
 			case SSL_ERROR_WANT_WRITE:
 			{
 				MS_WARN_TAG(dtls, "SSL status: SSL_ERROR_WANT_WRITE");
+
 				break;
 			}
 
 			case SSL_ERROR_WANT_X509_LOOKUP:
 			{
 				MS_DEBUG_TAG(dtls, "SSL status: SSL_ERROR_WANT_X509_LOOKUP");
+
 				break;
 			}
 
 			case SSL_ERROR_SYSCALL:
 			{
 				LOG_OPENSSL_ERROR("SSL status: SSL_ERROR_SYSCALL");
+
 				break;
 			}
 
@@ -1198,12 +1233,14 @@ namespace RTC
 			case SSL_ERROR_WANT_CONNECT:
 			{
 				MS_WARN_TAG(dtls, "SSL status: SSL_ERROR_WANT_CONNECT");
+
 				break;
 			}
 
 			case SSL_ERROR_WANT_ACCEPT:
 			{
 				MS_WARN_TAG(dtls, "SSL status: SSL_ERROR_WANT_ACCEPT");
+
 				break;
 			}
 
@@ -1213,25 +1250,13 @@ namespace RTC
 			}
 		}
 
-		// Check if the handshake (or re-handshake) has been done right now.
-		if (this->handshakeDoneNow)
-		{
-			this->handshakeDoneNow = false;
-			this->handshakeDone    = true;
-
-			// Stop the timer.
-			this->timer->Stop();
-
-			// Process the handshake just once (ignore if DTLS renegotiation).
-			if (!wasHandshakeDone && this->remoteFingerprint.has_value())
-			{
-				return ProcessHandshake();
-			}
-
-			return true;
-		}
-		// Check if the peer sent close alert or a fatal error happened.
-		else if (((SSL_get_shutdown(this->ssl) & SSL_RECEIVED_SHUTDOWN) != 0) || err == SSL_ERROR_SSL || err == SSL_ERROR_SYSCALL)
+		// Check if the peer sent close alert or a fatal error happened. It is
+		// checked before the handshake, since both may come in the same read and a
+		// handshake must not be processed on a session that has already failed.
+		if (
+		  ((static_cast<uint32_t>(SSL_get_shutdown(this->ssl)) &
+			  static_cast<uint32_t>(SSL_RECEIVED_SHUTDOWN)) != 0) ||
+		  err == SSL_ERROR_SSL || err == SSL_ERROR_SYSCALL)
 		{
 			if (this->state == DtlsState::CONNECTED)
 			{
@@ -1256,13 +1281,49 @@ namespace RTC
 
 			return false;
 		}
-		else
+
+		// Check if the handshake has been done right now.
+		if (this->handshakeDoneNow)
 		{
-			return true;
+			this->handshakeDoneNow = false;
+			this->handshakeDone    = true;
+
+			// Stop the timer.
+			this->timer->Stop();
+
+			// Process the handshake just once.
+			if (!wasHandshakeDone && this->remoteFingerprint.has_value())
+			{
+				return ProcessHandshake();
+			}
+		}
+
+		return true;
+	}
+
+	void DtlsTransport::SendPendingOutgoingDtlsData()
+	{
+		MS_TRACE();
+
+		// Each `BIO_read()` returns a datagram.
+		while (true)
+		{
+			const int read =
+			  BIO_read(this->sslBioToNetwork, static_cast<void*>(BioReadBuffer), BioReadBufferSize);
+
+			if (read <= 0)
+			{
+				break;
+			}
+
+			MS_DEBUG_DEV("%d bytes of DTLS data ready to be sent", read);
+
+			// Notify the listener.
+			this->listener->OnDtlsTransportSendData(
+			  this, static_cast<const uint8_t*>(BioReadBuffer), static_cast<size_t>(read));
 		}
 	}
 
-	// NOLINTNEXTLINE(misc-no-recursion)
 	bool DtlsTransport::SetTimeout()
 	{
 		MS_TRACE();
@@ -1272,25 +1333,25 @@ namespace RTC
 		  this->state == DtlsState::CONNECTING || this->state == DtlsState::CONNECTED,
 		  "invalid DTLS state");
 
-		uv_timeval_t dtlsTimeout{ 0, 0 };
-		int64_t timeoutMs;
+		timeval dtlsTimeout{ .tv_sec = 0, .tv_usec = 0 };
 
-		// DTLSv1_get_timeout queries the next DTLS handshake timeout. If there is
-		// a timeout in progress, it sets *out to the time remaining and returns
-		// one. Otherwise, it returns zero.
-		DTLSv1_get_timeout(this->ssl, static_cast<void*>(std::addressof(dtlsTimeout)));
-
-		timeoutMs = (dtlsTimeout.tv_sec * static_cast<int64_t>(1000)) + (dtlsTimeout.tv_usec / 1000);
-
-		if (timeoutMs == 0)
+		// `DTLSv1_get_timeout()` queries the next DTLS handshake timeout. If there is
+		// a timeout in progress, it sets `*out` to the time remaining (0 if it has
+		// expired or 15 ms or less remain, which OpenSSL already considers expired)
+		// and returns one. Otherwise, it returns zero.
+		if (DTLSv1_get_timeout(this->ssl, static_cast<void*>(std::addressof(dtlsTimeout))) == 0)
 		{
-			MS_DEBUG_DEV("timeout is 0, calling OnTimer() callback directly");
+			MS_DEBUG_DEV("no DTLS timeout in progress");
 
-			OnTimer(this->timer);
+			this->timer->Stop();
 
 			return true;
 		}
-		else if (timeoutMs < 30000)
+
+		const int64_t timeoutMs =
+		  (dtlsTimeout.tv_sec * static_cast<int64_t>(1000)) + (dtlsTimeout.tv_usec / 1000);
+
+		if (timeoutMs < 30000)
 		{
 			MS_DEBUG_DEV("DTLS timer set in %" PRIi64 "ms", timeoutMs);
 
@@ -1298,11 +1359,10 @@ namespace RTC
 
 			return true;
 		}
-		// NOTE: Don't start the timer again if the timeout is greater than 30
-		// seconds.
 		else
 		{
-			MS_WARN_TAG(dtls, "DTLS timeout too high (%" PRIi64 "ms), resetting DLTS", timeoutMs);
+			// Don't start the timer again if the timeout is 30 seconds or more.
+			MS_WARN_TAG(dtls, "DTLS timeout too high (%" PRIi64 "ms), resetting DTLS", timeoutMs);
 
 			Reset();
 
@@ -1333,14 +1393,15 @@ namespace RTC
 		}
 
 		// Get the negotiated SRTP crypto suite.
-		auto srtpCryptoSuite = GetNegotiatedSrtpCryptoSuite();
+		const auto srtpCryptoSuite = GetNegotiatedSrtpCryptoSuite();
 
-		if (srtpCryptoSuite)
+		if (srtpCryptoSuite.has_value())
 		{
 			// Extract the SRTP keys (will notify the listener with them).
 			ExtractSrtpKeys(srtpCryptoSuite.value());
 
-			return true;
+			// The listener may have closed the DTLS transport while being notified.
+			return this->state == DtlsState::CONNECTED;
 		}
 
 		// NOTE: We assume that "use_srtp" DTLS extension is required even if
@@ -1362,14 +1423,13 @@ namespace RTC
 
 		MS_ASSERT(this->remoteFingerprint.has_value(), "remote fingerprint not set");
 
-		X509* certificate;
+		const EVP_MD* hashFunction;
+
+		X509* const certificate = SSL_get_peer_certificate(this->ssl);
 		uint8_t binaryFingerprint[EVP_MAX_MD_SIZE];
 		unsigned int size{ 0 };
 		char hexFingerprint[(EVP_MAX_MD_SIZE * 3) + 1];
-		const EVP_MD* hashFunction;
 		int ret;
-
-		certificate = SSL_get_peer_certificate(this->ssl);
 
 		if (!certificate)
 		{
@@ -1378,35 +1438,40 @@ namespace RTC
 			return false;
 		}
 
-		switch (this->remoteFingerprint->algorithm)
+		switch (this->remoteFingerprint.value().algorithm)
 		{
 			case FingerprintAlgorithm::SHA1:
 			{
 				hashFunction = EVP_sha1();
+
 				break;
 			}
 
 			case FingerprintAlgorithm::SHA224:
 			{
 				hashFunction = EVP_sha224();
+
 				break;
 			}
 
 			case FingerprintAlgorithm::SHA256:
 			{
 				hashFunction = EVP_sha256();
+
 				break;
 			}
 
 			case FingerprintAlgorithm::SHA384:
 			{
 				hashFunction = EVP_sha384();
+
 				break;
 			}
 
 			case FingerprintAlgorithm::SHA512:
 			{
 				hashFunction = EVP_sha512();
+
 				break;
 			}
 
@@ -1430,15 +1495,16 @@ namespace RTC
 		{
 			std::snprintf(hexFingerprint + (i * 3), 4, "%.2X:", binaryFingerprint[i]);
 		}
+
 		hexFingerprint[(size * 3) - 1] = '\0';
 
-		if (this->remoteFingerprint->value != hexFingerprint)
+		if (this->remoteFingerprint.value().value != hexFingerprint)
 		{
 			MS_WARN_TAG(
 			  dtls,
 			  "fingerprint in the remote certificate (%s) does not match the announced one (%s)",
 			  hexFingerprint,
-			  this->remoteFingerprint->value.c_str());
+			  this->remoteFingerprint.value().value.c_str());
 
 			X509_free(certificate);
 
@@ -1449,12 +1515,12 @@ namespace RTC
 
 		// Get the remote certificate in PEM format.
 
-		BIO* bio = BIO_new(BIO_s_mem());
+		BIO* const bio = BIO_new(BIO_s_mem());
 
-		// Ensure the underlying BUF_MEM structure is also freed.
+		// Ensure the underlying `BUF_MEM` structure is also freed.
 		// NOTE: Avoid stupid "warning: value computed is not used [-Wunused-value]"
-		// since BIO_set_close() always returns 1.
-		(void)BIO_set_close(bio, BIO_CLOSE);
+		// since `BIO_set_close()` always returns 1.
+		static_cast<void>(BIO_set_close(bio, BIO_CLOSE));
 
 		ret = PEM_write_bio_X509(bio, certificate);
 
@@ -1470,9 +1536,10 @@ namespace RTC
 
 		BUF_MEM* mem;
 
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
 		BIO_get_mem_ptr(bio, std::addressof(mem));
 
-		if (!mem || !mem->data || mem->length == 0u)
+		if (!mem || !mem->data || mem->length == 0)
 		{
 			LOG_OPENSSL_ERROR("BIO_get_mem_ptr() failed");
 
@@ -1529,16 +1596,15 @@ namespace RTC
 			}
 		}
 
-		auto* srtpMaterial = new uint8_t[srtpMasterLength * 2];
+		uint8_t srtpMaterial[SrtpAesGcm256MasterLength * 2];
 		uint8_t* srtpLocalKey{ nullptr };
 		uint8_t* srtpLocalSalt{ nullptr };
 		uint8_t* srtpRemoteKey{ nullptr };
 		uint8_t* srtpRemoteSalt{ nullptr };
-		auto* srtpLocalMasterKey  = new uint8_t[srtpMasterLength];
-		auto* srtpRemoteMasterKey = new uint8_t[srtpMasterLength];
-		int ret;
+		uint8_t srtpLocalMasterKey[SrtpAesGcm256MasterLength];
+		uint8_t srtpRemoteMasterKey[SrtpAesGcm256MasterLength];
 
-		ret = SSL_export_keying_material(
+		const int ret = SSL_export_keying_material(
 		  this->ssl, srtpMaterial, srtpMasterLength * 2, "EXTRACTOR-dtls_srtp", 19, nullptr, 0, 0);
 
 		MS_ASSERT(ret != 0, "SSL_export_keying_material() failed");
@@ -1575,6 +1641,7 @@ namespace RTC
 		// Create the SRTP local master key.
 		std::memcpy(srtpLocalMasterKey, srtpLocalKey, srtpKeyLength);
 		std::memcpy(srtpLocalMasterKey + srtpKeyLength, srtpLocalSalt, srtpSaltLength);
+
 		// Create the SRTP remote master key.
 		std::memcpy(srtpRemoteMasterKey, srtpRemoteKey, srtpKeyLength);
 		std::memcpy(srtpRemoteMasterKey + srtpKeyLength, srtpRemoteSalt, srtpSaltLength);
@@ -1589,13 +1656,9 @@ namespace RTC
 		  srtpRemoteMasterKey,
 		  srtpMasterLength,
 		  this->remoteCert);
-
-		delete[] srtpMaterial;
-		delete[] srtpLocalMasterKey;
-		delete[] srtpRemoteMasterKey;
 	}
 
-	std::optional<RTC::SrtpSession::CryptoSuite> DtlsTransport::GetNegotiatedSrtpCryptoSuite()
+	std::optional<RTC::SrtpSession::CryptoSuite> DtlsTransport::GetNegotiatedSrtpCryptoSuite() const
 	{
 		MS_TRACE();
 
@@ -1611,15 +1674,13 @@ namespace RTC
 		}
 
 		// Get the negotiated SRTP crypto suite.
-		for (const auto& srtpCryptoSuite : DtlsTransport::SrtpCryptoSuites)
+		for (const auto& cryptoSuiteEntry : DtlsTransport::SrtpCryptoSuites)
 		{
-			const SrtpCryptoSuiteMapEntry* cryptoSuiteEntry = std::addressof(srtpCryptoSuite);
-
-			if (std::strcmp(sslSrtpCryptoSuite->name, cryptoSuiteEntry->name) == 0)
+			if (std::strcmp(sslSrtpCryptoSuite->name, cryptoSuiteEntry.name) == 0)
 			{
-				MS_DEBUG_2TAGS(dtls, srtp, "chosen SRTP crypto suite: %s", cryptoSuiteEntry->name);
+				MS_DEBUG_2TAGS(dtls, srtp, "chosen SRTP crypto suite: %s", cryptoSuiteEntry.name);
 
-				negotiatedSrtpCryptoSuite = cryptoSuiteEntry->cryptoSuite;
+				negotiatedSrtpCryptoSuite = cryptoSuiteEntry.cryptoSuite;
 			}
 		}
 
@@ -1633,14 +1694,15 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const int w = where & -SSL_ST_MASK;
+		const auto unsignedWhere = static_cast<uint32_t>(where);
+		const uint32_t w         = unsignedWhere & ~static_cast<uint32_t>(SSL_ST_MASK);
 		const char* role;
 
-		if ((w & SSL_ST_CONNECT) != 0)
+		if ((w & static_cast<uint32_t>(SSL_ST_CONNECT)) != 0)
 		{
 			role = "client";
 		}
-		else if ((w & SSL_ST_ACCEPT) != 0)
+		else if ((w & static_cast<uint32_t>(SSL_ST_ACCEPT)) != 0)
 		{
 			role = "server";
 		}
@@ -1649,11 +1711,11 @@ namespace RTC
 			role = "undefined";
 		}
 
-		if ((where & SSL_CB_LOOP) != 0)
+		if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_LOOP)) != 0)
 		{
 			MS_DEBUG_TAG(dtls, "[role:%s, action:'%s']", role, SSL_state_string_long(this->ssl));
 		}
-		else if ((where & SSL_CB_ALERT) != 0)
+		else if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_ALERT)) != 0)
 		{
 			const char* alertType;
 
@@ -1662,12 +1724,14 @@ namespace RTC
 				case 'W':
 				{
 					alertType = "warning";
+
 					break;
 				}
 
 				case 'F':
 				{
 					alertType = "fatal";
+
 					break;
 				}
 
@@ -1677,11 +1741,11 @@ namespace RTC
 				}
 			}
 
-			if ((where & SSL_CB_READ) != 0)
+			if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_READ)) != 0)
 			{
 				MS_WARN_TAG(dtls, "received DTLS %s alert: %s", alertType, SSL_alert_desc_string_long(ret));
 			}
-			else if ((where & SSL_CB_WRITE) != 0)
+			else if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_WRITE)) != 0)
 			{
 				MS_DEBUG_TAG(dtls, "sending DTLS %s alert: %s", alertType, SSL_alert_desc_string_long(ret));
 			}
@@ -1690,7 +1754,7 @@ namespace RTC
 				MS_DEBUG_TAG(dtls, "DTLS %s alert: %s", alertType, SSL_alert_desc_string_long(ret));
 			}
 		}
-		else if ((where & SSL_CB_EXIT) != 0)
+		else if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_EXIT)) != 0)
 		{
 			if (ret == 0)
 			{
@@ -1698,58 +1762,64 @@ namespace RTC
 			}
 			else if (ret < 0)
 			{
-				MS_DEBUG_TAG(dtls, "role: %s, waiting:'%s']", role, SSL_state_string_long(this->ssl));
+				MS_DEBUG_TAG(dtls, "[role:%s, waiting:'%s']", role, SSL_state_string_long(this->ssl));
 			}
 		}
-		else if ((where & SSL_CB_HANDSHAKE_START) != 0)
+		else if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_HANDSHAKE_START)) != 0)
 		{
 			MS_DEBUG_TAG(dtls, "DTLS handshake start");
 		}
-		else if ((where & SSL_CB_HANDSHAKE_DONE) != 0)
+		else if ((unsignedWhere & static_cast<uint32_t>(SSL_CB_HANDSHAKE_DONE)) != 0)
 		{
 			MS_DEBUG_TAG(dtls, "DTLS handshake done");
 
 			this->handshakeDoneNow = true;
 		}
 
-		// NOTE: checking SSL_get_shutdown(this->ssl) & SSL_RECEIVED_SHUTDOWN here
+		// NOTE: checking `SSL_get_shutdown(this->ssl) & SSL_RECEIVED_SHUTDOWN` here
 		// upon receipt of a close alert does not work (the flag is set after this
 		// callback).
 	}
 
-	// NOLINTNEXTLINE(misc-no-recursion)
-	void DtlsTransport::OnTimer(TimerHandleInterface* /*timer*/)
+	void DtlsTransport::OnTimer(TimerHandleInterface* timer)
 	{
 		MS_TRACE();
 
-		// Workaround for https://github.com/openssl/openssl/issues/7998.
-		if (this->handshakeDone)
+		if (timer == this->timer.get())
 		{
-			MS_DEBUG_DEV("handshake is done so return");
+			// Workaround for https://github.com/openssl/openssl/issues/7998.
+			if (this->handshakeDone)
+			{
+				MS_DEBUG_DEV("handshake is done so return");
 
-			return;
-		}
+				return;
+			}
 
-		// DTLSv1_handle_timeout is called when a DTLS handshake timeout expires.
-		// If no timeout had expired, it returns 0. Otherwise, it retransmits the
-		// previous flight of handshake messages and returns 1. If too many timeouts
-		// had expired without progress or an error occurs, it returns -1.
-		auto ret = DTLSv1_handle_timeout(this->ssl);
+			// `DTLSv1_handle_timeout()` is called when a DTLS handshake timeout expires.
+			// If no timeout had expired, it returns 0. Otherwise, it retransmits the
+			// previous flight of handshake messages and returns 1. If too many timeouts
+			// had expired without progress or an error occurs, it returns -1.
+			const long ret = DTLSv1_handle_timeout(this->ssl);
 
-		if (ret == 1)
-		{
-			// Set the DTLS timer again.
+			// Send the retransmitted flight, if any.
+			SendPendingOutgoingDtlsData();
+
+			if (ret == -1)
+			{
+				MS_WARN_TAG(dtls, "DTLSv1_handle_timeout() failed");
+
+				Reset();
+
+				// Set state and notify the listener.
+				this->state = DtlsState::FAILED;
+				this->listener->OnDtlsTransportFailed(this);
+
+				return;
+			}
+
+			// Set the DTLS timer again, also if it had not expired yet, so it fires
+			// once it does.
 			SetTimeout();
-		}
-		else if (ret == -1)
-		{
-			MS_WARN_TAG(dtls, "DTLSv1_handle_timeout() failed");
-
-			Reset();
-
-			// Set state and notify the listener.
-			this->state = DtlsState::FAILED;
-			this->listener->OnDtlsTransportFailed(this);
 		}
 	}
 } // namespace RTC

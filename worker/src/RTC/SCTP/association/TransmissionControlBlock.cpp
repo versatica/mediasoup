@@ -4,6 +4,7 @@
 #include "RTC/SCTP/association/TransmissionControlBlock.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include "RTC/SCTP/packet/chunks/AnyForwardTsnChunk.hpp"
 #include "RTC/SCTP/packet/chunks/CookieAckChunk.hpp"
 #include "RTC/SCTP/packet/chunks/CookieEchoChunk.hpp"
 #include "RTC/SCTP/packet/chunks/DataChunk.hpp"
@@ -219,29 +220,50 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (nowUs >= this->limitForwardTsnUntilUs && this->retransmissionQueue.ShouldSendForwardTsn(nowUs))
+			if (!this->retransmissionQueue.ShouldSendForwardTsn(nowUs))
 			{
-				if (this->negotiatedCapabilities.messageInterleaving)
-				{
-					this->retransmissionQueue.AddIForwardTsn(packet);
-				}
-				else
-				{
-					this->retransmissionQueue.AddForwardTsn(packet);
-				}
+				return;
+			}
 
-				// https://datatracker.ietf.org/doc/html/rfc3758
-				//
-				// "IMPLEMENTATION NOTE: An implementation may wish to limit the number
-				// of duplicate FORWARD TSN chunks it sends by ... waiting a full RTT
-				// before sending a duplicate FORWARD TSN."
-				// "Any delay applied to the sending of FORWARD TSN chunk SHOULD NOT
-				// exceed 200ms and MUST NOT exceed 500ms".
+			// https://datatracker.ietf.org/doc/html/rfc3758#section-3.5
+			//
+			// C3) "If, after step C1 and C2, the "Advanced.Peer.Ack.Point" is greater
+			// than the Cumulative TSN Ack Point, the data sender MUST send the data
+			// receiver a FORWARD TSN chunk containing the latest value of the
+			// "Advanced.Peer.Ack.Point"."
+			//
+			// "IMPLEMENTATION NOTE: An implementation may wish to limit the number of
+			// duplicate FORWARD TSN chunks it sends by ... waiting a full RTT before
+			// sending a duplicate FORWARD TSN."
+			// "Any delay applied to the sending of FORWARD TSN chunk SHOULD NOT exceed
+			// 200ms and MUST NOT exceed 500ms".
+			//
+			// Only duplicates are rate limited. A FORWARD-TSN that advances the
+			// cumulative TSN is sent immediately, as delaying it would block the
+			// receiver from delivering messages on ordered streams.
+			const std::optional<uint32_t> rateLimitedTsn = nowUs < this->limitForwardTsnUntilUs
+			                                                 ? std::make_optional(this->lastSentForwardTsn)
+			                                                 : std::nullopt;
+
+			const AnyForwardTsnChunk* chunk;
+
+			if (this->negotiatedCapabilities.messageInterleaving)
+			{
+				chunk = this->retransmissionQueue.AddIForwardTsn(packet, rateLimitedTsn);
+			}
+			else
+			{
+				chunk = this->retransmissionQueue.AddForwardTsn(packet, rateLimitedTsn);
+			}
+
+			if (chunk)
+			{
+				this->lastSentForwardTsn = chunk->GetNewCumulativeTsn();
 				this->limitForwardTsnUntilUs = nowUs + std::min(int64_t{ 200 * 1000 }, this->rto.GetSrttUs());
 			}
 		}
 
-		void TransmissionControlBlock::MaySendFastRetransmit()
+		void TransmissionControlBlock::MaySendFastRetransmit(int64_t nowUs)
 		{
 			MS_TRACE();
 
@@ -262,14 +284,14 @@ namespace RTC
 
 			const auto packet = CreatePacket();
 
-			auto result =
-			  this->retransmissionQueue.GetChunksForFastRetransmit(packet->GetAvailableLength());
+			auto result = this->retransmissionQueue.GetChunksForFastRetransmit(
+			  nowUs, packet->GetAvailableBufferLength());
 
 			for (auto& [tsn, data] : result)
 			{
 				if (this->negotiatedCapabilities.messageInterleaving)
 				{
-					auto* iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
+					auto* const iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
 
 					iDataChunk->SetTsn(tsn);
 					iDataChunk->SetUserData(std::move(data));
@@ -277,7 +299,7 @@ namespace RTC
 				}
 				else
 				{
-					auto* dataChunk = packet->BuildChunkInPlace<DataChunk>();
+					auto* const dataChunk = packet->BuildChunkInPlace<DataChunk>();
 
 					dataChunk->SetTsn(tsn);
 					dataChunk->SetUserData(std::move(data));
@@ -304,7 +326,7 @@ namespace RTC
 					{
 						MS_DEBUG_DEV("adding COOKIE-ACK chunk to the packet");
 
-						const auto* cookieAckChunk = packet->BuildChunkInPlace<CookieAckChunk>();
+						const auto* const cookieAckChunk = packet->BuildChunkInPlace<CookieAckChunk>();
 
 						cookieAckChunk->Consolidate();
 					}
@@ -319,13 +341,13 @@ namespace RTC
 						{
 							MS_THROW_ERROR(
 							  "packet must have no chunks [addCookieAckChunk:%s]",
-							  addCookieAckChunk ? "true" : "no");
+							  addCookieAckChunk ? "true" : "false");
 						}
 
-						auto* cookieEchoChunk = packet->BuildChunkInPlace<CookieEchoChunk>();
+						const auto& remoteStateCookieValue = this->remoteStateCookie.value();
+						auto* const cookieEchoChunk        = packet->BuildChunkInPlace<CookieEchoChunk>();
 
-						cookieEchoChunk->SetCookie(
-						  remoteStateCookie->data(), static_cast<uint16_t>(remoteStateCookie->size()));
+						cookieEchoChunk->SetCookie(remoteStateCookieValue.data(), remoteStateCookieValue.size());
 						cookieEchoChunk->Consolidate();
 					}
 
@@ -336,7 +358,12 @@ namespace RTC
 					// sender should create a SACK and bundle it with the outbound DATA
 					// chunk, as long as the size of the final SCTP packet does not exceed
 					// the current MTU."
-					if (this->dataTracker.ShouldSendAck(/*alsoIfDelayed*/ true))
+					//
+					// NOTE: The size is checked first, since `DataTracker::ShouldSendAck()`
+					// considers the pending ack sent. If it does not fit, the ack stays pending.
+					if (
+					  this->dataTracker.GetSackSelectiveAckLength() <= packet->GetAvailableBufferLength() &&
+					  this->dataTracker.ShouldSendAck(/*alsoIfDelayed*/ true))
 					{
 						this->dataTracker.AddSackSelectiveAck(
 						  packet.get(), this->reassemblyQueue.GetRemainingBytes());
@@ -346,12 +373,14 @@ namespace RTC
 
 					if (this->streamResetHandler.ShouldSendStreamResetRequest())
 					{
-						this->streamResetHandler.AddStreamResetRequest(packet.get());
+						// NOTE: If it does not fit, the request remains to be sent in a later
+						// packet.
+						static_cast<void>(this->streamResetHandler.AddStreamResetRequest(packet.get()));
 					}
 				}
 
 				auto chunksToSend =
-				  this->retransmissionQueue.GetChunksToSend(nowUs, packet->GetAvailableLength());
+				  this->retransmissionQueue.GetChunksToSend(nowUs, packet->GetAvailableBufferLength());
 
 				if (!chunksToSend.empty())
 				{
@@ -369,7 +398,7 @@ namespace RTC
 				{
 					if (this->negotiatedCapabilities.messageInterleaving)
 					{
-						auto* iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
+						auto* const iDataChunk = packet->BuildChunkInPlace<IDataChunk>();
 
 						iDataChunk->SetTsn(tsn);
 						iDataChunk->SetI(immediateAck);
@@ -378,7 +407,7 @@ namespace RTC
 					}
 					else
 					{
-						auto* dataChunk = packet->BuildChunkInPlace<DataChunk>();
+						auto* const dataChunk = packet->BuildChunkInPlace<DataChunk>();
 
 						dataChunk->SetTsn(tsn);
 						dataChunk->SetI(immediateAck);
@@ -394,7 +423,7 @@ namespace RTC
 				// COOKIE ECHO chunk."
 				if (!this->packetSender.SendPacket(
 				      packet.get(),
-				      /*writeChecksum*/ !negotiatedCapabilities.zeroChecksum ||
+				      /*writeChecksum*/ !this->negotiatedCapabilities.zeroChecksum ||
 				        this->remoteStateCookie.has_value()))
 				{
 					break;
@@ -422,11 +451,11 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->t3RtxTimer->GetLabel().c_str(),
 			  this->t3RtxTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			// This is a top-level timer entry point (invoked by libuv outside any other
 			// SCTP API call), so it must establish the deferrer scope itself, just like
-			// Association does in its own timer handlers.
+			// `Association` does in its own timer handlers.
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
 			// In the COOKIE-ECHO state, let the T1-COOKIE timer trigger
@@ -439,9 +468,9 @@ namespace RTC
 			{
 				if (IncrementTxErrorCounter("t3-rtx expired"))
 				{
-					this->retransmissionQueue.HandleT3RtxTimerExpiry();
-
 					const int64_t nowUs = this->shared->GetTimeUs();
+
+					this->retransmissionQueue.HandleT3RtxTimerExpiry(nowUs);
 
 					SendBufferedPackets(nowUs);
 				}
@@ -471,16 +500,30 @@ namespace RTC
 			  "%s timer has expired [expirations:%zu, maxRestarts:%s]",
 			  this->delayedAckTimer->GetLabel().c_str(),
 			  this->delayedAckTimer->GetExpirationCount(),
-			  maxRestarts ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
+			  maxRestarts.has_value() ? std::to_string(maxRestarts.value()).c_str() : "Infinite");
 
 			// This is a top-level timer entry point (invoked by libuv outside any other
 			// SCTP API call), so it must establish the deferrer scope itself, just like
-			// Association does in its own timer handlers.
+			// `Association` does in its own timer handlers.
 			const AssociationListenerDeferrer::ScopedDeferrer deferrer(this->associationListenerDeferrer);
 
 			this->dataTracker.HandleDelayedAckTimerExpiry();
 
 			MaySendSackChunk();
+		}
+
+		void TransmissionControlBlock::OnRetransmissionQueueNewRttUs(int64_t newRttUs)
+		{
+			MS_TRACE();
+
+			ObserveRttUs(newRttUs);
+		}
+
+		void TransmissionControlBlock::OnRetransmissionQueueClearRetransmissionCounter()
+		{
+			MS_TRACE();
+
+			this->txErrorCounter.Clear();
 		}
 
 		void TransmissionControlBlock::OnBackoffTimer(
@@ -496,20 +539,6 @@ namespace RTC
 			{
 				OnDelayedAckTimer(baseTimeoutMs, stop);
 			}
-		}
-
-		void TransmissionControlBlock::OnRetransmissionQueueNewRttUs(int64_t newRttUs)
-		{
-			MS_TRACE();
-
-			ObserveRttUs(newRttUs);
-		}
-
-		void TransmissionControlBlock::OnRetransmissionQueueClearRetransmissionCounter()
-		{
-			MS_TRACE();
-
-			this->txErrorCounter.Clear();
 		}
 	} // namespace SCTP
 } // namespace RTC

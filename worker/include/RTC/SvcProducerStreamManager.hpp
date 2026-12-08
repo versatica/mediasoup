@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SVC_CONSUMER_STREAM_HPP
-#define MS_RTC_SVC_CONSUMER_STREAM_HPP
+#ifndef MS_RTC_SVC_PRODUCER_STREAM_MANAGER_HPP
+#define MS_RTC_SVC_PRODUCER_STREAM_MANAGER_HPP
 
 #include "common.hpp"
 #include "RTC/ProducerStreamManager.hpp"
@@ -11,10 +11,10 @@ namespace RTC
 	{
 	public:
 		SvcProducerStreamManager(
-		  const std::vector<RTC::RtpEncodingParameters>& consumableRtpEncodings,
+		  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
 		  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 		  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-		  RTC::Media::Kind kind,
+		  RTC::RTP::Media::Kind kind,
 		  bool keyFrameSupported,
 		  Listener* listener,
 		  SharedInterface* shared);
@@ -24,62 +24,82 @@ namespace RTC
 		{
 			return this->encodingContext->GetTargetLayers();
 		}
+
 		int16_t GetCurrentSpatialLayer() const override
 		{
 			return this->encodingContext->GetCurrentSpatialLayer();
 		}
+
 		int16_t GetCurrentTemporalLayer() const override
 		{
 			return this->encodingContext->GetCurrentTemporalLayer();
 		}
+
 		std::vector<RTC::RTP::RtpStreamRecv*> GetProducerRtpStreams() const override;
+
 		RTC::RTP::RtpStreamRecv* GetProducerCurrentRtpStream() const override;
+
 		RTC::RTP::RtpStreamRecv* GetProducerTargetRtpStream() const override;
+
 		bool IsPacketForCurrentStream(const RTC::RTP::Packet* /*packet*/) const override
 		{
 			return true;
 		}
-		bool IsActive() const override;
+
 		void ProducerRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
+
 		void ProducerNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc) override;
+
 		void ProducerRtpStreamScore(
-		  RTC::RTP::RtpStreamRecv* rtpStream, uint8_t score, uint8_t previousScore) override;
-		void ProducerRtcpSenderReport(RTC::RTP::RtpStreamRecv* rtpStream, bool first) override;
+		  const RTC::RTP::RtpStreamRecv* rtpStream, uint8_t score, uint8_t previousScore) override;
+
+		void ProducerRtcpSenderReport(const RTC::RTP::RtpStreamRecv* rtpStream, bool first) override;
+
 		void ProducerSpatialLayerActivityChanged(
-		  RTC::RTP::RtpStreamRecv* rtpStream, uint8_t spatialLayer, bool isActive) override;
-#ifdef MS_USE_BUILTIN_BWE
-		bool IsBitrateAdaptable() const override
-		{
-			return true;
-		}
-		int64_t GetOutputBitrate(int64_t nowMs) override;
-		int64_t TakeBitrate(int64_t bitrate, int64_t nowMs) override;
-		void ApplyBitrateAllocation(int64_t rtpStreamActiveMs) override;
-#else
-		int64_t IncreaseLayer(int64_t bitrate, bool considerLoss, float lossPercentage, int64_t nowMs) override;
-		void ApplyLayers(int64_t rtpStreamActiveMs) override;
-#endif
+		  const RTC::RTP::RtpStreamRecv* rtpStream, uint8_t spatialLayer, bool isActive) override;
+
+		RTC::BWE::BitrateAllocator::Candidate::BitrateOptions GetBitrateOptions(int64_t nowMs) const override;
+
+		void SetBitrateOption(const RTC::BWE::BitrateAllocator::Candidate::BitrateOption& option) override;
+
 		int64_t GetDesiredBitrate(int64_t nowMs) const override;
+
 		RtpPacketProcessResult ProcessRtpPacket(
 		  RTC::RTP::Packet* packet,
 		  bool lastSentPacketHasMarker,
 		  uint32_t clockRate,
 		  uint32_t maxPacketTs) override;
+
 		void RequestKeyFrame() override;
+
 		void RequestKeyFrameForTargetSpatialLayer() override;
+
 		void RequestKeyFrameForCurrentSpatialLayer() override;
+
 		void UpdateTargetLayers(int16_t newTargetSpatialLayer, int16_t newTargetTemporalLayer) override;
+
 		bool RecalculateTargetLayers(RTC::ConsumerTypes::VideoLayers& newTargetLayers) const override;
+
 		void OnTransportConnected() override;
+
 		void OnTransportDisconnected() override;
+
 		void OnPaused() override;
+
 		void OnResumed() override;
 
+#ifdef MS_TEST
+	public:
+#else
+	protected:
+#endif
+		bool IsActive() const override;
+
 	private:
-		// Producer RTP stream (single stream for SVC).
+		/**
+		 * Producer RTP stream (single stream for SVC).
+		 */
 		RTC::RTP::RtpStreamRecv* producerRtpStream{ nullptr };
-		// BWE downgrade tracking.
-		int64_t lastBweDowngradeAtMs{ 0 };
 	};
 } // namespace RTC
 

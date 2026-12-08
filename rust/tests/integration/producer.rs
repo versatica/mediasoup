@@ -151,6 +151,7 @@ fn video_producer_options() -> ProducerOptions {
                     ssrc: Some(22222222),
                     rtx: Some(RtpEncodingParametersRtx { ssrc: 22222223 }),
                     scalability_mode: "L1T3".parse().unwrap(),
+                    max_bitrate: Some(2000000),
                     ..RtpEncodingParameters::default()
                 },
                 RtpEncodingParameters {
@@ -877,7 +878,7 @@ fn dump_succeeds() {
                         rtx: Some(RtpEncodingParametersRtx { ssrc: 22222223 }),
                         dtx: None,
                         scalability_mode: "L1T3".parse().unwrap(),
-                        max_bitrate: None
+                        max_bitrate: Some(2000000)
                     },
                     RtpEncodingParameters {
                         ssrc: Some(22222224),

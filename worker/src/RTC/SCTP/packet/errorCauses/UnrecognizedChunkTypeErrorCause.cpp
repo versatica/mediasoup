@@ -4,6 +4,7 @@
 #include "RTC/SCTP/packet/errorCauses/UnrecognizedChunkTypeErrorCause.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include "Utils.hpp"
 
 namespace RTC
 {
@@ -45,14 +46,23 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new UnrecognizedChunkTypeErrorCause(buffer, bufferLength);
+			auto* const errorCause = new UnrecognizedChunkTypeErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::UNRECOGNIZED_CHUNK_TYPE, ErrorCause::ErrorCauseHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
+		}
+
+		size_t UnrecognizedChunkTypeErrorCause::ComputeLengthFor(size_t unrecognizedChunkLength)
+		{
+			MS_TRACE();
+
+			// The unrecognized chunk goes right after the error cause header, and the
+			// error cause is padded to 4 bytes.
+			return Utils::Byte::PadTo4Bytes(ErrorCause::ErrorCauseHeaderLength + unrecognizedChunkLength);
 		}
 
 		UnrecognizedChunkTypeErrorCause* UnrecognizedChunkTypeErrorCause::ParseStrict(
@@ -60,11 +70,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* errorCause =
+			auto* const errorCause =
 			  new UnrecognizedChunkTypeErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			errorCause->SetLength(causeLength + padding);
 
 			return errorCause;
@@ -104,7 +114,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new UnrecognizedChunkTypeErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause = new UnrecognizedChunkTypeErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -122,7 +132,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new UnrecognizedChunkTypeErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);

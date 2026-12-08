@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
 #include "RTC/Serializable.hpp"
+#include <typeinfo> // typeid
 #include <vector>
 
 namespace RTC
@@ -52,7 +53,10 @@ namespace RTC
 		class Packet : public Serializable
 		{
 		public:
-			using ChunksIterator = typename std::vector<Chunk*>::const_iterator;
+			static constexpr size_t CommonHeaderLength{ 12 };
+
+		public:
+			using ChunksIterator = std::vector<Chunk*>::const_iterator;
 
 		public:
 			/**
@@ -70,8 +74,6 @@ namespace RTC
 			};
 
 		public:
-			static constexpr size_t CommonHeaderLength{ 12 };
-
 			/**
 			 * Whether given buffer could be a valid SCTP packet.
 			 *
@@ -92,12 +94,16 @@ namespace RTC
 
 			/**
 			 * Create an SCTP packet.
-			 *
-			 * @remarks
-			 * - If `transactionId` is not given then a random Transaction ID is
-			 *   generated.
 			 */
 			static Packet* Factory(uint8_t* buffer, size_t bufferLength);
+
+			/**
+			 * Length (in bytes) of a Packet carrying the given chunks.
+			 *
+			 * @param chunksLength - Sum of what `ComputeLengthFor()` of each chunk the
+			 *   packet will carry returns.
+			 */
+			static size_t ComputeLengthFor(size_t chunksLength);
 
 		private:
 			/**
@@ -145,7 +151,7 @@ namespace RTC
 
 			bool HasChunks() const
 			{
-				return this->chunks.size() > 0;
+				return !this->chunks.empty();
 			}
 
 			size_t GetChunksCount() const
@@ -170,6 +176,7 @@ namespace RTC
 					return nullptr;
 				}
 
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				return this->chunks[idx];
 			}
 
@@ -197,30 +204,47 @@ namespace RTC
 			 *
 			 * @throw
 			 * - MediaSoupError - If `BuildChunkInPlace()` was called before and the
-			 *   caller didn't invoke `Consolidate()` on the returned chunk yet.
+			 *   caller didn't invoke `Consolidate()` or `Discard()` on the returned
+			 *   chunk yet.
+			 * - MediaSoupError - If given chunk needs consolidation (some item is
+			 *   being built in place within it).
+			 * - MediaSoupTypeError - If there is no space in the buffer for given
+			 *   chunk.
+			 * - MediaSoupTypeError - If the buffer of given chunk shares memory with
+			 *   the position where it would be cloned.
 			 */
 			void AddChunk(const Chunk* chunk);
 
 			/**
-			 * Build a chunk within the packet's buffer and append it to the list of
-			 * chunks. The caller can perform modifications in that chunk and those
-			 * will affect the packet body where the chunk is serialzed. The desired
-			 * chunk class type is given via template argument.
+			 * Build a chunk within the packet's buffer, which is appended to the list
+			 * of chunks once `Consolidate()` is invoked on it. The caller can perform
+			 * modifications in that chunk and those will affect the packet body
+			 * where the chunk is serialized. The desired chunk class type is given
+			 * via template argument.
 			 *
 			 * @returns Pointer of the created chunk specific class.
 			 *
 			 * @throw
 			 * - MediaSoupError - If `BuildChunkInPlace()` was called before and the
-			 *   caller didn't invoke `Consolidate()` on the returned chunk yet.
+			 *   caller didn't invoke `Consolidate()` or `Discard()` on the returned
+			 *   chunk yet.
 			 *
 			 * @remarks
-			 * - The caller MUST invoke `Consolidate()` once the chunk is completed.
+			 * - The caller MUST invoke `Consolidate()` once the chunk is completed,
+			 *   or `Discard()` to remove it from the packet (which deletes it).
+			 *   Meanwhile, `GetLength()` of the packet does not include the length
+			 *   of the chunk.
+			 * - `Consolidate()` and `Discard()` throw without changing anything if
+			 *   the chunk has some ongoing parameter or error cause.
 			 * - The caller MUST NOT call `BuildChunkInPlace()` while other chunk is
 			 *   in progress.
 			 * - The caller MUST NOT free the obtained chunk pointer since it's now
 			 *   part of the packet.
 			 * - The caller MUST free the obtained chunk only in case the
-			 *   `Consolidate()` method on the chunk throws.
+			 *   `Consolidate()` method on the chunk throws for any other reason.
+			 * - The caller MUST NOT invoke `Consolidate()` or `Discard()` on the
+			 *   obtained chunk once the packet has been destroyed, since the chunk
+			 *   holds a listener that refers to the packet.
 			 * - Method implemented in header file due to C++ template usage.
 			 *
 			 * @example
@@ -235,13 +259,14 @@ namespace RTC
 
 				// The new chunk will be added after other chunks in the packet, this is,
 				// at the end of the packet, whose length we know it's padded to 4 bytes,
-				// and each parameter total length is also multiple of 4 bytes.
-				auto* ptr = const_cast<uint8_t*>(GetBuffer()) + GetLength();
+				// and each chunk total length is also multiple of 4 bytes.
+				auto* const ptr = const_cast<uint8_t*>(GetBuffer()) + GetLength();
+
 				// The remaining length in the buffer is the potential buffer length
 				// of the chunk.
 				const size_t chunkMaxBufferLength = GetBufferLength() - (ptr - GetBuffer());
 
-				auto* chunk = T::Factory(ptr, chunkMaxBufferLength);
+				auto* const chunk = T::Factory(ptr, chunkMaxBufferLength);
 
 				// NOTE: Do not fix/update the chunk buffer length since the caller
 				// probably wants to modify the chunk.
@@ -249,15 +274,6 @@ namespace RTC
 				HandleInPlaceChunk(chunk);
 
 				return chunk;
-			}
-
-			/**
-			 * Whether `BuildChunkInPlace()` was called and the caller didn't invoke
-			 * `Consolidate()` on the returned chunk yet.
-			 */
-			bool NeedsConsolidation() const
-			{
-				return this->needsConsolidation;
 			}
 
 			/**
@@ -273,8 +289,9 @@ namespace RTC
 
 		private:
 			/**
-			 * NOTE: Return CommonHeader* instead of const CommonHeader* since we may
-			 * want to modify its fields.
+			 * @remarks
+			 * - Return CommonHeader* instead of const CommonHeader* since we may
+			 *   want to modify its fields.
 			 */
 			CommonHeader* GetHeaderPointer() const
 			{
@@ -288,14 +305,11 @@ namespace RTC
 
 			virtual void HandleInPlaceChunk(Chunk* chunk) final;
 
-			virtual void AssertDoesNotNeedConsolidation() const final;
-
 		private:
-			// Chunks.
+			/**
+			 * Chunks.
+			 */
 			std::vector<Chunk*> chunks;
-			// Whether `BuildChunkInPlace()` was called and the caller didn't invoke
-			// `Consolidate()` on the returned chunk yet.
-			bool needsConsolidation{ false };
 		};
 	} // namespace SCTP
 } // namespace RTC

@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
 #include "Utils.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -24,12 +25,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class InvalidStreamIdentifierErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -37,34 +35,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a InvalidStreamIdentifierErrorCause.
+			 * Parse an `InvalidStreamIdentifierErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the error cause.
+			 * - `bufferLength` may exceed the exact length of the error cause.
 			 */
 			static InvalidStreamIdentifierErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a InvalidStreamIdentifierErrorCause.
+			 * Create an `InvalidStreamIdentifierErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the error cause real length.
+			 * - `bufferLength` could be greater than the error cause real length.
 			 */
 			static InvalidStreamIdentifierErrorCause* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a InvalidStreamIdentifierErrorCause.
+			 * Parse an `InvalidStreamIdentifierErrorCause`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseErrorCauses()`.
+			 * - To be used only by `Chunk::ParseErrorCauses()`.
 			 */
 			static InvalidStreamIdentifierErrorCause* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t causeLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			InvalidStreamIdentifierErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -95,9 +93,9 @@ namespace RTC
 				return InvalidStreamIdentifierErrorCause::InvalidStreamIdentifierErrorCauseHeaderLength;
 			}
 
-			virtual const std::string ContentToString() const override final;
-
 		private:
+			std::string ContentToString() const final;
+
 			void SetReserved();
 		};
 	} // namespace SCTP

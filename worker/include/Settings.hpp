@@ -2,7 +2,7 @@
 #define MS_SETTINGS_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
+#include "channel/ChannelRequest.hpp"
 #include "LogLevel.hpp"
 #include <ankerl/unordered_dense.h>
 #include <string>
@@ -24,12 +24,15 @@ public:
 		bool score{ false };
 		bool simulcast{ false };
 		bool svc{ false };
+		bool codec{ false };
 		bool sctp{ false };
 		bool message{ false };
 	};
 
 public:
-	// Struct holding the configuration.
+	/**
+	 * Struct with the configuration.
+	 */
 	struct Configuration
 	{
 		LogLevel logLevel{ LogLevel::LOG_ERROR };
@@ -38,16 +41,17 @@ public:
 		uint16_t rtcMaxPort{ 59999 };
 		std::string dtlsCertificateFile;
 		std::string dtlsPrivateKeyFile;
-#ifndef MS_USE_BUILTIN_BWE
-		std::string libwebrtcFieldTrials{ "WebRTC-Bwe-AlrLimitedBackoff/Enabled/" };
-#endif
 	};
 
 public:
 	static void SetConfiguration(int argc, char* argv[]);
+
 	static void SetLogLevel(std::string& level);
+
 	static void SetLogTags(const std::vector<std::string>& tags);
+
 	static void PrintConfiguration();
+
 	static void HandleRequest(Channel::ChannelRequest* request);
 
 private:

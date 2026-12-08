@@ -19,12 +19,12 @@ namespace RTC
 
 			Capabilities capabilities{};
 
-			const auto* remoteSupportedExtensionsParameter =
-			  remoteChunk->template GetFirstParameterOfType<SupportedExtensionsParameter>();
-			const auto* remoteForwardTsnSupportedParameter =
-			  remoteChunk->template GetFirstParameterOfType<ForwardTsnSupportedParameter>();
-			const auto* remoteZeroChecksumAcceptableParameter =
-			  remoteChunk->template GetFirstParameterOfType<ZeroChecksumAcceptableParameter>();
+			const auto* const remoteSupportedExtensionsParameter =
+			  remoteChunk->GetFirstParameterOfType<SupportedExtensionsParameter>();
+			const auto* const remoteForwardTsnSupportedParameter =
+			  remoteChunk->GetFirstParameterOfType<ForwardTsnSupportedParameter>();
+			const auto* const remoteZeroChecksumAcceptableParameter =
+			  remoteChunk->GetFirstParameterOfType<ZeroChecksumAcceptableParameter>();
 
 			// Streams announced by the remote endpoint in its INIT or INIT-ACK chunk.
 			capabilities.maxOutboundStreams = remoteChunk->GetNumberOfOutboundStreams();
@@ -57,7 +57,7 @@ namespace RTC
 			    ? remoteZeroChecksumAcceptableParameter->GetAlternateErrorDetectionMethod()
 			    : ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE;
 
-			// NOTE: No need to std::move(). Copy elision (RVO) is used for free in GCC
+			// NOTE: No need to `std::move()`. Copy elision (RVO) is used for free in GCC
 			// and clang in C++17 or higher.
 			return capabilities;
 		}
@@ -77,7 +77,8 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "  re-config: %s", this->reConfig ? "yes" : "no");
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  zero checksum alternate error detection method: %s",
+			  "  zero checksum alternate error detection method: 0x%08" PRIX32 " (%s)",
+			  static_cast<uint32_t>(this->zeroChecksumAlternateErrorDetectionMethod),
 			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
 			    this->zeroChecksumAlternateErrorDetectionMethod)
 			    .c_str());

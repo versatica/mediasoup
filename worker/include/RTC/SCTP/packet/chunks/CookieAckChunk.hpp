@@ -24,44 +24,41 @@ namespace RTC
 		 * - Length (16 bits): 4.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class CookieAckChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a CookieAckChunk.
+			 * Parse a `CookieAckChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static CookieAckChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a CookieAckChunk.
+			 * Create a `CookieAckChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static CookieAckChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a CookieAckChunk.
+			 * Parse a `CookieAckChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static CookieAckChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			CookieAckChunk(uint8_t* buffer, size_t bufferLength);
 

@@ -1,5 +1,4 @@
 #include "common.hpp"
-#include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "RTC/SCTP/packet/chunks/ReConfigChunk.hpp"
@@ -31,7 +30,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 			0x55, 0x66, 0x77, 0x88,
 			// Sender's Last Assigned TSN: 0xAABBCCDD
 			0xAA, 0xBB, 0xCC, 0xDD,
-			// Stream 1: 0x5001, stream 2: 0x5002
+			// Stream 1: 0x5001, Stream 2: 0x5002
 			0x50, 0x01, 0x50, 0x02,
 			// Stream 3: 0x5003, 2 bytes of padding
 			0x50, 0x03, 0x00, 0x00,
@@ -43,14 +42,15 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 			0x60, 0x01, 0x00, 0x00,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,
-			0xAA, 0xBB, 0xCC, 0xDD,
+			0xAA, 0xBB, 0xCC, 0xDD
 		};
 		// clang-format on
 
-		auto* chunk = RTC::SCTP::ReConfigChunk::Parse(buffer, sizeof(buffer));
+		std::unique_ptr<RTC::SCTP::ReConfigChunk> chunk{ RTC::SCTP::ReConfigChunk::Parse(
+			buffer, sizeof(buffer)) };
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ buffer,
 		  /*bufferLength*/ sizeof(buffer),
 		  /*length*/ 40,
@@ -64,7 +64,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*errorCausesCount*/ 0);
 
 		const auto* parameter1 =
-		  reinterpret_cast<const RTC::SCTP::OutgoingSsnResetRequestParameter*>(chunk->GetParameterAt(0));
+		  static_cast<const RTC::SCTP::OutgoingSsnResetRequestParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter1,
@@ -80,13 +80,13 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		REQUIRE(parameter1->GetSenderLastAssignedTsn() == 0xAABBCCDD);
 
 		const std::vector<uint16_t> expectedStreamIds1{
-			{ 0x5001, 0x5002, 0x5003 },
+			{ 0x5001, 0x5002, 0x5003 }
 		};
 
 		REQUIRE(parameter1->GetStreamIds() == expectedStreamIds1);
 
 		const auto* parameter2 =
-		  reinterpret_cast<const RTC::SCTP::IncomingSsnResetRequestParameter*>(chunk->GetParameterAt(1));
+		  static_cast<const RTC::SCTP::IncomingSsnResetRequestParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter2,
@@ -100,9 +100,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 
 		REQUIRE(parameter2->GetReconfigurationRequestSequenceNumber() == 0x44332211);
 
-		const std::vector<uint16_t> expectedStreamIds2{
-			0x6001,
-		};
+		const std::vector<uint16_t> expectedStreamIds2{ 0x6001 };
 
 		REQUIRE(parameter2->GetStreamIds() == expectedStreamIds2);
 
@@ -113,7 +111,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		std::memset(buffer, 0x00, sizeof(buffer));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::SerializeBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::SerializeBuffer),
 		  /*length*/ 40,
@@ -127,7 +125,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*errorCausesCount*/ 0);
 
 		parameter1 =
-		  reinterpret_cast<const RTC::SCTP::OutgoingSsnResetRequestParameter*>(chunk->GetParameterAt(0));
+		  static_cast<const RTC::SCTP::OutgoingSsnResetRequestParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter1,
@@ -144,7 +142,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		REQUIRE(parameter1->GetStreamIds() == expectedStreamIds1);
 
 		parameter2 =
-		  reinterpret_cast<const RTC::SCTP::IncomingSsnResetRequestParameter*>(chunk->GetParameterAt(1));
+		  static_cast<const RTC::SCTP::IncomingSsnResetRequestParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter2,
@@ -161,14 +159,12 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 
 		/* Clone it. */
 
-		auto* clonedChunk = chunk->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer));
+		chunk.reset(chunk->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer)));
 
 		std::memset(sctpCommon::SerializeBuffer, 0x00, sizeof(sctpCommon::SerializeBuffer));
 
-		delete chunk;
-
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ clonedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::CloneBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::CloneBuffer),
 		  /*length*/ 40,
@@ -181,8 +177,8 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		parameter1 = reinterpret_cast<const RTC::SCTP::OutgoingSsnResetRequestParameter*>(
-		  clonedChunk->GetParameterAt(0));
+		parameter1 =
+		  static_cast<const RTC::SCTP::OutgoingSsnResetRequestParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter1,
@@ -198,8 +194,8 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		REQUIRE(parameter1->GetSenderLastAssignedTsn() == 0xAABBCCDD);
 		REQUIRE(parameter1->GetStreamIds() == expectedStreamIds1);
 
-		parameter2 = reinterpret_cast<const RTC::SCTP::IncomingSsnResetRequestParameter*>(
-		  clonedChunk->GetParameterAt(1));
+		parameter2 =
+		  static_cast<const RTC::SCTP::IncomingSsnResetRequestParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter2,
@@ -213,17 +209,15 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 
 		REQUIRE(parameter2->GetReconfigurationRequestSequenceNumber() == 0x44332211);
 		REQUIRE(parameter2->GetStreamIds() == expectedStreamIds2);
-
-		delete clonedChunk;
 	}
 
 	SECTION("ReConfigChunk::Factory() succeeds")
 	{
-		auto* chunk = RTC::SCTP::ReConfigChunk::Factory(
-		  sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer));
+		std::unique_ptr<RTC::SCTP::ReConfigChunk> chunk{ RTC::SCTP::ReConfigChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 4,
@@ -238,7 +232,8 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 
 		/* Modify it by adding parameters. */
 
-		auto* parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
+		auto* const parameter1 =
+		  chunk->BuildParameterInPlace<RTC::SCTP::ReconfigurationResponseParameter>();
 
 		// Parameter will have 20 bytes length.
 		parameter1->SetReconfigurationResponseSequenceNumber(11112222);
@@ -247,7 +242,7 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		parameter1->Consolidate();
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 4 + 20,
@@ -260,8 +255,8 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* addedParameter1 =
-		  reinterpret_cast<const RTC::SCTP::ReconfigurationResponseParameter*>(chunk->GetParameterAt(0));
+		const auto* const addedParameter1 =
+		  static_cast<const RTC::SCTP::ReconfigurationResponseParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ addedParameter1,
@@ -282,12 +277,10 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 
 		/* Parse itself and compare. */
 
-		auto* parsedChunk = RTC::SCTP::ReConfigChunk::Parse(chunk->GetBuffer(), chunk->GetLength());
-
-		delete chunk;
+		chunk.reset(RTC::SCTP::ReConfigChunk::Parse(chunk->GetBuffer(), chunk->GetLength()));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ parsedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ 4 + 20,
 		  /*length*/ 4 + 20,
@@ -300,9 +293,8 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* parsedParameter1 =
-		  reinterpret_cast<const RTC::SCTP::ReconfigurationResponseParameter*>(
-		    parsedChunk->GetParameterAt(0));
+		const auto* const parsedParameter1 =
+		  static_cast<const RTC::SCTP::ReconfigurationResponseParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parsedParameter1,
@@ -320,7 +312,27 @@ SCENARIO("SCTP Re-Config Chunk (130)", "[serializable][sctp][chunk]")
 		REQUIRE(parsedParameter1->HasNextTsns() == true);
 		REQUIRE(parsedParameter1->GetSenderNextTsn() == 100000001);
 		REQUIRE(parsedParameter1->GetReceiverNextTsn() == 200000002);
+	}
 
-		delete parsedChunk;
+	SECTION("ReConfigChunk::ComputeLengthFor() succeeds")
+	{
+		REQUIRE(RTC::SCTP::ReConfigChunk::ComputeLengthFor(0) == 4);
+
+		const std::unique_ptr<RTC::SCTP::ReConfigChunk> chunk{ RTC::SCTP::ReConfigChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
+
+		auto* const parameter =
+		  chunk->BuildParameterInPlace<RTC::SCTP::OutgoingSsnResetRequestParameter>();
+
+		parameter->AddStreamId(4444);
+		parameter->AddStreamId(4445);
+		parameter->AddStreamId(4446);
+		parameter->Consolidate();
+
+		const size_t length = RTC::SCTP::ReConfigChunk::ComputeLengthFor(
+		  RTC::SCTP::OutgoingSsnResetRequestParameter::ComputeLengthFor(3));
+
+		REQUIRE(length == 28);
+		REQUIRE(chunk->GetLength() == length);
 	}
 }

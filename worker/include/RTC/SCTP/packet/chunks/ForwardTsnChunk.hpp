@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/chunks/AnyForwardTsnChunk.hpp"
 #include "Utils.hpp"
+#include <vector>
 
 namespace RTC
 {
@@ -39,12 +40,9 @@ namespace RTC
 		 *   that was skipped.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class ForwardTsnChunk : public AnyForwardTsnChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -52,34 +50,40 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a ForwardTsnChunk.
+			 * Parse a `ForwardTsnChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static ForwardTsnChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ForwardTsnChunk.
+			 * Create a `ForwardTsnChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static ForwardTsnChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
+			/**
+			 * Length (in bytes) of a `ForwardTsnChunk` with the given number of
+			 * skipped streams.
+			 */
+			static size_t ComputeLengthFor(size_t numSkippedStreams);
+
 		private:
 			/**
-			 * Parse a ForwardTsnChunk.
+			 * Parse a `ForwardTsnChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static ForwardTsnChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ForwardTsnChunk(uint8_t* buffer, size_t bufferLength);
 

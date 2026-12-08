@@ -1,9 +1,10 @@
 #include "common.hpp"
 #include "RTC/BWE/ReceiverTransportCongestionController.hpp"
-#include "RTC/RTCP/FeedbackPsRemb.hpp"
-#include "RTC/RTP/HeaderExtensionIds.hpp"
+#include "RTC/RTCP/packet/Packet.hpp"
+#include "RTC/RTCP/packet/RembPacket.hpp"
+#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
@@ -13,31 +14,6 @@
 
 SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportcongestioncontroller]")
 {
-	class TestReceiverTransportCongestionControllerListener
-	  : public RTC::BWE::ReceiverTransportCongestionController::Listener
-	{
-	public:
-		void OnReceiverTransportCongestionControllerSendRtcpPacket(
-		  RTC::BWE::ReceiverTransportCongestionController* /*receiverTransportCongestionControl*/,
-		  RTC::RTCP::Packet* packet) override
-		{
-			this->rtcpTypes.push_back(packet->GetType());
-
-			if (packet->GetType() == RTC::RTCP::Type::PSFB)
-			{
-				const auto* rembPacket = static_cast<RTC::RTCP::FeedbackPsRembPacket*>(packet);
-
-				this->rembBitrates.push_back(rembPacket->GetBitrate());
-				this->rembSsrcs.push_back(rembPacket->GetSsrcs());
-			}
-		}
-
-	public:
-		std::vector<RTC::RTCP::Type> rtcpTypes;
-		std::vector<int64_t> rembBitrates;
-		std::vector<std::vector<uint32_t>> rembSsrcs;
-	};
-
 	constexpr uint32_t Ssrc{ 1111 };
 	constexpr uint32_t Ssrc2{ 2222 };
 	constexpr uint8_t TransportWideCc01Id{ 5 };
@@ -48,8 +24,33 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 	constexpr size_t PayloadSize{ 1000 };
 	// Packets a burst is made of, which is what the estimation of the incoming link
 	// is drawn from.
-	constexpr int Probes{ 5 };
+	constexpr uint16_t Probes{ 5 };
 	constexpr std::string_view FeedbackTimerLabel{ "transport-wide-cc-feedback-generator-send" };
+
+	class TestReceiverTransportCongestionControllerListener
+	  : public RTC::BWE::ReceiverTransportCongestionController::Listener
+	{
+	public:
+		void OnReceiverTransportCongestionControllerSendRtcpPacket(
+		  RTC::BWE::ReceiverTransportCongestionController* /*receiverTransportCongestionController*/,
+		  const RTC::RTCP::Packet* packet) override
+		{
+			this->rtcpTypes.push_back(packet->GetType());
+
+			if (packet->GetType() == RTC::RTCP::Packet::PacketType::PSFB)
+			{
+				const auto* rembPacket = static_cast<const RTC::RTCP::RembPacket*>(packet);
+
+				this->rembBitrates.push_back(rembPacket->GetBitrate());
+				this->rembSsrcs.push_back(rembPacket->GetSsrcs());
+			}
+		}
+
+	public:
+		std::vector<RTC::RTCP::Packet::PacketType> rtcpTypes;
+		std::vector<int64_t> rembBitrates;
+		std::vector<std::vector<uint32_t>> rembSsrcs;
+	};
 
 	int64_t nowUs{ BaseTimeUs };
 
@@ -74,18 +75,18 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		packet->SetSsrc(Ssrc);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
 			 TransportWideCc01Id, /*len*/ 2,
 			 rtpCommon::DataBuffer }
 		};
 
-		packet->SetExtensions(RTC::RTP::Packet::ExtensionsType::OneByte, extensions);
+		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::HeaderExtensionIds headerExtensionIds;
+		RTC::RTP::ExtensionMapping extensionMapping;
 
-		headerExtensionIds.transportWideCc01 = TransportWideCc01Id;
+		extensionMapping.transportWideCc01 = TransportWideCc01Id;
 
-		packet->AssignExtensionIds(headerExtensionIds);
+		packet->SetExtensionMapping(extensionMapping);
 		packet->SetPayloadLength(PayloadSize);
 
 		REQUIRE(packet->UpdateTransportWideCc01(wideSeqNumber));
@@ -106,16 +107,18 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		packet->SetSsrc(ssrc);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME, AbsSendTimeId, /*len*/ 3, rtpCommon::DataBuffer }
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+			 AbsSendTimeId, /*len*/ 3,
+			 rtpCommon::DataBuffer }
 		};
 
-		packet->SetExtensions(RTC::RTP::Packet::ExtensionsType::OneByte, extensions);
+		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::HeaderExtensionIds headerExtensionIds;
+		RTC::RTP::ExtensionMapping extensionMapping;
 
-		headerExtensionIds.absSendTime = AbsSendTimeId;
+		extensionMapping.absSendTime = AbsSendTimeId;
 
-		packet->AssignExtensionIds(headerExtensionIds);
+		packet->SetExtensionMapping(extensionMapping);
 		packet->SetPayloadLength(PayloadSize);
 
 		REQUIRE(packet->UpdateAbsSendTime(Utils::Time::TimeUsToAbsSendTime(sendTimeUs)));
@@ -127,7 +130,7 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
 		for (uint16_t wideSeqNumber{ 0 }; wideSeqNumber < 10; ++wideSeqNumber)
@@ -136,8 +139,8 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 
 			const auto packet = buildTransportCcPacket(wideSeqNumber);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 		}
 
 		// Nothing goes out until the periodic timer of the feedback generator fires.
@@ -152,17 +155,17 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		REQUIRE(timer->EvaluateHasExpired());
 
 		REQUIRE(listener.rtcpTypes.size() == 1);
-		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Type::RTPFB);
+		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Packet::PacketType::RTPFB);
 
 		// The estimating is the remote sender's job for such a packet.
-		REQUIRE(receiverTransportCongestionControl.GetAvailableBitrate().has_value() == false);
+		REQUIRE(receiverTransportCongestionController.GetAvailableBitrate().has_value() == false);
 	}
 
 	SECTION("a packet whose Producer is already gone is still reported back")
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
 		for (uint16_t wideSeqNumber{ 0 }; wideSeqNumber < 10; ++wideSeqNumber)
@@ -174,7 +177,7 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 			// A packet still in flight when its Producer was closed brings no media
 			// kind, and leaving it out of the feedback would tell the remote sender
 			// that the link lost it.
-			receiverTransportCongestionControl.ReceiveRtpPacket(packet.get(), std::nullopt, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(packet.get(), std::nullopt, nowUs);
 		}
 
 		auto* timer = shared.GetTimer(FeedbackTimerLabel);
@@ -186,43 +189,44 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		REQUIRE(timer->EvaluateHasExpired());
 
 		REQUIRE(listener.rtcpTypes.size() == 1);
-		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Type::RTPFB);
+		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Packet::PacketType::RTPFB);
 	}
 
 	SECTION("a packet carrying only abs-send-time is estimated here and announced as a REMB")
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
-		REQUIRE(receiverTransportCongestionControl.GetAvailableBitrate().has_value() == false);
+		REQUIRE(receiverTransportCongestionController.GetAvailableBitrate().has_value() == false);
 
 		// A burst of packets spaced evenly, which is what the estimation is drawn
 		// from at the beginning of a call.
-		for (int idx{ 0 }; idx < Probes; ++idx)
+		for (uint16_t idx{ 0 }; idx < Probes; ++idx)
 		{
 			nowUs += 10 * 1000;
 
 			const auto packet = buildRembPacket(nowUs, Ssrc);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 		}
 
 		REQUIRE(listener.rtcpTypes.size() == 1);
-		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Type::PSFB);
+		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Packet::PacketType::PSFB);
 		REQUIRE(listener.rembBitrates.at(0) > 0);
 
 		// What went out is what is reported as available.
-		REQUIRE(receiverTransportCongestionControl.GetAvailableBitrate() == listener.rembBitrates.at(0));
+		REQUIRE(
+		  receiverTransportCongestionController.GetAvailableBitrate() == listener.rembBitrates.at(0));
 	}
 
 	SECTION("each packet of a transport carrying both kinds of stream takes its own path")
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
 		// One stream negotiated transport-cc and another only abs-send-time, which
@@ -236,19 +240,19 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 			// built over the same buffer.
 			auto packet = buildTransportCcPacket(idx);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 
 			packet = buildRembPacket(nowUs, Ssrc2);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 		}
 
 		// The abs-send-time stream was estimated here and announced right away,
 		// while the transport-cc one waits for the periodic feedback.
 		REQUIRE(listener.rtcpTypes.size() == 1);
-		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Type::PSFB);
+		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Packet::PacketType::PSFB);
 
 		// And only the abs-send-time stream is in the REMB, since the other one is
 		// not estimated here at all.
@@ -263,31 +267,31 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		REQUIRE(timer->EvaluateHasExpired());
 
 		REQUIRE(listener.rtcpTypes.size() == 2);
-		REQUIRE(listener.rtcpTypes.at(1) == RTC::RTCP::Type::RTPFB);
+		REQUIRE(listener.rtcpTypes.at(1) == RTC::RTCP::Packet::PacketType::RTPFB);
 	}
 
 	SECTION("a stream that is removed stops being announced")
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
 		// A burst where two streams alternate, so that the estimation applies to both.
-		for (int idx{ 0 }; idx < Probes; ++idx)
+		for (uint16_t idx{ 0 }; idx < Probes; ++idx)
 		{
 			nowUs += 10 * 1000;
 
 			const auto packet = buildRembPacket(nowUs, idx % 2 == 0 ? Ssrc : Ssrc2);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 		}
 
 		REQUIRE(listener.rembSsrcs.size() == 1);
 		REQUIRE(listener.rembSsrcs.at(0).size() == 2);
 
-		receiverTransportCongestionControl.RemoveStream(Ssrc2);
+		receiverTransportCongestionController.RemoveStream(Ssrc2);
 
 		// Long enough for the next packet to bring another estimation out, and far
 		// shorter than what it takes for a silent stream to be forgotten on its own.
@@ -295,7 +299,8 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 
 		const auto packet = buildRembPacket(nowUs, Ssrc);
 
-		receiverTransportCongestionControl.ReceiveRtpPacket(packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+		receiverTransportCongestionController.ReceiveRtpPacket(
+		  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 
 		REQUIRE(listener.rembSsrcs.size() == 2);
 		REQUIRE(listener.rembSsrcs.at(1) == std::vector<uint32_t>{ Ssrc });
@@ -305,29 +310,29 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
 		// The very same burst that gives an estimation when it carries video.
-		for (int idx{ 0 }; idx < Probes; ++idx)
+		for (uint16_t idx{ 0 }; idx < Probes; ++idx)
 		{
 			nowUs += 10 * 1000;
 
 			const auto packet = buildRembPacket(nowUs, Ssrc);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::AUDIO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::AUDIO, nowUs);
 		}
 
 		REQUIRE(listener.rtcpTypes.empty());
-		REQUIRE(receiverTransportCongestionControl.GetAvailableBitrate().has_value() == false);
+		REQUIRE(receiverTransportCongestionController.GetAvailableBitrate().has_value() == false);
 	}
 
 	SECTION("an audio packet carrying the transport wide sequence number is reported like video")
 	{
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
 		for (uint16_t wideSeqNumber{ 0 }; wideSeqNumber < 10; ++wideSeqNumber)
@@ -336,8 +341,8 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 
 			const auto packet = buildTransportCcPacket(wideSeqNumber);
 
-			receiverTransportCongestionControl.ReceiveRtpPacket(
-			  packet.get(), RTC::Media::Kind::AUDIO, nowUs);
+			receiverTransportCongestionController.ReceiveRtpPacket(
+			  packet.get(), RTC::RTP::Media::Kind::AUDIO, nowUs);
 		}
 
 		auto* timer = shared.GetTimer(FeedbackTimerLabel);
@@ -349,7 +354,7 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		REQUIRE(timer->EvaluateHasExpired());
 
 		REQUIRE(listener.rtcpTypes.size() == 1);
-		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Type::RTPFB);
+		REQUIRE(listener.rtcpTypes.at(0) == RTC::RTCP::Packet::PacketType::RTPFB);
 	}
 
 	SECTION("the cap is announced even for a packet that is only reported back")
@@ -358,16 +363,17 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
-		receiverTransportCongestionControl.SetMaxIncomingBitrate(MaxIncomingBitrate);
+		receiverTransportCongestionController.SetMaxIncomingBitrate(MaxIncomingBitrate);
 
 		nowUs += 10 * 1000;
 
 		const auto packet = buildTransportCcPacket(/*wideSeqNumber*/ 0);
 
-		receiverTransportCongestionControl.ReceiveRtpPacket(packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+		receiverTransportCongestionController.ReceiveRtpPacket(
+		  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 
 		// Nothing else can tell the remote sender to hold back, since in this mode it
 		// is the one estimating.
@@ -375,22 +381,22 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 		REQUIRE(listener.rembBitrates.at(0) == MaxIncomingBitrate);
 	}
 
-	SECTION("a cap of zero is no cap at all")
+	SECTION("no cap given is no cap at all")
 	{
 		constexpr int64_t MaxIncomingBitrate{ 500000 };
 
 		TestReceiverTransportCongestionControllerListener listener;
 
-		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionControl(
+		RTC::BWE::ReceiverTransportCongestionController receiverTransportCongestionController(
 		  std::addressof(listener), std::addressof(shared), {});
 
-		receiverTransportCongestionControl.SetMaxIncomingBitrate(MaxIncomingBitrate);
+		receiverTransportCongestionController.SetMaxIncomingBitrate(MaxIncomingBitrate);
 
 		// The cap went out as soon as it was set.
 		REQUIRE(listener.rembBitrates.size() == 1);
 		REQUIRE(listener.rembBitrates.at(0) == MaxIncomingBitrate);
 
-		receiverTransportCongestionControl.SetMaxIncomingBitrate(0);
+		receiverTransportCongestionController.SetMaxIncomingBitrate(std::nullopt);
 
 		// A REMB of zero is how the remote sender is told that it may send whatever it
 		// wants again, and the first of them goes out without waiting.
@@ -403,7 +409,8 @@ SCENARIO("BWE ReceiverTransportCongestionController", "[bwe][receivertransportco
 
 		const auto packet = buildTransportCcPacket(/*wideSeqNumber*/ 0);
 
-		receiverTransportCongestionControl.ReceiveRtpPacket(packet.get(), RTC::Media::Kind::VIDEO, nowUs);
+		receiverTransportCongestionController.ReceiveRtpPacket(
+		  packet.get(), RTC::RTP::Media::Kind::VIDEO, nowUs);
 
 		REQUIRE(listener.rembBitrates.size() == 3);
 		REQUIRE(listener.rembBitrates.back() == 0);

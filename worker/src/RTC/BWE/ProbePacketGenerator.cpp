@@ -4,7 +4,7 @@
 #include "RTC/BWE/ProbePacketGenerator.hpp"
 #include "Logger.hpp"
 #include "RTC/Consts.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include <cstring> // std::memcpy()
 #include <vector>
@@ -17,25 +17,19 @@ namespace RTC
 
 		static constexpr size_t ExtensionsBufferLength{ 200 };
 		alignas(4) static thread_local uint8_t ExtensionsBuffer[ExtensionsBufferLength];
-		// How much the RTP timestamp moves from one packet to the next.
-		// NOTE: It stands for no lapse of media, since there is none to play out.
-		// It just has to move so that the packets don't all claim to belong to the
-		// same instant.
-		static constexpr uint32_t TimestampStep{ 20 };
 
 		/* Instance methods. */
 
-		ProbePacketGenerator::ProbePacketGenerator(Listener* listener) : listener(listener)
+		ProbePacketGenerator::ProbePacketGenerator(Listener* listener)
+		  : listener(listener),
+		    packet(RTC::RTP::Packet::Factory(this->packetBuffer.data(), this->packetBuffer.size())),
+		    baseTimestamp(Utils::Crypto::GetRandomUInt<uint32_t>(0, 4294967295))
 		{
 			MS_TRACE();
-
-			this->packet.reset(
-			  RTC::RTP::Packet::Factory(this->packetBuffer.data(), this->packetBuffer.size()));
 
 			this->packet->SetPayloadType(RTC::Consts::BweProbeRtpPayloadType);
 			this->packet->SetSsrc(RTC::Consts::BweProbeRtpSsrc);
 			this->packet->SetSequenceNumber(Utils::Crypto::GetRandomUInt<uint16_t>(0, 65535));
-			this->packet->SetTimestamp(Utils::Crypto::GetRandomUInt<uint32_t>(0, 4294967295));
 
 			// The extensions that make the packets reportable, so that the receiver
 			// tells when each of them arrived.
@@ -48,8 +42,8 @@ namespace RTC
 				extenLen = RTC::Consts::BweProbeRtpMid.size();
 
 				extensions.emplace_back(
-				  /*type*/ RTC::RtpHeaderExtensionUri::Type::MID,
-				  /*id*/ static_cast<uint8_t>(RTC::RtpHeaderExtensionUri::Type::MID),
+				  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::MID,
+				  /*id*/ static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::MID),
 				  /*len*/ extenLen,
 				  /*value*/ bufferPtr);
 
@@ -66,8 +60,8 @@ namespace RTC
 				extenLen = 3;
 
 				extensions.emplace_back(
-				  /*type*/ RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
-				  /*id*/ static_cast<uint8_t>(RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME),
+				  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+				  /*id*/ static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME),
 				  /*len*/ extenLen,
 				  /*value*/ bufferPtr);
 
@@ -81,18 +75,21 @@ namespace RTC
 				extenLen = 2;
 
 				extensions.emplace_back(
-				  /*type*/ RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
-				  /*id*/ static_cast<uint8_t>(RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01),
+				  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
+				  /*id*/ static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01),
 				  /*len*/ extenLen,
 				  /*value*/ bufferPtr);
 			}
 
-			this->packet->SetExtensions(RTC::RTP::Packet::ExtensionsType::OneByte, extensions);
+			const bool extensionsSet =
+			  this->packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions);
+
+			MS_ASSERT(extensionsSet, "no room in the packet buffer for the header extensions");
 
 			this->minPacketLength = this->packet->GetLength();
 		}
 
-		void ProbePacketGenerator::GeneratePackets(size_t size)
+		void ProbePacketGenerator::GeneratePackets(size_t size, int64_t nowUs)
 		{
 			MS_TRACE();
 
@@ -107,10 +104,22 @@ namespace RTC
 				size = ProbePacketGenerator::MaxGeneratePacketsSize;
 			}
 
+			// The RTP timestamp follows the clock, so that the Sender Reports of the
+			// stream, which extrapolate it from the last packet sent, never go
+			// backwards.
+			const int64_t nowTicks = (nowUs * (RTC::Consts::BweProbeRtpClockRate / 1000)) / 1000;
+
 			size_t remaining{ size };
 
 			while (remaining > 0)
 			{
+				// Packets handed over at the same instant still get RTP timestamps one
+				// after another, so that they don't all claim to belong to the same
+				// instant.
+				const int64_t timestampTicks = this->lastTimestampTicks.has_value()
+				                                 ? std::max(nowTicks, this->lastTimestampTicks.value() + 1)
+				                                 : nowTicks;
+
 				// A packet cannot be shorter than its own header, so the last one of a
 				// burst overshoots rather than falling short.
 				size_t length = std::clamp(
@@ -118,8 +127,10 @@ namespace RTC
 				  this->minPacketLength,
 				  ProbePacketGenerator::MaxPacketLength);
 
+				this->lastTimestampTicks = timestampTicks;
+
 				this->packet->SetSequenceNumber(this->packet->GetSequenceNumber() + 1);
-				this->packet->SetTimestamp(this->packet->GetTimestamp() + TimestampStep);
+				this->packet->SetTimestamp(static_cast<uint32_t>(this->baseTimestamp + timestampTicks));
 				this->packet->SetPayloadLength(length - this->minPacketLength);
 
 				// NOTE: The length is read back rather than assumed, since padding the

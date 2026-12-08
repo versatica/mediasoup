@@ -452,6 +452,7 @@ fn get_producer_rtp_parameters_mapping_get_consumable_rtp_parameters_get_consume
         &remote_rtp_capabilities,
         false,
         true,
+        false,
     )
     .expect("Failed to get consumer RTP parameters");
 
@@ -539,6 +540,16 @@ fn get_producer_rtp_parameters_mapping_get_consumable_rtp_parameters_get_consume
 
     let pipe_consumer_rtp_parameters =
         get_pipe_consumer_rtp_parameters(&consumable_rtp_parameters, false);
+
+    // The Dependency-Descriptor header extension is not added since this Producer did not
+    // negotiate it, so there is none to forward.
+    assert!(!pipe_consumer_rtp_parameters.header_extensions.contains(
+        &RtpHeaderExtensionParameters {
+            uri: RtpHeaderExtensionUri::DependencyDescriptor,
+            id: 7,
+            encrypt: false,
+        }
+    ));
 
     assert_eq!(
         pipe_consumer_rtp_parameters.codecs,

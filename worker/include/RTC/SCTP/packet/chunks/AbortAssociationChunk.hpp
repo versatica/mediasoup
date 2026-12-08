@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_ABORT_ASSOCIATION_ERROR_CHUNK_HPP
-#define MS_RTC_SCTP_ABORT_ASSOCIATION_ERROR_CHUNK_HPP
+#ifndef MS_RTC_SCTP_ABORT_ASSOCIATION_CHUNK_HPP
+#define MS_RTC_SCTP_ABORT_ASSOCIATION_CHUNK_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
@@ -33,44 +33,41 @@ namespace RTC
 		 * Optional variable-length error causes (anyone).
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class AbortAssociationChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a AbortAssociationChunk.
+			 * Parse an `AbortAssociationChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static AbortAssociationChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a AbortAssociationChunk.
+			 * Create an `AbortAssociationChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static AbortAssociationChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a AbortAssociationChunk.
+			 * Parse an `AbortAssociationChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static AbortAssociationChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			AbortAssociationChunk(uint8_t* buffer, size_t bufferLength);
 

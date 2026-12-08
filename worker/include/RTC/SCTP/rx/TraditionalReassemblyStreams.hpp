@@ -49,7 +49,7 @@ namespace RTC
 			{
 			public:
 				explicit OrderedStream(TraditionalReassemblyStreams* parent, uint16_t nextSsn = 0)
-				  : StreamBase(parent), nextSsn(ssnUnwrapper.Unwrap(nextSsn))
+				  : StreamBase(parent), nextSsn(this->ssnUnwrapper.Unwrap(nextSsn))
 				{
 				}
 
@@ -60,7 +60,7 @@ namespace RTC
 				void Reset()
 				{
 					this->ssnUnwrapper.Reset();
-					this->nextSsn = this->ssnUnwrapper.Unwrap(uint16_t(0));
+					this->nextSsn = this->ssnUnwrapper.Unwrap(uint16_t{ 0 });
 				}
 
 				uint16_t GetNextSsn() const
@@ -70,7 +70,7 @@ namespace RTC
 
 				bool HasUnassembledChunks() const
 				{
-					return !chunksBySsn.empty();
+					return !this->chunksBySsn.empty();
 				}
 
 			private:
@@ -94,8 +94,10 @@ namespace RTC
 				  Types::UnwrappedSsn ssn, Types::UnwrappedTsn tsn, UserData data);
 
 			private:
-				// NOTE: This must be an ordered container to be able to iterate in SSN
-				// order.
+				/**
+				 * NOTE: This must be an ordered container to be able to iterate in SSN
+				 * order.
+				 */
 				std::map<Types::UnwrappedSsn, ChunkMap> chunksBySsn;
 				Types::UnwrappedSsn::Unwrapper ssnUnwrapper;
 				Types::UnwrappedSsn nextSsn;
@@ -104,7 +106,7 @@ namespace RTC
 		private:
 			/**
 			 * Manages all received data for a specific unordered stream, and assembles
-			 *  messages when possible.
+			 * messages when possible.
 			 */
 			class UnorderedStream : StreamBase
 			{
@@ -141,8 +143,7 @@ namespace RTC
 				 * message, which has the `isBeginning` flag set. If there are any gaps,
 				 * or if the beginning can't be found, `std::nullopt` is returned.
 				 */
-				std::optional<std::map<Types::UnwrappedTsn, UserData>::iterator> FindBeginning(
-				  std::map<Types::UnwrappedTsn, UserData>::iterator it);
+				std::optional<ChunkMap::iterator> FindBeginning(ChunkMap::iterator it);
 
 				/**
 				 * Given a map (`chunks`) and an iterator to within that map (`it`),
@@ -150,8 +151,7 @@ namespace RTC
 				 * in that message, which has the `isEnd` flag set. If there are any
 				 * gaps, or if the end can't be found, `std::nullopt` is returned.
 				 */
-				std::optional<std::map<Types::UnwrappedTsn, UserData>::iterator> FindEnd(
-				  std::map<Types::UnwrappedTsn, UserData>::iterator it);
+				std::optional<ChunkMap::iterator> FindEnd(ChunkMap::iterator it);
 
 			private:
 				ChunkMap chunks;
@@ -171,9 +171,13 @@ namespace RTC
 			void ResetStreams(std::span<const uint16_t> streamIds) override;
 
 		private:
-			// Callback for when a message has been assembled.
+			/**
+			 * Callback for when a message has been assembled.
+			 */
 			const OnAssembledMessage onAssembledMessage;
-			// All unordered and ordered streams, managing not-yet-assembled data.
+			/**
+			 * All unordered and ordered streams, managing not-yet-assembled data.
+			 */
 			std::map<uint16_t, UnorderedStream> unorderedStreams;
 			std::map<uint16_t, OrderedStream> orderedStreams;
 		};

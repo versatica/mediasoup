@@ -43,14 +43,23 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new OperationErrorChunk(buffer, bufferLength);
+			auto* const chunk = new OperationErrorChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::OPERATION_ERROR, 0, Chunk::ChunkHeaderLength);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum OperationErrorChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `OperationErrorChunk` length.
 
 			return chunk;
+		}
+
+		size_t OperationErrorChunk::ComputeLengthFor(size_t errorCausesLength)
+		{
+			MS_TRACE();
+
+			// The error causes go right after the chunk header, and each one is
+			// already padded to 4 bytes.
+			return Chunk::ChunkHeaderLength + errorCausesLength;
 		}
 
 		OperationErrorChunk* OperationErrorChunk::ParseStrict(
@@ -58,7 +67,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* chunk = new OperationErrorChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new OperationErrorChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
 			// Parse error causes.
 			if (!chunk->ParseErrorCauses())
@@ -66,11 +75,12 @@ namespace RTC
 				MS_WARN_DEV("failed to parse error causes");
 
 				delete chunk;
+
 				return nullptr;
 			}
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -105,7 +115,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new OperationErrorChunk(buffer, bufferLength);
+			auto* const clonedChunk = new OperationErrorChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -117,7 +127,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new OperationErrorChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk =
+			  new OperationErrorChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

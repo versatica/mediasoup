@@ -63,15 +63,15 @@ namespace RTC
 				 * Instant the packet says it left the sender, in the sender's own
 				 * timeline (us).
 				 */
-				int64_t sendTimeUs;
+				int64_t sendTimeUs{ 0 };
 				/**
 				 * Instant the packet arrived (us).
 				 */
-				int64_t receiveTimeUs;
+				int64_t receiveTimeUs{ 0 };
 				/**
 				 * Size of the packet (bytes).
 				 */
-				size_t payloadSize;
+				size_t payloadSize{ 0 };
 			};
 
 			/**
@@ -115,12 +115,12 @@ namespace RTC
 				/**
 				 * Number of probes in the run.
 				 */
-				int count{ 0 };
+				int64_t count{ 0 };
 				/**
 				 * How many of those probes came far enough apart from the previous one
 				 * for the gap to be measurable.
 				 */
-				int numAboveMinDelta{ 0 };
+				int64_t numAboveMinDelta{ 0 };
 			};
 
 			enum class ProbeResult : uint8_t
@@ -129,10 +129,24 @@ namespace RTC
 				NO_UPDATE
 			};
 
+		private:
+			/**
+			 * Whether the given send delta is close enough to the mean of the run being
+			 * accumulated to belong to it.
+			 */
+			static bool IsWithinClusterBounds(int64_t sendDeltaUs, const Cluster& clusterAggregate);
+
+			/**
+			 * Close the run being accumulated and keep it, unless it is too short or
+			 * covers no time at all.
+			 */
+			static void MaybeAddCluster(const Cluster& clusterAggregate, std::list<Cluster>& clusters);
+
 		public:
 			explicit RemoteBitrateEstimatorAbsSendTime(Listener* listener);
 
 			RemoteBitrateEstimatorAbsSendTime(const RemoteBitrateEstimatorAbsSendTime&) = delete;
+
 			RemoteBitrateEstimatorAbsSendTime& operator=(const RemoteBitrateEstimatorAbsSendTime&) = delete;
 
 			/**
@@ -166,18 +180,6 @@ namespace RTC
 
 		private:
 			/**
-			 * Whether the given send delta is close enough to the mean of the run being
-			 * accumulated to belong to it.
-			 */
-			static bool IsWithinClusterBounds(int64_t sendDeltaUs, const Cluster& clusterAggregate);
-
-			/**
-			 * Close the run being accumulated and keep it, unless it is too short or
-			 * covers no time at all.
-			 */
-			static void MaybeAddCluster(const Cluster& clusterAggregate, std::list<Cluster>& clusters);
-
-			/**
 			 * Split the probes seen so far into runs of similar send deltas.
 			 */
 			std::list<Cluster> ComputeClusters() const;
@@ -207,27 +209,41 @@ namespace RTC
 			void TimeoutStreams(int64_t nowUs);
 
 		private:
-			Listener* listener{ nullptr };
-			// Recreated whenever every stream times out, since the groups of a stream
-			// that is gone say nothing about the ones of whatever comes next.
+			Listener* const listener;
+			/**
+			 * Recreated whenever every stream times out, since the groups of a stream
+			 * that is gone say nothing about the ones of whatever comes next.
+			 */
 			std::unique_ptr<InterArrival> interArrival;
 			std::unique_ptr<OveruseEstimator> overuseEstimator;
 			OveruseDetector overuseDetector;
-			// Rate at which data is coming in, which is what bounds the estimation.
+			/**
+			 * Rate at which data is coming in, which is what bounds the estimation.
+			 */
 			RTC::RateCalculator incomingRateCalculator;
-			// Whether the meter above has reported a rate at least once, so that a
-			// stream falling silent can be told apart from never having measured
-			// anything.
+			/**
+			 * Whether the meter above has reported a rate at least once, so that a
+			 * stream falling silent can be told apart from never having measured
+			 * anything.
+			 */
 			bool incomingBitrateInitialized{ false };
-			// Packets big enough to have been paced by the sender, kept while a burst
-			// is still being looked for.
+			/**
+			 * Packets big enough to have been paced by the sender, kept while a burst
+			 * is still being looked for.
+			 */
 			std::list<Probe> probes;
-			// Instant of the first packet ever fed, which bounds how long bursts are
-			// looked for.
+			/**
+			 * Instant of the first packet ever fed, which bounds how long bursts are
+			 * looked for.
+			 */
 			std::optional<int64_t> firstPacketTimeUs;
-			// Instant the listener was told about the estimation for the last time.
+			/**
+			 * Instant the listener was told about the estimation for the last time.
+			 */
 			std::optional<int64_t> lastUpdateUs;
-			// Instant each stream was last seen at.
+			/**
+			 * Instant each stream was last seen at.
+			 */
 			ankerl::unordered_dense::map<uint32_t, int64_t> ssrcs;
 			AimdRateControl remoteRateControl;
 		};

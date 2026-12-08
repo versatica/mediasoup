@@ -1,5 +1,5 @@
-#ifndef MS_MOCKS_RTC_SCTP_MOCK_TRANSMISSION_CONTROL_BLOCK_HPP
-#define MS_MOCKS_RTC_SCTP_MOCK_TRANSMISSION_CONTROL_BLOCK_HPP
+#ifndef MS_MOCKS_RTC_SCTP_MOCK_TRANSMISSION_CONTROL_BLOCK_CONTEXT_HPP
+#define MS_MOCKS_RTC_SCTP_MOCK_TRANSMISSION_CONTROL_BLOCK_CONTEXT_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/association/TransmissionControlBlockContextInterface.hpp"
@@ -8,8 +8,8 @@
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "mocks/include/mockTypes.hpp"
 #include <queue>
-#include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace mocks
 {
@@ -24,7 +24,7 @@ namespace mocks
 				using GetCurrentRtoUsAction = std::function<int64_t()>;
 
 			public:
-				explicit MockTransmissionControlBlockContext(
+				MockTransmissionControlBlockContext(
 				  ::RTC::SCTP::AssociationListenerInterface& associationListener,
 				  const ::RTC::SCTP::SctpOptions& sctpOptions)
 				  : associationListener(associationListener), sctpOptions(sctpOptions)
@@ -59,7 +59,7 @@ namespace mocks
 				{
 					if (!this->getCurrentRtoUsOnceActions.empty())
 					{
-						auto action = std::move(this->getCurrentRtoUsOnceActions.front());
+						const auto action = std::move(this->getCurrentRtoUsOnceActions.front());
 
 						this->getCurrentRtoUsOnceActions.pop();
 
@@ -80,7 +80,6 @@ namespace mocks
 
 				void ClearTxErrorCounter() override
 				{
-					this->incrementTxErrorCounterCallCount = 0;
 				}
 
 				bool HasTooManyTxErrors() const override
@@ -93,8 +92,9 @@ namespace mocks
 
 				bool SendPacket(::RTC::SCTP::Packet* packet) override;
 
-				// Methods for testing.
 			public:
+				// Methods for testing.
+
 				void SetAssociationEstablished(bool associationEstablished)
 				{
 					this->associationEstablished = associationEstablished;
@@ -138,7 +138,7 @@ namespace mocks
 					return *this;
 				}
 
-				mocks::VerificationResult VerifyExpectations() const
+				[[nodiscard]] mocks::VerificationResult VerifyExpectations() const
 				{
 					if (
 					  this->expectedObserveRttUsCallCount.has_value() &&
@@ -180,24 +180,27 @@ namespace mocks
 				}
 
 			private:
-				// Passed by argument.
 				::RTC::SCTP::AssociationListenerInterface& associationListener;
 				const ::RTC::SCTP::SctpOptions sctpOptions;
 
-				// ObserveRttUs().
+				// `ObserveRttUs()`.
+
 				size_t observeRttUsCallCount{ 0 };
 				std::optional<size_t> expectedObserveRttUsCallCount;
 				std::optional<int64_t> observeRttUsCalledWith;
 				std::optional<int64_t> expectedObserveRttUsCalledWith;
 
-				// GetCurrentRtoUs().
+				// `GetCurrentRtoUs()`.
+
 				mutable std::queue<GetCurrentRtoUsAction> getCurrentRtoUsOnceActions;
 
-				// IncrementTxErrorCounter().
+				// `IncrementTxErrorCounter()`.
+
 				size_t incrementTxErrorCounterCallCount{ 0 };
 				std::optional<size_t> expectedIncrementTxErrorCounterCallCount;
 
 				// Others.
+
 				bool associationEstablished{ false };
 			};
 		} // namespace SCTP

@@ -44,7 +44,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new SsnTsnResetRequestParameter(buffer, bufferLength);
+			auto* const parameter = new SsnTsnResetRequestParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::SSN_TSN_RESET_REQUEST,
@@ -53,7 +53,7 @@ namespace RTC
 			// Initialize header extra fields to zero.
 			parameter->SetReconfigurationRequestSequenceNumber(0);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -73,7 +73,8 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter = new SsnTsnResetRequestParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter =
+			  new SsnTsnResetRequestParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
 		}
@@ -111,7 +112,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new SsnTsnResetRequestParameter(buffer, bufferLength);
+			auto* const clonedParameter = new SsnTsnResetRequestParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -129,7 +130,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter =
+			auto* const softClonedParameter =
 			  new SsnTsnResetRequestParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);

@@ -1,17 +1,19 @@
 #ifndef MS_SHARED_HPP
 #define MS_SHARED_HPP
 
-#include "Channel/ChannelMessageRegistrator.hpp"
-#include "Channel/ChannelNotifier.hpp"
+#include "common.hpp"
+#include "channel/ChannelMessageRegistrator.hpp"
+#include "channel/ChannelNotifier.hpp"
 #include "DepLibUV.hpp"
 #include "SharedInterface.hpp"
+#include <string>
 
 class Shared : public SharedInterface
 {
 public:
-	explicit Shared(
-	  Channel::ChannelMessageRegistrator* channelMessageRegistrator,
-	  Channel::ChannelNotifier* channelNotifier);
+	Shared(
+	  std::unique_ptr<Channel::ChannelMessageRegistrator> channelMessageRegistrator,
+	  std::unique_ptr<Channel::ChannelNotifier> channelNotifier);
 
 	~Shared() override;
 
@@ -52,8 +54,8 @@ public:
 	}
 
 private:
-	std::unique_ptr<Channel::ChannelMessageRegistrator> channelMessageRegistrator;
-	std::unique_ptr<Channel::ChannelNotifier> channelNotifier;
+	const std::unique_ptr<Channel::ChannelMessageRegistrator> channelMessageRegistrator;
+	const std::unique_ptr<Channel::ChannelNotifier> channelNotifier;
 };
 
 #endif

@@ -2,6 +2,7 @@
 #define MS_RTC_RTP_CODECS_AV1_HPP
 
 #include "common.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
 
@@ -13,103 +14,70 @@ namespace RTC
 		{
 			class AV1
 			{
+			private:
+				/**
+				 * Bits AV1 numbers its frames with. It does not number them itself, so
+				 * they are the ones the Dependency Descriptor gives.
+				 */
+				static constexpr uint8_t FrameIdLength{ DependencyDescriptor::FrameIdLength };
+
 			public:
+				/**
+				 * Aggregation header of the packet, which is all that an AV1 payload
+				 * tells about itself. The layers of the frame are only told by the
+				 * Dependency Descriptor.
+				 */
 				struct PayloadDescriptor : public Codecs::PayloadDescriptor
 				{
-					struct EncodingData
-					{
-						uint32_t maxSpatialLayer{ 0 };
-						uint32_t maxTemporalLayer{ 0 };
-					};
+					// Pure virtual methods inherited from Codecs::PayloadDescriptor.
 
-					struct Encoder : public Codecs::PayloadDescriptor::Encoder
-					{
-						~Encoder() override = default;
-						explicit Encoder(EncodingData encodingData) : encodingData(encodingData)
-						{
-						}
-						void Encode(AV1::PayloadDescriptor* payloadDescriptor) const;
-
-						EncodingData encodingData;
-					};
-
-					explicit PayloadDescriptor(std::unique_ptr<Codecs::DependencyDescriptor>& dependencyDescriptor);
-					/* Pure virtual methods inherited from Codecs::PayloadDescriptor. */
 					~PayloadDescriptor() override = default;
 
 					void Dump(int indentation = 0) const override;
-					void UpdateListener(Codecs::DependencyDescriptor::Listener* listener) const
-					{
-						if (this->dependencyDescriptor)
-						{
-							this->dependencyDescriptor->UpdateListener(listener);
-						}
-					}
-					void Encode();
-					void Restore() const;
-					void UpdateActiveDecodeTargets(uint16_t spatialLayer, uint16_t temporalLayer);
-					std::unique_ptr<Codecs::PayloadDescriptor::Encoder> GetEncoder() const
-					{
-						if (this->encoder.has_value())
-						{
-							return std::make_unique<Encoder>(this->encoder.value());
-						}
-						else
-						{
-							return nullptr;
-						}
-					}
 
-					void CreateEncoder(EncodingData encodingData)
-					{
-						this->encoder = Encoder(encodingData);
-					}
-
-					// Fields in Dependency Descriptor extension.
-					bool startOfFrame{ false };
-					bool endOfFrame{ false };
-					uint16_t frameNumber{ 0 };
-					uint8_t spatialLayer{ 0 };
-					uint8_t temporalLayer{ 0 };
-					std::unique_ptr<Codecs::DependencyDescriptor> dependencyDescriptor{ nullptr };
-					// Parsed values.
+					/**
+					 * Z: Whether the first OBU element continues one from the previous
+					 * packet.
+					 */
+					uint8_t z : 1 { 0 };
+					/**
+					 * Y: Whether the last OBU element continues in the next packet.
+					 */
+					uint8_t y : 1 { 0 };
+					/**
+					 * W: OBU elements in the packet, or 0 if every one of them carries its
+					 * length.
+					 */
+					uint8_t w : 2 { 0 };
+					/**
+					 * N: Whether the packet is the first one of a coded video sequence.
+					 */
+					uint8_t n : 1 { 0 };
+					/**
+					 * Whether the packet starts a key frame: it is the first one of a coded
+					 * video sequence (`n`) and does not continue an OBU (`z`).
+					 */
 					bool isKeyFrame{ false };
-					std::optional<Encoder> encoder{ std::nullopt };
 				};
-
-			public:
-				static AV1::PayloadDescriptor* Parse(
-				  std::unique_ptr<Codecs::DependencyDescriptor>& dependencyDescriptor);
-				static void ProcessRtpPacket(
-				  RTP::Packet* packet,
-				  std::unique_ptr<Codecs::DependencyDescriptor::TemplateDependencyStructure>&
-				    templateDependencyStructure);
 
 			public:
 				class EncodingContext : public Codecs::EncodingContext
 				{
 				public:
-					explicit EncodingContext(Codecs::EncodingContext::Params& params)
-					  : Codecs::EncodingContext(params)
+					explicit EncodingContext(const Codecs::EncodingContext::Params& params)
+					  : Codecs::EncodingContext(params, AV1::FrameIdLength)
 					{
 					}
+
 					~EncodingContext() override = default;
-
-					/* Pure virtual methods inherited from Codecs::EncodingContext. */
-				public:
-					void SyncRequired() override
-					{
-						this->syncRequired = true;
-					}
-
-				public:
-					bool syncRequired{ false };
 				};
 
+			public:
 				class PayloadDescriptorHandler : public Codecs::PayloadDescriptorHandler
 				{
 				public:
 					explicit PayloadDescriptorHandler(PayloadDescriptor* payloadDescriptor);
+
 					~PayloadDescriptorHandler() override = default;
 
 				public:
@@ -117,34 +85,42 @@ namespace RTC
 					{
 						this->payloadDescriptor->Dump(indentation);
 					}
+
 					bool Process(
 					  Codecs::EncodingContext* encodingContext, RTP::Packet* packet, bool& marker) override;
-					void RtpPacketChanged(RTP::Packet* packet) override
+
+					void Encode(RTP::Packet* packet, Codecs::PayloadDescriptor::Encoder* encoder) override
 					{
-						this->payloadDescriptor->UpdateListener(packet);
-					};
-					std::unique_ptr<Codecs::PayloadDescriptor::Encoder> GetEncoder() const override
-					{
-						return this->payloadDescriptor->GetEncoder();
 					}
-					void Encode(RTP::Packet* packet, Codecs::PayloadDescriptor::Encoder* encoder) override;
-					void Restore(RTP::Packet* packet) override;
+
+					void Restore(RTP::Packet* packet) override
+					{
+					}
+
 					uint8_t GetSpatialLayer() const override
 					{
-						return this->payloadDescriptor->spatialLayer;
+						return 0;
 					}
+
 					uint8_t GetTemporalLayer() const override
 					{
-						return this->payloadDescriptor->temporalLayer;
+						return 0;
 					}
+
 					bool IsKeyFrame() const override
 					{
 						return this->payloadDescriptor->isKeyFrame;
 					}
 
 				private:
-					std::unique_ptr<PayloadDescriptor> payloadDescriptor;
+					const std::unique_ptr<PayloadDescriptor> payloadDescriptor;
 				};
+
+			public:
+				static AV1::PayloadDescriptor* Parse(const uint8_t* data, size_t len);
+
+				[[nodiscard]] static bool ProcessRtpPacket(
+				  RTP::Packet* packet, Codecs::DependencyDescriptor::Context& dependencyDescriptorContext);
 			};
 		} // namespace Codecs
 	} // namespace RTP

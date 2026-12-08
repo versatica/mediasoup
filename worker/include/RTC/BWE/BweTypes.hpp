@@ -2,7 +2,7 @@
 #define MS_RTC_BWE_BWE_TYPES_HPP
 
 #include "common.hpp"
-#include <limits>
+#include <limits> // std::numeric_limits
 #include <string_view>
 #include <vector>
 
@@ -41,7 +41,7 @@ namespace RTC
 				OVERUSING
 			};
 
-			constexpr std::string_view bandwidthUsageToString(BandwidthUsage bandwidthUsage)
+			constexpr std::string_view BandwidthUsageToString(BandwidthUsage bandwidthUsage)
 			{
 				switch (bandwidthUsage)
 				{
@@ -113,7 +113,7 @@ namespace RTC
 				/**
 				 * How the network is behaving according to the delay based detector.
 				 */
-				BandwidthUsage bandwidthUsage;
+				BandwidthUsage bandwidthUsage{ BandwidthUsage::NORMAL };
 				/**
 				 * Bitrate acknowledged by the receiver (bps), or no value if it could
 				 * not be measured.
@@ -197,7 +197,7 @@ namespace RTC
 				 *   while with RFC 8888 the feedback identifies packets by SSRC and RTP
 				 *   sequence number and the adapter resolves them against this one.
 				 */
-				int64_t sequenceNumber;
+				int64_t sequenceNumber{ 0 };
 				/**
 				 * Time at which the packet was sent, or `Types::TimeUsInfinite` if it was
 				 * never assigned one.
@@ -276,10 +276,10 @@ namespace RTC
 				 */
 				std::optional<RtpPacketInfo> rtpPacketInfo;
 				/**
-				 * How long the receiver held the packet before sending the feedback
-				 * that reports it, which is what allows a round trip time per packet.
+				 * How long the receiver held the packet before sending the feedback that
+				 * reports it, which is what allows a round trip time per packet.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Only a feedback that carries it per packet has it, which is the one
 				 *   of RFC 8888 and not the transport-cc one.
 				 *
@@ -290,9 +290,9 @@ namespace RTC
 				 * The marking the packet carried when it arrived, which is how the
 				 * network reports being congested without dropping it.
 				 *
-				 * @remark
-				 * - Only a feedback that reports it has it, which is the one of RFC
-				 *   8888 and not the transport-cc one.
+				 * @remarks
+				 * - Only a feedback that reports it has it, which is the one of RFC 8888
+				 *   and not the transport-cc one.
 				 *
 				 * @see https://datatracker.ietf.org/doc/html/rfc8888
 				 */
@@ -301,16 +301,16 @@ namespace RTC
 				 * Whether the arrival time reported for this packet cannot be told from
 				 * that of another one, so it says nothing about the delay.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Nothing in this estimator reads it. It is only of use to SCReAM,
 				 *   another way of estimating the bandwidth.
 				 *
-				 * @link https://datatracker.ietf.org/doc/draft-johansson-ccwg-rfc8298bis-screamv2
+				 * @see https://datatracker.ietf.org/doc/draft-johansson-ccwg-rfc8298bis-screamv2
 				 */
 				bool ambiguousReceiveTime{ false };
 				/**
-				 * Whether the packet was sent marked as ECT(1), which asks the network
-				 * to report congestion instead of dropping the packet.
+				 * Whether the packet was sent marked as ECT(1), which asks the network to
+				 * report congestion instead of dropping the packet.
 				 *
 				 * @see https://www.rfc-editor.org/rfc/rfc9331.html
 				 */
@@ -318,7 +318,7 @@ namespace RTC
 				/**
 				 * Whether this is the first feedback to report the packet as lost.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Only a feedback that reports on a whole range of packets can tell,
 				 *   which is the one of RFC 8888 and not the transport-cc one.
 				 *
@@ -326,10 +326,10 @@ namespace RTC
 				 */
 				bool reportedLostForTheFirstTime{ false };
 				/**
-				 * Whether this feedback reports as received a packet that an earlier
-				 * one had reported as lost.
+				 * Whether this feedback reports as received a packet that an earlier one
+				 * had reported as lost.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Only a feedback that reports on a whole range of packets can tell,
 				 *   which is the one of RFC 8888 and not the transport-cc one.
 				 *
@@ -362,7 +362,7 @@ namespace RTC
 				/**
 				 * Time at which this feedback was received, in our own clock reference.
 				 */
-				int64_t feedbackTimeUs;
+				int64_t feedbackTimeUs{ 0 };
 				/**
 				 * Data that was sent and no feedback has reported on yet (bytes).
 				 */

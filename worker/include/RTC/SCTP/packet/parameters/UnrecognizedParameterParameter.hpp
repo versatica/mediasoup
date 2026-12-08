@@ -9,7 +9,7 @@ namespace RTC
 	namespace SCTP
 	{
 		/**
-		 * SCTP Unrecognized Parameter Parameter (UNRECOGNIZED-PARAMETER) (7).
+		 * SCTP Unrecognized Parameter Parameter (UNRECOGNIZED-PARAMETER) (8).
 		 *
 		 * @see RFC 9260.
 		 *
@@ -23,44 +23,41 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class UnrecognizedParameterParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a UnrecognizedParameterParameter.
+			 * Parse an `UnrecognizedParameterParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static UnrecognizedParameterParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a UnrecognizedParameterParameter.
+			 * Create an `UnrecognizedParameterParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static UnrecognizedParameterParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a UnrecognizedParameterParameter.
+			 * Parse an `UnrecognizedParameterParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static UnrecognizedParameterParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			UnrecognizedParameterParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -71,7 +68,7 @@ namespace RTC
 
 			UnrecognizedParameterParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasUnrecognizedParameter() const final
+			bool HasUnrecognizedParameter() const
 			{
 				return HasVariableLengthValue();
 			}

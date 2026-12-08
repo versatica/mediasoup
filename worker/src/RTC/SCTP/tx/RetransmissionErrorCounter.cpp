@@ -17,6 +17,11 @@ namespace RTC
 			MS_TRACE();
 		}
 
+		RetransmissionErrorCounter::~RetransmissionErrorCounter()
+		{
+			MS_TRACE();
+		}
+
 		void RetransmissionErrorCounter::Dump(int indentation) const
 		{
 			MS_TRACE();
@@ -31,11 +36,6 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "  exhausted: %s", IsExhausted() ? "yes" : "no");
 
 			MS_DUMP_CLEAN(indentation, "</SCTP::RetransmissionErrorCounter>");
-		}
-
-		RetransmissionErrorCounter::~RetransmissionErrorCounter()
-		{
-			MS_TRACE();
 		}
 
 		bool RetransmissionErrorCounter::Increment(std::string_view reason)
@@ -62,7 +62,7 @@ namespace RTC
 			  static_cast<int>(reason.size()),
 			  reason.data(),
 			  this->counter,
-			  this->limit ? std::to_string(*this->limit).c_str() : "Infinite");
+			  this->limit ? std::to_string(this->limit.value()).c_str() : "Infinite");
 
 			return true;
 		}

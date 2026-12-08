@@ -13,18 +13,14 @@ BackoffTimerHandle::BackoffTimerHandle(BackoffTimerHandleOptions options)
     baseTimeoutMs(options.baseTimeoutMs),
     backoffAlgorithm(options.backoffAlgorithm),
     maxBackoffTimeoutMs(options.maxBackoffTimeoutMs),
-    maxRestarts(options.maxRestarts)
+    maxRestarts(options.maxRestarts),
+    timer(new TimerHandle(this, this->label))
 {
 	MS_TRACE();
 
 	if (!this->listener)
 	{
 		MS_THROW_TYPE_ERROR("[%s] options.listener must be given", this->label.c_str());
-	}
-
-	if (this->label.empty())
-	{
-		MS_THROW_TYPE_ERROR("options.label must be given");
 	}
 
 	if (this->baseTimeoutMs < 0)
@@ -38,21 +34,16 @@ BackoffTimerHandle::BackoffTimerHandle(BackoffTimerHandleOptions options)
 	if (this->baseTimeoutMs > BackoffTimerHandleInterface::MaxTimeoutMs)
 	{
 		MS_THROW_TYPE_ERROR(
-		  "[%s] options.maxBackoffTimeoutMs (%" PRIi64 " ms) cannot be greater than %" PRIi64 " ms",
+		  "[%s] options.baseTimeoutMs (%" PRIi64 " ms) cannot be greater than %" PRIi64 " ms",
 		  this->label.c_str(),
 		  this->baseTimeoutMs,
 		  BackoffTimerHandleInterface::MaxTimeoutMs);
 	}
-
-	this->timer = new TimerHandle(this, this->label);
 }
 
 BackoffTimerHandle::~BackoffTimerHandle()
 {
 	MS_TRACE();
-
-	delete this->timer;
-	this->timer = nullptr;
 }
 
 void BackoffTimerHandle::Start()
@@ -139,12 +130,12 @@ void BackoffTimerHandle::OnTimer(TimerHandleInterface* /*timer*/)
 	this->expirationCount++;
 
 	// Compute whether the BackoffTimer should still be running after this timeout
-	// expiration so the parent can check IsRunning() within the `OnBackoffTimer()`
+	// expiration so the parent can check `IsRunning()` within the `OnBackoffTimer()`
 	// callback.
 	this->running =
 	  !this->maxRestarts.has_value() || this->expirationCount <= this->maxRestarts.value();
 
-	int64_t baseTimeoutMs{ this->baseTimeoutMs };
+	auto baseTimeoutMs{ this->baseTimeoutMs };
 	bool stop{ false };
 
 	// Call the listener by passing base timeout as reference so the parent has
@@ -161,11 +152,11 @@ void BackoffTimerHandle::OnTimer(TimerHandleInterface* /*timer*/)
 	// NOTE: This may throw.
 	SetBaseTimeoutMs(baseTimeoutMs);
 
-	// The caller may have called Stop() within the callback so we must check
+	// The caller may have called `Stop()` within the callback so we must check
 	// the `running` flag.
 	if (this->running)
 	{
-		auto nextTimeoutMs = ComputeNextTimeoutMs();
+		const auto nextTimeoutMs = ComputeNextTimeoutMs();
 
 		this->timer->Start(nextTimeoutMs);
 	}

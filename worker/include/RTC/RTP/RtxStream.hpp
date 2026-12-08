@@ -2,12 +2,14 @@
 #define MS_RTC_RTP_RTX_STREAM_HPP
 
 #include "common.hpp"
-#include "FBS/rtxStream.h"
-#include "RTC/RTCP/ReceiverReport.hpp"
-#include "RTC/RTCP/SenderReport.hpp"
+#include "RTC/Consts.hpp"
+#include "RTC/RTCP/packet/ReceiverReportPacket.hpp"
+#include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
+#include "Utils.hpp"
+#include <FBS/rtxStream.h>
 #include <string>
 
 namespace RTC
@@ -24,7 +26,7 @@ namespace RTC
 
 				uint32_t ssrc{ 0 };
 				uint8_t payloadType{ 0 };
-				RTC::RtpCodecMimeType mimeType;
+				RTC::RTP::RtpCodecMimeType mimeType;
 				uint32_t clockRate{ 0 };
 				std::string rrid;
 				std::string cname;
@@ -48,7 +50,7 @@ namespace RTC
 			};
 
 		public:
-			explicit RtxStream(SharedInterface* shared, RTP::RtxStream::Params& params);
+			RtxStream(SharedInterface* shared, const RTP::RtxStream::Params& params);
 
 			virtual ~RtxStream();
 
@@ -66,7 +68,7 @@ namespace RTC
 				return this->params.payloadType;
 			}
 
-			const RTC::RtpCodecMimeType& GetMimeType() const
+			const RTC::RTP::RtpCodecMimeType& GetMimeType() const
 			{
 				return this->params.mimeType;
 			}
@@ -101,54 +103,132 @@ namespace RTC
 				return this->packetsDiscarded;
 			}
 
-			bool ReceivePacket(const RTP::Packet* packet);
+			bool ReceivePacket(const RTP::Packet* packet, int64_t receivedAtUs);
 
-			RTC::RTCP::ReceiverReport* GetRtcpReceiverReport();
+			/**
+			 * Whether this stream has something to tell in a report block, which is
+			 * what `AddRtcpReportBlock()` requires.
+			 */
+			[[nodiscard]] bool HasRtcpReportBlock(int64_t nowUs) const
+			{
+				// Nothing to report about if no RTP packet has been received yet, or if
+				// none has been received for too long.
+				return this->lastPacketReceivedAtUs.has_value() &&
+				       Utils::Time::TimeUsToMs(nowUs - this->lastPacketReceivedAtUs.value()) <
+				         RTC::Consts::RtcpReportBlockTimeoutMs;
+			}
 
-			void ReceiveRtcpSenderReport(RTC::RTCP::SenderReport* report, int64_t receivedAtUs);
+			/**
+			 * Add a report block about this stream to the given Receiver Report
+			 * packet.
+			 *
+			 * @returns Whether it was added, which does not happen when this stream
+			 *   has received no RTP packet yet or none for
+			 *   `RTC::Consts::RtcpReportBlockTimeoutMs`, when the packet already has
+			 *   the most report blocks it can count or when it does not fit. In all
+			 *   cases neither the packet nor this stream are touched.
+			 */
+			[[nodiscard]] bool AddRtcpReportBlock(
+			  RTC::RTCP::ReceiverReportPacket* receiverReportPacket, int64_t nowUs);
+
+			void ReceiveRtcpSenderReportPacket(
+			  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs);
+
+			/**
+			 * The sender of this stream announced with a RTCP BYE that it left, so
+			 * nothing known about it is valid anymore and Receiver Reports stop
+			 * carrying a report block about it.
+			 *
+			 * @remarks
+			 * - No RTP packet of this stream is expected afterwards. If one arrives
+			 *   anyway, Receiver Reports carry a report block about it again.
+			 */
+			void ReceiveRtcpBye();
 
 		protected:
 			bool UpdateSeq(const RTP::Packet* packet);
 
 			uint32_t GetExpectedPackets() const
 			{
-				return (this->cycles + this->maxSeq) - this->baseSeq + 1;
+				return this->expectedPacketsBeforeSeqReset + (this->cycles + this->maxSeq) - this->baseSeq +
+				       1;
 			}
 
 		private:
 			void InitSeq(uint16_t seq);
 
 		protected:
-			// Given as argument.
-			SharedInterface* shared{ nullptr };
-			Params params;
+			SharedInterface* const shared;
+			const Params params;
+
+			// Sequence number state, as in RFC 3550 appendix A.1.
+
+			/**
+			 * Highest seq. number seen.
+			 */
+			uint16_t maxSeq{ 0 };
+			/**
+			 * Shifted count of seq. number cycles.
+			 */
+			uint32_t cycles{ 0 };
+			/**
+			 * Base seq number.
+			 */
+			uint32_t baseSeq{ 0 };
+			/**
+			 * Packets expected before the last sequence number re-sync, so the count
+			 * goes on across it.
+			 *
+			 * NOTE: As wide as `GetExpectedPackets()`, which wraps along with it.
+			 */
+			uint32_t expectedPacketsBeforeSeqReset{ 0 };
+			/**
+			 * Last 'bad' seq number + 1.
+			 */
+			uint32_t badSeq{ 0 };
+
 			// Others.
-			//   https://tools.ietf.org/html/rfc3550#appendix-A.1 stuff.
-			uint16_t maxSeq{ 0 };      // Highest seq. number seen.
-			uint32_t cycles{ 0 };      // Shifted count of seq. number cycles.
-			uint32_t baseSeq{ 0 };     // Base seq number.
-			uint32_t badSeq{ 0 };      // Last 'bad' seq number + 1.
-			uint32_t maxPacketTs{ 0 }; // Highest timestamp seen.
+
+			/**
+			 * Highest timestamp seen.
+			 */
+			uint32_t maxPacketTs{ 0 };
 			int32_t packetsLost{ 0 };
 			uint8_t fractionLost{ 0 };
-			// NOTE: These counters are never reset and nothing bounds them, so they are
-			// as wide as the stats fields they end up in rather than as wide as a
-			// pointer.
+
+			// Counters never reset nor bounded, so as wide as their stats fields.
+
 			uint64_t packetsDiscarded{ 0 };
 			uint64_t packetsCount{ 0 };
 
 		private:
-			// Whether at least a RTP packet has been received.
+			/**
+			 * Whether at least a RTP packet has been received.
+			 */
 			bool started{ false };
+
 			// Fields for generating Receiver Reports.
-			// NOTE: Each one is as wide as the counter it snapshots, so that the
-			// expected one follows the wrap of the sequence number while the received
-			// one, which does not wrap, stays exact however long the stream runs.
+
+			/**
+			 * Packets expected at last interval. As wide as `GetExpectedPackets()`,
+			 * so that it follows the wrap of the sequence number.
+			 */
 			uint32_t expectedPrior{ 0 };
+			/**
+			 * Packets received at last interval. As wide as the counter it snapshots,
+			 * which does not wrap, so that it stays exact however long the stream
+			 * runs.
+			 */
 			uint64_t receivedPrior{ 0 };
-			// Timing data of the most recent Sender Report received.
+			/**
+			 * Timing data of the most recent Sender Report received.
+			 */
 			std::optional<SenderReportTiming> lastSenderReportTiming;
 			int32_t reportedPacketsLost{ 0 };
+			/**
+			 * Local time at which the last valid RTP packet arrived.
+			 */
+			std::optional<int64_t> lastPacketReceivedAtUs;
 		};
 	} // namespace RTP
 } // namespace RTC

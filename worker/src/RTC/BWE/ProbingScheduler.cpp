@@ -64,6 +64,27 @@ namespace RTC
 			this->nextProbeTimer->Restart(0);
 		}
 
+		void ProbingScheduler::StopProbing()
+		{
+			MS_TRACE();
+
+			this->bitrateProber.StopProbing();
+
+			// The burst left to finish needs its shots, so the timer only stops when
+			// there is none.
+			if (!this->bitrateProber.IsProbing())
+			{
+				this->nextProbeTimer->Stop();
+			}
+		}
+
+		void ProbingScheduler::SetPacketOverhead(size_t packetOverhead)
+		{
+			MS_TRACE();
+
+			this->packetOverhead = packetOverhead;
+		}
+
 		void ProbingScheduler::OnProbePacketGeneratorSendRtpPacket(
 		  ProbePacketGenerator* /*probePacketGenerator*/, RTC::RTP::Packet* packet)
 		{
@@ -141,12 +162,13 @@ namespace RTC
 				// throws away much of what the burst carried.
 				if (currentCluster.value().sentBytes == 0)
 				{
-					this->probePacketGenerator.GeneratePackets(this->probePacketGenerator.GetMinPacketLength());
+					this->probePacketGenerator.GeneratePackets(
+					  this->probePacketGenerator.GetMinPacketLength(), nowUs);
 				}
 
 				if (this->shotSentBytes < recommendedSize)
 				{
-					this->probePacketGenerator.GeneratePackets(recommendedSize - this->shotSentBytes);
+					this->probePacketGenerator.GeneratePackets(recommendedSize - this->shotSentBytes, nowUs);
 				}
 
 				// Nothing went out, so there is nothing to report and no reason to

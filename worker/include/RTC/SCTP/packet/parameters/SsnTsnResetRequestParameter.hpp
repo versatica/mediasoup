@@ -10,8 +10,7 @@ namespace RTC
 	namespace SCTP
 	{
 		/**
-		 * SCTP Zero Checksum Acceptable Parameter (SSN-TSN-RESET-REQUEST)
-		 * (15).
+		 * SCTP SSN/TSN Reset Request Parameter (SSN-TSN-RESET-REQUEST) (15).
 		 *
 		 * @see RFC 6525.
 		 *
@@ -24,12 +23,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class SsnTsnResetRequestParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -37,34 +33,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a SsnTsnResetRequestParameter.
+			 * Parse an `SsnTsnResetRequestParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static SsnTsnResetRequestParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a SsnTsnResetRequestParameter.
+			 * Create an `SsnTsnResetRequestParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static SsnTsnResetRequestParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a SsnTsnResetRequestParameter.
+			 * Parse an `SsnTsnResetRequestParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static SsnTsnResetRequestParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			SsnTsnResetRequestParameter(uint8_t* buffer, size_t bufferLength);
 

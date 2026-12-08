@@ -45,12 +45,12 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new UserInitiatedAbortErrorCause(buffer, bufferLength);
+			auto* const errorCause = new UserInitiatedAbortErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::USER_INITIATED_ABORT, ErrorCause::ErrorCauseHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
 		}
@@ -60,10 +60,11 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* errorCause = new UserInitiatedAbortErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const errorCause =
+			  new UserInitiatedAbortErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			errorCause->SetLength(causeLength + padding);
 
 			return errorCause;
@@ -113,7 +114,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new UserInitiatedAbortErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause = new UserInitiatedAbortErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -124,15 +125,14 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			SetVariableLengthValue(
-			  reinterpret_cast<const uint8_t*>(reason.data()), static_cast<uint16_t>(reason.size()));
+			SetVariableLengthValue(reinterpret_cast<const uint8_t*>(reason.data()), reason.size());
 		}
 
 		UserInitiatedAbortErrorCause* UserInitiatedAbortErrorCause::SoftClone(const uint8_t* buffer) const
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new UserInitiatedAbortErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);
@@ -140,13 +140,13 @@ namespace RTC
 			return softClonedErrorCause;
 		}
 
-		const std::string UserInitiatedAbortErrorCause::ContentToString() const
+		std::string UserInitiatedAbortErrorCause::ContentToString() const
 		{
 			MS_TRACE();
 
 			if (HasUpperLayerAbortReason())
 			{
-				return "reason::\"" + std::string(GetUpperLayerAbortReason()) + "\"";
+				return "reason:\"" + std::string(GetUpperLayerAbortReason()) + "\"";
 			}
 			else
 			{

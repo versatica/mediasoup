@@ -17,22 +17,23 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type:6 (ABORT), Flags:0b00000000, Length: 12
+			// Type:6 (ABORT), Flags:0b00000001, T: 1, Length: 12
 			0x06, 0b00000001, 0x00, 0x0C,
-			// Error Cause 3: Code:1 (STALE-COOKIE), Length: 8
+			// Error Cause 1: Code:3 (STALE-COOKIE), Length: 8
 			0x00, 0x03, 0x00, 0x08,
 			// Measure of Staleness: 0x12345678
 			0x12, 0x34, 0x56, 0x78,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,
-			0xAA, 0xBB, 0xCC, 0xDD,
+			0xAA, 0xBB, 0xCC, 0xDD
 		};
 		// clang-format on
 
-		auto* chunk = RTC::SCTP::AbortAssociationChunk::Parse(buffer, sizeof(buffer));
+		std::unique_ptr<RTC::SCTP::AbortAssociationChunk> chunk{ RTC::SCTP::AbortAssociationChunk::Parse(
+			buffer, sizeof(buffer)) };
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ buffer,
 		  /*bufferLength*/ sizeof(buffer),
 		  /*length*/ 12,
@@ -48,7 +49,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetT() == true);
 
 		const auto* errorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
+		  static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ errorCause1,
@@ -56,7 +57,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*bufferLength*/ 8,
 		  /*length*/ 8,
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::STALE_COOKIE,
-		  /*unknownType*/ false);
+		  /*unknownCode*/ false);
 
 		REQUIRE(errorCause1->GetMeasureOfStaleness() == 0x12345678);
 
@@ -67,7 +68,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		std::memset(buffer, 0x00, sizeof(buffer));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::SerializeBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::SerializeBuffer),
 		  /*length*/ 12,
@@ -80,8 +81,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ true,
 		  /*errorCausesCount*/ 1);
 
-		errorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
+		errorCause1 = static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ errorCause1,
@@ -89,20 +89,18 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*bufferLength*/ 8,
 		  /*length*/ 8,
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::STALE_COOKIE,
-		  /*unknownType*/ false);
+		  /*unknownCode*/ false);
 
 		REQUIRE(errorCause1->GetMeasureOfStaleness() == 0x12345678);
 
 		/* Clone it. */
 
-		auto* clonedChunk = chunk->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer));
+		chunk.reset(chunk->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer)));
 
 		std::memset(sctpCommon::SerializeBuffer, 0x00, sizeof(sctpCommon::SerializeBuffer));
 
-		delete chunk;
-
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ clonedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::CloneBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::CloneBuffer),
 		  /*length*/ 12,
@@ -115,8 +113,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ true,
 		  /*errorCausesCount*/ 1);
 
-		errorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(clonedChunk->GetErrorCauseAt(0));
+		errorCause1 = static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ errorCause1,
@@ -124,20 +121,18 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*bufferLength*/ 8,
 		  /*length*/ 8,
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::STALE_COOKIE,
-		  /*unknownType*/ false);
+		  /*unknownCode*/ false);
 
 		REQUIRE(errorCause1->GetMeasureOfStaleness() == 0x12345678);
-
-		delete clonedChunk;
 	}
 
 	SECTION("AbortAssociationChunk::Factory() succeeds")
 	{
-		auto* chunk = RTC::SCTP::AbortAssociationChunk::Factory(
-		  sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer));
+		std::unique_ptr<RTC::SCTP::AbortAssociationChunk> chunk{ RTC::SCTP::AbortAssociationChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 4,
@@ -156,13 +151,13 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 
 		chunk->SetT(true);
 
-		auto* errorCause1 = chunk->BuildErrorCauseInPlace<RTC::SCTP::StaleCookieErrorCause>();
+		auto* const errorCause1 = chunk->BuildErrorCauseInPlace<RTC::SCTP::StaleCookieErrorCause>();
 
 		errorCause1->SetMeasureOfStaleness(666);
 		errorCause1->Consolidate();
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 4 + (4 + 4),
@@ -177,8 +172,8 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 
 		REQUIRE(chunk->GetT() == true);
 
-		const auto* addedErrorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
+		const auto* const addedErrorCause1 =
+		  static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ addedErrorCause1,
@@ -188,17 +183,14 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*causeCode*/ RTC::SCTP::ErrorCause::ErrorCauseCode::STALE_COOKIE,
 		  /*unknownCode*/ false);
 
-		REQUIRE(errorCause1->GetMeasureOfStaleness() == 666);
+		REQUIRE(addedErrorCause1->GetMeasureOfStaleness() == 666);
 
 		/* Parse itself and compare. */
 
-		auto* parsedChunk =
-		  RTC::SCTP::AbortAssociationChunk::Parse(chunk->GetBuffer(), chunk->GetLength());
-
-		delete chunk;
+		chunk.reset(RTC::SCTP::AbortAssociationChunk::Parse(chunk->GetBuffer(), chunk->GetLength()));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ parsedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ 4 + (4 + 4),
 		  /*length*/ 4 + (4 + 4),
@@ -211,10 +203,10 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ true,
 		  /*errorCausesCount*/ 1);
 
-		REQUIRE(parsedChunk->GetT() == true);
+		REQUIRE(chunk->GetT() == true);
 
-		const auto* parsedErrorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(parsedChunk->GetErrorCauseAt(0));
+		const auto* const parsedErrorCause1 =
+		  static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ parsedErrorCause1,
@@ -225,27 +217,24 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*unknownCode*/ false);
 
 		REQUIRE(parsedErrorCause1->GetMeasureOfStaleness() == 666);
-
-		delete parsedChunk;
 	}
 
-	SECTION("AbortAssociationChunk::Factory() with AddErrorCause() succeeds")
+	SECTION("AbortAssociationChunk::Factory() with AbortAssociationChunk::AddErrorCause() succeeds")
 	{
-		auto* chunk = RTC::SCTP::AbortAssociationChunk::Factory(
-		  sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer));
+		std::unique_ptr<RTC::SCTP::AbortAssociationChunk> chunk{ RTC::SCTP::AbortAssociationChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		chunk->SetT(true);
 
 		// 8 bytes error cause.
-		auto* errorCause1 = RTC::SCTP::StaleCookieErrorCause::Factory(
-		  sctpCommon::FactoryBuffer + 1000, sizeof(sctpCommon::FactoryBuffer));
+		const std::unique_ptr<RTC::SCTP::StaleCookieErrorCause> errorCause1{
+			RTC::SCTP::StaleCookieErrorCause::Factory(
+			  sctpCommon::FactoryBuffer + 1000, sizeof(sctpCommon::FactoryBuffer) - 1000)
+		};
 
 		errorCause1->SetMeasureOfStaleness(666666);
 
-		chunk->AddErrorCause(errorCause1);
-
-		// Once added, we can delete the error cause.
-		delete errorCause1;
+		chunk->AddErrorCause(errorCause1.get());
 
 		// Chunk length must be:
 		// - Chunk header: 4
@@ -253,7 +242,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		// - Total: 12
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 12,
@@ -269,7 +258,7 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		REQUIRE(chunk->GetT() == true);
 
 		const auto* obtainedErrorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
+		  static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ obtainedErrorCause1,
@@ -283,13 +272,10 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 
 		/* Parse itself and compare. */
 
-		auto* parsedChunk =
-		  RTC::SCTP::AbortAssociationChunk::Parse(chunk->GetBuffer(), chunk->GetLength());
-
-		delete chunk;
+		chunk.reset(RTC::SCTP::AbortAssociationChunk::Parse(chunk->GetBuffer(), chunk->GetLength()));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ parsedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ 12,
 		  /*length*/ 12,
@@ -302,10 +288,10 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*canHaveErrorCauses*/ true,
 		  /*errorCausesCount*/ 1);
 
-		REQUIRE(parsedChunk->GetT() == true);
+		REQUIRE(chunk->GetT() == true);
 
 		obtainedErrorCause1 =
-		  reinterpret_cast<const RTC::SCTP::StaleCookieErrorCause*>(parsedChunk->GetErrorCauseAt(0));
+		  static_cast<const RTC::SCTP::StaleCookieErrorCause*>(chunk->GetErrorCauseAt(0));
 
 		CHECK_SCTP_ERROR_CAUSE(
 		  /*errorCause*/ obtainedErrorCause1,
@@ -316,7 +302,37 @@ SCENARIO("SCTP Abort Association Chunk (6)", "[serializable][sctp][chunk]")
 		  /*unknownCode*/ false);
 
 		REQUIRE(obtainedErrorCause1->GetMeasureOfStaleness() == 666666);
+	}
 
-		delete parsedChunk;
+	SECTION(
+	  "AbortAssociationChunk::AddErrorCause() throws if the buffer of the error cause covers where it would be cloned")
+	{
+		// The error cause would be cloned at [204, 212).
+		const std::unique_ptr<RTC::SCTP::AbortAssociationChunk> chunk{
+			RTC::SCTP::AbortAssociationChunk::Factory(sctpCommon::FactoryBuffer + 200, 1000)
+		};
+
+		// The bytes of the error cause, [150, 158), don't overlap where it would
+		// be cloned, but its buffer, [150, 2000), does.
+		const std::unique_ptr<RTC::SCTP::StaleCookieErrorCause> errorCause{
+			RTC::SCTP::StaleCookieErrorCause::Factory(sctpCommon::FactoryBuffer + 150, 1850)
+		};
+
+		REQUIRE_THROWS_AS(chunk->AddErrorCause(errorCause.get()), MediaSoupTypeError);
+
+		// The chunk is left as it was.
+		CHECK_SCTP_CHUNK(
+		  /*chunk*/ chunk.get(),
+		  /*buffer*/ sctpCommon::FactoryBuffer + 200,
+		  /*bufferLength*/ 1000,
+		  /*length*/ 4,
+		  /*chunkType*/ RTC::SCTP::Chunk::ChunkType::ABORT,
+		  /*unknownType*/ false,
+		  /*actionForUnknownChunkType*/ RTC::SCTP::Chunk::ActionForUnknownChunkType::STOP,
+		  /*flags*/ 0b00000000,
+		  /*canHaveParameters*/ false,
+		  /*parametersCount*/ 0,
+		  /*canHaveErrorCauses*/ true,
+		  /*errorCausesCount*/ 0);
 	}
 }

@@ -2,12 +2,12 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/RTP/Packet.hpp"
-#include "DepLibUV.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/Consts.hpp"
 #include <cstring>  // std::memmove(), std::memset()
 #include <iterator> // std::ostream_iterator
+#include <limits>   // std::numeric_limits
 #include <sstream>  // std::ostringstream
 
 namespace RTC
@@ -16,6 +16,7 @@ namespace RTC
 	{
 		/* Class variables. */
 
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 		thread_local uint32_t Packet::nextMediasoupPacketId{ Utils::Crypto::GetRandomUInt<uint32_t>(
 			0, std::numeric_limits<uint32_t>::max() / 2) };
 
@@ -30,7 +31,7 @@ namespace RTC
 			  // @see RFC 7983.
 			  (buffer[0] > 127 && buffer[0] < 192) &&
 			  // RTP Version must be 2.
-			  (buffer[0] >> 6) == 2);
+			  (uint32_t{ buffer[0] } >> 6) == 2);
 		}
 
 		Packet* Packet::Parse(const uint8_t* buffer, size_t packetLength, size_t bufferLength)
@@ -52,13 +53,14 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
 
 			packet->SetLength(packetLength);
 
 			if (!packet->Validate(/*storeExtensions*/ true))
 			{
 				delete packet;
+
 				return nullptr;
 			}
 
@@ -76,13 +78,14 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
 
 			packet->SetLength(bufferLength);
 
 			if (!packet->Validate(/*storeExtensions*/ true))
 			{
 				delete packet;
+
 				return nullptr;
 			}
 
@@ -98,8 +101,8 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("no space for fixed header");
 			}
 
-			auto* packet      = new Packet(buffer, bufferLength);
-			auto* fixedHeader = packet->GetFixedHeaderPointer();
+			auto* const packet      = new Packet(buffer, bufferLength);
+			auto* const fixedHeader = packet->GetFixedHeaderPointer();
 
 			fixedHeader->version        = 2;
 			fixedHeader->padding        = 0;
@@ -111,7 +114,7 @@ namespace RTC
 			fixedHeader->timestamp      = 0;
 			fixedHeader->ssrc           = 0;
 
-			// No need to invoke SetLength() since constructor invoked it with
+			// No need to invoke `SetLength()` since constructor invoked it with
 			// minimum packet length.
 
 			return packet;
@@ -131,15 +134,6 @@ namespace RTC
 			MS_TRACE();
 
 			SetLength(Packet::FixedHeaderMinLength);
-
-#ifdef MS_RTC_LOGGER_RTP
-			// Initialize logger.
-			// NOTE: Here we use DepLibUV directly since `this->logger` doesn't
-			// have any purpose during tests.
-			this->logger.timestamp        = DepLibUV::GetTimeMs();
-			this->logger.recvRtpTimestamp = GetTimestamp();
-			this->logger.recvSeqNumber    = GetSequenceNumber();
-#endif
 		}
 
 		Packet::~Packet()
@@ -184,7 +178,8 @@ namespace RTC
 							continue;
 						}
 
-						auto* extension = reinterpret_cast<OneByteExtension*>(GetHeaderExtensionValue() + offset);
+						const auto* const extension =
+						  reinterpret_cast<OneByteExtension*>(GetHeaderExtensionValue() + offset);
 
 						extIds.push_back(
 						  "{id:" + std::to_string(extension->id) +
@@ -193,9 +188,9 @@ namespace RTC
 				}
 				else
 				{
-					extIds.reserve(this->twoBytesExtensions.size());
+					extIds.reserve(this->twoByteExtensions.size());
 
-					for (const auto& kv : this->twoBytesExtensions)
+					for (const auto& kv : this->twoByteExtensions)
 					{
 						const auto offset = kv.second;
 
@@ -204,8 +199,8 @@ namespace RTC
 							continue;
 						}
 
-						auto* extension =
-						  reinterpret_cast<TwoBytesExtension*>(GetHeaderExtensionValue() + offset);
+						const auto* const extension =
+						  reinterpret_cast<TwoByteExtension*>(GetHeaderExtensionValue() + offset);
 
 						extIds.push_back(
 						  "{id:" + std::to_string(extension->id) + ", len:" + std::to_string(extension->len) +
@@ -215,14 +210,14 @@ namespace RTC
 
 				if (!extIds.empty())
 				{
-					std::copy(
+					std::ranges::copy(
 					  extIds.begin(), extIds.end() - 1, std::ostream_iterator<std::string>(extIdsStream, ", "));
 					extIdsStream << extIds.back();
 
 					MS_DUMP_CLEAN(
 					  indentation,
 					  "  RFC5285 extensions (%s): %s",
-					  HasOneByteExtensions() ? "One-Byte" : "Two-Bytes",
+					  HasOneByteExtensions() ? "One-Byte" : "Two-Byte",
 					  extIdsStream.str().c_str());
 				}
 
@@ -236,7 +231,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  mid: id:%" PRIu8 ", value:'%s'",
-						  this->headerExtensionIds.mid,
+						  this->extensionMapping.mid,
 						  mid.c_str());
 					}
 				}
@@ -249,7 +244,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  rid: id:%" PRIu8 ", value:'%s'",
-						  this->headerExtensionIds.rid,
+						  this->extensionMapping.rid,
 						  rid.c_str());
 					}
 				}
@@ -257,12 +252,12 @@ namespace RTC
 				{
 					std::string rrid;
 
-					if (ReadRid(rrid))
+					if (ReadRrid(rrid))
 					{
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  rrid: id:%" PRIu8 ", value:'%s'",
-						  this->headerExtensionIds.rrid,
+						  this->extensionMapping.rrid,
 						  rrid.c_str());
 					}
 				}
@@ -275,7 +270,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  absSendTime: id:%" PRIu8 ", value:%" PRIu32,
-						  this->headerExtensionIds.absSendTime,
+						  this->extensionMapping.absSendTime,
 						  absSendtime);
 					}
 				}
@@ -288,7 +283,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  transportWideCc01: id:%" PRIu8 ", value:%" PRIu16,
-						  this->headerExtensionIds.transportWideCc01,
+						  this->extensionMapping.transportWideCc01,
 						  wideSeqNumber);
 					}
 				}
@@ -302,7 +297,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  ssrcAudioLevel: id:%" PRIu8 ", volume:%" PRIu8 ", voice:%s",
-						  this->headerExtensionIds.ssrcAudioLevel,
+						  this->extensionMapping.ssrcAudioLevel,
 						  volume,
 						  voice ? "true" : "false");
 					}
@@ -310,15 +305,16 @@ namespace RTC
 
 				{
 					uint8_t extenLen;
-					const uint8_t* extenValue =
-					  GetExtensionValue(this->headerExtensionIds.dependencyDescriptor, extenLen);
+
+					const uint8_t* const extenValue =
+					  GetExtensionValue(this->extensionMapping.dependencyDescriptor, extenLen);
 
 					if (extenValue)
 					{
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  dependencyDescriptor: id:%" PRIu8 ", length:%" PRIu8,
-						  this->headerExtensionIds.dependencyDescriptor,
+						  this->extensionMapping.dependencyDescriptor,
 						  extenLen);
 					}
 				}
@@ -333,7 +329,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  videoOrientation: id:%" PRIu8 ", camera:%s, flip:%s, rotation:%" PRIu16,
-						  this->headerExtensionIds.videoOrientation,
+						  this->extensionMapping.videoOrientation,
 						  camera ? "true" : "false",
 						  flip ? "true" : "false",
 						  rotation);
@@ -349,7 +345,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  absCaptureTime: id:%" PRIu8 ", timestamp:%" PRIu64 ", clock offset:%" PRId64,
-						  this->headerExtensionIds.absCaptureTime,
+						  this->extensionMapping.absCaptureTime,
 						  absCaptureTimestamp,
 						  estimatedCaptureClockOffset);
 					}
@@ -364,7 +360,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  playoutDelay: id:%" PRIu8 ", min delay:%" PRIu16 ", max delay:%" PRIu16,
-						  this->headerExtensionIds.playoutDelay,
+						  this->extensionMapping.playoutDelay,
 						  minDelay,
 						  maxDelay);
 					}
@@ -378,7 +374,7 @@ namespace RTC
 						MS_DUMP_CLEAN(
 						  indentation + 1,
 						  "  mediasoupPacketId: id:%" PRIu8 ", value:%" PRIu32,
-						  this->headerExtensionIds.mediasoupPacketId,
+						  this->extensionMapping.mediasoupPacketId,
 						  mediasoupPacketId);
 					}
 				}
@@ -393,6 +389,11 @@ namespace RTC
 			if (GetCaptureAtUs())
 			{
 				MS_DUMP_CLEAN(indentation, "  capture time (us): %" PRIi64, GetCaptureAtUs().value());
+			}
+
+			if (IsRtx())
+			{
+				MS_DUMP_CLEAN(indentation, "  RTX media ssrc: %" PRIu32, GetMediaSsrc());
 			}
 
 			if (this->payloadDescriptorHandler)
@@ -415,27 +416,36 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedPacket = new Packet(buffer, bufferLength);
+			auto* const clonedPacket = new Packet(buffer, bufferLength);
 
 			Serializable::CloneInto(clonedPacket);
 
 			// Clone extension containers.
-			clonedPacket->oneByteExtensions  = this->oneByteExtensions;
-			clonedPacket->twoBytesExtensions = this->twoBytesExtensions;
+			clonedPacket->oneByteExtensions = this->oneByteExtensions;
+			clonedPacket->twoByteExtensions = this->twoByteExtensions;
 
 			// Clone extension ids.
-			clonedPacket->headerExtensionIds = this->headerExtensionIds;
+			clonedPacket->extensionMapping = this->extensionMapping;
 
 			// Clone capture time.
 			clonedPacket->captureAtUs = this->captureAtUs;
 
-			// Assign the payload descriptor handler.
-			clonedPacket->payloadDescriptorHandler = this->payloadDescriptorHandler;
+			// Clone media SSRC.
+			clonedPacket->mediaSsrc = this->mediaSsrc;
 
-			if (this->payloadDescriptorHandler)
-			{
-				clonedPacket->payloadDescriptorHandler->RtpPacketChanged(clonedPacket);
-			}
+#ifdef MS_RTC_LOGGER_RTP
+			// Clone logger.
+			clonedPacket->logger = this->logger;
+#endif
+
+			// Share the payload descriptor handlers.
+			//
+			// NOTE: A handler holds no reference to the packet it was created for,
+			// so it can be shared. `ProcessPayload()`, `EncodePayload()` and
+			// `RestorePayload()` tell it which packet to act on.
+			clonedPacket->payloadDescriptorHandler = this->payloadDescriptorHandler;
+			clonedPacket->dependencyDescriptorPayloadDescriptorHandler =
+			  this->dependencyDescriptorPayloadDescriptorHandler;
 
 			return clonedPacket;
 		}
@@ -458,7 +468,7 @@ namespace RTC
 			// Add rrid.
 			std::string rrid;
 
-			ReadRid(rrid);
+			ReadRrid(rrid);
 
 			// Add wideSequenceNumber.
 			std::optional<uint16_t> wideSequenceNumber;
@@ -470,16 +480,16 @@ namespace RTC
 
 			return FBS::RtpPacket::CreateDumpDirect(
 			  builder,
-			  this->GetPayloadType(),
-			  this->GetSequenceNumber(),
-			  this->GetTimestamp(),
-			  this->HasMarker(),
-			  this->GetSsrc(),
-			  this->IsKeyFrame(),
-			  this->GetLength(),
-			  this->GetPayloadLength(),
-			  this->GetSpatialLayer(),
-			  this->GetTemporalLayer(),
+			  GetPayloadType(),
+			  GetSequenceNumber(),
+			  GetTimestamp(),
+			  HasMarker(),
+			  GetSsrc(),
+			  IsKeyFrame(),
+			  static_cast<uint32_t>(GetLength()),
+			  static_cast<uint32_t>(GetPayloadLength()),
+			  GetSpatialLayer(),
+			  GetTemporalLayer(),
 			  mid.empty() ? nullptr : mid.c_str(),
 			  rid.empty() ? nullptr : rid.c_str(),
 			  rrid.empty() ? nullptr : rrid.c_str(),
@@ -530,13 +540,13 @@ namespace RTC
 				return;
 			}
 
-			// Clear One-Byte and Two-Bytes extensions.
-			std::fill(std::begin(this->oneByteExtensions), std::end(this->oneByteExtensions), -1);
-			this->twoBytesExtensions.clear();
+			// Clear One-Byte and Two-Byte extensions.
+			std::ranges::fill(this->oneByteExtensions, -1);
+			this->twoByteExtensions.clear();
 
 			const auto headerExtensionLength = GetHeaderExtensionLength();
 
-			auto* payload            = GetPayloadPointer();
+			auto* const payload      = GetPayloadPointer();
 			const auto payloadLength = GetPayloadLength();
 			const auto paddingLength = GetPaddingLength();
 
@@ -551,72 +561,50 @@ namespace RTC
 			std::memmove(payload - headerExtensionLength, payload, payloadLength + paddingLength);
 		}
 
-		void Packet::SetExtensions(ExtensionsType type, const std::vector<Extension>& extensions)
+		bool Packet::SetExtensions(ExtensionsForm form, const std::vector<Extension>& extensions)
 		{
 			MS_TRACE();
-
-			// Clear One-Byte and Two-Bytes extensions.
-			std::fill(std::begin(this->oneByteExtensions), std::end(this->oneByteExtensions), -1);
-			this->twoBytesExtensions.clear();
-
-			// Reset extension ids.
-			this->headerExtensionIds = {};
 
 			const auto hadHeaderExtension                 = HasHeaderExtension();
 			const auto previousHeaderExtensionValueLength = GetHeaderExtensionValueLength();
 
-			// If no explicit ExtensionType is given then select the best one based
+			// If no explicit ExtensionsForm is given then select the best one based
 			// on given extensions.
-			if (type == ExtensionsType::Auto)
+			if (form == ExtensionsForm::Auto)
 			{
 				uint8_t highestId{ 0 };
 				uint8_t highestLen{ 0 };
+
+				// A One-Byte extension cannot have length 0, while a Two-Byte one can.
+				bool hasZeroLength{ false };
 
 				for (const auto& extension : extensions)
 				{
 					highestId  = std::max(extension.id, highestId);
 					highestLen = std::max(extension.len, highestLen);
+
+					if (extension.len == 0)
+					{
+						hasZeroLength = true;
+					}
 				}
 
-				type = highestId <= 14 && highestLen > 0 && highestLen <= 16 ? ExtensionsType::OneByte
-				                                                             : ExtensionsType::TwoBytes;
+				form = highestId <= 14 && !hasZeroLength && highestLen > 0 &&
+				           highestLen <= Consts::OneByteRtpExtensionMaxLength
+				         ? ExtensionsForm::OneByte
+				         : ExtensionsForm::TwoByte;
 
 				MS_DEBUG_DEV(
 				  "using %" PRIu8 " byte(s) extensions [highestId:%" PRIu8 ", highestLen:%" PRIu8 "]",
-				  type,
+				  static_cast<uint8_t>(form),
 				  highestId,
 				  highestLen);
-			}
-
-			// If One-Byte is requested and the packet already has One-Byte extensions,
-			// keep the header extension id.
-			if (type == ExtensionsType::OneByte && HasOneByteExtensions())
-			{
-				// Nothing to do.
-			}
-			// If Two-Bytes is requested and the packet already has Two-Bytes extensions,
-			// keep the header extension id.
-			else if (type == ExtensionsType::TwoBytes && HasTwoBytesExtensions())
-			{
-				// Nothing to do.
-			}
-			// Otherwise, if there is header extension of non matching type, modify its id.
-			else if (hadHeaderExtension)
-			{
-				if (type == ExtensionsType::OneByte)
-				{
-					GetHeaderExtensionPointer()->id = htons(0xBEDE);
-				}
-				else if (type == ExtensionsType::TwoBytes)
-				{
-					GetHeaderExtensionPointer()->id = htons(0b0001000000000000);
-				}
 			}
 
 			// Calculate total length required for all extensions (with padding if needed).
 			size_t extensionsLength{ 0 };
 
-			if (type == ExtensionsType::OneByte)
+			if (form == ExtensionsForm::OneByte)
 			{
 				for (const auto& extension : extensions)
 				{
@@ -636,7 +624,7 @@ namespace RTC
 						  "invalid extension with id %" PRIu8 " and length 0 when using One-Byte extensions",
 						  extension.id);
 					}
-					else if (extension.len > 16)
+					else if (extension.len > Consts::OneByteRtpExtensionMaxLength)
 					{
 						MS_THROW_TYPE_ERROR(
 						  "invalid extension with id %" PRIu8 " and length %" PRIu8
@@ -648,7 +636,7 @@ namespace RTC
 					extensionsLength += (1 + extension.len);
 				}
 			}
-			else if (type == ExtensionsType::TwoBytes)
+			else if (form == ExtensionsForm::TwoByte)
 			{
 				for (const auto& extension : extensions)
 				{
@@ -661,30 +649,73 @@ namespace RTC
 				}
 			}
 
-			auto paddedExtensionsLength          = Utils::Byte::PadTo4Bytes(extensionsLength);
+			const auto paddedExtensionsLength    = Utils::Byte::PadTo4Bytes(extensionsLength);
 			const size_t extensionsPaddingLength = paddedExtensionsLength - extensionsLength;
 
 			// Calculate the number of bytes to shift (may be negative if the packet
 			// already had header extension).
-			int16_t shift{ 0 };
+			// NOTE: Must be signed (the shift is negative when the packet shrinks)
+			// and wide enough for any header extension size. With int16_t a size
+			// delta outside [-32768, 32767] (e.g. a received packet with a header
+			// extension larger than 32 KB) wraps around and the packet would wrongly
+			// be considered too big for its buffer.
+			int64_t shift{ 0 };
 
 			if (hadHeaderExtension)
 			{
-				shift = static_cast<int16_t>(paddedExtensionsLength - previousHeaderExtensionValueLength);
+				shift = static_cast<int64_t>(paddedExtensionsLength) -
+				        static_cast<int64_t>(previousHeaderExtensionValueLength);
 			}
 			else
 			{
-				shift = 4 + static_cast<int16_t>(paddedExtensionsLength);
+				shift = 4 + static_cast<int64_t>(paddedExtensionsLength);
 			}
 
-			auto* payload            = GetPayloadPointer();
+			// Check that the packet fits in its buffer before modifying anything.
+			if (static_cast<int64_t>(GetLength()) + shift > static_cast<int64_t>(GetBufferLength()))
+			{
+				return false;
+			}
+
+			// Clear One-Byte and Two-Byte extensions.
+			std::ranges::fill(this->oneByteExtensions, -1);
+			this->twoByteExtensions.clear();
+
+			// Reset extension ids.
+			this->extensionMapping = {};
+
+			// If One-Byte is requested and the packet already has One-Byte extensions,
+			// keep the header extension id.
+			if (form == ExtensionsForm::OneByte && HasOneByteExtensions())
+			{
+				// Nothing to do.
+			}
+			// If Two-Byte is requested and the packet already has Two-Byte extensions,
+			// keep the header extension id.
+			else if (form == ExtensionsForm::TwoByte && HasTwoByteExtensions())
+			{
+				// Nothing to do.
+			}
+			// Otherwise, if there is header extension of non matching form, modify its id.
+			else if (hadHeaderExtension)
+			{
+				if (form == ExtensionsForm::OneByte)
+				{
+					GetHeaderExtensionPointer()->id = htons(0xBEDE);
+				}
+				else if (form == ExtensionsForm::TwoByte)
+				{
+					GetHeaderExtensionPointer()->id = htons(0b0001000000000000);
+				}
+			}
+
+			auto* const payload      = GetPayloadPointer();
 			const auto payloadLength = GetPayloadLength();
 			const auto paddingLength = GetPaddingLength();
 
 			if (hadHeaderExtension && shift != 0)
 			{
 				// Update packet length.
-				// NOTE: This throws if given length is higher than buffer length.
 				SetLength(GetLength() + shift);
 
 				// Update the header extension length.
@@ -696,13 +727,12 @@ namespace RTC
 			else if (!hadHeaderExtension)
 			{
 				// Update packet length.
-				// NOTE: This throws if given length is higher than buffer length.
 				SetLength(GetLength() + shift);
 
 				// Set the header extension flag.
 				GetFixedHeaderPointer()->extension = 1;
 
-				auto* headerExtension = GetHeaderExtensionPointer();
+				auto* const headerExtension = GetHeaderExtensionPointer();
 
 				// Shift the payload.
 				// NOTE: We need to move payload before code below, otherwise we would
@@ -710,11 +740,11 @@ namespace RTC
 				std::memmove(payload + shift, payload, payloadLength + paddingLength);
 
 				// Set the header extension id.
-				if (type == ExtensionsType::OneByte)
+				if (form == ExtensionsForm::OneByte)
 				{
 					headerExtension->id = htons(0xBEDE);
 				}
-				else if (type == ExtensionsType::TwoBytes)
+				else if (form == ExtensionsForm::TwoByte)
 				{
 					headerExtension->id = htons(0b0001000000000000);
 				}
@@ -723,30 +753,33 @@ namespace RTC
 				headerExtension->len = htons(paddedExtensionsLength / 4);
 			}
 
-			const uint8_t* extensionsStart = GetHeaderExtensionValue();
-			auto* ptr                      = const_cast<uint8_t*>(extensionsStart);
+			uint8_t* const extensionsStart = GetHeaderExtensionValue();
 
-			if (type == ExtensionsType::OneByte)
+			uint8_t* ptr = extensionsStart;
+
+			if (form == ExtensionsForm::OneByte)
 			{
 				for (const auto& extension : extensions)
 				{
 					// Store the One-Byte extension offset in the array.
 					// `-1` because we have 14 elements total 0..13 and `id` is in the
 					// range 1..14.
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					this->oneByteExtensions[extension.id - 1] = ptr - extensionsStart;
 
-					*ptr = (extension.id << 4) | ((extension.len - 1) & 0x0F);
+					*ptr = static_cast<uint8_t>(
+					  (static_cast<uint32_t>(extension.id) << 4) | ((extension.len - 1U) & 0x0F));
 					++ptr;
 					std::memmove(ptr, extension.value, extension.len);
 					ptr += extension.len;
 				}
 			}
-			else if (type == ExtensionsType::TwoBytes)
+			else if (form == ExtensionsForm::TwoByte)
 			{
 				for (const auto& extension : extensions)
 				{
-					// Store the Two-Bytes extension offset in the map.
-					this->twoBytesExtensions[extension.id] = ptr - extensionsStart;
+					// Store the Two-Byte extension offset in the map.
+					this->twoByteExtensions[extension.id] = ptr - extensionsStart;
 
 					*ptr = extension.id;
 					++ptr;
@@ -768,94 +801,108 @@ namespace RTC
 			{
 				switch (extension.type)
 				{
-					case RTC::RtpHeaderExtensionUri::Type::MID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::MID:
 					{
-						this->headerExtensionIds.mid = extension.id;
+						this->extensionMapping.mid = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::RTP_STREAM_ID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID:
 					{
-						this->headerExtensionIds.rid = extension.id;
+						this->extensionMapping.rid = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID:
 					{
-						this->headerExtensionIds.rrid = extension.id;
+						this->extensionMapping.rrid = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME:
 					{
-						this->headerExtensionIds.absSendTime = extension.id;
+						this->extensionMapping.absSendTime = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01:
 					{
-						this->headerExtensionIds.transportWideCc01 = extension.id;
+						this->extensionMapping.transportWideCc01 = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL:
 					{
-						this->headerExtensionIds.ssrcAudioLevel = extension.id;
+						this->extensionMapping.ssrcAudioLevel = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR:
 					{
-						this->headerExtensionIds.dependencyDescriptor = extension.id;
+						this->extensionMapping.dependencyDescriptor = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION:
 					{
-						this->headerExtensionIds.videoOrientation = extension.id;
+						this->extensionMapping.videoOrientation = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME:
 					{
-						this->headerExtensionIds.absCaptureTime = extension.id;
+						this->extensionMapping.absCaptureTime = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY:
 					{
-						this->headerExtensionIds.playoutDelay = extension.id;
+						this->extensionMapping.playoutDelay = extension.id;
+
 						break;
 					}
 
-					case RTC::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID:
+					case RTC::RTP::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID:
 					{
-						this->headerExtensionIds.mediasoupPacketId = extension.id;
+						this->extensionMapping.mediasoupPacketId = extension.id;
+
 						break;
 					}
 				}
 			}
+
+			return true;
 		}
 
-		void Packet::AssignExtensionIds(RTP::HeaderExtensionIds& headerExtensionIds)
+		void Packet::SetExtensionMapping(const RTP::ExtensionMapping& extensionMapping)
 		{
 			MS_TRACE();
 
 			// Reset extension ids.
-			this->headerExtensionIds = headerExtensionIds;
+			this->extensionMapping = extensionMapping;
 		}
 
 		bool Packet::ReadMid(std::string& mid) const
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.mid == 0)
+			if (this->extensionMapping.mid == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.mid, extenLen);
+
+			const uint8_t* const extenValue = GetExtensionValue(this->extensionMapping.mid, extenLen);
 
 			if (!extenValue || extenLen == 0)
 			{
@@ -872,7 +919,8 @@ namespace RTC
 			MS_TRACE();
 
 			uint8_t extenLen;
-			uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.mid, extenLen);
+
+			uint8_t* const extenValue = GetExtensionValue(this->extensionMapping.mid, extenLen);
 
 			if (!extenValue)
 			{
@@ -881,12 +929,21 @@ namespace RTC
 
 			const size_t midLen = mid.length();
 
+			if (midLen == 0)
+			{
+				MS_WARN_TAG(rtp, "cannot set an empty MID value");
+
+				return false;
+			}
+
 			// Here we assume that there is MidRtpExtensionMaxLength available bytes,
 			// even if now they are padding bytes.
 			if (midLen > RTC::Consts::MidRtpExtensionMaxLength)
 			{
-				MS_ERROR(
-				  "no enough space for MID value [MidRtpExtensionMaxLength:%" PRIu8 ", mid:'%s']",
+				MS_WARN_TAG(
+				  rtp,
+				  "not enough space for MID value [len:%zu, max len:%" PRIu8 ", mid:'%s']",
+				  midLen,
 				  RTC::Consts::MidRtpExtensionMaxLength,
 				  mid.c_str());
 
@@ -895,7 +952,7 @@ namespace RTC
 
 			std::memcpy(extenValue, mid.c_str(), midLen);
 
-			SetExtensionLength(this->headerExtensionIds.mid, midLen);
+			SetExtensionLength(this->extensionMapping.mid, midLen);
 
 			return true;
 		}
@@ -904,14 +961,15 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.rid == 0 && this->headerExtensionIds.rrid == 0)
+			if (this->extensionMapping.rid == 0 && this->extensionMapping.rrid == 0)
 			{
 				return false;
 			}
 
 			// First try with the RID id then with the Repaired RID id.
 			uint8_t extenLen;
-			const uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.rid, extenLen);
+
+			const uint8_t* extenValue = GetExtensionValue(this->extensionMapping.rid, extenLen);
 
 			if (extenValue && extenLen > 0)
 			{
@@ -920,7 +978,7 @@ namespace RTC
 				return true;
 			}
 
-			extenValue = GetExtensionValue(this->headerExtensionIds.rrid, extenLen);
+			extenValue = GetExtensionValue(this->extensionMapping.rrid, extenLen);
 
 			if (extenValue && extenLen > 0)
 			{
@@ -932,19 +990,44 @@ namespace RTC
 			return false;
 		}
 
-		bool Packet::ReadAbsSendTime(uint32_t& absSendtime) const
+		bool Packet::ReadRrid(std::string& rrid) const
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.absSendTime == 0)
+			if (this->extensionMapping.rrid == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.absSendTime, extenLen);
 
-			if (!extenValue || extenLen != 3u)
+			const uint8_t* const extenValue = GetExtensionValue(this->extensionMapping.rrid, extenLen);
+
+			if (!extenValue || extenLen == 0)
+			{
+				return false;
+			}
+
+			rrid.assign(reinterpret_cast<const char*>(extenValue), static_cast<size_t>(extenLen));
+
+			return true;
+		}
+
+		bool Packet::ReadAbsSendTime(uint32_t& absSendtime) const
+		{
+			MS_TRACE();
+
+			if (this->extensionMapping.absSendTime == 0)
+			{
+				return false;
+			}
+
+			uint8_t extenLen;
+
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.absSendTime, extenLen);
+
+			if (!extenValue || extenLen != 3)
 			{
 				return false;
 			}
@@ -959,10 +1042,18 @@ namespace RTC
 			MS_TRACE();
 
 			uint8_t extenLen;
-			uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.absSendTime, extenLen);
 
-			if (!extenValue || extenLen != 3u)
+			uint8_t* const extenValue = GetExtensionValue(this->extensionMapping.absSendTime, extenLen);
+
+			if (!extenValue)
 			{
+				return false;
+			}
+
+			if (extenLen != 3)
+			{
+				MS_WARN_TAG(rtp, "invalid abs-send-time extension length [len:%" PRIu8 "]", extenLen);
+
 				return false;
 			}
 
@@ -975,16 +1066,17 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.transportWideCc01 == 0)
+			if (this->extensionMapping.transportWideCc01 == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.transportWideCc01, extenLen);
 
-			if (!extenValue || extenLen != 2u)
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.transportWideCc01, extenLen);
+
+			if (!extenValue || extenLen != 2)
 			{
 				return false;
 			}
@@ -999,10 +1091,19 @@ namespace RTC
 			MS_TRACE();
 
 			uint8_t extenLen;
-			uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.transportWideCc01, extenLen);
 
-			if (!extenValue || extenLen != 2u)
+			uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.transportWideCc01, extenLen);
+
+			if (!extenValue)
 			{
+				return false;
+			}
+
+			if (extenLen != 2)
+			{
+				MS_WARN_TAG(rtp, "invalid transport-wide-cc extension length [len:%" PRIu8 "]", extenLen);
+
 				return false;
 			}
 
@@ -1015,45 +1116,46 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.ssrcAudioLevel == 0)
+			if (this->extensionMapping.ssrcAudioLevel == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.ssrcAudioLevel, extenLen);
 
-			if (!extenValue || extenLen != 1u)
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.ssrcAudioLevel, extenLen);
+
+			if (!extenValue || extenLen != 1)
 			{
 				return false;
 			}
 
 			volume = Utils::Byte::Get1Byte(extenValue, 0);
-			voice  = (volume & (1 << 7)) != 0;
-			volume &= ~(1 << 7);
+			voice  = (volume & (1U << 7)) != 0;
+			volume &= ~(1U << 7);
 
 			return true;
 		}
 
 		bool Packet::ReadDependencyDescriptor(
 		  std::unique_ptr<Codecs::DependencyDescriptor>& dependencyDescriptor,
-		  std::unique_ptr<Codecs::DependencyDescriptor::TemplateDependencyStructure>&
-		    templateDependencyStructure) const
+		  Codecs::DependencyDescriptor::Context& dependencyDescriptorContext) const
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.dependencyDescriptor == 0)
+			if (this->extensionMapping.dependencyDescriptor == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.dependencyDescriptor, extenLen);
 
-			auto* value = Codecs::DependencyDescriptor::Parse(
-			  extenValue, extenLen, const_cast<Packet*>(this), templateDependencyStructure);
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.dependencyDescriptor, extenLen);
+
+			auto* const value =
+			  Codecs::DependencyDescriptor::Parse(extenValue, extenLen, dependencyDescriptorContext);
 
 			if (!value)
 			{
@@ -1070,30 +1172,63 @@ namespace RTC
 			MS_TRACE();
 
 			uint8_t extenLen;
-			uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.dependencyDescriptor, extenLen);
+
+			uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.dependencyDescriptor, extenLen);
 
 			if (!extenValue)
 			{
-				MS_WARN_TAG(rtp, "dependency description not found");
+				MS_WARN_TAG(rtp, "dependency descriptor not found");
 
 				return false;
 			}
 
-			if (len > extenLen)
+			// NOTE: One-Byte extensions cannot tell a length of 0, so `SetExtensionLength()`
+			// aborts on it rather than writing a length it cannot represent.
+			if (len == 0)
 			{
-				MS_WARN_TAG(
-				  rtp,
-				  "no enough space for updated dependency descriptor [needed:%zu, available:%" PRIu8 "]",
-				  len,
-				  extenLen);
+				MS_WARN_TAG(rtp, "cannot set an empty dependency descriptor");
 
 				return false;
+			}
+
+			// A longer descriptor can only take the padding bytes that follow the
+			// current one, if any, since the first byte of any other extension holds
+			// its id and is therefore never 0.
+			//
+			// NOTE: Those bytes are left at 0 by `SetExtensionLength()`, which zeroes
+			// whatever it releases when the extension is shrunk. That is what gives
+			// the room back to the next Consumer once this descriptor is restored.
+			if (len > extenLen)
+			{
+				const auto offset = static_cast<size_t>(extenValue - GetHeaderExtensionValue());
+
+				// In One-Byte extensions the length field holds 1..16.
+				const size_t maxLen = HasOneByteExtensions() ? Consts::OneByteRtpExtensionMaxLength
+				                                             : Consts::TwoByteRtpExtensionMaxLength;
+
+				bool fits = len <= maxLen && offset + len <= GetHeaderExtensionValueLength();
+
+				for (size_t idx{ extenLen }; fits && idx < len; ++idx)
+				{
+					fits = extenValue[idx] == 0;
+				}
+
+				if (!fits)
+				{
+					MS_WARN_TAG(
+					  rtp,
+					  "not enough space for updated dependency descriptor [needed:%zu, available:%" PRIu8 "]",
+					  len,
+					  extenLen);
+
+					return false;
+				}
 			}
 
 			std::memcpy(extenValue, data, len);
 
-			SetExtensionLength(this->headerExtensionIds.dependencyDescriptor, len);
+			SetExtensionLength(this->extensionMapping.dependencyDescriptor, static_cast<uint8_t>(len));
 
 			return true;
 		}
@@ -1102,23 +1237,24 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.videoOrientation == 0)
+			if (this->extensionMapping.videoOrientation == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.videoOrientation, extenLen);
 
-			if (!extenValue || extenLen != 1u)
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.videoOrientation, extenLen);
+
+			if (!extenValue || extenLen != 1)
 			{
 				return false;
 			}
 
 			const uint8_t cvoByte       = Utils::Byte::Get1Byte(extenValue, 0);
-			const uint8_t cameraValue   = ((cvoByte & 0b00001000) >> 3);
-			const uint8_t flipValue     = ((cvoByte & 0b00000100) >> 2);
+			const uint8_t cameraValue   = ((cvoByte & 0b00001000U) >> 3);
+			const uint8_t flipValue     = ((cvoByte & 0b00000100U) >> 2);
 			const uint8_t rotationValue = (cvoByte & 0b00000011);
 
 			camera = cameraValue != 0;
@@ -1130,18 +1266,21 @@ namespace RTC
 				case 3:
 				{
 					rotation = 270;
+
 					break;
 				}
 
 				case 2:
 				{
 					rotation = 180;
+
 					break;
 				}
 
 				case 1:
 				{
 					rotation = 90;
+
 					break;
 				}
 
@@ -1159,20 +1298,21 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.absCaptureTime == 0)
+			if (this->extensionMapping.absCaptureTime == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.absCaptureTime, extenLen);
+
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.absCaptureTime, extenLen);
 
 			// Extension value can be 8 or 16 bytes depending on whether it contains
 			// estimated capture clock offset or not.
 			//
 			// @see https://datatracker.ietf.org/doc/html/draft-ietf-avtcore-abs-capture-time-00
-			if (!extenValue || (extenLen != 8u && extenLen != 16u))
+			if (!extenValue || (extenLen != 8 && extenLen != 16))
 			{
 				return false;
 			}
@@ -1196,12 +1336,20 @@ namespace RTC
 			MS_TRACE();
 
 			uint8_t extenLen;
-			uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.absCaptureTime, extenLen);
+
+			uint8_t* const extenValue = GetExtensionValue(this->extensionMapping.absCaptureTime, extenLen);
+
+			if (!extenValue)
+			{
+				return false;
+			}
 
 			// Extension value can be 8 or 16 bytes depending on whether it contains
 			// estimated capture clock offset or not.
-			if (!extenValue || (extenLen != 8u && extenLen != 16u))
+			if (extenLen != 8 && extenLen != 16)
 			{
+				MS_WARN_TAG(rtp, "invalid abs-capture-time extension length [len:%" PRIu8 "]", extenLen);
+
 				return false;
 			}
 
@@ -1214,13 +1362,15 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.playoutDelay == 0)
+			if (this->extensionMapping.playoutDelay == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue = GetExtensionValue(this->headerExtensionIds.playoutDelay, extenLen);
+
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.playoutDelay, extenLen);
 
 			if (extenLen != 3)
 			{
@@ -1228,8 +1378,9 @@ namespace RTC
 			}
 
 			const uint32_t v = Utils::Byte::Get3Bytes(extenValue, 0);
-			minDelay         = v >> 12u;
-			maxDelay         = v & 0xFFFu;
+
+			minDelay = v >> 12;
+			maxDelay = v & 0xFFF;
 
 			return true;
 		}
@@ -1238,16 +1389,17 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (this->headerExtensionIds.mediasoupPacketId == 0)
+			if (this->extensionMapping.mediasoupPacketId == 0)
 			{
 				return false;
 			}
 
 			uint8_t extenLen;
-			const uint8_t* extenValue =
-			  GetExtensionValue(this->headerExtensionIds.mediasoupPacketId, extenLen);
 
-			if (extenLen != 4u)
+			const uint8_t* const extenValue =
+			  GetExtensionValue(this->extensionMapping.mediasoupPacketId, extenLen);
+
+			if (extenLen != 4)
 			{
 				return false;
 			}
@@ -1303,56 +1455,73 @@ namespace RTC
 			GetFixedHeaderPointer()->padding = 0;
 		}
 
-		void Packet::ShiftPayload(size_t payloadOffset, int32_t delta)
+		bool Packet::ShiftPayload(size_t payloadOffset, int32_t delta)
 		{
 			MS_TRACE();
 
 			if (delta == 0)
 			{
-				return;
+				return true;
 			}
 
-			auto* payload            = GetPayloadPointer();
+			auto* const payload      = GetPayloadPointer();
 			const auto payloadLength = GetPayloadLength();
-			const auto absDelta =
-			  delta < 0 ? static_cast<uint32_t>(-(int64_t)delta) : static_cast<uint32_t>(delta);
+			const auto absDelta      = delta < 0 ? static_cast<uint32_t>(-static_cast<int64_t>(delta))
+			                                     : static_cast<uint32_t>(delta);
 
 			if (payloadOffset >= payloadLength)
 			{
-				MS_THROW_TYPE_ERROR(
-				  "payloadOffset (%zu) is bigger than payload length (%zu)", payloadOffset, payloadLength);
+				MS_WARN_TAG(
+				  rtp, "payloadOffset (%zu) is bigger than payload length (%zu)", payloadOffset, payloadLength);
+
+				return false;
 			}
-			else if (delta < 0 && absDelta > (payloadLength - payloadOffset))
+
+			if (delta < 0 && absDelta > (payloadLength - payloadOffset))
 			{
-				MS_THROW_TYPE_ERROR("negative delta (%" PRIi32 ") too big", delta);
+				MS_WARN_TAG(rtp, "negative delta (%" PRIi32 ") too big", delta);
+
+				return false;
+			}
+
+			// Length the packet takes once shifted, with the padding it is about to
+			// lose already taken out of it.
+			const auto strippedLength = GetLength() - GetPaddingLength();
+			const auto newLength      = delta > 0 ? strippedLength + absDelta : strippedLength - absDelta;
+
+			if (newLength > GetBufferLength())
+			{
+				MS_WARN_TAG(
+				  rtp, "shifted payload does not fit [needed:%zu, buffer:%zu]", newLength, GetBufferLength());
+
+				return false;
 			}
 
 			// Remove padding (if any).
+			//
+			// NOTE: Nothing below fails, since the length it leaves the packet with is
+			// the one checked above.
 			if (HasPadding())
 			{
 				SetPaddingLength(0);
 			}
 
+			SetLength(newLength);
+
 			if (delta > 0)
 			{
-				// Update packet length.
-				// NOTE: This throws if given length is higher than buffer length.
-				SetLength(GetLength() + delta);
-
 				std::memmove(
 				  payload + payloadOffset + delta, payload + payloadOffset, payloadLength - payloadOffset);
 			}
 			else
 			{
-				// Update packet length.
-				// NOTE: This throws if given length is higher than buffer length.
-				SetLength(GetLength() - absDelta);
-
 				std::memmove(
 				  payload + payloadOffset,
 				  payload + payloadOffset + absDelta,
 				  payloadLength - payloadOffset - absDelta);
 			}
+
+			return true;
 		}
 
 		void Packet::SetPaddingLength(uint8_t paddingLength)
@@ -1418,7 +1587,7 @@ namespace RTC
 			// Remove padding (if any).
 			if (HasPadding())
 			{
-				// NOTE: This must be called before SetLength() method below.
+				// NOTE: This must be called before `SetLength()` method below.
 				SetPaddingLength(0);
 			}
 
@@ -1429,18 +1598,21 @@ namespace RTC
 
 			// Update packet length.
 			// NOTE: This throws if given length is higher than buffer length.
-			SetLength(GetLength() + 2);
+			SetLength(GetLength() + RTC::Consts::RtxOverhead);
 
 			// Rewrite the payload type.
 			SetPayloadType(payloadType);
 
+			// Keep the SSRC of the media stream before overwriting it.
+			this->mediaSsrc = GetSsrc();
+
 			// Rewrite the SSRC.
 			SetSsrc(ssrc);
 
-			auto* payload = GetPayloadPointer();
+			auto* const payload = GetPayloadPointer();
 
-			// Write the original sequence number at the begining of the payload.
-			std::memmove(payload + 2, payload, payloadLength);
+			// Write the original sequence number at the beginning of the payload.
+			std::memmove(payload + RTC::Consts::RtxOverhead, payload, payloadLength);
 			Utils::Byte::Set2Bytes(payload, 0, GetSequenceNumber());
 
 			// Rewrite the sequence number.
@@ -1451,12 +1623,12 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* payload            = GetPayloadPointer();
+			auto* const payload      = GetPayloadPointer();
 			const auto payloadLength = GetPayloadLength();
 
 			// NOTE: libwebrtc sends some RTX packets with no payload when the stream
 			// is started. Just ignore them.
-			if (payloadLength < 2)
+			if (payloadLength < RTC::Consts::RtxOverhead)
 			{
 				return false;
 			}
@@ -1470,75 +1642,102 @@ namespace RTC
 			// Rewrite the SSRC.
 			SetSsrc(ssrc);
 
+			// It's not RTX encoded anymore.
+			this->mediaSsrc.reset();
+
 			// Shift the payload to its original place.
-			std::memmove(payload, payload + 2, payloadLength - 2);
+			std::memmove(
+			  payload, payload + RTC::Consts::RtxOverhead, payloadLength - RTC::Consts::RtxOverhead);
 
 			// Remove padding (if any).
 			if (HasPadding())
 			{
-				// NOTE: This must be called before SetLength() method below.
+				// NOTE: This must be called before `SetLength()` method below.
 				SetPaddingLength(0);
 			}
 
 			// Update packet length.
-			SetLength(GetLength() - 2);
+			SetLength(GetLength() - RTC::Consts::RtxOverhead);
 
 			return true;
 		}
 
-		void Packet::SetPayloadDescriptorHandler(Codecs::PayloadDescriptorHandler* payloadDescriptorHandler)
+		void Packet::SetPayloadDescriptorHandler(
+		  std::unique_ptr<Codecs::PayloadDescriptorHandler> payloadDescriptorHandler)
 		{
 			MS_TRACE();
 
-			this->payloadDescriptorHandler.reset(payloadDescriptorHandler);
+			this->payloadDescriptorHandler = std::move(payloadDescriptorHandler);
+		}
+
+		void Packet::SetDependencyDescriptorPayloadDescriptorHandler(
+		  std::unique_ptr<Codecs::PayloadDescriptorHandler> payloadDescriptorHandler)
+		{
+			MS_TRACE();
+
+			this->dependencyDescriptorPayloadDescriptorHandler = std::move(payloadDescriptorHandler);
+		}
+
+		Codecs::PayloadDescriptorHandler* Packet::GetPayloadDescriptorHandler(
+		  bool preferDependencyDescriptor) const
+		{
+			MS_TRACE();
+
+			if (preferDependencyDescriptor && this->dependencyDescriptorPayloadDescriptorHandler)
+			{
+				return this->dependencyDescriptorPayloadDescriptorHandler.get();
+			}
+
+			return this->payloadDescriptorHandler.get();
 		}
 
 		bool Packet::ProcessPayload(Codecs::EncodingContext* context, bool& marker)
 		{
 			MS_TRACE();
 
-			if (!this->payloadDescriptorHandler)
+			auto* const payloadDescriptorHandler =
+			  GetPayloadDescriptorHandler(context->PrefersDependencyDescriptor());
+
+			if (!payloadDescriptorHandler)
 			{
 				return true;
 			}
 
-			return this->payloadDescriptorHandler->Process(context, this, marker);
-		}
-
-		std::unique_ptr<Codecs::PayloadDescriptor::Encoder> Packet::GetPayloadEncoder() const
-		{
-			MS_TRACE();
-
-			if (!this->payloadDescriptorHandler)
-			{
-				return nullptr;
-			}
-
-			return this->payloadDescriptorHandler->GetEncoder();
+			return payloadDescriptorHandler->Process(context, this, marker);
 		}
 
 		void Packet::EncodePayload(Codecs::PayloadDescriptor::Encoder* encoder)
 		{
 			MS_TRACE();
 
-			if (!this->payloadDescriptorHandler)
+			if (!encoder)
 			{
 				return;
 			}
 
-			this->payloadDescriptorHandler->Encode(this, encoder);
+			auto* const payloadDescriptorHandler =
+			  GetPayloadDescriptorHandler(encoder->preferDependencyDescriptor);
+
+			if (!payloadDescriptorHandler)
+			{
+				return;
+			}
+
+			payloadDescriptorHandler->Encode(this, encoder);
 		}
 
-		void Packet::RestorePayload()
+		void Packet::RestorePayload(bool preferDependencyDescriptor)
 		{
 			MS_TRACE();
 
-			if (!this->payloadDescriptorHandler)
+			auto* const payloadDescriptorHandler = GetPayloadDescriptorHandler(preferDependencyDescriptor);
+
+			if (!payloadDescriptorHandler)
 			{
 				return;
 			}
 
-			this->payloadDescriptorHandler->Restore(this);
+			payloadDescriptorHandler->Restore(this);
 		}
 
 		bool Packet::Validate(bool storeExtensions)
@@ -1546,7 +1745,7 @@ namespace RTC
 			MS_TRACE();
 
 			// Here we are at the beginning of the packet.
-			const auto* ptr = const_cast<uint8_t*>(GetBuffer());
+			const uint8_t* ptr = GetBuffer();
 
 			if (GetVersion() != 2)
 			{
@@ -1557,10 +1756,10 @@ namespace RTC
 
 			ptr += Packet::FixedHeaderMinLength;
 
-			// Here we are at the beginning of the optional CCRS list.
+			// Here we are at the beginning of the optional CSRC list.
 			if (HasCsrcs())
 			{
-				auto csrcsLength = GetCsrcCount();
+				const auto csrcsLength = GetCsrcsLength();
 
 				if (GetLength() < static_cast<size_t>(ptr - GetBuffer()) + csrcsLength)
 				{
@@ -1638,15 +1837,16 @@ namespace RTC
 
 			if (HasOneByteExtensions())
 			{
-				const uint8_t* extensionsStart = GetHeaderExtensionValue();
-				const uint8_t* extensionsEnd   = extensionsStart + GetHeaderExtensionValueLength();
-				auto* ptr                      = const_cast<uint8_t*>(extensionsStart);
+				const uint8_t* const extensionsStart = GetHeaderExtensionValue();
+				const uint8_t* const extensionsEnd   = extensionsStart + GetHeaderExtensionValueLength();
+				const uint8_t* ptr                   = extensionsStart;
 
 				// One-Byte extensions cannot have length 0.
 				while (ptr < extensionsEnd)
 				{
-					const auto* extension = reinterpret_cast<OneByteExtension*>(ptr);
-					const uint8_t id      = extension->id;
+					const auto* const extension = reinterpret_cast<const OneByteExtension*>(ptr);
+					const uint8_t id            = extension->id;
+
 					// NOTE: In One-Byte extensions, announced value must be incremented
 					// by 1.
 					const size_t len = extension->len + 1;
@@ -1679,6 +1879,7 @@ namespace RTC
 							// Store the One-Byte extension offset in the array.
 							// `-1` because we have 14 elements total 0..13 and `id` is in the
 							// range 1..14.
+							// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 							this->oneByteExtensions[id - 1] = ptr - extensionsStart;
 						}
 
@@ -1694,20 +1895,21 @@ namespace RTC
 
 				return true;
 			}
-			else if (HasTwoBytesExtensions())
+			else if (HasTwoByteExtensions())
 			{
-				const uint8_t* extensionsStart = GetHeaderExtensionValue();
-				const uint8_t* extensionsEnd   = extensionsStart + GetHeaderExtensionValueLength();
-				// ptr points to the extension id field (1 byte).
-				// ptr+1 points to the length field (1 byte, can have value 0).
-				auto* ptr = const_cast<uint8_t*>(extensionsStart);
+				const uint8_t* const extensionsStart = GetHeaderExtensionValue();
+				const uint8_t* const extensionsEnd   = extensionsStart + GetHeaderExtensionValueLength();
+
+				// `ptr` points to the extension id field (1 byte).
+				// `ptr + 1` points to the length field (1 byte, can have value 0).
+				const uint8_t* ptr = extensionsStart;
 
 				// Two-Byte extensions can have length 0.
 				while (ptr + 1 < extensionsEnd)
 				{
-					const auto* extension = reinterpret_cast<TwoBytesExtension*>(ptr);
-					const uint8_t id      = extension->id;
-					const size_t len      = extension->len;
+					const auto* const extension = reinterpret_cast<const TwoByteExtension*>(ptr);
+					const uint8_t id            = extension->id;
+					const size_t len            = extension->len;
 
 					// id=0 means alignment.
 					if (id == 0)
@@ -1721,7 +1923,7 @@ namespace RTC
 						{
 							MS_WARN_TAG(
 							  rtp,
-							  "not enough space for the announced value of the Two-Bytes extension with id %" PRIu8,
+							  "not enough space for the announced value of the Two-Byte extension with id %" PRIu8,
 							  id);
 
 							return false;
@@ -1729,8 +1931,8 @@ namespace RTC
 
 						if (storeExtensions)
 						{
-							// Store the Two-Bytes extension offset in the map.
-							this->twoBytesExtensions[id] = ptr - extensionsStart;
+							// Store the Two-Byte extension offset in the map.
+							this->twoByteExtensions[id] = ptr - extensionsStart;
 						}
 
 						ptr += (2 + len);
@@ -1745,7 +1947,7 @@ namespace RTC
 
 				return true;
 			}
-			// If there is no header extension of if there is but it doesn't conform
+			// If there is no header extension or if there is but it doesn't conform
 			// to RFC 8285 extensions, then this is ok.
 			else
 			{
@@ -1763,36 +1965,48 @@ namespace RTC
 			{
 				// `-1` because we have 14 elements total 0..13 and `id` is in the
 				// range 1..14.
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				const auto offset = this->oneByteExtensions[id - 1];
 
 				MS_ASSERT(offset != -1, "extension with id %" PRIu8 " not found", id);
+				// In One-Byte extensions the length field holds the value length minus
+				// 1, so 0 cannot be represented.
+				MS_ASSERT(len > 0, "One-Byte extension with id %" PRIu8 " cannot have length 0", id);
 
-				auto* extension = reinterpret_cast<OneByteExtension*>(GetHeaderExtensionValue() + offset);
+				auto* const extension =
+				  reinterpret_cast<OneByteExtension*>(GetHeaderExtensionValue() + offset);
 
 				// In One-Byte extensions value length 0 means 1.
 				const auto currentLen = extension->len + 1;
 
-				// Fill with 0's if new length is minor.
-				if (len < currentLen)
+				// Fill with 0's if new length is smaller.
+				//
+				// NOTE: `UpdateDependencyDescriptor()` relies on this to tell the room it
+				// may grow into from the extensions that follow.
+				if (std::cmp_less(len, currentLen))
 				{
 					std::memset(extension->value + len, 0, currentLen - len);
 				}
 
 				extension->len = len - 1;
 			}
-			else if (HasTwoBytesExtensions())
+			else if (HasTwoByteExtensions())
 			{
-				const auto it = this->twoBytesExtensions.find(id);
+				const auto it = this->twoByteExtensions.find(id);
 
-				MS_ASSERT(it != this->twoBytesExtensions.end(), "extension with id %" PRIu8 " not found", id);
+				MS_ASSERT(it != this->twoByteExtensions.end(), "extension with id %" PRIu8 " not found", id);
 
 				const auto offset = it->second;
 
-				auto* extension = reinterpret_cast<TwoBytesExtension*>(GetHeaderExtensionValue() + offset);
+				auto* const extension =
+				  reinterpret_cast<TwoByteExtension*>(GetHeaderExtensionValue() + offset);
 
 				const auto currentLen = extension->len;
 
-				// Fill with 0's if new length is minor.
+				// Fill with 0's if new length is smaller.
+				//
+				// NOTE: `UpdateDependencyDescriptor()` relies on this to tell the room it
+				// may grow into from the extensions that follow.
 				if (len < currentLen)
 				{
 					std::memset(extension->value + len, 0, currentLen - len);
@@ -1802,11 +2016,5 @@ namespace RTC
 			}
 		}
 
-		void Packet::OnDependencyDescriptorUpdated(const uint8_t* data, size_t len)
-		{
-			MS_TRACE();
-
-			UpdateDependencyDescriptor(data, len);
-		}
 	} // namespace RTP
 } // namespace RTC

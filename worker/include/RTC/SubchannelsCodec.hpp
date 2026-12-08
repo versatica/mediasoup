@@ -52,7 +52,8 @@ namespace RTC
 		static constexpr uint64_t MagicToken{ 0xA5F09CB3D6E1F28C };
 		static constexpr uint64_t RequiredSubchannelFlagMask{ 0x2 };
 		static constexpr uint64_t IgnoredSubchannelFlagMask{ 0x1 };
-		static constexpr uint64_t FlagsMask{ RequiredSubchannelFlagMask | IgnoredSubchannelFlagMask };
+		static constexpr uint64_t FlagsMask{ SubchannelsCodec::RequiredSubchannelFlagMask |
+		                                     SubchannelsCodec::IgnoredSubchannelFlagMask };
 
 	public:
 		/**

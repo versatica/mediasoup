@@ -4,6 +4,7 @@
 #include "RTC/SCTP/association/NegotiatedCapabilities.hpp"
 #include "RTC/SCTP/association/PacketSender.hpp"
 #include "RTC/SCTP/association/TransmissionControlBlock.hpp"
+#include "RTC/SCTP/association/TransmissionControlBlockContextInterface.hpp"
 #include "RTC/SCTP/packet/Packet.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "test/include/catch2Macros.hpp"
@@ -54,7 +55,7 @@ SCENARIO("SCTP TransmissionControlBlock", "[sctp][transmissioncontrolblock]")
 	RTC::SCTP::PacketSender packetSender(std::addressof(packetSenderListener), associationListener);
 	MockTcbContextListener tcbContextListener;
 
-	const auto isAssociationEstablished = []()
+	const auto isAssociationEstablished = []() -> bool
 	{
 		return true;
 	};

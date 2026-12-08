@@ -44,7 +44,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new DataChunk(buffer, bufferLength);
+			auto* const chunk = new DataChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::DATA, 0, DataChunk::DataChunkHeaderLength);
 
@@ -54,10 +54,19 @@ namespace RTC
 			chunk->SetStreamSequenceNumber(0);
 			chunk->SetPayloadProtocolId(0);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum DataChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `DataChunk` length.
 
 			return chunk;
+		}
+
+		size_t DataChunk::ComputeLengthFor(size_t userDataPayloadLength)
+		{
+			MS_TRACE();
+
+			// The user data payload goes right after the chunk header, and the chunk
+			// is padded to 4 bytes.
+			return Utils::Byte::PadTo4Bytes(DataChunk::DataChunkHeaderLength + userDataPayloadLength);
 		}
 
 		DataChunk* DataChunk::ParseStrict(
@@ -75,10 +84,10 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* chunk = new DataChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new DataChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -124,7 +133,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new DataChunk(buffer, bufferLength);
+			auto* const clonedChunk = new DataChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -188,7 +197,7 @@ namespace RTC
 			Utils::Byte::Set4Bytes(const_cast<uint8_t*>(GetBuffer()), 12, value);
 		}
 
-		void DataChunk::SetUserDataPayload(const uint8_t* userDataPayload, uint16_t userDataPayloadLength)
+		void DataChunk::SetUserDataPayload(const uint8_t* userDataPayload, size_t userDataPayloadLength)
 		{
 			MS_TRACE();
 
@@ -216,7 +225,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new DataChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk = new DataChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

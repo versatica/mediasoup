@@ -2,14 +2,17 @@
 #define MS_RTC_DATA_CONSUMER_HPP
 
 #include "common.hpp"
-#include "Channel/ChannelRequest.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelRequest.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "handles/SendCallbacks.hpp"
 #include "RTC/SCTP/public/Message.hpp"
-#include "RTC/SctpDictionaries.hpp"
+#include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"
+#include <FBS/dataConsumer.h>
+#include <FBS/transport.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
+#include <vector>
 
 namespace RTC
 {
@@ -24,12 +27,16 @@ namespace RTC
 		public:
 			virtual void OnDataConsumerSendMessage(
 			  RTC::DataConsumer* dataConsumer, RTC::SCTP::Message message, onMessageQueuedCallback cb) = 0;
+
 			virtual void OnDataConsumerNeedBufferedAmount(
 			  const RTC::DataConsumer* dataConsumer, uint32_t& bufferedAmount) const = 0;
+
 			virtual void OnDataConsumerNeedBufferedAmountLowThreshold(
 			  const RTC::DataConsumer* dataConsumer, uint32_t& bufferedAmountLowThreshold) const = 0;
+
 			virtual void OnDataConsumerSetBufferedAmountLowThreshold(
-			  const RTC::DataConsumer* dataConsumer, uint32_t bytes) const                 = 0;
+			  RTC::DataConsumer* dataConsumer, uint32_t bytes) const = 0;
+
 			virtual void OnDataConsumerDataProducerClosed(RTC::DataConsumer* dataConsumer) = 0;
 		};
 
@@ -49,48 +56,66 @@ namespace RTC
 		  const FBS::Transport::ConsumeDataRequest* data,
 		  size_t maxMessageSize,
 		  bool pipe);
+
 		~DataConsumer() override;
 
 	public:
 		flatbuffers::Offset<FBS::DataConsumer::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
 		flatbuffers::Offset<FBS::DataConsumer::GetStatsResponse> FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
 		Type GetType() const
 		{
 			return this->type;
 		}
-		const RTC::SctpStreamParameters& GetSctpStreamParameters() const
+
+		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
 		{
 			return this->sctpStreamParameters;
 		}
+
 		bool IsActive() const
 		{
-			// It's active it DataConsumer and DataProducer are not paused and the SCTP
+			// It's active if DataConsumer and DataProducer are not paused and the SCTP
 			// association (if any) is not closed.
-			// clang-format off
 			return (
-				(this->type == DataConsumer::Type::DIRECT || !this->sctpAssociationClosed) &&
-				!this->paused &&
-				!this->dataProducerPaused &&
-				!this->dataProducerClosed
-			);
-			// clang-format on
+			  (this->type == DataConsumer::Type::DIRECT || !this->sctpAssociationClosed) &&
+			  !this->paused && !this->dataProducerPaused && !this->dataProducerClosed);
 		}
+
 		bool IsPaused() const
 		{
 			return this->paused;
 		}
+
 		bool IsDataProducerPaused() const
 		{
 			return this->dataProducerPaused;
 		}
+
+		/**
+		 * Whether a message was rejected because the SCTP send buffer was full and
+		 * no 'bufferedamountlow' event has been emitted since then.
+		 */
+		bool IsWaitingForSctpBufferedAmountLow() const
+		{
+			return this->waitingForSctpBufferedAmountLow;
+		}
+
 		void DataProducerPaused();
+
 		void DataProducerResumed();
+
 		void SctpAssociationClosed();
-		void SctpBufferedAmountLow(uint32_t bufferedAmount) const;
-		void SctpSendBufferFull() const;
+
+		void SctpBufferedAmountLow(uint32_t bufferedAmount);
+
+		void SctpSendBufferFull();
+
 		void DataProducerClosed();
+
 		/**
 		 * Verifies if given subchannels would allow a message to be delivered to
 		 * the DataConsumer endpoint or not.
@@ -99,40 +124,40 @@ namespace RTC
 		 * - This method must be called before invoking `SendMessage()` if subchannels
 		 *   are given to `SendMessage()`.
 		 */
-		bool VerifySubchannels(
+		[[nodiscard]] bool VerifySubchannels(
 		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel) const;
+
 		bool SendMessage(
 		  RTC::SCTP::Message message,
-		  std::vector<uint16_t>& subchannels,
+		  const std::vector<uint16_t>& subchannels,
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel,
 		  onMessageQueuedCallback cb = {});
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	public:
-		// Passed by argument.
-		std::string id;
-		std::string dataProducerId;
+		const std::string id;
+		const std::string dataProducerId;
 
 	private:
-		// Passed by argument.
-		SharedInterface* shared{ nullptr };
-		RTC::DataConsumer::Listener* listener{ nullptr };
-		size_t maxMessageSize{ 0 };
-		bool pipe{ false };
-		// Others.
+		SharedInterface* const shared;
+		RTC::DataConsumer::Listener* const listener;
+		const size_t maxMessageSize;
+		const bool pipe;
 		Type type;
-		RTC::SctpStreamParameters sctpStreamParameters;
-		std::string label;
-		std::string protocol;
+		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
+		const std::string label;
+		const std::string protocol;
 		ankerl::unordered_dense::set<uint16_t> subchannels;
 		bool sctpAssociationClosed{ false };
-		bool paused{ false };
+		bool waitingForSctpBufferedAmountLow{ false };
+		bool paused;
 		bool dataProducerPaused{ false };
 		bool dataProducerClosed{ false };
 		size_t messagesSent{ 0 };

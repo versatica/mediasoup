@@ -219,6 +219,35 @@ test('dataConsumer.addSubchannel() and .removeSubchannel() succeed', async () =>
 	expect(dataConsumer.subchannels).toEqual([]);
 }, 2000);
 
+test('dataConsumer.setBufferedAmountLowThreshold() succeeds', async () => {
+	const dataConsumer = await ctx.webRtcTransport2!.consumeData({
+		dataProducerId: ctx.sctpDataProducer!.id,
+	});
+
+	// Default SCTP per stream send queue limit is 2000000.
+	await dataConsumer.setBufferedAmountLowThreshold(1999999);
+
+	const dump = await dataConsumer.dump();
+
+	expect(dump.bufferedAmountLowThreshold).toBe(1999999);
+}, 2000);
+
+test('dataConsumer.setBufferedAmountLowThreshold() with wrong threshold rejects with TypeError', async () => {
+	const dataConsumer = await ctx.webRtcTransport2!.consumeData({
+		dataProducerId: ctx.sctpDataProducer!.id,
+	});
+
+	// Default SCTP per stream send queue limit is 2000000.
+	await expect(
+		dataConsumer.setBufferedAmountLowThreshold(2000000)
+	).rejects.toThrow(TypeError);
+
+	const dump = await dataConsumer.dump();
+
+	// Default per stream buffered amount threshold is 1024.
+	expect(dump.bufferedAmountLowThreshold).toBe(1024);
+}, 2000);
+
 test('transport.consumeData() from a direct DataProducer succeeds', async () => {
 	const onObserverNewDataConsumer = jest.fn();
 

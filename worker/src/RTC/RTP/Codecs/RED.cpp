@@ -217,14 +217,14 @@ namespace RTC
 				}
 			}
 
-			void RED::ProcessRtpPacket(RTP::Packet* packet, const RTC::RtpCodecMimeType& mimeType)
+			void RED::ProcessRtpPacket(RTP::Packet* packet, const RTC::RTP::RtpCodecMimeType& mimeType)
 			{
 				MS_TRACE();
 
 				switch (mimeType.subtype)
 				{
-					case RTC::RtpCodecMimeType::Subtype::OPUS:
-					case RTC::RtpCodecMimeType::Subtype::MULTIOPUS:
+					case RTC::RTP::RtpCodecMimeType::Subtype::OPUS:
+					case RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS:
 					{
 						auto* data = packet->GetPayload();
 						auto len   = packet->GetPayloadLength();

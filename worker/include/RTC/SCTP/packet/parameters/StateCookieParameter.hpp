@@ -24,44 +24,41 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class StateCookieParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a StateCookieParameter.
+			 * Parse a `StateCookieParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static StateCookieParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a StateCookieParameter.
+			 * Create a `StateCookieParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static StateCookieParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a StateCookieParameter.
+			 * Parse a `StateCookieParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static StateCookieParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			StateCookieParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -72,7 +69,7 @@ namespace RTC
 
 			StateCookieParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			virtual bool HasCookie() const final
+			bool HasCookie() const
 			{
 				return HasVariableLengthValue();
 			}
@@ -87,15 +84,26 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-			void SetCookie(const uint8_t* cookie, uint16_t cookieLength);
+			/**
+			 * @param cookie - Cookie to copy into the parameter.
+			 * @param cookieLength - Length of the cookie.
+			 *
+			 * @remarks
+			 * - The maximum `cookieLength` is 65531, that is, 65535 (the maximum
+			 *   value of the 16 bits Length field) minus
+			 *   `Parameter::ParameterHeaderLength`.
+			 * - Throws `MediaSoupError` if `cookieLength` is bigger than that or if
+			 *   the buffer has no room for it, and leaves the parameter untouched.
+			 */
+			void SetCookie(const uint8_t* cookie, size_t cookieLength);
 
 			/**
-			 * Write a locally generated StateCookie in place within the cookie
+			 * Write a locally generated `StateCookie` in place within the cookie
 			 * field.
 			 *
-			 * This method is more performant than SetCookie() since it doesn't
-			 * require neither the allocation of a StateCookie class instance nor a
-			 * copy of its buffer to the StateCookieParameter.
+			 * This method is more performant than `SetCookie()` since it
+			 * requires neither the allocation of a `StateCookie` class instance nor a
+			 * copy of its buffer to the `StateCookieParameter`.
 			 */
 			void WriteStateCookieInPlace(
 			  uint32_t localVerificationTag,

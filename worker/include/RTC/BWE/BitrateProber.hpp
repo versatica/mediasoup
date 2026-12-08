@@ -138,6 +138,15 @@ namespace RTC
 			void CreateProbeCluster(const Types::ProbeClusterConfig& clusterConfig);
 
 			/**
+			 * Drop the bursts that are waiting.
+			 *
+			 * @remarks
+			 * - One that has already begun is left to finish, since its feedback
+			 *   would otherwise measure a burst that never went out whole.
+			 */
+			void StopProbing();
+
+			/**
 			 * Instant at which the next packet of the current burst may go out, or no
 			 * value if there is nothing to send.
 			 *
@@ -201,14 +210,16 @@ namespace RTC
 			int64_t CalculateNextProbeTimeUs(const Cluster& cluster) const;
 
 		private:
-			// Passed by argument.
-			BitrateProberOptions options;
-			// Others.
+			const BitrateProberOptions options;
 			State state{ State::INACTIVE };
-			// The bursts asked for, the first one being the one being emitted.
+			/**
+			 * The bursts asked for, the first one being the one being emitted.
+			 */
 			std::queue<Cluster> clusters;
-			// Instant at which the next packet is due, or no value while it is due
-			// right away.
+			/**
+			 * Instant at which the next packet is due, or no value while it is due
+			 * right away.
+			 */
 			std::optional<int64_t> nextProbeTimeUs;
 		};
 	} // namespace BWE

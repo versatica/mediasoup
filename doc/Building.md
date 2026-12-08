@@ -64,6 +64,14 @@ See [Install clang-tidy](#install-clang-tidy) for requirements.
 
 Same as `npm run tidy:worker` but it also applies fixes.
 
+### `npm run tidy:worker-changes`
+
+Same as `npm run tidy:worker` but only on the `.cpp` and `.hpp` files that are new or modified in the local git repository and not committed yet. It invokes `invoke tidy-changes` below.
+
+### `npm run tidy:worker-changes:fix`
+
+Same as `npm run tidy:worker-changes` but it also applies fixes.
+
 ### `npm run flatc`
 
 Runs both `flatc:node` and `flatc:worker` tasks.
@@ -246,11 +254,7 @@ MEDIASOUP_WORKER_BIN="/home/xxx/src/foo/mediasoup-worker" node myapp.js
 
 Builds the `libmediasoup-worker` static library at `worker/out/Release`.
 
-"MEDIASOUP_MAX_CORES"` and "MEDIASOUP_BUILDTYPE" environment variables from above still apply for static library build.
-
-### `invoke xcode`
-
-Builds a Xcode project for the mediasoup worker subproject.
+"MEDIASOUP_MAX_CORES" and "MEDIASOUP_BUILDTYPE" environment variables from above still apply for static library build.
 
 ### `invoke lint`
 
@@ -258,7 +262,7 @@ Validates mediasoup worker C++ files using [clang-format](https://clang.llvm.org
 
 **Requirements:**
 
-- A specific version of `clang-format`is required. See [Install clang-format](#install-clang-format).
+- A specific version of `clang-format` is required. See [Install clang-format](#install-clang-format).
 - `clang-format-VERSION` or `clang-format` (corresponding to the required version) must be in the `PATH`. If not, add it before running the command.
 
 ### `invoke format`
@@ -267,7 +271,7 @@ Rewrites mediasoup worker C++ files using [clang-format](https://clang.llvm.org/
 
 **Requirements:**
 
-- A specific version of `clang-format`is required. See [Install clang-format](#install-clang-format).
+- A specific version of `clang-format` is required. See [Install clang-format](#install-clang-format).
 - `clang-format-VERSION` or `clang-format` (corresponding to the required version) must be in the `PATH`. If not, add it before running the command.
 
 ### `invoke tidy`
@@ -276,15 +280,18 @@ Runs [clang-tidy](http://clang.llvm.org/extra/clang-tidy) and performs C++ code 
 
 **Requirements:**
 
-- A specific version of `clang-tidy`is required. See [Install clang-tidy](#install-clang-tidy).
-- `clang-tidy-VERSION` or `clang-tidy` (corresponding to the required version) must be in the `PATH`. If not, add it before running the command. Same for other `clang-tidy` related executables such as `run-clang-tidy` and `clang-apply-replacements`,
+- A specific version of `clang-tidy` is required. See [Install clang-tidy](#install-clang-tidy).
+- `clang-tidy-VERSION` or `clang-tidy` (corresponding to the required version) must be in the `PATH`. If not, add it before running the command. Same for other `clang-tidy` related executables such as `run-clang-tidy` and `clang-apply-replacements`.
 
 **Environment variables:**
 
 - "MEDIASOUP_TIDY_CHECKS": Optional. Comma separated list of checks. Overrides the checks defined in `worker/.clang-tidy` file.
-- "MEDIASOUP_TIDY_FILES": Optional. Space separated source file paths to process. All `.cpp` files will be processes by default.
+- "MEDIASOUP_TIDY_FILES": Optional. Space separated `.cpp` and `.hpp` file paths to process. All `.cpp` and `.hpp` files will be processed by default.
   - File paths must be relative to `worker/` folder.
-  - File paths can use [glob](https://github.com/isaacs/node-glob) syntax. Example: `"src/RTC/SCTP/**/*.cpp"`.
+  - File paths can use [glob](https://github.com/isaacs/node-glob) syntax. Example: `"src/RTC/SCTP/**/*.cpp include/RTC/SCTP/**/*.hpp"`.
+  - Only files of the worker are processed (those in `src/`, `include/`, `test/`, `mocks/` and `fuzzer/`), never those in `subprojects/` or `out/`.
+  - Example excluding a file: `"src/RTC/RTP/**/!(Packet).cpp"` processes every `.cpp` in `src/RTC/RTP/` and its subfolders except `src/RTC/RTP/Packet.cpp`.
+  - Example checking all `.hpp` files: `"**/*.hpp"`.
 
 **Usage example in macOS:**
 
@@ -292,7 +299,7 @@ Runs [clang-tidy](http://clang.llvm.org/extra/clang-tidy) and performs C++ code 
 PATH="/opt/homebrew/opt/llvm/bin/:$PATH" invoke tidy
 ```
 
-It may happens that `clang-tidy` doesn't know where C++ standard libraries are so it shows lot of warnings about them. Depending on your local setup this may work:
+It may happen that `clang-tidy` doesn't know where C++ standard libraries are so it shows lot of warnings about them. Depending on your local setup this may work:
 
 ```bash
 PATH="/opt/homebrew/opt/llvm/bin/:$PATH" CPATH=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1 invoke tidy
@@ -301,6 +308,14 @@ PATH="/opt/homebrew/opt/llvm/bin/:$PATH" CPATH=/Library/Developer/CommandLineToo
 ### `invoke tidy-fix`
 
 Same as `invoke tidy` but it also applies fixes.
+
+### `invoke tidy-changes`
+
+Same as `invoke tidy` but only on the `.cpp` and `.hpp` files that are new or modified in the local git repository and not committed yet.
+
+### `invoke tidy-changes-fix`
+
+Same as `invoke tidy-changes` but it also applies fixes.
 
 ### `invoke test`
 

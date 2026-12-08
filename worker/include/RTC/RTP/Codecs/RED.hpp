@@ -3,7 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include <ankerl/unordered_dense.h>
 #include <vector>
 
@@ -92,7 +92,7 @@ namespace RTC
 				 * Process the given RED packet at codec level by inspecting its primary
 				 * block, whose codec is given (i.e. Opus DTX detection).
 				 */
-				static void ProcessRtpPacket(RTP::Packet* packet, const RTC::RtpCodecMimeType& mimeType);
+				static void ProcessRtpPacket(RTP::Packet* packet, const RTC::RTP::RtpCodecMimeType& mimeType);
 			};
 		} // namespace Codecs
 	} // namespace RTP

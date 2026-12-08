@@ -133,11 +133,11 @@ namespace RTC
 
 		const uint16_t subchannelsCount = Utils::Byte::Get2Bytes(payload.data(), 8);
 
-		// Offset right after the Magic Token and subchannelsCount fields.
+		// Offset right after the Magic Token and `subchannelsCount` fields.
 		size_t offset = 10;
 
 		// Bytes needed to hold all announced subchannels and, if present, the
-		// requiredSubchannel and the ignoredSubchannel.
+		// `requiredSubchannel` and the `ignoredSubchannel`.
 		size_t neededLen = offset + (static_cast<size_t>(subchannelsCount) * 2);
 
 		if (requiredSubchannelFlag)
@@ -159,7 +159,7 @@ namespace RTC
 
 		subchannels.reserve(subchannelsCount);
 
-		for (uint16_t i = 0; i < subchannelsCount; ++i)
+		for (uint16_t i{ 0 }; i < subchannelsCount; ++i)
 		{
 			subchannels.push_back(Utils::Byte::Get2Bytes(payload.data(), offset));
 			offset += 2;

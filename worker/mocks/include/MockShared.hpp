@@ -1,10 +1,11 @@
 #ifndef MS_MOCKS_MOCK_SHARED_HPP
 #define MS_MOCKS_MOCK_SHARED_HPP
 
-#include "Channel/ChannelNotifier.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "common.hpp"
+#include "channel/ChannelNotifier.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "SharedInterface.hpp"
-#include "mocks/include/Channel/MockChannelMessageRegistrator.hpp"
+#include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "mocks/include/handles/MockBackoffTimerHandle.hpp"
 #include "mocks/include/handles/MockTimerHandle.hpp"
 #include <map>
@@ -67,15 +68,18 @@ namespace mocks
 			return 0;
 		}
 
-		// Methods for testing.
 	public:
+		// Methods for testing.
+
 		MockTimerHandle* GetTimer(const std::string_view label) const
 		{
 			const auto it = this->timers.find(std::string(label));
 
 			if (it != this->timers.end())
 			{
-				return it->second;
+				auto* const timer = it->second;
+
+				return timer;
 			}
 			else
 			{
@@ -89,7 +93,9 @@ namespace mocks
 
 			if (it != this->backoffTimers.end())
 			{
-				return it->second;
+				auto* const backoffTimer = it->second;
+
+				return backoffTimer;
 			}
 			else
 			{
@@ -98,12 +104,10 @@ namespace mocks
 		}
 
 	private:
-		// Given by argument.
 		const std::function<int64_t()> getTimeUs;
-		// Others.
-		std::unique_ptr<::Channel::ChannelSocket> channelSocket;
-		std::unique_ptr<mocks::Channel::MockChannelMessageRegistrator> channelMessageRegistrator;
-		std::unique_ptr<::Channel::ChannelNotifier> channelNotifier;
+		const std::unique_ptr<::Channel::ChannelSocket> channelSocket;
+		const std::unique_ptr<mocks::Channel::MockChannelMessageRegistrator> channelMessageRegistrator;
+		const std::unique_ptr<::Channel::ChannelNotifier> channelNotifier;
 		std::map<std::string /*label*/, MockTimerHandle* /*timer*/> timers;
 		std::map<std::string /*label*/, MockBackoffTimerHandle* /*backoffTimer*/> backoffTimers;
 	};

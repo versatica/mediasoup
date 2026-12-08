@@ -2,15 +2,15 @@
 #define MS_UTILS_UNWRAPPED_SEQUENCE_NUMBER_HPP
 
 #include "common.hpp"
-#include <limits>
+#include <limits> // std::numeric_limits
 #include <ostream>
-#include <typeinfo>
+#include <typeinfo> // typeid
 
 namespace Utils
 {
 	/**
-	 * UnwrappedSequenceNumber handles wrapping sequence numbers and unwraps
-	 * them to an int64_t value space, to allow wrapped sequence numbers to be
+	 * `UnwrappedSequenceNumber` handles wrapping sequence numbers and unwraps
+	 * them to an `int64_t` value space, to allow wrapped sequence numbers to be
 	 * easily compared for ordering.
 	 *
 	 * Sequence numbers are expected to be monotonically increasing, but they
@@ -21,6 +21,10 @@ namespace Utils
 	template<typename T>
 	class UnwrappedSequenceNumber
 	{
+	private:
+		static constexpr auto ValueLimit =
+		  static_cast<int64_t>(uint64_t{ 1 } << static_cast<uint32_t>(std::numeric_limits<T>::digits));
+
 	public:
 		static_assert(!std::numeric_limits<T>::is_signed, "the wrapped type must be unsigned");
 		static_assert(
@@ -46,7 +50,7 @@ namespace Utils
 			 * largest number, will return a value that can be compared using normal
 			 * operators, such as less-than, greater-than etc.
 			 *
-			 * This will also update the Unwrapper's state, to track the last seen
+			 * This will also update the `Unwrapper`'s state, to track the last seen
 			 * largest value.
 			 */
 			UnwrappedSequenceNumber<T> Unwrap(T value)
@@ -59,16 +63,17 @@ namespace Utils
 				{
 					const uint64_t prev = this->lastValue->GetValue();
 					const uint64_t curr = value;
-					auto delta          = static_cast<int64_t>(curr - prev);
-					const auto half     = static_cast<int64_t>(1) << (sizeof(T) * 8 - 1);
+					const auto half     = static_cast<int64_t>(uint64_t{ 1 } << ((sizeof(T) * 8) - 1));
+
+					auto delta = static_cast<int64_t>(curr - prev);
 
 					if (delta < -half)
 					{
-						delta += static_cast<int64_t>(1) << (sizeof(T) * 8);
+						delta += static_cast<int64_t>(uint64_t{ 1 } << (sizeof(T) * 8));
 					}
 					else if (delta > half)
 					{
-						delta -= static_cast<int64_t>(1) << (sizeof(T) * 8);
+						delta -= static_cast<int64_t>(uint64_t{ 1 } << (sizeof(T) * 8));
 					}
 
 					this->lastUnwrapped += delta;
@@ -80,7 +85,7 @@ namespace Utils
 			}
 
 			/**
-			 * Similar to `Unwrap()`, but will not update the Unwrappers's internal
+			 * Similar to `Unwrap()`, but will not update the `Unwrapper`'s internal
 			 * state.
 			 */
 			UnwrappedSequenceNumber<T> PeekUnwrap(T value) const
@@ -92,23 +97,24 @@ namespace Utils
 
 				const uint64_t prev = this->lastValue->GetValue();
 				const uint64_t curr = value;
-				auto delta          = static_cast<int64_t>(curr - prev);
-				const auto half     = static_cast<int64_t>(1) << (sizeof(T) * 8 - 1);
+				const auto half     = static_cast<int64_t>(uint64_t{ 1 } << ((sizeof(T) * 8) - 1));
+
+				auto delta = static_cast<int64_t>(curr - prev);
 
 				if (delta < -half)
 				{
-					delta += static_cast<int64_t>(1) << (sizeof(T) * 8);
+					delta += static_cast<int64_t>(uint64_t{ 1 } << (sizeof(T) * 8));
 				}
 				else if (delta > half)
 				{
-					delta -= static_cast<int64_t>(1) << (sizeof(T) * 8);
+					delta -= static_cast<int64_t>(uint64_t{ 1 } << (sizeof(T) * 8));
 				}
 
 				return UnwrappedSequenceNumber<T>(this->lastUnwrapped + delta);
 			}
 
 			/**
-			 * Resets the Unwrapper to its pristine state. Used when a sequence number
+			 * Resets the `Unwrapper` to its pristine state. Used when a sequence number
 			 * is to be reset to zero.
 			 */
 			void Reset()
@@ -139,9 +145,6 @@ namespace Utils
 		{
 			return (lhs.value > rhs.value) ? (lhs.value - rhs.value) : (rhs.value - lhs.value);
 		}
-
-	private:
-		static constexpr auto ValueLimit = static_cast<int64_t>(1) << std::numeric_limits<T>::digits;
 
 	public:
 		explicit UnwrappedSequenceNumber(int64_t value) : value(value)
@@ -187,6 +190,7 @@ namespace Utils
 			return this->value <= other.value;
 		}
 
+	public:
 		// Const accessors for underlying value.
 
 		constexpr const int64_t* operator->() const
@@ -219,6 +223,7 @@ namespace Utils
 			return this->value;
 		}
 
+	public:
 		/**
 		 * Increments the value.
 		 */
@@ -243,15 +248,15 @@ namespace Utils
 	 * For logging purposes in Catch2 tests.
 	 */
 	template<typename T>
-	inline std::ostream& operator<<(std::ostream& os, const UnwrappedSequenceNumber<T>& s)
+	std::ostream& operator<<(std::ostream& os, const UnwrappedSequenceNumber<T>& s)
 	{
-		return os << "{T:" << typeid(T).name() << ", wrapped:" << s.Wrap();
+		return os << "{T:" << typeid(T).name() << ", wrapped:" << s.Wrap() << "}";
 	}
 
 	template<>
 	inline std::ostream& operator<<(std::ostream& os, const UnwrappedSequenceNumber<uint8_t>& s)
 	{
-		return os << "{T:uint8_t, wrapped:" << s.Wrap() << "}";
+		return os << "{T:uint8_t, wrapped:" << static_cast<int>(s.Wrap()) << "}";
 	}
 
 	template<>

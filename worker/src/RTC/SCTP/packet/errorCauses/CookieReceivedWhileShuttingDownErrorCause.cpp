@@ -46,13 +46,13 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* errorCause = new CookieReceivedWhileShuttingDownErrorCause(buffer, bufferLength);
+			auto* const errorCause = new CookieReceivedWhileShuttingDownErrorCause(buffer, bufferLength);
 
 			errorCause->InitializeHeader(
 			  ErrorCause::ErrorCauseCode::COOKIE_RECEIVED_WHILE_SHUTTING_DOWN,
 			  ErrorCause::ErrorCauseHeaderLength);
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return errorCause;
 		}
@@ -72,7 +72,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* errorCause =
+			auto* const errorCause =
 			  new CookieReceivedWhileShuttingDownErrorCause(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return errorCause;
@@ -108,7 +108,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedErrorCause = new CookieReceivedWhileShuttingDownErrorCause(buffer, bufferLength);
+			auto* const clonedErrorCause =
+			  new CookieReceivedWhileShuttingDownErrorCause(buffer, bufferLength);
 
 			CloneInto(clonedErrorCause);
 
@@ -120,7 +121,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedErrorCause =
+			auto* const softClonedErrorCause =
 			  new CookieReceivedWhileShuttingDownErrorCause(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedErrorCause);

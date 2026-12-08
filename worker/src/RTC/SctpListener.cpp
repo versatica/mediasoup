@@ -4,7 +4,7 @@
 #include "RTC/SctpListener.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/DataProducer.hpp"
+#include <vector>
 
 namespace RTC
 {
@@ -18,16 +18,13 @@ namespace RTC
 		// Add streamIdTable.
 		std::vector<flatbuffers::Offset<FBS::Common::Uint16String>> streamIdTable;
 
-		for (const auto& kv : this->streamIdTable)
+		for (const auto& [streamId, dataProducer] : this->streamIdTable)
 		{
-			auto streamId      = kv.first;
-			auto* dataProducer = kv.second;
-
 			streamIdTable.emplace_back(
 			  FBS::Common::CreateUint16StringDirect(builder, streamId, dataProducer->id.c_str()));
 		}
 
-		return FBS::Transport::CreateSctpListenerDirect(builder, &streamIdTable);
+		return FBS::Transport::CreateSctpListenerDirect(builder, std::addressof(streamIdTable));
 	}
 
 	void SctpListener::AddDataProducer(RTC::DataProducer* dataProducer)
@@ -36,10 +33,10 @@ namespace RTC
 
 		const auto& sctpParameters = dataProducer->GetSctpStreamParameters();
 
-		// Add entries into the streamIdTable.
-		auto streamId = sctpParameters.streamId;
+		// Add entries into `streamIdTable`.
+		const uint16_t streamId = sctpParameters.streamId;
 
-		if (this->streamIdTable.find(streamId) == this->streamIdTable.end())
+		if (!this->streamIdTable.contains(streamId))
 		{
 			this->streamIdTable[streamId] = dataProducer;
 		}
@@ -56,7 +53,9 @@ namespace RTC
 		// Remove from the listener table all entries pointing to the DataProducer.
 		for (auto it = this->streamIdTable.begin(); it != this->streamIdTable.end();)
 		{
-			if (it->second == dataProducer)
+			const RTC::DataProducer* const tableDataProducer = it->second;
+
+			if (tableDataProducer == dataProducer)
 			{
 				it = this->streamIdTable.erase(it);
 			}
@@ -67,15 +66,15 @@ namespace RTC
 		}
 	}
 
-	RTC::DataProducer* SctpListener::GetDataProducer(uint16_t streamId)
+	RTC::DataProducer* SctpListener::GetDataProducer(uint16_t streamId) const
 	{
 		MS_TRACE();
 
-		auto it = this->streamIdTable.find(streamId);
+		const auto it = this->streamIdTable.find(streamId);
 
 		if (it != this->streamIdTable.end())
 		{
-			auto* dataProducer = it->second;
+			auto* const dataProducer = it->second;
 
 			return dataProducer;
 		}

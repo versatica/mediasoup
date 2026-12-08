@@ -49,7 +49,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const packet = new Packet(const_cast<uint8_t*>(buffer), bufferLength);
 
 			// Pointer that initially points to the given data buffer and is later
 			// incremented to point to other parts of the packet.
@@ -75,12 +75,17 @@ namespace RTC
 					MS_WARN_TAG(sctp, "not an SCTP chunk");
 
 					delete packet;
+
 					return nullptr;
 				}
 
-				Chunk* chunk{ nullptr }; // NOLINT(misc-const-correctness)
+				Chunk* chunk{ nullptr };
 
-				MS_DEBUG_DEV("parsing SCTP chunk [ptr:%zu, type:%" PRIu8 "]", ptr - buffer, chunkType);
+				MS_DEBUG_DEV(
+				  "parsing SCTP chunk [ptr:%zu, type:%" PRIu8 " (%s)]",
+				  ptr - buffer,
+				  static_cast<uint8_t>(chunkType),
+				  Chunk::ChunkTypeToString(chunkType).c_str());
 
 				switch (chunkType)
 				{
@@ -216,6 +221,7 @@ namespace RTC
 				if (!chunk)
 				{
 					delete packet;
+
 					return nullptr;
 				}
 
@@ -236,6 +242,7 @@ namespace RTC
 				  bufferLength);
 
 				delete packet;
+
 				return nullptr;
 			}
 
@@ -258,18 +265,27 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("no space for common header");
 			}
 
-			auto* packet = new Packet(buffer, bufferLength);
+			auto* const packet = new Packet(buffer, bufferLength);
 
 			// Must initialize extra fields in the header.
-			packet->SetSourcePort(0u);
-			packet->SetDestinationPort(0u);
-			packet->SetVerificationTag(0u);
-			packet->SetChecksum(0u);
+			packet->SetSourcePort(0);
+			packet->SetDestinationPort(0);
+			packet->SetVerificationTag(0);
+			packet->SetChecksum(0);
 
-			// No need to invoke SetLength() since constructor invoked it with
+			// No need to invoke `SetLength()` since constructor invoked it with
 			// minimum packet length.
 
 			return packet;
+		}
+
+		size_t Packet::ComputeLengthFor(size_t chunksLength)
+		{
+			MS_TRACE();
+
+			// The chunks go right after the common header, and each one is already
+			// padded to 4 bytes.
+			return Packet::CommonHeaderLength + chunksLength;
 		}
 
 		/* Instance methods. */
@@ -315,7 +331,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto* previousBuffer = GetBuffer();
+			const auto* const previousBuffer = GetBuffer();
 
 			// Invoke the parent method to copy the whole buffer.
 			Serializable::Serialize(buffer, bufferLength);
@@ -332,16 +348,16 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedPacket = new Packet(buffer, bufferLength);
+			auto* const clonedPacket = new Packet(buffer, bufferLength);
 
 			Serializable::CloneInto(clonedPacket);
 
 			// Soft clone packet chunks into the given cloned packet.
-			for (auto* chunk : this->chunks)
+			for (const auto* chunk : this->chunks)
 			{
 				const size_t offset = chunk->GetBuffer() - GetBuffer();
 
-				auto* softClonedChunk = chunk->SoftClone(buffer + offset);
+				auto* const softClonedChunk = chunk->SoftClone(buffer + offset);
 
 				clonedPacket->chunks.push_back(softClonedChunk);
 			}
@@ -383,24 +399,31 @@ namespace RTC
 
 			AssertDoesNotNeedConsolidation();
 
-			const size_t length = GetLength() + chunk->GetLength();
-
-			// Let's append the chunk at the end of existing chunks.
-			auto* clonedChunk =
-			  chunk->Clone(const_cast<uint8_t*>(GetBuffer()) + GetLength(), chunk->GetLength());
+			const size_t previousLength = GetLength();
 
 			// Update Serializable length.
+			// NOTE: It may throw.
+			SetLength(previousLength + chunk->GetLength());
+
+			Chunk* clonedChunk{ nullptr };
+
 			try
 			{
-				SetLength(length);
+				// Let's append the chunk at the end of existing chunks.
+				// NOTE: It may throw if the given chunk needs consolidation or if its
+				// buffer shares memory with the position where it would be cloned.
+				clonedChunk =
+				  chunk->Clone(const_cast<uint8_t*>(GetBuffer()) + previousLength, chunk->GetLength());
 			}
-			catch (const MediaSoupError& error)
+			catch (const MediaSoupError&)
 			{
-				delete clonedChunk;
+				// Rollback.
+				SetLength(previousLength);
 
 				throw;
 			}
 
+			// Add the chunk to the list.
 			this->chunks.push_back(clonedChunk);
 		}
 
@@ -408,9 +431,9 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			SetChecksum(0u);
+			SetChecksum(0);
 
-			auto crc32c = Utils::Crypto::GetCRC32c(GetBuffer(), GetLength());
+			const auto crc32c = Utils::Crypto::GetCRC32c(GetBuffer(), GetLength());
 
 			SetChecksum(crc32c);
 		}
@@ -419,12 +442,12 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto crc32c = GetChecksum();
+			const auto crc32c = GetChecksum();
 
 			// NOTE: Cannot use `SetChecksum()` because this is a `const` method.
 			GetHeaderPointer()->checksum = 0;
 
-			auto computedCrc32c = Utils::Crypto::GetCRC32c(GetBuffer(), GetLength());
+			const auto computedCrc32c = Utils::Crypto::GetCRC32c(GetBuffer(), GetLength());
 
 			GetHeaderPointer()->checksum = htonl(crc32c);
 
@@ -435,20 +458,25 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			this->needsConsolidation = true;
+			SetNeedsConsolidation(true);
 
 			// When the application completes the chunk it must call
-			// `chunk->Consolidate()` and that will trigger this event.
-			chunk->SetConsolidatedListener(
-			  [this, chunk]()
+			// `chunk->Consolidate()` or `chunk->Discard()` and that will trigger
+			// this event.
+			chunk->SetBuildInPlaceListener(
+			  [this, chunk](bool consolidate) -> void
 			  {
+				  if (!consolidate)
+				  {
+					  SetNeedsConsolidation(false);
+
+					  delete chunk;
+
+					  return;
+				  }
+
 				  try
 				  {
-					  if (chunk->NeedsConsolidation())
-					  {
-						  MS_THROW_ERROR("ongoing chunk needs consolidation");
-					  }
-
 					  // Fix buffer length assigned to the chunk.
 					  chunk->SetBufferLength(chunk->GetLength());
 
@@ -459,25 +487,16 @@ namespace RTC
 
 					  // Add the chunk to the list.
 					  this->chunks.push_back(chunk);
-					  this->needsConsolidation = false;
+
+					  SetNeedsConsolidation(false);
 				  }
-				  catch (const MediaSoupError& error)
+				  catch (const MediaSoupError&)
 				  {
-					  this->needsConsolidation = false;
+					  SetNeedsConsolidation(false);
 
 					  throw;
 				  }
 			  });
-		}
-
-		void Packet::AssertDoesNotNeedConsolidation() const
-		{
-			MS_TRACE();
-
-			if (this->needsConsolidation)
-			{
-				MS_THROW_ERROR("packet needs consolidation of some ongoing chunk");
-			}
 		}
 	} // namespace SCTP
 } // namespace RTC

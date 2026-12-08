@@ -37,18 +37,6 @@ const DynamicPayloadTypes = [
 	99,
 ];
 
-// TODO: Remove this if we switch to 'sendrecv' in Dependency-Descriptor header
-// extension.
-//
-// This is an object where we store some objects we may later need.
-type Cache = {
-	dependencyDescriptorHeaderExtensionParametersForPipeConsumer?: RtpHeaderExtensionParameters;
-};
-
-const cache: Cache = {
-	dependencyDescriptorHeaderExtensionParametersForPipeConsumer: undefined,
-};
-
 /**
  * Validates RtpCapabilities. It may modify given data by adding missing
  * fields with default values.
@@ -322,30 +310,6 @@ export function generateRouterRtpCapabilities(
 		}
 	}
 
-	// TODO: Remove this if we switch to 'sendrecv' in Dependency-Descriptor header
-	// extension.
-	//
-	// We need to create and store this Dependency-Descriptor header extension to
-	// leter be used by `getPipeConsumerRtpParameters()` function.
-	const dependencyDescriptorHeaderExtensionForPipeConsumer:
-		RtpHeaderExtension | undefined =
-		supportedRtpCapabilities.headerExtensions!.find(
-			headerExtension =>
-				headerExtension.uri ===
-					'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension' &&
-				headerExtension.direction !== 'sendrecv'
-		);
-
-	if (dependencyDescriptorHeaderExtensionForPipeConsumer) {
-		cache.dependencyDescriptorHeaderExtensionParametersForPipeConsumer = {
-			uri: dependencyDescriptorHeaderExtensionForPipeConsumer.uri,
-			id: dependencyDescriptorHeaderExtensionForPipeConsumer.preferredId,
-			encrypt:
-				dependencyDescriptorHeaderExtensionForPipeConsumer.preferredEncrypt,
-			parameters: {},
-		};
-	}
-
 	return caps;
 }
 
@@ -543,6 +507,20 @@ export function getConsumableRtpParameters(
 			continue;
 		}
 
+		// The Dependency Descriptor RTP extension given to a Consumer is written out
+		// of the one in the packets of this Producer, so don't announce it to
+		// Consumers unless this Producer negotiated it. Otherwise a Consumer would
+		// negotiate an extension that is never going to arrive, and it would wrap its
+		// frame ids at the 16 bits of the Dependency Descriptor rather than at the 15
+		// of the VP9 picture ids it is actually given.
+		if (
+			capExt.uri ===
+				'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension' &&
+			!params.headerExtensions!.some(ext => ext.uri === capExt.uri)
+		) {
+			continue;
+		}
+
 		const consumableExt = {
 			uri: capExt.uri,
 			id: capExt.preferredId,
@@ -626,11 +604,13 @@ export function getConsumerRtpParameters({
 	remoteRtpCapabilities,
 	pipe,
 	enableRtx,
+	enableBwe,
 }: {
 	consumableRtpParameters: RtpParameters;
 	remoteRtpCapabilities: RtpCapabilities;
 	pipe: boolean;
 	enableRtx: boolean;
+	enableBwe: boolean;
 }): RtpParameters {
 	const consumerParams: RtpParameters = {
 		codecs: [],
@@ -700,6 +680,19 @@ export function getConsumerRtpParameters({
 				capExt => capExt.preferredId === ext.id && capExt.uri === ext.uri
 			)
 		);
+
+	// A transport that doesn't run bandwidth estimation must not negotiate it.
+	// Dropping its header extensions is enough, since the RTCP feedback below is
+	// reduced out of them.
+	if (!enableBwe) {
+		consumerParams.headerExtensions = consumerParams.headerExtensions.filter(
+			ext =>
+				ext.uri !==
+					'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
+				ext.uri !==
+					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
+		);
+	}
 
 	// Reduce codecs' RTCP feedback. Use Transport-CC if available, REMB otherwise.
 	if (
@@ -838,11 +831,13 @@ export function getPipeConsumerRtpParameters({
 			continue;
 		}
 
+		// Drop the bandwidth estimation feedback, which a PipeTransport doesn't run,
+		// and the generic NACK when there is no RTX to retransmit with.
 		codec.rtcpFeedback = codec.rtcpFeedback!.filter(
 			fb =>
-				(fb.type === 'nack' && fb.parameter === 'pli') ||
-				(fb.type === 'ccm' && fb.parameter === 'fir') ||
-				(enableRtx && fb.type === 'nack' && !fb.parameter)
+				fb.type !== 'goog-remb' &&
+				fb.type !== 'transport-cc' &&
+				(enableRtx || fb.type !== 'nack' || Boolean(fb.parameter))
 		);
 
 		consumerParams.codecs.push(codec);
@@ -858,20 +853,6 @@ export function getPipeConsumerRtpParameters({
 				ext.uri !==
 					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
 		);
-
-	// TODO: Remove this if we switch to 'sendrecv' in Dependency-Descriptor header
-	// extension.
-	//
-	// We need to add Dependency-Descriptor header extension manually since it's
-	// 'recvonly' so it's not present in received `consumableRtpParameters`.
-	if (cache.dependencyDescriptorHeaderExtensionParametersForPipeConsumer) {
-		consumerParams.headerExtensions.push(
-			cache.dependencyDescriptorHeaderExtensionParametersForPipeConsumer
-		);
-
-		// Sort header extensions by ID.
-		consumerParams.headerExtensions.sort((a, b) => a.id - b.id);
-	}
 
 	const consumableEncodings =
 		utils.clone<RtpEncodingParameters[] | undefined>(
@@ -895,6 +876,29 @@ export function getPipeConsumerRtpParameters({
 	}
 
 	return consumerParams;
+}
+
+/**
+ * Remove from the given RTP parameters everything related to bandwidth
+ * estimation, which a transport that doesn't run it must not negotiate.
+ *
+ * It mutates the given RTP parameters, so the caller must not pass the ones the
+ * application gave.
+ */
+export function disableBweInRtpParameters(rtpParameters: RtpParameters): void {
+	rtpParameters.headerExtensions = rtpParameters.headerExtensions?.filter(
+		ext =>
+			ext.uri !==
+				'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
+			ext.uri !==
+				'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
+	);
+
+	for (const codec of rtpParameters.codecs) {
+		codec.rtcpFeedback = codec.rtcpFeedback?.filter(
+			fb => fb.type !== 'transport-cc' && fb.type !== 'goog-remb'
+		);
+	}
 }
 
 function isRtxCodec(codec: RtpCodecCapability | RtpCodecParameters): boolean {
@@ -1324,6 +1328,14 @@ function validateAndNormalizeRtpEncodingParameters(
 		typeof encoding.scalabilityMode !== 'string'
 	) {
 		throw new TypeError('invalid encoding.scalabilityMode');
+	}
+
+	// maxBitrate is optional.
+	if (
+		encoding.maxBitrate !== undefined &&
+		!utils.isUnsignedSafeInteger(encoding.maxBitrate)
+	) {
+		throw new TypeError('invalid encoding.maxBitrate');
 	}
 }
 

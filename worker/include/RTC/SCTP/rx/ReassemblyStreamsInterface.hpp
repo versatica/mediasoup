@@ -19,7 +19,7 @@ namespace RTC
 		 *
 		 * As a result of these operations - mainly when data is received - the
 		 * implementations of this interface should notify when a message has been
-		 * assembled, by calling the provided callback of type `OnAssembledMessage()`.
+		 * assembled, by calling the provided callback of type `OnAssembledMessage`.
 		 * How it assembles messages will depend on e.g. if a message was sent on an
 		 * ordered or unordered stream.
 		 *
@@ -57,9 +57,9 @@ namespace RTC
 
 			/**
 			 * Called for incoming FORWARD-TSN/I-FORWARD-TSN chunks - when the sender
-			 * wishes the received to skip/forget about data up until the provided
+			 * wishes the receiver to skip/forget about data up until the provided
 			 * TSN. This is used to implement partial reliability, such as limiting
-			 * the number of retransmissions or the an expiration duration. As a
+			 * the number of retransmissions or an expiration duration. As a
 			 * result of skipping data, this may result in the implementation being
 			 * able to assemble messages in ordered streams.
 			 *

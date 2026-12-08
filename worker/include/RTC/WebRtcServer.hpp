@@ -1,7 +1,8 @@
 #ifndef MS_RTC_WEBRTC_SERVER_HPP
 #define MS_RTC_WEBRTC_SERVER_HPP
 
-#include "Channel/ChannelRequest.hpp"
+#include "common.hpp"
+#include "channel/ChannelRequest.hpp"
 #include "RTC/ICE/IceCandidate.hpp"
 #include "RTC/ICE/StunPacket.hpp"
 #include "RTC/TcpConnection.hpp"
@@ -10,8 +11,9 @@
 #include "RTC/UdpSocket.hpp"
 #include "RTC/WebRtcTransport.hpp"
 #include "SharedInterface.hpp"
-#include "TransportTuple.hpp"
+#include <FBS/webRtcServer.h>
 #include <flatbuffers/flatbuffers.h>
+#include <uv.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <vector>
@@ -27,22 +29,21 @@ namespace RTC
 	private:
 		struct UdpSocketOrTcpServer
 		{
-			// Expose a constructor to use vector.emplace_back().
+			/**
+			 * Expose a constructor to use `std::vector::emplace_back()`.
+			 */
 			UdpSocketOrTcpServer(
-			  RTC::UdpSocket* udpSocket,
-			  RTC::TcpServer* tcpServer,
-			  std::string& announcedAddress,
+			  std::unique_ptr<RTC::UdpSocket> udpSocket,
+			  std::unique_ptr<RTC::TcpServer> tcpServer,
 			  bool exposeInternalIp)
-			  : udpSocket(udpSocket),
-			    tcpServer(tcpServer),
-			    announcedAddress(announcedAddress),
+			  : udpSocket(std::move(udpSocket)),
+			    tcpServer(std::move(tcpServer)),
 			    exposeInternalIp(exposeInternalIp)
 			{
 			}
 
-			RTC::UdpSocket* udpSocket;
-			RTC::TcpServer* tcpServer;
-			std::string announcedAddress;
+			std::unique_ptr<RTC::UdpSocket> udpSocket;
+			std::unique_ptr<RTC::TcpServer> tcpServer;
 			bool exposeInternalIp;
 		};
 
@@ -55,16 +56,19 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  const flatbuffers::Vector<flatbuffers::Offset<FBS::Transport::ListenInfo>>* listenInfos);
+
 		~WebRtcServer() override;
 
 	public:
 		flatbuffers::Offset<FBS::WebRtcServer::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
 		std::vector<RTC::ICE::IceCandidate> GetIceCandidates(
 		  bool enableUdp, bool enableTcp, bool preferUdp, bool preferTcp) const;
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
 	private:
@@ -74,8 +78,10 @@ namespace RTC
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
+
 		void OnStunDataReceived(
 		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+
 		void OnNonStunDataReceived(
 		  RTC::TransportTuple* tuple,
 		  const uint8_t* data,
@@ -83,62 +89,77 @@ namespace RTC
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
 
-		/* Pure virtual methods inherited from RTC::WebRtcTransport::WebRtcTransportListener. */
 	public:
+		// Pure virtual methods inherited from RTC::WebRtcTransport::WebRtcTransportListener.
+
 		void OnWebRtcTransportCreated(RTC::WebRtcTransport* webRtcTransport) override;
+
 		void OnWebRtcTransportClosed(RTC::WebRtcTransport* webRtcTransport) override;
+
 		void OnWebRtcTransportLocalIceUsernameFragmentAdded(
 		  RTC::WebRtcTransport* webRtcTransport, const std::string& usernameFragment) override;
+
 		void OnWebRtcTransportLocalIceUsernameFragmentRemoved(
 		  RTC::WebRtcTransport* webRtcTransport, const std::string& usernameFragment) override;
-		void OnWebRtcTransportTransportTupleAdded(
-		  RTC::WebRtcTransport* webRtcTransport, RTC::TransportTuple* tuple) override;
-		void OnWebRtcTransportTransportTupleRemoved(
-		  RTC::WebRtcTransport* webRtcTransport, RTC::TransportTuple* tuple) override;
 
-		/* Pure virtual methods inherited from RTC::UdpSocket::Listener. */
+		void OnWebRtcTransportTransportTupleAdded(
+		  RTC::WebRtcTransport* webRtcTransport, const RTC::TransportTuple* tuple) override;
+
+		void OnWebRtcTransportTransportTupleRemoved(
+		  RTC::WebRtcTransport* webRtcTransport, const RTC::TransportTuple* tuple) override;
+
 	public:
+		// Pure virtual methods inherited from RTC::UdpSocket::Listener.
+
 		void OnUdpSocketPacketReceived(
 		  RTC::UdpSocket* socket,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
-		  const struct sockaddr* remoteAddr,
+		  const sockaddr* remoteAddr,
 		  int64_t receivedAtUs) override;
 
-		/* Pure virtual methods inherited from RTC::TcpServer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpServer::Listener.
+
 		void OnRtcTcpConnectionClosed(RTC::TcpServer* tcpServer, RTC::TcpConnection* connection) override;
 
-		/* Pure virtual methods inherited from RTC::TcpConnection::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpConnection::Listener.
+
 		void OnTcpConnectionPacketReceived(
 		  RTC::TcpConnection* connection,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs) override;
-		const std::string& GetId() const
-		{
-			return this->id;
-		}
+
+	public:
+		const std::string id;
 
 	private:
-		// Passed by argument.
-		std::string id;
-		// Passed by argument.
-		SharedInterface* shared{ nullptr };
-		// Vector of UdpSockets and TcpServers in the user given order.
+		SharedInterface* const shared;
+		/**
+		 * Vector of UdpSockets and TcpServers in the user given order.
+		 */
 		std::vector<UdpSocketOrTcpServer> udpSocketOrTcpServers;
-		// Set of WebRtcTransports.
+		/**
+		 * Set of WebRtcTransports.
+		 */
 		ankerl::unordered_dense::set<RTC::WebRtcTransport*> webRtcTransports;
-		// Map of WebRtcTransports indexed by local ICE usernameFragment.
+		/**
+		 * Map of WebRtcTransports indexed by local ICE usernameFragment.
+		 */
 		ankerl::unordered_dense::map<std::string, RTC::WebRtcTransport*> mapLocalIceUsernameFragmentWebRtcTransport;
-		// Map of WebRtcTransports indexed by TransportTuple::TupleKey.
+		/**
+		 * Map of WebRtcTransports indexed by TransportTuple::TupleKey.
+		 */
 		ankerl::unordered_dense::
 		  map<RTC::TransportTuple::TupleKey, RTC::WebRtcTransport*, RTC::TransportTuple::TupleKeyHash>
 		    mapTupleWebRtcTransport;
-		// Whether the destructor has been called.
+		/**
+		 * Whether the destructor has been called.
+		 */
 		bool closing{ false };
 	};
 } // namespace RTC

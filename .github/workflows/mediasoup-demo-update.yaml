@@ -34,6 +34,8 @@ concurrency:
   # Don't cancel an in-progress trigger if a new run lands in the same group.
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   # Trigger the `update-mediasoup` workflow in versatica/mediasoup-demo.
   trigger:
@@ -49,9 +51,9 @@ jobs:
       # manually.
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.DEMO_APP_ID }}
+          client-id: ${{ secrets.DEMO_APP_CLIENT_ID }}
           private-key: ${{ secrets.DEMO_APP_PRIVATE_KEY }}
           owner: versatica
           repositories: mediasoup-demo

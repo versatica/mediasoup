@@ -17,7 +17,7 @@ namespace RTC
 		}
 
 		std::optional<Types::TransportPacketsFeedback> FeedbackAdapter::ProcessTransportWideCcFeedback(
-		  const RTCP::FeedbackRtpTransportPacket* feedback, int64_t receivedAtUs)
+		  const RTC::RTCP::TransportWideCcPacket* feedback, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
@@ -28,7 +28,16 @@ namespace RTC
 				return std::nullopt;
 			}
 
-			const int64_t baseTimeUs = feedback->GetReferenceTimestampUs();
+			// A feedback without receive deltas tells which packets arrived but not
+			// when, and when is what the estimation is drawn from.
+			if (!feedback->HasDeltas())
+			{
+				MS_DEBUG_TAG(bwe, "feedback carries no receive deltas");
+
+				return std::nullopt;
+			}
+
+			const int64_t baseTimeUs = feedback->GetBaseTimeUs();
 
 			if (!this->lastFeedbackBaseTimeUs.has_value())
 			{
@@ -60,61 +69,61 @@ namespace RTC
 
 			this->lastFeedbackBaseTimeUs = baseTimeUs;
 
-			const auto packetStatuses = feedback->GetPacketStatuses();
-
 			Types::TransportPacketsFeedback transportPacketsFeedback;
 
 			transportPacketsFeedback.feedbackTimeUs = receivedAtUs;
-			transportPacketsFeedback.packetFeedbacks.reserve(packetStatuses.size());
+			transportPacketsFeedback.packetFeedbacks.reserve(feedback->GetPacketStatusCount());
 
 			size_t failedLookups{ 0 };
 
-			for (const auto& packetStatus : packetStatuses)
-			{
-				// The wire carries the sequence number of the transport truncated to 16
-				// bits, so it's the history, which handed it out, the one that knows
-				// which of its packets it stands for.
-				const int64_t sequenceNumber =
-				  this->sendPacketHistory->UnwrapSequenceNumber(packetStatus.sequenceNumber);
+			feedback->ForAllRtpPackets(
+			  [this, &transportPacketsFeedback, &failedLookups](
+			    uint16_t wireSequenceNumber, std::optional<int64_t> deltaSinceBaseUs) -> void
+			  {
+				  // The wire carries the sequence number of the transport truncated to
+				  // 16 bits, so it's the history, which handed it out, the one that knows
+				  // which of its packets it stands for.
+				  const int64_t sequenceNumber =
+				    this->sendPacketHistory->UnwrapSequenceNumber(wireSequenceNumber);
 
-				const auto retrievedEntry =
-				  this->sendPacketHistory->RetrievePacket(sequenceNumber, packetStatus.received);
+				  const auto retrievedEntry =
+				    this->sendPacketHistory->RetrievePacket(sequenceNumber, deltaSinceBaseUs.has_value());
 
-				if (!retrievedEntry.has_value())
-				{
-					++failedLookups;
+				  if (!retrievedEntry.has_value())
+				  {
+					  ++failedLookups;
 
-					continue;
-				}
+					  return;
+				  }
 
-				const auto& entry = retrievedEntry.value();
+				  const auto& entry = retrievedEntry.value();
 
-				Types::PacketResult packetResult;
+				  Types::PacketResult packetResult;
 
-				packetResult.sentPacket = entry.sentPacket;
-				packetResult.rtpPacketInfo =
-				  Types::PacketResult::RtpPacketInfo{ .ssrc              = entry.ssrc,
-					                                    .rtpSequenceNumber = entry.seq,
-					                                    .isRetransmission  = entry.isRetransmission };
-				packetResult.ambiguousReceiveTime = entry.ambiguousReceiveTime;
-				packetResult.sentWithEct1         = entry.sentWithEct1;
+				  packetResult.sentPacket = entry.sentPacket;
+				  packetResult.rtpPacketInfo =
+				    Types::PacketResult::RtpPacketInfo{ .ssrc              = entry.ssrc,
+						                                    .rtpSequenceNumber = entry.seq,
+						                                    .isRetransmission  = entry.isRetransmission };
+				  packetResult.ambiguousReceiveTime = entry.ambiguousReceiveTime;
+				  packetResult.sentWithEct1         = entry.sentWithEct1;
 
-				if (packetStatus.received)
-				{
-					packetResult.receiveTimeUs =
-					  this->currentOffsetUs + (packetStatus.receivedAtUs - baseTimeUs);
-				}
+				  if (deltaSinceBaseUs.has_value())
+				  {
+					  packetResult.receiveTimeUs = this->currentOffsetUs + deltaSinceBaseUs.value();
+				  }
 
-				transportPacketsFeedback.packetFeedbacks.push_back(packetResult);
-			}
+				  transportPacketsFeedback.packetFeedbacks.push_back(packetResult);
+			  });
 
 			if (failedLookups > 0)
 			{
 				MS_DEBUG_TAG(
 				  bwe,
-				  "could not resolve %zu of the %zu reported packets, packets reordered or history too small",
+				  "could not resolve %zu of the %" PRIu16
+				  " reported packets, packets reordered or history too small",
 				  failedLookups,
-				  packetStatuses.size());
+				  feedback->GetPacketStatusCount());
 			}
 
 			if (transportPacketsFeedback.packetFeedbacks.empty())
@@ -126,6 +135,5 @@ namespace RTC
 
 			return transportPacketsFeedback;
 		}
-
 	} // namespace BWE
 } // namespace RTC

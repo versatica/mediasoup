@@ -3,7 +3,6 @@
 
 #include "RTC/ICE/IceServer.hpp"
 #include "Logger.hpp"
-#include <string_view>
 
 namespace RTC
 {
@@ -14,20 +13,18 @@ namespace RTC
 		static constexpr size_t StunResponseFactoryBufferLength{ 65536 };
 		static thread_local uint8_t StunResponseFactoryBuffer[StunResponseFactoryBufferLength];
 		static constexpr size_t MaxTuples{ 8 };
-		static constexpr uint8_t ConsentCheckMinTimeoutSec{ 10u };
-		static constexpr uint8_t ConsentCheckMaxTimeoutSec{ 60u };
+		static constexpr uint8_t ConsentCheckMinTimeoutSec{ 10 };
+		static constexpr uint8_t ConsentCheckMaxTimeoutSec{ 60 };
 
 		/* Class variables. */
 
-		// clang-format off
-		ankerl::unordered_dense::map<IceServer::IceState, std::string> IceServer::iceStateToString =
-		{
+		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		const ankerl::unordered_dense::map<IceServer::IceState, std::string> IceServer::IceState2String = {
 			{ IceServer::IceState::NEW,          "new"          },
 			{ IceServer::IceState::CONNECTED,    "connected"    },
 			{ IceServer::IceState::COMPLETED,    "completed"    },
-			{ IceServer::IceState::DISCONNECTED, "disconnected" },
+			{ IceServer::IceState::DISCONNECTED, "disconnected" }
 		};
-		// clang-format on
 
 		/* Class methods. */
 
@@ -35,7 +32,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			return IceServer::iceStateToString.at(iceState);
+			return IceServer::IceState2String.at(iceState);
 		}
 
 		FBS::WebRtcTransport::IceState IceServer::IceStateToFbs(IceServer::IceState state)
@@ -80,7 +77,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			if (consentTimeoutSec == 0u)
+			if (consentTimeoutSec == 0)
 			{
 				// 0 means disabled so it's a valid value.
 			}
@@ -116,37 +113,20 @@ namespace RTC
 			// Here we must notify the listener about the removal of current
 			// usernameFragments (and also the old one if any) and all tuples.
 
-			this->listener->OnIceServerLocalUsernameFragmentRemoved(this, usernameFragment);
+			this->listener->OnIceServerLocalUsernameFragmentRemoved(this, this->usernameFragment);
 
 			if (!this->oldUsernameFragment.empty())
 			{
 				this->listener->OnIceServerLocalUsernameFragmentRemoved(this, this->oldUsernameFragment);
 			}
 
-			// Clear all tuples.
+			// Notify the listener about the removal of all tuples.
 			this->isRemovingTuples = true;
 
-			for (const auto& it : this->tuples)
+			for (auto& storedTuple : this->tuples)
 			{
-				auto* storedTuple = const_cast<RTC::TransportTuple*>(std::addressof(it));
-
-				// Notify the listener.
-				this->listener->OnIceServerTupleRemoved(this, storedTuple);
+				this->listener->OnIceServerTupleRemoved(this, std::addressof(storedTuple));
 			}
-
-			this->isRemovingTuples = false;
-
-			// Clear all tuples.
-			// NOTE: Do it after notifying the listener since the listener may need to
-			// use/read the tuple being removed so we cannot free it yet.
-			this->tuples.clear();
-
-			// Unset selected tuple.
-			this->selectedTuple = nullptr;
-
-			// Delete the ICE consent check timer.
-			delete this->consentCheckTimer;
-			this->consentCheckTimer = nullptr;
 		}
 
 		void IceServer::Dump(int indentation) const
@@ -223,13 +203,13 @@ namespace RTC
 			this->oldPassword = this->password;
 			this->password    = password;
 
-			this->remoteNomination = 0u;
+			this->remoteNomination = 0;
 
 			// Notify the listener.
 			this->listener->OnIceServerLocalUsernameFragmentAdded(this, usernameFragment);
 
-			// NOTE: Do not call listener->OnIceServerLocalUsernameFragmentRemoved()
-			// yet with old usernameFragment. Wait until we receive a STUN packet
+			// NOTE: Do not call `listener->OnIceServerLocalUsernameFragmentRemoved()`
+			// yet with old `usernameFragment`. Wait until we receive a STUN packet
 			// with the new one.
 
 			// Restart ICE consent check (if running) to give some time to the
@@ -244,16 +224,17 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			return HasTuple(tuple) != nullptr;
+			return GetStoredTuple(tuple) != nullptr;
 		}
 
 		void IceServer::RemoveTuple(RTC::TransportTuple* tuple)
 		{
 			MS_TRACE();
 
-			// If IceServer is removing a tuple or all tuples (for instance in the
-			// destructor), the OnIceServerTupleRemoved() callback may end triggering
-			// new calls to RemoveTuple(). We must ignore it to avoid double-free issues.
+			// If `IceServer` is removing a tuple or all tuples (for instance in the
+			// destructor), the `OnIceServerTupleRemoved()` callback may end up
+			// triggering new calls to `RemoveTuple()`. We must ignore it to avoid
+			// double-free issues.
 			if (this->isRemovingTuples)
 			{
 				return;
@@ -266,7 +247,7 @@ namespace RTC
 
 			for (; it != this->tuples.end(); ++it)
 			{
-				RTC::TransportTuple* storedTuple = std::addressof(*it);
+				RTC::TransportTuple* const storedTuple = std::addressof(*it);
 
 				if (storedTuple->Compare(tuple))
 				{
@@ -319,7 +300,7 @@ namespace RTC
 					this->state = IceState::DISCONNECTED;
 
 					// Reset remote nomination.
-					this->remoteNomination = 0u;
+					this->remoteNomination = 0;
 
 					// Notify the listener.
 					this->listener->OnIceServerDisconnected(this);
@@ -330,6 +311,29 @@ namespace RTC
 					}
 				}
 			}
+		}
+
+		void IceServer::MayForceSelectedTuple(const RTC::TransportTuple* tuple)
+		{
+			MS_TRACE();
+
+			if (this->state != IceState::CONNECTED && this->state != IceState::COMPLETED)
+			{
+				MS_WARN_TAG(ice, "cannot force selected tuple if not in state 'connected' or 'completed'");
+
+				return;
+			}
+
+			auto* const storedTuple = GetStoredTuple(tuple);
+
+			if (!storedTuple)
+			{
+				MS_WARN_TAG(ice, "cannot force selected tuple if the given tuple was not already a valid one");
+
+				return;
+			}
+
+			SetSelectedTuple(storedTuple);
 		}
 
 		void IceServer::ProcessStunRequest(const RTC::ICE::StunPacket* request, RTC::TransportTuple* tuple)
@@ -343,18 +347,11 @@ namespace RTC
 			{
 				MS_WARN_TAG(
 				  ice,
-				  "STUN request with unknown method %#.3x => 400",
-				  static_cast<unsigned int>(request->GetMethod()));
+				  "STUN request with unknown method %#.3" PRIx32 " => 400",
+				  static_cast<uint32_t>(request->GetMethod()));
 
 				// Reply 400.
-				auto* response = request->CreateErrorResponse(
-				  StunResponseFactoryBuffer, sizeof(StunResponseFactoryBuffer), 400, "unknown method");
-
-				response->Protect();
-
-				this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-				delete response;
+				SendStunErrorResponse(request, tuple, 400, "unknown method");
 
 				return;
 			}
@@ -365,17 +362,8 @@ namespace RTC
 				MS_WARN_TAG(ice, "STUN Binding request without FINGERPRINT attribute => 400");
 
 				// Reply 400.
-				auto* response = request->CreateErrorResponse(
-				  StunResponseFactoryBuffer,
-				  sizeof(StunResponseFactoryBuffer),
-				  400,
-				  "missing FINGERPRINT attribute in STUN Binding request");
-
-				response->Protect();
-
-				this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-				delete response;
+				SendStunErrorResponse(
+				  request, tuple, 400, "missing FINGERPRINT attribute in STUN Binding request");
 
 				return;
 			}
@@ -386,17 +374,8 @@ namespace RTC
 				MS_WARN_TAG(ice, "STUN Binding request without PRIORITY attribute => 400");
 
 				// Reply 400.
-				auto* response = request->CreateErrorResponse(
-				  StunResponseFactoryBuffer,
-				  sizeof(StunResponseFactoryBuffer),
-				  400,
-				  "missing PRIORITY attribute in STUN Binding request");
-
-				response->Protect();
-
-				this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-				delete response;
+				SendStunErrorResponse(
+				  request, tuple, 400, "missing PRIORITY attribute in STUN Binding request");
 
 				return;
 			}
@@ -437,17 +416,7 @@ namespace RTC
 					MS_WARN_TAG(ice, "wrong authentication in STUN Binding request => 401");
 
 					// Reply 401.
-					auto* response = request->CreateErrorResponse(
-					  StunResponseFactoryBuffer,
-					  sizeof(StunResponseFactoryBuffer),
-					  401,
-					  "wrong authentication in STUN Binding request");
-
-					response->Protect();
-
-					this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-					delete response;
+					SendStunErrorResponse(request, tuple, 401, "wrong authentication in STUN Binding request");
 
 					return;
 				}
@@ -457,39 +426,21 @@ namespace RTC
 					MS_WARN_TAG(ice, "cannot check authentication in STUN Binding request => 400");
 
 					// Reply 400.
-					auto* response = request->CreateErrorResponse(
-					  StunResponseFactoryBuffer,
-					  sizeof(StunResponseFactoryBuffer),
-					  400,
-					  "cannot check authentication in STUN Binding request");
-
-					response->Protect();
-
-					this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-					delete response;
+					SendStunErrorResponse(
+					  request, tuple, 400, "cannot check authentication in STUN Binding request");
 
 					return;
 				}
 			}
 
 			// The remote peer must be ICE controlling.
-			if (request->GetIceControlled())
+			if (request->HasAttribute(StunPacket::AttributeType::ICE_CONTROLLED))
 			{
 				MS_WARN_TAG(ice, "peer indicates ICE-CONTROLLED in STUN Binding request => 487");
 
 				// Reply 487 (Role Conflict).
-				auto* response = request->CreateErrorResponse(
-				  StunResponseFactoryBuffer,
-				  sizeof(StunResponseFactoryBuffer),
-				  487,
-				  "invalid ICE-CONTROLLED attribute in STUN Binding request");
-
-				response->Protect();
-
-				this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-				delete response;
+				SendStunErrorResponse(
+				  request, tuple, 487, "invalid ICE-CONTROLLED attribute in STUN Binding request");
 
 				return;
 			}
@@ -500,8 +451,8 @@ namespace RTC
 			  request->HasAttribute(RTC::ICE::StunPacket::AttributeType::USE_CANDIDATE) ? "true" : "false");
 
 			// Create a success response.
-			auto* response =
-			  request->CreateSuccessResponse(StunResponseFactoryBuffer, sizeof(StunResponseFactoryBuffer));
+			const std::unique_ptr<RTC::ICE::StunPacket> response{ request->CreateSuccessResponse(
+				StunResponseFactoryBuffer, sizeof(StunResponseFactoryBuffer)) };
 
 			// Add XOR-MAPPED-ADDRESS.
 			response->AddXorMappedAddress(tuple->GetRemoteAddress());
@@ -515,9 +466,7 @@ namespace RTC
 				response->Protect(this->oldPassword);
 			}
 
-			this->listener->OnIceServerSendStunPacket(this, response, tuple);
-
-			delete response;
+			this->listener->OnIceServerSendStunPacket(this, response.get(), tuple);
 
 			// Handle the tuple.
 			HandleTuple(
@@ -548,7 +497,7 @@ namespace RTC
 
 			MS_DEBUG_DEV("STUN indication received, ignored");
 
-			// Nothig else to do. We just ignore STUN indications.
+			// Nothing else to do. We just ignore STUN indications.
 		}
 
 		void IceServer::ProcessStunResponse(const RTC::ICE::StunPacket* response)
@@ -557,42 +506,40 @@ namespace RTC
 
 			if (response->GetClass() == RTC::ICE::StunPacket::Class::SUCCESS_RESPONSE)
 			{
-				MS_DEBUG_DEV("ignoring received STUN successs response", responseType.c_str());
+				MS_DEBUG_DEV("ignoring received STUN success response");
 			}
 			else
 			{
-				static thread_local std::string_view errorReasonPhrase;
+// For debugging purposes.
+#if MS_LOG_DEV_LEVEL == 3
+				const auto errorCode = response->GetErrorCode();
 
-				response->GetErrorCode(errorReasonPhrase);
-
-				MS_DEBUG_DEV("ignoring received STUN error response [errorCode:%" PRIu16 ", reasonPhrase:\"%.*s\""], static_cast<int>(errorReasonPhrase.size()), errorReasonPhrase.data());
+				MS_DEBUG_DEV(
+				  "ignoring received STUN error response [errorCode:%" PRIu16 ", reasonPhrase:\"%.*s\"]",
+				  errorCode.code,
+				  static_cast<int>(errorCode.reasonPhrase.size()),
+				  errorCode.reasonPhrase.data());
+#endif
 			}
 
-			// Nothig else to do. We just ignore STUN responses because we do not
+			// Nothing else to do. We just ignore STUN responses because we do not
 			// generate STUN requests.
 		}
 
-		void IceServer::MayForceSelectedTuple(const RTC::TransportTuple* tuple)
+		void IceServer::SendStunErrorResponse(
+		  const RTC::ICE::StunPacket* request,
+		  RTC::TransportTuple* tuple,
+		  uint16_t errorCode,
+		  std::string_view reasonPhrase)
 		{
 			MS_TRACE();
 
-			if (this->state != IceState::CONNECTED && this->state != IceState::COMPLETED)
-			{
-				MS_WARN_TAG(ice, "cannot force selected tuple if not in state 'connected' or 'completed'");
+			const std::unique_ptr<RTC::ICE::StunPacket> response{ request->CreateErrorResponse(
+				StunResponseFactoryBuffer, sizeof(StunResponseFactoryBuffer), errorCode, reasonPhrase) };
 
-				return;
-			}
+			response->Protect();
 
-			auto* storedTuple = HasTuple(tuple);
-
-			if (!storedTuple)
-			{
-				MS_WARN_TAG(ice, "cannot force selected tuple if the given tuple was not already a valid one");
-
-				return;
-			}
-
-			SetSelectedTuple(storedTuple);
+			this->listener->OnIceServerSendStunPacket(this, response.get(), tuple);
 		}
 
 		void IceServer::HandleTuple(
@@ -618,7 +565,7 @@ namespace RTC
 						  nomination);
 
 						// Store the tuple.
-						auto* storedTuple = AddTuple(tuple);
+						auto* const storedTuple = AddTuple(tuple);
 
 						// Update state.
 						this->state = IceState::CONNECTED;
@@ -632,7 +579,7 @@ namespace RTC
 					else
 					{
 						// Store the tuple.
-						auto* storedTuple          = AddTuple(tuple);
+						auto* const storedTuple    = AddTuple(tuple);
 						const auto isNewNomination = hasNomination && nomination > this->remoteNomination;
 
 						if (isNewNomination || !hasNomination)
@@ -681,7 +628,7 @@ namespace RTC
 						  nomination);
 
 						// Store the tuple.
-						auto* storedTuple = AddTuple(tuple);
+						auto* const storedTuple = AddTuple(tuple);
 
 						// Update state.
 						this->state = IceState::CONNECTED;
@@ -695,7 +642,7 @@ namespace RTC
 					else
 					{
 						// Store the tuple.
-						auto* storedTuple          = AddTuple(tuple);
+						auto* const storedTuple    = AddTuple(tuple);
 						const auto isNewNomination = hasNomination && nomination > this->remoteNomination;
 
 						if (isNewNomination || !hasNomination)
@@ -734,7 +681,7 @@ namespace RTC
 					MS_ASSERT(!this->tuples.empty(), "state is 'connected' but there are no tuples");
 
 					// There should be a selected tuple.
-					MS_ASSERT(this->selectedTuple, "state is 'connected' but there is not selected tuple");
+					MS_ASSERT(this->selectedTuple, "state is 'connected' but there is no selected tuple");
 
 					if (!hasUseCandidate && !hasNomination)
 					{
@@ -743,20 +690,20 @@ namespace RTC
 					}
 					else
 					{
-						MS_DEBUG_TAG(
-						  ice,
-						  "transition from state 'connected' to 'completed' [hasUseCandidate:%s, hasNomination:%s, nomination:%" PRIu32
-						  "]",
-						  hasUseCandidate ? "true" : "false",
-						  hasNomination ? "true" : "false",
-						  nomination);
-
 						// Store the tuple.
-						auto* storedTuple          = AddTuple(tuple);
+						auto* const storedTuple    = AddTuple(tuple);
 						const auto isNewNomination = hasNomination && nomination > this->remoteNomination;
 
 						if (isNewNomination || !hasNomination)
 						{
+							MS_DEBUG_TAG(
+							  ice,
+							  "transition from state 'connected' to 'completed' [hasUseCandidate:%s, hasNomination:%s, nomination:%" PRIu32
+							  "]",
+							  hasUseCandidate ? "true" : "false",
+							  hasNomination ? "true" : "false",
+							  nomination);
+
 							// Update state.
 							this->state = IceState::COMPLETED;
 
@@ -783,7 +730,7 @@ namespace RTC
 					MS_ASSERT(!this->tuples.empty(), "state is 'completed' but there are no tuples");
 
 					// There should be a selected tuple.
-					MS_ASSERT(this->selectedTuple, "state is 'completed' but there is not selected tuple");
+					MS_ASSERT(this->selectedTuple, "state is 'completed' but there is no selected tuple");
 
 					if (!hasUseCandidate && !hasNomination)
 					{
@@ -793,12 +740,14 @@ namespace RTC
 					else
 					{
 						// Store the tuple.
-						auto* storedTuple          = AddTuple(tuple);
+						auto* const storedTuple    = AddTuple(tuple);
 						const auto isNewNomination = hasNomination && nomination > this->remoteNomination;
 
-						// When in completed state, update selected tuple if there is ICE
-						// nomination or useCandidate.
-						if (isNewNomination || hasUseCandidate)
+						// When in completed state, update selected tuple if there is a new
+						// ICE nomination, or useCandidate without nomination. A nomination
+						// not higher than the current one is ignored even if useCandidate is
+						// present.
+						if (isNewNomination || (hasUseCandidate && !hasNomination))
 						{
 							// Mark it as selected tuple.
 							SetSelectedTuple(storedTuple);
@@ -820,7 +769,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* storedTuple = HasTuple(tuple);
+			auto* storedTuple = GetStoredTuple(tuple);
 
 			if (storedTuple)
 			{
@@ -844,10 +793,10 @@ namespace RTC
 			// Notify the listener.
 			this->listener->OnIceServerTupleAdded(this, storedTuple);
 
-			// Don't allow more than MaxTuples.
+			// Don't allow more than `MaxTuples`.
 			if (this->tuples.size() > MaxTuples)
 			{
-				MS_WARN_TAG(ice, "too too many tuples, removing the oldest non selected one");
+				MS_WARN_TAG(ice, "too many tuples, removing the oldest non-selected one");
 
 				// Find the oldest tuple which is neither the added one nor the selected
 				// one (if any), and remove it.
@@ -856,7 +805,7 @@ namespace RTC
 
 				for (; it != this->tuples.rend(); ++it)
 				{
-					RTC::TransportTuple* otherStoredTuple = std::addressof(*it);
+					RTC::TransportTuple* const otherStoredTuple = std::addressof(*it);
 
 					if (otherStoredTuple != storedTuple && otherStoredTuple != this->selectedTuple)
 					{
@@ -877,8 +826,9 @@ namespace RTC
 				// Remove it from the list of tuples.
 				// NOTE: Do it after notifying the listener since the listener may need to
 				// use/read the tuple being removed so we cannot free it yet.
-				// NOTE: This trick is needed since it is a reverse_iterator and
-				// erase() requires a iterator, const_iterator or bidirectional_iterator.
+				// NOTE: This trick is needed since it is a `reverse_iterator` and
+				// `erase()` requires an `iterator`, `const_iterator` or
+				// `bidirectional_iterator`.
 				this->tuples.erase(std::next(it).base());
 			}
 
@@ -886,7 +836,7 @@ namespace RTC
 			return storedTuple;
 		}
 
-		RTC::TransportTuple* IceServer::HasTuple(const RTC::TransportTuple* tuple) const
+		RTC::TransportTuple* IceServer::GetStoredTuple(const RTC::TransportTuple* tuple) const
 		{
 			MS_TRACE();
 
@@ -897,9 +847,9 @@ namespace RTC
 			}
 
 			// Otherwise check other stored tuples.
-			for (const auto& it : this->tuples)
+			for (const auto& entry : this->tuples)
 			{
-				auto* storedTuple = const_cast<RTC::TransportTuple*>(std::addressof(it));
+				auto* const storedTuple = const_cast<RTC::TransportTuple*>(std::addressof(entry));
 
 				if (storedTuple->Compare(tuple))
 				{
@@ -937,7 +887,7 @@ namespace RTC
 			// Create the ICE consent check timer if it doesn't exist.
 			if (!this->consentCheckTimer)
 			{
-				this->consentCheckTimer = this->shared->CreateTimer(this, "ice-server-consent-check");
+				this->consentCheckTimer.reset(this->shared->CreateTimer(this, "ice-server-consent-check"));
 			}
 
 			this->consentCheckTimer->Start(this->consentTimeoutMs);
@@ -964,11 +914,11 @@ namespace RTC
 			this->consentCheckTimer->Stop();
 		}
 
-		inline void IceServer::OnTimer(TimerHandleInterface* timer)
+		void IceServer::OnTimer(TimerHandleInterface* timer)
 		{
 			MS_TRACE();
 
-			if (timer == this->consentCheckTimer)
+			if (timer == this->consentCheckTimer.get())
 			{
 				MS_ASSERT(IsConsentCheckSupported(), "ICE consent check not supported");
 
@@ -978,8 +928,7 @@ namespace RTC
 				  "ICE consent check timer fired but state is neither 'completed' nor 'connected'");
 
 				// There should be a selected tuple.
-				MS_ASSERT(
-				  this->selectedTuple, "ICE consent check timer fired but there is not selected tuple");
+				MS_ASSERT(this->selectedTuple, "ICE consent check timer fired but there is no selected tuple");
 
 				MS_WARN_TAG(ice, "ICE consent expired due to timeout, moving to 'disconnected' state");
 
@@ -987,17 +936,15 @@ namespace RTC
 				this->state = IceState::DISCONNECTED;
 
 				// Reset remote nomination.
-				this->remoteNomination = 0u;
+				this->remoteNomination = 0;
 
 				// Clear all tuples.
 				this->isRemovingTuples = true;
 
-				for (const auto& it : this->tuples)
+				for (auto& storedTuple : this->tuples)
 				{
-					auto* storedTuple = const_cast<RTC::TransportTuple*>(std::addressof(it));
-
 					// Notify the listener.
-					this->listener->OnIceServerTupleRemoved(this, storedTuple);
+					this->listener->OnIceServerTupleRemoved(this, std::addressof(storedTuple));
 				}
 
 				this->isRemovingTuples = false;

@@ -2,22 +2,20 @@
 #define MS_RTC_RTP_RTP_STREAM_SEND_HPP
 
 #include "common.hpp"
-#include "FBS/rtpStream.h"
 #include "Utils/UnwrappedSequenceNumber.hpp"
 #include "handles/TimerHandleInterface.hpp"
-#include "RTC/RTCP/Feedback.hpp"
-#include "RTC/RTCP/FeedbackRtpNack.hpp"
-#include "RTC/RTCP/ReceiverReport.hpp"
-#include "RTC/RTCP/Sdes.hpp"
-#include "RTC/RTCP/SenderReport.hpp"
-#include "RTC/RTCP/XrDelaySinceLastRr.hpp"
-#include "RTC/RTCP/XrReceiverReferenceTime.hpp"
+#include "RTC/RTCP/packet/AnyPayloadSpecificFeedbackPacket.hpp"
+#include "RTC/RTCP/packet/AnyReportPacket.hpp"
+#include "RTC/RTCP/packet/CompoundPacket.hpp"
+#include "RTC/RTCP/packet/NackPacket.hpp"
+#include "RTC/RTCP/packet/SdesPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RetransmissionBuffer.hpp"
 #include "RTC/RTP/RtpStream.hpp"
-#include "RTC/RTP/SharedPacket.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "SharedInterface.hpp"
+#include "Utils.hpp"
+#include <FBS/rtpStream.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <deque>
@@ -72,9 +70,15 @@ namespace RTC
 			struct Loss
 			{
 				/**
-				 * Packets lost. It may be negative, since a hole that a previous report
-				 * already counted and that a late packet has filled in since gives back
-				 * what that report was charged for.
+				 * Packets lost, clamped between zero and the packets expected. A hole that a
+				 * previous report already counted and that a late packet has filled in
+				 * since may well be one the uplink of the sender lost and that was never
+				 * charged to this link, so giving it back would tell about a path other
+				 * than this one.
+				 *
+				 * @remarks
+				 * - The RTX stream has no uplink, so its loss is not clamped at zero and
+				 *   a negative value gives back a hole that a late packet filled in.
 				 */
 				int64_t lostPackets;
 				/**
@@ -104,11 +108,25 @@ namespace RTC
 			};
 
 		public:
-			enum class ReceivePacketResult : uint8_t
+			struct ReceivePacketResult
 			{
-				DISCARDED,
-				ACCEPTED_AND_NOT_STORED,
-				ACCEPTED_AND_STORED
+				/**
+				 * Whether the packet was accepted by the stream.
+				 */
+				bool accepted{ false };
+				/**
+				 * The retransmission buffer item the packet info was stored into, or
+				 * nullptr if it was not stored (because the packet was discarded or
+				 * because NACK is not enabled in this stream).
+				 *
+				 * @remarks
+				 * - Its `sharedPacket` is still empty and must be filled by the caller
+				 *   once the packet has been restored to its original state.
+				 * - The item is owned by the retransmission buffer and is only valid
+				 *   until the next call that may evict items from it, so the caller
+				 *   must fill it right away.
+				 */
+				RTP::RetransmissionBuffer::Item* retransmissionBufferItem{ nullptr };
 			};
 
 		public:
@@ -119,30 +137,12 @@ namespace RTC
 				  RTP::RtpStreamSend* rtpStream, RTP::Packet* packet) = 0;
 			};
 
-		private:
-			/**
-			 * Data of a received Receiver Reference Time Extended Report needed to
-			 * report LRR and DLRR back in a Delay Since Last Receiver Report Extended
-			 * Report.
-			 */
-			struct ReceiverReferenceTime
-			{
-				/**
-				 * Middle 32 bits out of 64 in the NTP timestamp of the Receiver Reference Time.
-				 */
-				uint32_t compactNtp;
-				/**
-				 * Local time at which the Receiver Reference Time arrived.
-				 */
-				int64_t receivedAtUs;
-			};
-
 		public:
 			RtpStreamSend(
 			  RTP::RtpStreamSend::Listener* listener,
 			  SharedInterface* shared,
-			  RTP::RtpStream::Params& params,
-			  std::string& mid);
+			  const RTP::RtpStream::Params& params,
+			  const std::string& mid);
 
 			~RtpStreamSend() override;
 
@@ -152,47 +152,95 @@ namespace RTC
 
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 
-			ReceivePacketResult ReceivePacket(RTP::Packet* packet, const RTP::SharedPacket& sharedPacket);
+			ReceivePacketResult ReceivePacket(const RTP::Packet* packet);
 
-			void ReceiveNack(RTC::RTCP::FeedbackRtpNackPacket* nackPacket);
+			void ReceiveRtcpNackPacket(const RTC::RTCP::NackPacket* nackPacket);
 
-			void ReceiveKeyFrameRequest(RTC::RTCP::FeedbackPs::MessageType messageType);
+			void ReceiveRtcpKeyFrameRequest(
+			  RTC::RTCP::AnyPayloadSpecificFeedbackPacket::MessageType messageType);
 
 			/**
-			 * @returns What this Receiver Report says about the link.
+			 * @returns What this report block says about the link.
 			 */
-			ReceiverReportResult ReceiveRtcpReceiverReport(
-			  RTC::RTCP::ReceiverReport* report, int64_t receivedAtUs);
+			ReceiverReportResult ReceiveRtcpReportBlock(
+			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock, int64_t receivedAtUs);
 
-			void ReceiveRtcpXrReceiverReferenceTime(
-			  RTC::RTCP::ReceiverReferenceTime* report, int64_t receivedAtUs);
+			/**
+			 * @returns What the RTX stream lost since the previous report block about
+			 *   it, or no value if it measures nothing.
+			 */
+			std::optional<Loss> ReceiveRtxRtcpReportBlock(
+			  const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock);
 
-			RTC::RTCP::SenderReport* GetRtcpSenderReport(int64_t nowUs);
+			/**
+			 * Whether this stream has something recent enough to tell in a Sender
+			 * Report. `AddRtcpSenderReportPacket()` adds nothing otherwise.
+			 */
+			[[nodiscard]] bool HasRtcpSenderReport(int64_t nowUs) const
+			{
+				if (this->transmissionCounter.GetPacketCount() == 0)
+				{
+					return false;
+				}
 
-			RTC::RTCP::DelaySinceLastRr::SsrcInfo* GetRtcpXrDelaySinceLastRrSsrcInfo(int64_t nowUs);
+				// A stream that stopped sending cannot tell where its RTP timeline is
+				// now, and extrapolating would claim RTP timestamps of packets never
+				// sent.
+				return Utils::Time::TimeUsToMs(nowUs - this->maxPacketAtUs) <=
+				       RtpStreamSend::MaxSenderReportReferenceAgeMs;
+			}
 
-			RTC::RTCP::SdesChunk* GetRtcpSdesChunk();
+			/**
+			 * Add a Sender Report packet about this stream to the given compound
+			 * packet.
+			 *
+			 * @returns Whether it was added, which does not happen when there is
+			 *   nothing recent enough to report or when it does not fit in the
+			 *   compound packet. In both cases the compound packet is left untouched.
+			 */
+			[[nodiscard]] bool AddRtcpSenderReportPacket(
+			  RTC::RTCP::CompoundPacket* compoundPacket, int64_t nowUs);
+
+			/**
+			 * Add a SDES chunk with the CNAME of this stream to the given SDES packet.
+			 *
+			 * @returns Whether it was added, which does not happen when the packet
+			 *   already has the most chunks it can count or when it does not fit. In
+			 *   both cases the SDES packet is left untouched.
+			 */
+			[[nodiscard]] bool AddRtcpSdesChunk(RTC::RTCP::SdesPacket* sdesPacket) const;
+
+			/**
+			 * Length (in bytes) of the SDES chunk `AddRtcpSdesChunk()` adds.
+			 */
+			size_t GetRtcpSdesChunkLength() const;
 
 			void Pause() override;
 
 			void Resume() override;
 
+			/**
+			 * Bitrate of everything that has been sent.
+			 */
 			int64_t GetBitrate(int64_t nowMs) override
 			{
 				return this->transmissionCounter.GetBitrate(nowMs).value_or(0);
 			}
 
-			int64_t GetBitrate(int64_t nowMs, uint8_t spatialLayer, uint8_t temporalLayer) override;
-
-			int64_t GetSpatialLayerBitrate(int64_t nowMs, uint8_t spatialLayer) override;
-
-			int64_t GetLayerBitrate(int64_t nowMs, uint8_t spatialLayer, uint8_t temporalLayer) override;
-
 		private:
+			/**
+			 * Take pending retransmissions from the front of the queue and retransmit
+			 * their packets until `MaxRetransmittedPacketsPerIteration` packets have
+			 * been retransmitted or the queue is empty. Pending retransmissions whose
+			 * packet is not retransmitted don't count.
+			 *
+			 * @remarks
+			 * - If RTX is used the stored packet is RTX encoded now.
+			 */
 			void RetransmitPendingPackets();
 
 			/**
-			 * @param loss What the latest Receiver Report measured, or no value if it
+			 * @param loss - What the latest Receiver Report measured, or no value if it
 			 *   measured nothing.
 			 */
 			void UpdateScore(const std::optional<Loss>& loss);
@@ -204,72 +252,111 @@ namespace RTC
 			void UpdateUnsentSeqNumbers(uint16_t seq);
 
 			/**
-			 * Work out how much of what the Receiver Report reports as lost really was
-			 * lost on the way to the remote endpoint, and take note of it.
+			 * Determine how much of what the Receiver Report reports as lost really
+			 * was lost on the way to the remote endpoint, and take note of it.
 			 *
 			 * @returns What this link lost and what it was expected to deliver since
 			 *   the previous Receiver Report, or no value if this one measures no
 			 *   interval at all.
 			 *
 			 * @remarks
-			 * - What it takes note of in `fractionLost` and `packetsLost` is held at
-			 *   zero and at the packets expected, since neither may go backwards. What
-			 *   it returns is not, so that whoever adds up several of them gets the
-			 *   negative ones back.
+			 * - What it returns, and what it takes note of in `fractionLost` and
+			 *   `packetsLost`, is clamped between zero and the packets expected, since none
+			 *   of them may go backwards.
 			 */
-			std::optional<Loss> UpdateSendLoss(RTC::RTCP::ReceiverReport* report);
+			std::optional<Loss> UpdateSendLoss(const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock);
 
 			/**
 			 * Forget everything measured over a numbering that is not in use anymore.
 			 */
 			void ResetSendLoss();
 
-			/* Pure virtual methods inherited from RTP::RtpStream. */
-		public:
+		protected:
+			// Pure virtual methods inherited from RTP::RtpStream.
+
 			void UserOnSequenceNumberReset() override;
 
-			/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:
-			// Packets sent at last interval for score calculation.
-			// NOTE: As wide as the counter it snapshots, which does not wrap, so that
-			// the difference against it stays exact however long the stream runs.
+			/**
+			 * Packets sent at last interval for score calculation.
+			 *
+			 * NOTE: As wide as the counter it snapshots, which does not wrap, so that
+			 * the difference against it stays exact however long the stream runs.
+			 */
 			uint64_t sentPriorScore{ 0 };
-			std::string mid;
+			const std::string mid;
 			uint16_t rtxSeq{ 0 };
 			RTC::RtpDataCounter transmissionCounter;
-			RTP::RetransmissionBuffer* retransmissionBuffer{ nullptr };
-			// Sequence numbers requested by received NACKs and not retransmitted yet,
-			// in the order they were requested.
+			/**
+			 * Payload bytes of everything sent, leaving out RTP headers and padding,
+			 * which is what the octet count of a Sender Report tells.
+			 */
+			uint64_t sentPayloadBytes{ 0 };
+			/**
+			 * Only created if NACK is enabled.
+			 */
+			const std::unique_ptr<RTP::RetransmissionBuffer> retransmissionBuffer;
+			/**
+			 * Sequence numbers requested by received NACKs and not retransmitted yet,
+			 * in the order they were requested.
+			 */
 			std::deque<uint16_t> pendingRetransmissionsQueue;
-			// Same sequence numbers as in pendingRetransmissionsQueue, to tell whether
-			// a requested one is already pending.
+			/**
+			 * Same sequence numbers as in `pendingRetransmissionsQueue`, to tell
+			 * whether a requested one is already pending.
+			 */
 			ankerl::unordered_dense::set<uint16_t> pendingRetransmissionsSet;
-			// Timer to retransmit the pending retransmissions spaced in time. Only
-			// created if NACK is enabled.
+			/**
+			 * Timer to retransmit the pending retransmissions spaced in time. Only
+			 * created if NACK is enabled.
+			 */
 			const std::unique_ptr<TimerHandleInterface> retransmissionTimer;
-			// Timing data of the most recent Receiver Reference Time received.
-			std::optional<ReceiverReferenceTime> lastReceiverReferenceTime;
-			// Unwraps the sequence numbers of what is sent, so that comparing them
-			// against the ones a Receiver Report names needs no wrapping arithmetic.
+			/**
+			 * Unwraps the sequence numbers of what is sent, so that comparing them
+			 * against the ones a Receiver Report names needs no wrapping arithmetic.
+			 */
 			Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper seqUnwrapper;
-			// Sequence numbers that were skipped and will never be sent, which is what
-			// the uplink of the Producer lost, unwrapped.
+			/**
+			 * Sequence numbers that were skipped and will never be sent, which is what
+			 * the uplink of the Producer lost, unwrapped.
+			 */
 			std::set<int64_t> unsentSeqs;
-			// Highest sequence number sent so far, unwrapped.
+			/**
+			 * Highest sequence number sent so far, unwrapped.
+			 */
 			std::optional<int64_t> highestSentSeq;
-			// Highest sequence number the previous Receiver Report had seen, unwrapped
-			// into our own numbering, which is where the interval of the next one
-			// starts. Seeded one below the first sequence number sent, so that the
-			// first report measures from that one onwards.
+			/**
+			 * Highest sequence number the previous Receiver Report had seen, unwrapped
+			 * into our own numbering, which is where the interval of the next one
+			 * starts. Seeded one below the first sequence number sent, so that the
+			 * first report measures from that one onwards.
+			 */
 			std::optional<int64_t> lastRrSeq;
-			// What the previous Receiver Report reported as lost in total. Left without
-			// a value when the numbering is reset, since the remote endpoint counts
-			// over the whole session and does not reset along with us, so the next
-			// report can only be taken as a new mark.
+			/**
+			 * What the previous Receiver Report reported as lost in total. Left without
+			 * a value when the numbering is reset, since the remote endpoint counts
+			 * over the whole session and does not reset along with us, so the next
+			 * report can only be taken as a new mark.
+			 */
 			std::optional<int32_t> lastRrTotalLost{ 0 };
+			/**
+			 * Same as `seqUnwrapper`, for the RTX packets sent.
+			 */
+			Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper rtxSeqUnwrapper;
+			/**
+			 * Same as `lastRrSeq`, for the RTX stream.
+			 */
+			std::optional<int64_t> lastRtxRrSeq;
+			/**
+			 * Cumulative number of packets lost in the last report block about the
+			 * RTX stream.
+			 */
+			int32_t lastRtxRrTotalLost{ 0 };
 		};
 	} // namespace RTP
 } // namespace RTC

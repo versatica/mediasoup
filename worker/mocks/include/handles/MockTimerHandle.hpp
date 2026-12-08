@@ -3,7 +3,8 @@
 
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
-#include <limits>
+#include <limits> // std::numeric_limits
+#include <string>
 
 namespace mocks
 {
@@ -12,11 +13,11 @@ namespace mocks
 
 	class MockTimerHandle : public TimerHandleInterface
 	{
-		// Only MockShared class can invoke the constructor.
+		// Only `MockShared` class can invoke the constructor.
 		friend class mocks::MockShared;
 
 	private:
-		explicit MockTimerHandle(
+		MockTimerHandle(
 		  TimerHandleInterface::Listener* listener,
 		  std::string label,
 		  std::function<int64_t()> getTimeMs,
@@ -27,6 +28,12 @@ namespace mocks
 
 		MockTimerHandle(const MockTimerHandle&) = delete;
 
+		/**
+		 * NOTE: `onDelete` is never empty, since `MockShared` is the only one that
+		 * can construct the timer and always gives it one, so calling it never
+		 * throws `std::bad_function_call`.
+		 */
+		// NOLINTNEXTLINE(bugprone-exception-escape)
 		~MockTimerHandle() override
 		{
 			this->onDelete();
@@ -66,13 +73,14 @@ namespace mocks
 			return this->running;
 		}
 
-		const std::string GetLabel() const override
+		const std::string& GetLabel() const override
 		{
 			return this->label;
 		}
 
-		// Methods for testing.
 	public:
+		// Methods for testing.
+
 		int64_t GetExpiresAtMs() const
 		{
 			return this->expiresAtMs;
@@ -96,12 +104,10 @@ namespace mocks
 		void TriggerExpire();
 
 	private:
-		// Passed by argument.
-		TimerHandleInterface::Listener* listener{ nullptr };
+		TimerHandleInterface::Listener* const listener;
 		const std::string label;
-		std::function<int64_t()> getTimeMs;
+		const std::function<int64_t()> getTimeMs;
 		const std::function<void()> onDelete;
-		// Others.
 		bool running{ false };
 		int64_t timeoutMs{ 0 };
 		int64_t repeatMs{ 0 };

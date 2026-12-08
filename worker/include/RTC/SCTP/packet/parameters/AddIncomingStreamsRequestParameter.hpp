@@ -26,12 +26,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class AddIncomingStreamsRequestParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -39,34 +36,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a AddIncomingStreamsRequestParameter.
+			 * Parse an `AddIncomingStreamsRequestParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static AddIncomingStreamsRequestParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a AddIncomingStreamsRequestParameter.
+			 * Create an `AddIncomingStreamsRequestParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static AddIncomingStreamsRequestParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a AddIncomingStreamsRequestParameter.
+			 * Parse an `AddIncomingStreamsRequestParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static AddIncomingStreamsRequestParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			AddIncomingStreamsRequestParameter(uint8_t* buffer, size_t bufferLength);
 

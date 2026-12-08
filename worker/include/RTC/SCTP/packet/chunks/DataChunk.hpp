@@ -52,7 +52,7 @@ namespace RTC
 		 *   set to (16 + L) (indicating 16 + L bytes) where L MUST be greater than
 		 *   0.
 		 * - TSN (32 bits): This value represents the TSN for this DATA chunk. The
-		 *   valid range of TSN is from 0 to 4294967295 (232 - 1). TSN wraps back
+		 *   valid range of TSN is from 0 to 4294967295 (2^32 - 1). TSN wraps back
 		 *   to 0 after reaching 4294967295.
 		 * - Stream Identifier S (16 bits): Identifies the stream to which the
 		 *   following user data belongs.
@@ -68,12 +68,9 @@ namespace RTC
 		 *   all zero bytes. Any padding MUST NOT be included in the length field.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class DataChunk : public AnyDataChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -81,34 +78,40 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a DataChunk.
+			 * Parse a `DataChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static DataChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a DataChunk.
+			 * Create a `DataChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static DataChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
+			/**
+			 * Length (in bytes) of a `DataChunk` carrying a user data payload of the
+			 * given length, padding included.
+			 */
+			static size_t ComputeLengthFor(size_t userDataPayloadLength);
+
 		private:
 			/**
-			 * Parse a DataChunk.
+			 * Parse a `DataChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static DataChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			DataChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -166,20 +169,21 @@ namespace RTC
 
 			uint16_t GetStreamId() const final
 			{
-				return Utils::Byte::Get2Bytes(const_cast<uint8_t*>(GetBuffer()), 8);
+				return Utils::Byte::Get2Bytes(GetBuffer(), 8);
 			}
 
 			void SetStreamId(uint16_t value);
 
 			uint16_t GetStreamSequenceNumber() const final
 			{
-				return Utils::Byte::Get2Bytes(const_cast<uint8_t*>(GetBuffer()), 10);
+				return Utils::Byte::Get2Bytes(GetBuffer(), 10);
 			}
 
 			void SetStreamSequenceNumber(uint16_t value);
 
 			/**
-			 * @remarks Only in I-DATA chunks.
+			 * @remarks
+			 * - Only in I-DATA chunks.
 			 */
 			uint32_t GetMessageId() const final
 			{
@@ -192,7 +196,8 @@ namespace RTC
 			}
 
 			/**
-			 * @remarks Only in I-DATA chunks.
+			 * @remarks
+			 * - Only in I-DATA chunks.
 			 */
 			uint32_t GetFragmentSequenceNumber() const final
 			{
@@ -216,7 +221,19 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-			void SetUserDataPayload(const uint8_t* userDataPayload, uint16_t userDataPayloadLength);
+			/**
+			 * @param userDataPayload - User data payload to copy into the chunk.
+			 * @param userDataPayloadLength - Length of the user data payload.
+			 *
+			 * @remarks
+			 * - The maximum `userDataPayloadLength` is 65519, that is, 65535 (the
+			 *   maximum value of the 16 bits Length field) minus
+			 *   `DataChunk::DataChunkHeaderLength`.
+			 * - Throws `MediaSoupError` if `userDataPayloadLength` is bigger than
+			 *   that or if the buffer has no room for it, and leaves the chunk
+			 *   untouched.
+			 */
+			void SetUserDataPayload(const uint8_t* userDataPayload, size_t userDataPayloadLength);
 
 			UserData MakeUserData() const final
 			{
@@ -225,16 +242,15 @@ namespace RTC
 
 				std::vector<uint8_t> payload(userData, userData + userDataLen);
 
-				return UserData(
-				  GetStreamId(),
-				  GetStreamSequenceNumber(),
-				  GetMessageId(),
-				  GetFragmentSequenceNumber(),
-				  GetPayloadProtocolId(),
-				  std::move(payload),
-				  GetB(),
-				  GetE(),
-				  GetU());
+				return { GetStreamId(),
+				         GetStreamSequenceNumber(),
+				         GetMessageId(),
+				         GetFragmentSequenceNumber(),
+				         GetPayloadProtocolId(),
+				         std::move(payload),
+				         GetB(),
+				         GetE(),
+				         GetU() };
 			}
 
 			void SetUserData(UserData userData);

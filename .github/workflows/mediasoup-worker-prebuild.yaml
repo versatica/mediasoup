@@ -86,6 +86,11 @@ jobs:
           - os: ubuntu-26.04-arm
             cc: gcc
             cxx: g++
+          # A macOS binary runs on the macOS version it was built on and on any
+          # later one, so the prebuild built on macos-15 also covers macos-26
+          # and there is no need to add a job for newer macOS versions.
+          # Building on a newer version would instead produce a binary that
+          # does not run on older ones.
           - os: macos-15
             cc: clang
             cxx: clang++
@@ -106,12 +111,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.release_tag || github.event.workflow_run.head_branch }}
 
       - name: Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 26
 
@@ -128,8 +133,10 @@ jobs:
       - name: npm run worker:prebuild
         run: npm run worker:prebuild
 
+      # Pinned to a commit SHA (a tag can be moved) since it can write the repo
+      # releases.
       - name: Upload mediasoup-worker prebuilt binary
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ inputs.release_tag || github.event.workflow_run.head_branch }}
           files: worker/prebuild/mediasoup-worker-*.tgz

@@ -3,7 +3,8 @@
 
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
-#include "RTC/RTCP/FeedbackRtpTransport.hpp"
+#include "RTC/Consts.hpp"
+#include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "RTC/SeqManager.hpp"
@@ -44,15 +45,40 @@ namespace RTC
 				 */
 				virtual void OnTransportWideCcFeedbackGeneratorSendPacket(
 				  TransportWideCcFeedbackGenerator* transportWideCcFeedbackGenerator,
-				  RTC::RTCP::FeedbackRtpTransportPacket* packet) = 0;
+				  const RTC::RTCP::TransportWideCcPacket* packet) = 0;
 			};
+
+			struct TransportWideCcFeedbackGeneratorOptions
+			{
+				/**
+				 * Largest an RTCP packet may be on this transport (bytes).
+				 */
+				size_t maxRtcpPacketLen{ RTC::Consts::OutgoingRtcpPacketMaxSize };
+				/**
+				 * Sender SSRC of the feedback packets.
+				 */
+				uint32_t rtcpSenderSsrc{ 0 };
+			};
+
+#ifdef MS_TEST
+		public:
+#else
+		private:
+#endif
+			/**
+			 * How often feedback should be emitted (ms) to report on the given
+			 * incoming bitrate (bps) without taking more than a small share of it.
+			 */
+			static int64_t ComputeSendIntervalMs(int64_t incomingBitrate);
 
 		public:
 			TransportWideCcFeedbackGenerator(
-			  Listener* listener, SharedInterface* shared, size_t maxRtcpPacketLen);
+			  Listener* listener, SharedInterface* shared, TransportWideCcFeedbackGeneratorOptions options);
+
 			~TransportWideCcFeedbackGenerator() override = default;
 
-			TransportWideCcFeedbackGenerator(const TransportWideCcFeedbackGenerator&)            = delete;
+			TransportWideCcFeedbackGenerator(const TransportWideCcFeedbackGenerator&) = delete;
+
 			TransportWideCcFeedbackGenerator& operator=(const TransportWideCcFeedbackGenerator&) = delete;
 
 			/**
@@ -73,12 +99,6 @@ namespace RTC
 			 * packets as it takes.
 			 */
 			void FillAndSendFeedback();
-
-			/**
-			 * How often feedback should be emitted (ms) to report on the given
-			 * incoming bitrate (bps) without taking more than a small share of it.
-			 */
-			static int64_t ComputeSendIntervalMs(int64_t incomingBitrate);
 
 			/**
 			 * How often feedback is being emitted right now (ms).
@@ -114,31 +134,41 @@ namespace RTC
 			 */
 			void MayUpdateSendInterval(int64_t nowMs);
 
-			/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 		public:
+			// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 			void OnTimer(TimerHandleInterface* timer) override;
 
 		private:
-			// Largest an RTCP packet may be on this transport (bytes).
-			const size_t maxRtcpPacketLen;
-
-			// Passed by argument.
-			Listener* listener{ nullptr };
-			SharedInterface* shared{ nullptr };
-			// Allocated by this.
+			Listener* const listener;
+			SharedInterface* const shared;
+			const TransportWideCcFeedbackGeneratorOptions options;
 			const std::unique_ptr<TimerHandleInterface> sendPeriodicTimer;
-			std::unique_ptr<RTC::RTCP::FeedbackRtpTransportPacket> feedbackPacket;
-			// Bitrate coming in, which is what decides how often feedback is emitted.
+			/**
+			 * Buffer every feedback packet is built in, as long as an RTCP packet may
+			 * be on this transport.
+			 */
+			const std::unique_ptr<uint8_t[]> packetBuffer;
+			std::unique_ptr<RTC::RTCP::TransportWideCcPacket> packet;
+			/**
+			 * Bitrate coming in, which is what decides how often feedback is emitted.
+			 */
 			RTC::RtpDataCounter incomingDataCounter;
-			// How often feedback is emitted (ms).
+			/**
+			 * How often feedback is emitted (ms).
+			 */
 			int64_t sendIntervalMs;
 			uint8_t feedbackPacketCount{ 0 };
 			uint32_t feedbackMediaSsrc{ 0 };
-			// Sequence number the next feedback starts reporting at, or no value
-			// until the first packet is seen.
+			/**
+			 * Sequence number the next feedback starts reporting at, or no value
+			 * until the first packet is seen.
+			 */
 			std::optional<uint16_t> feedbackWideSeqNumStart;
-			// Instant each packet arrived (us), indexed by its transport wide
-			// sequence number.
+			/**
+			 * Instant each packet arrived (us), indexed by its transport wide
+			 * sequence number.
+			 */
 			std::map<uint16_t, int64_t, RTC::SeqManager<uint16_t>::SeqLowerThan> mapPacketArrivalTimes;
 		};
 	} // namespace BWE

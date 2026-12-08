@@ -1,11 +1,11 @@
-#define MS_CLASS "RTC::SCTP::Packet"
+#define MS_CLASS "RTC::SCTP::StateCookie"
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/SCTP/association/StateCookie.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <openssl/crypto.h>
-#include <cstring> // std::memcpy()
+#include <openssl/crypto.h> // CRYPTO_memcmp()
+#include <cstring>          // std::memcpy()
 #include <string_view>
 
 namespace RTC
@@ -34,7 +34,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* stateCookie = new StateCookie(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const stateCookie = new StateCookie(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return stateCookie;
 		}
@@ -109,7 +109,7 @@ namespace RTC
 			Utils::Byte::Set4Bytes(buffer, 24, remoteAdvertisedReceiverWindowCredit);
 			Utils::Byte::Set8Bytes(buffer, 28, tieTag);
 
-			auto* remoteCapabilitiesField =
+			auto* const remoteCapabilitiesField =
 			  reinterpret_cast<RemoteCapabilitiesField*>(buffer + StateCookie::RemoteCapabilitiesOffset);
 
 			remoteCapabilitiesField->reserved   = 0;
@@ -272,7 +272,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedStateCookie = new StateCookie(buffer, bufferLength);
+			auto* const clonedStateCookie = new StateCookie(buffer, bufferLength);
 
 			Serializable::CloneInto(clonedStateCookie);
 
@@ -326,8 +326,8 @@ namespace RTC
 				}
 			}
 
-			// NOTE: No need to std::move(). Copy elision (RVO) is used for free in GCC
-			// and clang in C++17 or higher.
+			// NOTE: No need to `std::move()`. Copy elision (RVO) is used for free in
+			// GCC and clang in C++17 or higher.
 			return remoteCapabilities;
 		}
 	} // namespace SCTP

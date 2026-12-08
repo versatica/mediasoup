@@ -26,13 +26,13 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class ZeroChecksumAcceptableParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
+
+		public:
+			static constexpr size_t ZeroChecksumAcceptableParameterHeaderLength{ 8 };
 
 		public:
 			/**
@@ -50,26 +50,23 @@ namespace RTC
 			{
 				NONE            = 0x00000000,
 				SCTP_OVER_DTLS  = 0x00000001,
-				TRUSTED_NETWORK = 0xFFFFFFFE,
+				TRUSTED_NETWORK = 0xFFFFFFFE
 			};
 
 		public:
-			static constexpr size_t ZeroChecksumAcceptableParameterHeaderLength{ 8 };
-
-		public:
 			/**
-			 * Parse a ZeroChecksumAcceptableParameter.
+			 * Parse a `ZeroChecksumAcceptableParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static ZeroChecksumAcceptableParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ZeroChecksumAcceptableParameter.
+			 * Create a `ZeroChecksumAcceptableParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static ZeroChecksumAcceptableParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
@@ -78,20 +75,21 @@ namespace RTC
 
 		private:
 			/**
-			 * Parse a ZeroChecksumAcceptableParameter.
+			 * Parse a `ZeroChecksumAcceptableParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static ZeroChecksumAcceptableParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
+		private:
 			static const ankerl::unordered_dense::map<AlternateErrorDetectionMethod, std::string>
 			  AlternateErrorDetectionMethod2String;
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ZeroChecksumAcceptableParameter(uint8_t* buffer, size_t bufferLength);
 

@@ -1,25 +1,33 @@
 #include "common.hpp"
+#include "RTC/ConsumerTypes.hpp"
+#include "RTC/ProducerStreamManager.hpp"
+#include "RTC/RTCP/packet/Packet.hpp"
+#include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
+#include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SimpleProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <cmath> // std::trunc()
+#include <vector>
 
-namespace
+SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 {
-	using RtpPacketProcessResult = RTC::ProducerStreamManager::RtpPacketProcessResult;
-
 	constexpr uint32_t MappedSsrc = 1234567890;
+
+	// Milliseconds between the packets fed by `feedRtpStreamRecv()` below.
+	constexpr int64_t PacketSpacingMs{ 1 };
+
+	using RtpPacketProcessResult = RTC::ProducerStreamManager::RtpPacketProcessResult;
 
 	class MockListener : public RTC::ProducerStreamManager::Listener
 	{
 	public:
-		bool isActive{ true };
-		int keyFrameRequestCount{ 0 };
-		uint32_t lastKeyFrameRequestedMappedSsrc{ 0 };
-
 		bool IsActive() const override
 		{
 			return this->isActive;
@@ -46,6 +54,11 @@ namespace
 		void OnProducerStreamManagerScore() override
 		{
 		}
+
+	public:
+		bool isActive{ true };
+		uint32_t keyFrameRequestCount{ 0 };
+		uint32_t lastKeyFrameRequestedMappedSsrc{ 0 };
 	};
 
 	class RtpStreamRecvListener : public RTC::RTP::RtpStreamRecv::Listener
@@ -57,7 +70,7 @@ namespace
 		}
 
 		void OnRtpStreamSendRtcpPacket(
-		  RTC::RTP::RtpStreamRecv* /*rtpStream*/, RTC::RTCP::Packet* /*packet*/) override
+		  RTC::RTP::RtpStreamRecv* /*rtpStream*/, const RTC::RTCP::Packet* /*packet*/) override
 		{
 		}
 
@@ -70,33 +83,39 @@ namespace
 		  RTC::RTP::RtpStreamRecv* /*rtpStream*/, uint8_t /*spatialLayer*/, bool /*isActive*/) override
 		{
 		}
+
+		void OnRtpStreamRestarted(
+		  RTC::RTP::RtpStreamRecv* /*rtpStream*/, const RTC::RTP::Packet* /*packet*/) override
+		{
+		}
+
+		void OnRtpStreamKeyFrameRequired(RTC::RTP::RtpStreamRecv* /*rtpStream*/) override
+		{
+		}
 	};
 
 	class MockEncodingContext : public RTC::RTP::Codecs::EncodingContext
 	{
 	public:
-		MockEncodingContext() : RTC::RTP::Codecs::EncodingContext(MockEncodingContext::params)
+		MockEncodingContext()
+		  : RTC::RTP::Codecs::EncodingContext(
+		      RTC::RTP::Codecs::EncodingContext::Params{},
+		      RTC::RTP::Codecs::DependencyDescriptor::FrameIdLength)
 		{
 		}
-		void SyncRequired() override
-		{
-		}
-
-	private:
-		static RTC::RTP::Codecs::EncodingContext::Params params;
 	};
-
-	// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-	RTC::RTP::Codecs::EncodingContext::Params MockEncodingContext::params;
 
 	class MockPayloadDescriptorHandler : public RTC::RTP::Codecs::PayloadDescriptorHandler
 	{
 	public:
-		explicit MockPayloadDescriptorHandler()  = default;
+		MockPayloadDescriptorHandler() = default;
+
 		~MockPayloadDescriptorHandler() override = default;
+
 		void Dump(int /*indentation*/) const override
 		{
 		}
+
 		bool Process(
 		  RTC::RTP::Codecs::EncodingContext* /*context*/,
 		  RTC::RTP::Packet* /*packet*/,
@@ -104,28 +123,26 @@ namespace
 		{
 			return this->processResult;
 		}
-		void RtpPacketChanged(RTC::RTP::Packet* /*packet*/) override
-		{
-		}
-		std::unique_ptr<RTC::RTP::Codecs::PayloadDescriptor::Encoder> GetEncoder() const override
-		{
-			return nullptr;
-		}
+
 		void Encode(
 		  RTC::RTP::Packet* /*packet*/, RTC::RTP::Codecs::PayloadDescriptor::Encoder* /*encoder*/) override
 		{
 		}
+
 		void Restore(RTC::RTP::Packet* /*packet*/) override
 		{
 		}
+
 		uint8_t GetSpatialLayer() const override
 		{
 			return 0;
 		}
+
 		uint8_t GetTemporalLayer() const override
 		{
 			return 0;
 		}
+
 		bool IsKeyFrame() const override
 		{
 			return this->isKeyFrame;
@@ -136,34 +153,31 @@ namespace
 		bool processResult{ true };
 	};
 
-	// RtpStreamRecvListener must outlive the RtpStreamRecv.
-	RtpStreamRecvListener streamRecvListener; // NOLINT(readability-identifier-naming)
-
-	// Milliseconds between the packets fed by feedRtpStreamRecv() below.
-	constexpr int64_t PacketSpacingMs{ 1 };
+	// `RtpStreamRecvListener` must outlive the `RtpStreamRecv`.
+	RtpStreamRecvListener streamRecvListener;
 
 	// Current time, which the helpers below move so that traffic spans a period
 	// instead of happening all at once.
-	// NOLINTNEXTLINE(readability-identifier-naming)
 	int64_t nowUs{ 1000000000000 };
 
-	// NOLINTNEXTLINE(readability-identifier-naming)
 	mocks::MockShared shared(/*getTimeUs*/
-	                         []() -> int64_t
+	                         [&nowUs]() -> int64_t
 	                         {
 		                         return nowUs;
 	                         });
 
-	std::unique_ptr<RTC::SimpleProducerStreamManager> createManager(
-	  MockListener* listener,
-	  bool keyFrameSupported                                             = true,
-	  RTC::Media::Kind kind                                              = RTC::Media::Kind::VIDEO,
-	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext = nullptr)
+	const auto createManager = [&shared](
+	                             MockListener* listener,
+	                             bool keyFrameSupported     = true,
+	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
+	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
+	                               nullptr) -> std::unique_ptr<RTC::SimpleProducerStreamManager>
 	{
-		RTC::RtpEncodingParameters encoding;
+		RTC::RTP::RtpEncodingParameters encoding;
+
 		encoding.ssrc = MappedSsrc;
 
-		const std::vector<RTC::RtpEncodingParameters> consumableRtpEncodings{ encoding };
+		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings{ encoding };
 		const RTC::ConsumerTypes::VideoLayers preferredLayers;
 
 		return std::make_unique<RTC::SimpleProducerStreamManager>(
@@ -174,26 +188,31 @@ namespace
 		  keyFrameSupported,
 		  listener,
 		  std::addressof(shared));
-	}
+	};
 
-	std::unique_ptr<RTC::RTP::RtpStreamRecv> createRtpStreamRecv()
+	const auto createRtpStreamRecv = [&streamRecvListener,
+	                                  &shared]() -> std::unique_ptr<RTC::RTP::RtpStreamRecv>
 	{
 		RTC::RTP::RtpStream::Params params;
 
-		params.ssrc      = MappedSsrc;
-		params.clockRate = 90000;
+		params.ssrc             = MappedSsrc;
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+		params.clockRate        = 90000;
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
-		  std::addressof(streamRecvListener), std::addressof(shared), params, 0u, false);
-	}
+		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
+	};
 
-	// Feed packets into the RtpStreamRecv so GetBitrate() returns non-zero. They
+	// Feed packets into the `RtpStreamRecv` so `GetBitrate()` returns non-zero. They
 	// are spread in time because a bitrate is measured over the period its samples
 	// span, and samples taken all at once span none.
-	void feedRtpStreamRecv(RTC::RTP::RtpStreamRecv* rtpStream, RTC::RTP::Packet* packet, uint16_t count)
+	const auto feedRtpStreamRecv =
+	  [&nowUs,
+		 &shared](RTC::RTP::RtpStreamRecv* rtpStream, RTC::RTP::Packet* packet, uint16_t count) -> void
 	{
-		auto firstSeq = static_cast<uint16_t>(packet->GetSequenceNumber() + 1);
-		auto lastSeq  = static_cast<uint16_t>(firstSeq + count);
+		const auto firstSeq = static_cast<uint16_t>(packet->GetSequenceNumber() + 1);
+		const auto lastSeq  = static_cast<uint16_t>(firstSeq + count);
 
 		for (uint16_t seq = firstSeq; Utils::Number::IsLowerThan<uint16_t>(seq, lastSeq); ++seq)
 		{
@@ -203,6 +222,7 @@ namespace
 			}
 
 			packet->SetSequenceNumber(seq);
+
 			rtpStream->ReceivePacket(packet, shared.GetTimeUs());
 		}
 
@@ -218,12 +238,9 @@ namespace
 		  0.5));
 
 		REQUIRE(rtpStream->GetBitrate(shared.GetTimeMs()) == expectedBitrate);
-	}
-} // namespace
+	};
 
-SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
-{
-	std::unique_ptr<RTC::RTP::Packet> packet(
+	const std::unique_ptr<RTC::RTP::Packet> packet(
 	  RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)));
 
 	packet->SetPayloadType(1);
@@ -233,13 +250,14 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	SECTION("returns BUFFER when sync required and packet is not a keyframe")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
@@ -248,21 +266,24 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	SECTION("returns FORWARD with sendBufferedPackets when syncing with a keyframe")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
+
 		const uint16_t seq{ 100 };
 
 		packet->SetSequenceNumber(seq);
 
-		// packet->SetPayloadDescriptorHandler() will take the ownership.
-		auto* payloadDescriptorHandler       = new MockPayloadDescriptorHandler();
-		payloadDescriptorHandler->isKeyFrame = true;
-		packet->SetPayloadDescriptorHandler(payloadDescriptorHandler);
+		auto payloadDescriptorHandler = std::make_unique<MockPayloadDescriptorHandler>();
 
-		auto result = manager->ProcessRtpPacket(
+		payloadDescriptorHandler->isKeyFrame = true;
+
+		packet->SetPayloadDescriptorHandler(std::move(payloadDescriptorHandler));
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
@@ -274,15 +295,17 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	SECTION("returns DROP for empty payload packets")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener), /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener), /*keyFrameSupported*/ false);
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
 
 		packet->SetSequenceNumber(1);
 		packet->RemovePayload();
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -292,24 +315,27 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>();
-		auto manager         = createManager(
+
+		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*keyFrameSupported*/ false,
-		  RTC::Media::Kind::VIDEO,
+		  RTC::RTP::Media::Kind::VIDEO,
 		  std::move(encodingContext));
-		auto rtpStream = createRtpStreamRecv();
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
 
 		packet->SetSequenceNumber(1);
 
-		// Set a handler whose Process() returns false.
-		auto* handler          = new MockPayloadDescriptorHandler();
-		handler->processResult = false;
-		packet->SetPayloadDescriptorHandler(handler);
+		// Set a handler whose `Process()` returns false.
+		auto handler = std::make_unique<MockPayloadDescriptorHandler>();
 
-		auto result = manager->ProcessRtpPacket(
+		handler->processResult = false;
+
+		packet->SetPayloadDescriptorHandler(std::move(handler));
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
@@ -318,8 +344,9 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	SECTION("returns FORWARD and completes sync when keyFrameSupported is false for the first packet")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener), /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener), /*keyFrameSupported*/ false);
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
@@ -328,114 +355,128 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 
 		packet->SetSequenceNumber(seq);
 
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == true);
 		REQUIRE(result.syncSeqValue == seq - 1);
 		REQUIRE(result.sendBufferedPackets == false);
-		REQUIRE(result.tsOffset == 0u);
+		REQUIRE(result.tsOffset == 0);
 	}
 
 	SECTION("returns FORWARD for normal packets after sync")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener), /*keyFrameSupported*/ false);
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener), /*keyFrameSupported*/ false);
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
 
 		// Complete sync with first packet.
-
 		packet->SetSequenceNumber(1);
+
 		manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		// Send a second normal packet.
 		packet->SetSequenceNumber(2);
-		auto result = manager->ProcessRtpPacket(
+
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::FORWARD);
 		REQUIRE(result.isSyncPacket == false);
 		REQUIRE(result.sendBufferedPackets == false);
-		REQUIRE(result.tsOffset == 0u);
+		REQUIRE(result.tsOffset == 0);
 	}
 
-	SECTION("OnTransportConnected() requests keyframe when active")
+	SECTION("SimpleProducerStreamManager::OnTransportConnected() requests keyframe when active")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 
-		// OnTransportConnected should request a keyframe since the manager is active.
+		// `OnTransportConnected()` should request a keyframe since the manager is
+		// active.
 		manager->OnTransportConnected();
 
 		REQUIRE(listener.keyFrameRequestCount == 1);
 		REQUIRE(listener.lastKeyFrameRequestedMappedSsrc == MappedSsrc);
 	}
 
-	SECTION("OnTransportConnected() does not request keyframe when not active")
+	SECTION(
+	  "SimpleProducerStreamManager::OnTransportConnected() does not request keyframe when not active")
 	{
 		MockListener listener;
+
 		listener.isActive = false;
 
-		auto manager = createManager(std::addressof(listener));
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv();
 
-		// Don't wire producerRtpStream — manager is not active.
+		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
 
 		REQUIRE(listener.keyFrameRequestCount == 0);
 	}
 
-	SECTION("OnResumed() sets syncRequired and requests keyframe")
+	SECTION("SimpleProducerStreamManager::OnResumed() sets syncRequired and requests keyframe")
 	{
 		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
+
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
 		manager->OnTransportConnected();
 
-		const int keyFrameCount = listener.keyFrameRequestCount;
+		// Complete the sync that `OnTransportConnected()` requires.
+		auto keyFrameHandler = std::make_unique<MockPayloadDescriptorHandler>();
 
-		// Call OnResumed — should set syncRequired and request keyframe again.
+		keyFrameHandler->isKeyFrame = true;
+
+		packet->SetPayloadDescriptorHandler(std::move(keyFrameHandler));
+		packet->SetSequenceNumber(1);
+
+		REQUIRE(
+		  manager
+		    ->ProcessRtpPacket(
+		      packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0)
+		    .type == RtpPacketProcessResult::Type::FORWARD);
+
+		const uint32_t keyFrameCount = listener.keyFrameRequestCount;
+
+		// Call `OnResumed()`, which should set `syncRequired` and request a keyframe
+		// again.
 		manager->OnResumed();
 
 		REQUIRE(listener.keyFrameRequestCount == keyFrameCount + 1);
 
-		// Prove syncRequired was set: sending a non-keyframe returns BUFFER.
+		// Prove `syncRequired` was set: sending a non-keyframe returns BUFFER.
+		packet->SetPayloadDescriptorHandler(std::make_unique<MockPayloadDescriptorHandler>());
+		packet->SetSequenceNumber(2);
 
-		packet->SetSequenceNumber(1);
-		auto result = manager->ProcessRtpPacket(
+		const auto result = manager->ProcessRtpPacket(
 		  packet.get(), /*lastSentPacketHasMarker*/ false, /*clockRate*/ 0, /*maxPacketTs*/ 0);
 
 		REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
 	}
 
-#ifdef MS_USE_BUILTIN_BWE
-	SECTION("IsBitrateAdaptable() returns false")
+	SECTION(
+	  "SimpleProducerStreamManager::GetBitrateOptions() offers the single point of the Producer stream bitrate")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener));
 
-		manager->SetExternallyManagedBitrate();
-
-		REQUIRE(manager->IsBitrateAdaptable() == false);
-	}
-
-	SECTION("GetOutputBitrate() returns the bitrate of the Producer stream")
-	{
-		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
+		const auto manager   = createManager(std::addressof(listener));
+		const auto rtpStream = createRtpStreamRecv();
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
 		manager->OnTransportConnected();
 
 		// Feed packets so the stream has non-zero bitrate.
@@ -445,155 +486,23 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		const auto streamBitrate = rtpStream->GetBitrate(nowMs);
 
 		REQUIRE(streamBitrate > 0);
-		REQUIRE(manager->GetOutputBitrate(nowMs) == streamBitrate);
+
+		const auto bitrateOptions = manager->GetBitrateOptions(nowMs);
+
+		REQUIRE(bitrateOptions.options.size() == 1);
+		REQUIRE(bitrateOptions.options.at(0).bitrate == streamBitrate);
+		REQUIRE(bitrateOptions.currentOption == 0);
 	}
 
-	SECTION("GetOutputBitrate() returns 0 while no Producer stream has arrived")
+	SECTION(
+	  "SimpleProducerStreamManager::GetBitrateOptions() offers a point of 0 while no Producer stream has arrived")
 	{
 		MockListener listener;
-		auto manager = createManager(std::addressof(listener));
 
-		manager->SetExternallyManagedBitrate();
+		const auto manager        = createManager(std::addressof(listener));
+		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
 
-		REQUIRE(manager->GetOutputBitrate(shared.GetTimeMs()) == 0);
-	}
-#else
-	SECTION("IncreaseLayer() returns producer bitrate when it is less than available bitrate")
-	{
-		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
-
-		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
-		manager->OnTransportConnected();
-
-		// Feed packets so the stream has non-zero bitrate.
-		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
-
-		const int64_t nowMs      = shared.GetTimeMs();
-		const auto streamBitrate = rtpStream->GetBitrate(nowMs);
-		const auto usedBitrate   = manager->IncreaseLayer(
-		  /*bitrate*/ streamBitrate + 1, /*considerLoss*/ false, /*lossPercentage*/ 0.0f, nowMs);
-
-		REQUIRE(usedBitrate == streamBitrate);
-	}
-
-	SECTION("IncreaseLayer() returns available bitrate when it is less than producer bitrate")
-	{
-		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
-
-		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
-		manager->OnTransportConnected();
-
-		// Feed packets so the stream has non-zero bitrate.
-		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
-
-		const int64_t nowMs            = shared.GetTimeMs();
-		const auto streamBitrate       = rtpStream->GetBitrate(nowMs);
-		const int64_t availableBitrate = streamBitrate - 1;
-		auto usedBitrate               = manager->IncreaseLayer(
-		  /*bitrate*/ availableBitrate, /*considerLoss*/ false, /*lossPercentage*/ 0.0f, nowMs);
-
-		REQUIRE(usedBitrate == availableBitrate);
-	}
-
-	SECTION("IncreaseLayer() returns 0 on second call in same iteration")
-	{
-		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
-
-		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
-		manager->OnTransportConnected();
-
-		// Feed packets so the stream has non-zero bitrate.
-		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
-
-		const int64_t nowMs = shared.GetTimeMs();
-
-		// First call claims bitrate.
-		auto usedBitrate = manager->IncreaseLayer(
-		  /*bitrate*/ 1000000, /*considerLoss*/ false, /*lossPercentage*/ 0.0f, nowMs);
-
-		REQUIRE(usedBitrate > 0);
-
-		// Second call in same iteration should return 0.
-		auto usedBitrate2 = manager->IncreaseLayer(
-		  /*bitrate*/ 1000000, /*considerLoss*/ false, /*lossPercentage*/ 0.0f, nowMs);
-
-		REQUIRE(usedBitrate2 == 0);
-	}
-
-	SECTION("IncreaseLayer() works again after ApplyLayers()")
-	{
-		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
-
-		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
-		manager->OnTransportConnected();
-
-		// Feed packets so the stream has non-zero bitrate.
-		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
-
-		const int64_t nowMs = shared.GetTimeMs();
-
-		// First iteration: claim bitrate and apply.
-		manager->IncreaseLayer(
-		  /*bitrate*/ 1000000, /*considerLoss*/ false, /*lossPercentage*/ 0.0f, nowMs);
-		manager->ApplyLayers(/*rtpStreamActiveMs*/ 0u);
-
-		// After ApplyLayers, IncreaseLayer should work again.
-		auto usedBitrate = manager->IncreaseLayer(
-		  /*bitrate*/ 1000000, /*considerLoss*/ false, /*lossPercentage*/ 0.0f, nowMs);
-
-		REQUIRE(usedBitrate > 0);
-	}
-#endif
-
-	SECTION("GetDesiredBitrate() returns producer bitrate for video")
-	{
-		MockListener listener;
-		auto manager   = createManager(std::addressof(listener));
-		auto rtpStream = createRtpStreamRecv();
-
-		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
-		manager->OnTransportConnected();
-
-		// Feed packets so the stream has non-zero bitrate.
-		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
-
-		const int64_t nowMs       = shared.GetTimeMs();
-		const auto streamBitrate  = rtpStream->GetBitrate(nowMs);
-		const auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
-
-		REQUIRE(desiredBitrate == streamBitrate);
-	}
-
-	SECTION("GetDesiredBitrate() returns 0 for audio kind")
-	{
-		MockListener listener;
-		auto manager =
-		  createManager(std::addressof(listener), /*keyFrameSupported*/ false, RTC::Media::Kind::AUDIO);
-		auto rtpStream = createRtpStreamRecv();
-
-		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
-		manager->SetExternallyManagedBitrate();
-		manager->OnTransportConnected();
-
-		// Feed packets so the stream has non-zero bitrate.
-		feedRtpStreamRecv(rtpStream.get(), packet.get(), 100);
-
-		const int64_t nowMs = shared.GetTimeMs();
-		auto desiredBitrate = manager->GetDesiredBitrate(nowMs);
-
-		REQUIRE(desiredBitrate == 0);
+		REQUIRE(bitrateOptions.options.size() == 1);
+		REQUIRE(bitrateOptions.options.at(0).bitrate == 0);
 	}
 }

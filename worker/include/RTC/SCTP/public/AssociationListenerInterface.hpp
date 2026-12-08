@@ -20,7 +20,7 @@ namespace RTC
 			/**
 			 * Called when an SCTP packet must be sent to the remote endpoint.
 			 *
-			 * @return
+			 * @returns
 			 * - `true` if the packet was successfully sent. However, since
 			 *   sending is unreliable, there are no guarantees that the packet was
 			 *   actually delivered.
@@ -32,7 +32,7 @@ namespace RTC
 			virtual bool OnAssociationSendData(const uint8_t* data, size_t len) = 0;
 
 			/**
-			 * Called when calling Connect().
+			 * Called when calling `Connect()`.
 			 *
 			 * @remarks
 			 * - It is allowed to call methods in association within this callback.
@@ -40,8 +40,8 @@ namespace RTC
 			virtual void OnAssociationConnecting() = 0;
 
 			/**
-			 * Called when calling Connect() succeeds and also for incoming successful
-			 * connection attempts.
+			 * Called when calling `Connect()` succeeds and also for incoming
+			 * successful connection attempts.
 			 *
 			 * @remarks
 			 * - It is allowed to call methods in association within this callback.
@@ -49,8 +49,8 @@ namespace RTC
 			virtual void OnAssociationConnected() = 0;
 
 			/**
-			 * Called when calling Connect() and also for incoming connection attempts
-			 * in case the association fails.
+			 * Called when calling `Connect()` and also for incoming connection
+			 * attempts in case the association fails.
 			 *
 			 * @remarks
 			 * - It is allowed to call methods in association within this callback.
@@ -80,7 +80,7 @@ namespace RTC
 			virtual void OnAssociationRestarted() = 0;
 
 			/**
-			 * Triggered when an non-fatal error is reported by either this library or
+			 * Triggered when a non-fatal error is reported by either this library or
 			 * from the other peer (by sending an ERROR command). These should be
 			 * logged, but no other action need to be taken as the association is still
 			 * viable.
@@ -126,7 +126,7 @@ namespace RTC
 
 			/**
 			 * Called when the amount of data buffered to be sent falls to or below
-			 * the threshold set when calling SetStreamBufferedAmountLowThreshold().
+			 * the threshold set when calling `SetStreamBufferedAmountLowThreshold()`.
 			 *
 			 * @remarks
 			 * - It is allowed to call methods in association within this callback.
@@ -157,20 +157,20 @@ namespace RTC
 			/**
 			 * SCTP message lifecycle events.
 			 *
-			 * If a `lifecycleId` is provided as `MessageSendOptions`, lifecycle
+			 * If a `lifecycleId` is provided in `SendMessageOptions`, lifecycle
 			 * callbacks will be triggered as the message is processed by the library.
 			 *
 			 * The possible transitions are shown in the graph below:
 			 *
-			 * Association::SendMessage() ────────────────────────┐
-			 *                │                                   │
-			 *                │                                   │
+			 * Association::SendMessage() ------------------------+
+			 *                |                                   |
+			 *                |                                   |
 			 *                v                                   v
-			 * OnAssociationLifecycleMessageFullySent ──> OnAssociationLifecycleMessageExpired
-			 *                │                                   │
-			 *                │                                   │
+			 * OnAssociationLifecycleMessageFullySent --> OnAssociationLifecycleMessageExpired
+			 *                |                                   |
+			 *                |                                   |
 			 *                v                                   v
-			 * OnAssociationLifeCycleMessageDelivered ──>   OnAssociationLifecycleEnd
+			 * OnAssociationLifecycleMessageDelivered --> OnAssociationLifecycleMessageEnd
 			 */
 
 			/**
@@ -183,7 +183,9 @@ namespace RTC
 			 * - This is a message lifecycle event.
 			 * - It is NOT allowed to call methods in association within this callback.
 			 */
-			virtual void OnAssociationLifecycleMessageFullySent(uint64_t lifecycleId) {};
+			virtual void OnAssociationLifecycleMessageFullySent(uint64_t lifecycleId)
+			{
+			}
 
 			/**
 			 * Called when a message has expired. If it was expired with data
@@ -197,8 +199,8 @@ namespace RTC
 			 *
 			 * @remarks
 			 * - This is a message lifecycle event.
-			 * - It's guaranteed that OnAssociationLifecycleMessageDelivered() is not called
-			 *   if this callback has triggered.
+			 * - It's guaranteed that `OnAssociationLifecycleMessageDelivered()` is not
+			 *   called if this callback has triggered.
 			 * - It is NOT allowed to call methods in association within this callback.
 			 */
 			virtual void OnAssociationLifecycleMessageExpired(uint64_t lifecycleId, bool maybeDelivered)
@@ -206,7 +208,7 @@ namespace RTC
 			}
 
 			/**
-			 * Called whena non-expired message has been acknowledged by the peer as
+			 * Called when a non-expired message has been acknowledged by the peer as
 			 * delivered.
 			 *
 			 * Note that this will trigger only when the peer moves its cumulative
@@ -218,8 +220,8 @@ namespace RTC
 			 *
 			 * @remarks
 			 * - This is a message lifecycle event.
-			 * - It's guaranteed that OnAssociationLifecycleMessageEnd() is not called if
-			 *   this callback has triggered.
+			 * - It's guaranteed that `OnAssociationLifecycleMessageExpired()` is not
+			 *   called if this callback has triggered.
 			 * - It is NOT allowed to call methods in association within this callback.
 			 */
 			virtual void OnAssociationLifecycleMessageDelivered(uint64_t lifecycleId)
@@ -236,13 +238,13 @@ namespace RTC
 			 * as attempting to send an empty message or failing to enqueue a message
 			 * if the send queue is full.
 			 *
-			 * @remarks:
+			 * @remarks
 			 * - This is a message lifecycle event.
 			 * - When the association is deallocated, there will be no
-			 *   OnAssociationLifecycleMessageEnd() callbacks sent for messages that were
-			 *   enqueued. But as long as the association is alive, these callbacks are
-			 *   guaranteed to be sent as messages are either expired or successfully
-			 *   acknowledged.
+			 *   `OnAssociationLifecycleMessageEnd()` callbacks sent for messages that
+			 *   were enqueued. But as long as the association is alive, these
+			 *   callbacks are guaranteed to be sent as messages are either expired or
+			 *   successfully acknowledged.
 			 * - It is NOT allowed to call methods in association within this callback.
 			 */
 			virtual void OnAssociationLifecycleMessageEnd(uint64_t lifecycleId)

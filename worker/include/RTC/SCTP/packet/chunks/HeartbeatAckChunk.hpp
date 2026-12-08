@@ -32,44 +32,50 @@ namespace RTC
 		 * - Heartbeat Info (1), mandatory.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class HeartbeatAckChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a HeartbeatAckChunk.
+			 * Parse a `HeartbeatAckChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static HeartbeatAckChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a HeartbeatAckChunk.
+			 * Create a `HeartbeatAckChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static HeartbeatAckChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
+			/**
+			 * Length (in bytes) of a `HeartbeatAckChunk` carrying the given
+			 * parameters.
+			 *
+			 * @param parametersLength - Sum of the lengths of the parameters the chunk
+			 *   will carry, padding included.
+			 */
+			static size_t ComputeLengthFor(size_t parametersLength);
+
 		private:
 			/**
-			 * Parse a HeartbeatAckChunk.
+			 * Parse a `HeartbeatAckChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static HeartbeatAckChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			HeartbeatAckChunk(uint8_t* buffer, size_t bufferLength);
 

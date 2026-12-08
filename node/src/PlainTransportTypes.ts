@@ -35,6 +35,32 @@ export type PlainTransportOptions<
 	comedia?: boolean;
 
 	/**
+	 * Estimate the bandwidth of the transport link, as far as the negotiated RTP
+	 * parameters allow it. Default true.
+	 */
+	enableBwe?: boolean;
+
+	/**
+	 * Initial available outgoing bitrate (in bps). Default 600000.
+	 */
+	initialAvailableOutgoingBitrate?: number;
+
+	/**
+	 * Maximum incoming bitrate (in bps). Unset by default, meaning no limit.
+	 */
+	maxIncomingBitrate?: number;
+
+	/**
+	 * Maximum outgoing bitrate (in bps). Unset by default, meaning no limit.
+	 */
+	maxOutgoingBitrate?: number;
+
+	/**
+	 * Minimum outgoing bitrate (in bps). Unset by default, meaning no limit.
+	 */
+	minOutgoingBitrate?: number;
+
+	/**
 	 * Create a SCTP association. Default false.
 	 */
 	enableSctp?: boolean;
@@ -53,21 +79,21 @@ export type PlainTransportOptions<
 
 	/**
 	 * Maximum SCTP send buffer used by DataConsumers (in bytes).
-	 * Default 2000000.
+	 * Default 2000000. It must be greater than 0.
 	 */
 	sctpSendBufferSize?: number;
 
 	/**
 	 * Per stream send queue size limit. Similar to `sctpSendBufferSize`, but
 	 * limiting the size of individual streams.
-	 * Default 2000000.
+	 * Default 2000000. It must be greater than 0.
 	 */
 	sctpPerStreamSendQueueLimit?: number;
 
 	/**
 	 * Maximum received window buffer size (in bytes). This should be a bit larger
 	 * than the largest sized message you want to be able to receive.
-	 * Default 5242880.
+	 * Default 5242880. Minimum 65536.
 	 */
 	sctpMaxReceiverWindowBufferSize?: number;
 
@@ -76,7 +102,7 @@ export type PlainTransportOptions<
 	 * buffered amount of a DataConsumer stream drops to or below this value, the
 	 * 'bufferedamountlow' event is emitted. It can be overridden per DataConsumer
 	 * via `dataConsumer.setBufferedAmountLowThreshold()`.
-	 * Default 1024.
+	 * Default 1024. It must be lower than `sctpPerStreamSendQueueLimit`.
 	 */
 	sctpDefaultStreamBufferedAmountLowThreshold?: number;
 

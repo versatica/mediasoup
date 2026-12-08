@@ -5,14 +5,40 @@ on:
     branches: [v3]
     paths:
       - 'worker/**'
-      - '!worker/package.json'
-      - '!worker/package-lock.json'
+      - '!worker/**/*.md'
+      - '!worker/.clang-format'
+      - '!worker/.clang-tidy'
+      - '!worker/.clangd'
+      - '!worker/Cargo.toml'
+      - '!worker/Dockerfile*'
+      - '!worker/Makefile'
+      - '!worker/build.rs'
+      - '!worker/ruff.toml'
+      - '!worker/scripts/**'
+      - 'worker/scripts/run-fuzzer.sh'
+      - '!worker/src/lib.rs'
+      - '!worker/subprojects/.clang-tidy'
+      - '!worker/test/**'
+      - '!worker/ubsan_suppressions.txt'
       - '.github/workflows/mediasoup-worker-fuzzer.yaml'
   pull_request:
     paths:
       - 'worker/**'
-      - '!worker/scripts/package.json'
-      - '!worker/scripts/package-lock.json'
+      - '!worker/**/*.md'
+      - '!worker/.clang-format'
+      - '!worker/.clang-tidy'
+      - '!worker/.clangd'
+      - '!worker/Cargo.toml'
+      - '!worker/Dockerfile*'
+      - '!worker/Makefile'
+      - '!worker/build.rs'
+      - '!worker/ruff.toml'
+      - '!worker/scripts/**'
+      - 'worker/scripts/run-fuzzer.sh'
+      - '!worker/src/lib.rs'
+      - '!worker/subprojects/.clang-tidy'
+      - '!worker/test/**'
+      - '!worker/ubsan_suppressions.txt'
       - '.github/workflows/mediasoup-worker-fuzzer.yaml'
   workflow_dispatch:
 
@@ -21,6 +47,9 @@ concurrency:
   # new workflow is triggered.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   # The `release` and `release:rust` npm scripts push a version-bump commit whose
@@ -70,10 +99,11 @@ jobs:
       MEDIASOUP_SKIP_WORKER_PREBUILT_DOWNLOAD: 'true'
       MEDIASOUP_LOCAL_DEV: 'true'
       MEDIASOUP_BUILDTYPE: ${{ matrix.build-type }}
+      MESON_ARGS: '-Dms_werror=true'
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # We need to install pip invoke manually.
       - if: ${{ !matrix.build.pip-break-system-packages }}

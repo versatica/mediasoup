@@ -4,8 +4,8 @@
 #include "common.hpp"
 #include "Utils/UnwrappedSequenceNumber.hpp"
 #include "RTC/BWE/BweTypes.hpp"
+#include <ankerl/unordered_dense.h>
 #include <map>
-#include <tuple>
 
 namespace RTC
 {
@@ -111,19 +111,19 @@ namespace RTC
 				 * cannot be told from that of another one, which happens when the very
 				 * same SSRC and RTP sequence number were sent more than once.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Nothing in this estimator reads it. It is only of use to SCReAM,
 				 *   another way of estimating the bandwidth, which discards the delay
 				 *   of a packet it cannot tell apart.
 				 *
-				 * @link https://datatracker.ietf.org/doc/draft-johansson-ccwg-rfc8298bis-screamv2
+				 * @see https://datatracker.ietf.org/doc/draft-johansson-ccwg-rfc8298bis-screamv2
 				 */
 				bool ambiguousReceiveTime{ false };
 				/**
 				 * Whether the packet was sent marked as ECT(1), which asks the network
 				 * to report congestion instead of dropping the packet.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Only a feedback that reports ECN carries it back, which is the one
 				 *   of RFC 8888 and not the transport-cc one.
 				 *
@@ -135,7 +135,7 @@ namespace RTC
 				 * Whether a feedback already reported this packet as lost, which is
 				 * what tells a first loss from the same loss reported again.
 				 *
-				 * @remark
+				 * @remarks
 				 * - Only a feedback that reports on a whole range of packets makes use
 				 *   of it, which is the one of RFC 8888 and not the transport-cc one.
 				 *
@@ -147,13 +147,25 @@ namespace RTC
 		private:
 			struct SsrcAndSeq
 			{
-				bool operator<(const SsrcAndSeq& other) const
+				bool operator==(const SsrcAndSeq& other) const
 				{
-					return std::tie(this->ssrc, this->seq) < std::tie(other.ssrc, other.seq);
+					return this->ssrc == other.ssrc && this->seq == other.seq;
 				}
 
 				uint32_t ssrc{ 0 };
 				uint16_t seq{ 0 };
+			};
+
+			struct SsrcAndSeqHash
+			{
+				using is_avalanching = void;
+
+				uint64_t operator()(const SsrcAndSeq& key) const noexcept
+				{
+					// Both fit in a single 64 bit word, which is hashed as a whole.
+					return ankerl::unordered_dense::hash<uint64_t>{}(
+					  (static_cast<uint64_t>(key.ssrc) << 16) | uint64_t{ key.seq });
+				}
 			};
 
 		public:
@@ -241,30 +253,46 @@ namespace RTC
 			void RemoveOutstandingBytes(const SentPacketEntry& entry);
 
 			/**
-			 * Drop the mapping of a packet, unless the same SSRC and RTP sequence
-			 * number were sent again afterwards and hence took it over.
+			 * Drop the mapping of the SSRC and RTP sequence number of a packet.
+			 *
+			 * @remarks
+			 * - If they were sent more than once, the mapping points to the first of
+			 *   those packets and is dropped anyway, so whichever of them is still in
+			 *   the history cannot be resolved by them anymore.
 			 */
 			void RemoveSsrcAndSeq(const SentPacketEntry& entry);
 
 		private:
 			const SendPacketHistoryOptions options;
 			std::map<int64_t, SentPacketEntry> history;
-			std::map<SsrcAndSeq, int64_t> ssrcAndSeqToSequenceNumber;
-			// Hands out the sequence numbers and recovers them out of the lowest bits
-			// the wire carries, which keeps both to a single count.
+			ankerl::unordered_dense::map<SsrcAndSeq, int64_t, SsrcAndSeqHash> ssrcAndSeqToSequenceNumber;
+			/**
+			 * Hands out the sequence numbers and recovers them out of the lowest bits
+			 * the wire carries, which keeps both to a single count.
+			 */
 			Utils::UnwrappedSequenceNumber<uint16_t>::Unwrapper sequenceNumberUnwrapper;
 			uint16_t nextWrappedSequenceNumber{ 0 };
-			// Highest sequence number ever taken note of, or no value if none was.
+			/**
+			 * Highest sequence number ever taken note of, or no value if none was.
+			 */
 			std::optional<int64_t> highestSequenceNumber;
-			// Sequence numbers are never negative, so this sits below all of them.
+			/**
+			 * Sequence numbers are never negative, so this sits below all of them.
+			 */
 			int64_t lastAckSequenceNumber{ -1 };
 			size_t outstandingBytes{ 0 };
-			// Bytes that left untracked and no packet has been attributed yet.
+			/**
+			 * Bytes that left untracked and no packet has been attributed yet.
+			 */
 			size_t pendingUntrackedBytes{ 0 };
-			// Time at which the latest tracked packet left, or no value if none has.
+			/**
+			 * Time at which the latest tracked packet left, or no value if none has.
+			 */
 			std::optional<int64_t> lastSendTimeUs;
-			// Time at which the latest untracked bytes left, or no value if none
-			// have.
+			/**
+			 * Time at which the latest untracked bytes left, or no value if none
+			 * have.
+			 */
 			std::optional<int64_t> lastUntrackedSendTimeUs;
 		};
 	} // namespace BWE

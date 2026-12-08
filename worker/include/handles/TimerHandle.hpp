@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
 #include <uv.h>
+#include <string>
 
 // Forward declaration.
 class Shared;
@@ -11,12 +12,12 @@ class BackoffTimerHandle;
 
 class TimerHandle : public TimerHandleInterface
 {
-	// Only Shared and BackoffTimerHandle classes can invoke the constructor.
+	// Only `Shared` and `BackoffTimerHandle` classes can invoke the constructor.
 	friend class Shared;
 	friend class BackoffTimerHandle;
 
 private:
-	explicit TimerHandle(TimerHandleInterface::Listener* listener, std::string label);
+	TimerHandle(TimerHandleInterface::Listener* listener, std::string label);
 
 public:
 	TimerHandle& operator=(const TimerHandle&) = delete;
@@ -49,7 +50,7 @@ public:
 		return uv_is_active(reinterpret_cast<uv_handle_t*>(this->uvHandle)) != 0;
 	}
 
-	const std::string GetLabel() const override
+	const std::string& GetLabel() const override
 	{
 		return this->label;
 	}
@@ -57,17 +58,15 @@ public:
 private:
 	void InternalClose();
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvTimer();
 
 private:
-	// Passed by argument.
-	TimerHandleInterface::Listener* listener{ nullptr };
+	TimerHandleInterface::Listener* const listener;
 	const std::string label;
-	// Allocated by this.
-	uv_timer_t* uvHandle{ nullptr };
-	// Others.
+	uv_timer_t* uvHandle;
 	bool closed{ false };
 	int64_t timeoutMs{ 0 };
 	int64_t repeatMs{ 0 };

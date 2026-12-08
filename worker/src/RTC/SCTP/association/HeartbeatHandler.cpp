@@ -14,7 +14,7 @@ namespace RTC
 	{
 		/* Static. */
 
-		static constexpr int HeartbeatInfoLength{ 8 };
+		static constexpr uint16_t HeartbeatInfoLength{ 8 };
 
 		/* Instance methods. */
 
@@ -50,7 +50,7 @@ namespace RTC
 
 			// The interval timer must always be running as long as the association
 			// is up (so when the TCB is created, which is the one that creates the
-			// HeartbeatHandler.
+			// `HeartbeatHandler`).
 			RestartTimer();
 		}
 
@@ -69,7 +69,7 @@ namespace RTC
 				return;
 			}
 
-			if (intervalDurationShouldIncludeRtt)
+			if (this->intervalDurationShouldIncludeRtt)
 			{
 				// NOTE: The timer takes milliseconds, so the RTO is truncated here.
 				this->intervalTimer->SetBaseTimeoutMs(
@@ -94,11 +94,39 @@ namespace RTC
 			// HEARTBEAT ACK chunk that contains the Heartbeat Information TLV,
 			// together with any other received TLVs, copied unchanged from the
 			// received HEARTBEAT chunk."
-			auto packet             = this->tcbContext->CreatePacket();
-			auto* heartbeatAckChunk = packet->BuildChunkInPlace<HeartbeatAckChunk>();
+			const auto packet = this->tcbContext->CreatePacket();
 
-			// Here we have to extract all parameters from receivedHeartbeatRequestChunk
-			// and add them into heartbeatAckChunk.
+			// The parameters are echoed back, so they must fit in a packet we can
+			// send.
+			size_t parametersLength{ 0 };
+
+			for (auto it = receivedHeartbeatRequestChunk->ParametersBegin();
+			     it != receivedHeartbeatRequestChunk->ParametersEnd();
+			     ++it)
+			{
+				const auto* parameter = *it;
+
+				parametersLength += parameter->GetLength();
+			}
+
+			const size_t heartbeatAckPacketLength =
+			  packet->GetLength() + HeartbeatAckChunk::ComputeLengthFor(parametersLength);
+
+			if (heartbeatAckPacketLength > packet->GetBufferLength())
+			{
+				MS_WARN_TAG(
+				  sctp,
+				  "not replying to HEARTBEAT chunk too large to be echoed [len:%zu, max len:%zu]",
+				  heartbeatAckPacketLength,
+				  packet->GetBufferLength());
+
+				return;
+			}
+
+			auto* const heartbeatAckChunk = packet->BuildChunkInPlace<HeartbeatAckChunk>();
+
+			// Here we have to extract all parameters from
+			// `receivedHeartbeatRequestChunk` and add them into `heartbeatAckChunk`.
 			for (auto it = receivedHeartbeatRequestChunk->ParametersBegin();
 			     it != receivedHeartbeatRequestChunk->ParametersEnd();
 			     ++it)
@@ -214,15 +242,15 @@ namespace RTC
 
 			alignas(8) uint8_t info[HeartbeatInfoLength];
 
-			// NOTE: This is read back in HandleReceivedHeartbeatAckChunk() when the
+			// NOTE: This is read back in `HandleReceivedHeartbeatAckChunk()` when the
 			// peer echoes it, so both sides of it must use the same unit.
 			const int64_t nowUs = this->shared->GetTimeUs();
 
 			Utils::Byte::Set8Bytes(info, 0, static_cast<uint64_t>(nowUs));
 
-			auto packet                 = this->tcbContext->CreatePacket();
-			auto* heartbeatRequestChunk = packet->BuildChunkInPlace<HeartbeatRequestChunk>();
-			auto* heartbeatInfoParameter =
+			const auto packet                 = this->tcbContext->CreatePacket();
+			auto* const heartbeatRequestChunk = packet->BuildChunkInPlace<HeartbeatRequestChunk>();
+			auto* const heartbeatInfoParameter =
 			  heartbeatRequestChunk->BuildParameterInPlace<HeartbeatInfoParameter>();
 
 			heartbeatInfoParameter->SetInfo(info, HeartbeatInfoLength);
@@ -256,7 +284,7 @@ namespace RTC
 			// the interval timer expires.
 			MS_ASSERT(!this->timeoutTimer->IsRunning(), "timeout timer shouldn't be running");
 
-			if (!this->tcbContext->IncrementTxErrorCounter("hearbeat timeout"))
+			if (!this->tcbContext->IncrementTxErrorCounter("heartbeat timeout"))
 			{
 				// `IncrementTxErrorCounter()` has closed (and destroyed) the TCB (and
 				// hence this HeartbeatHandler and its timers). Signal the firing timer to

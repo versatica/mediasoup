@@ -20,13 +20,13 @@ namespace RTC
 			Message(uint16_t streamId, uint32_t ppid, std::vector<uint8_t> payload);
 
 			/**
-			 * Move constructor. No need to do anything special since std::vector
+			 * Move constructor. No need to do anything special since `std::vector`
 			 * already implements move.
 			 */
 			Message(Message&& other) = default;
 
 			/**
-			 * Move assignment. No need to do anything special since std::vector
+			 * Move assignment. No need to do anything special since `std::vector`
 			 * already implements move.
 			 */
 			Message& operator=(Message&& other) = default;
@@ -71,27 +71,27 @@ namespace RTC
 			/**
 			 * Replace the whole payload of the message.
 			 */
-			void SetPayload(std::vector<uint8_t> payload)
-			{
-				this->payload = std::move(payload);
-			}
+			void SetPayload(std::vector<uint8_t> payload);
 
 			/**
 			 * Remove the first `len` bytes from the beginning of the payload.
+			 *
+			 * @param len - Number of bytes to remove.
+			 *
+			 * @remarks
+			 * - `len` must not be greater than the payload length. The caller must
+			 *   guarantee it, otherwise the worker aborts.
 			 */
-			void RemovePayloadFront(size_t len)
-			{
-				this->payload.erase(this->payload.begin(), this->payload.begin() + len);
-			}
+			void RemovePayloadFront(size_t len);
 
 			/**
 			 * Useful to extract the payload and its ownership when destructing the
-			 * message.
+			 * `Message`.
 			 *
 			 * @remarks
-			 * - && at the end means that it can only be called from a rvalue.
+			 * - `&&` at the end means that it can only be called from a rvalue.
 			 *
-			 * @usage
+			 * @example
 			 * ```c++
 			 * const auto payload = std::move(message).ReleasePayload();
 			 * ```
@@ -104,7 +104,7 @@ namespace RTC
 
 			Message Clone() const
 			{
-				return Message(this->streamId, this->ppid, this->payload);
+				return { this->streamId, this->ppid, this->payload };
 			}
 
 		private:

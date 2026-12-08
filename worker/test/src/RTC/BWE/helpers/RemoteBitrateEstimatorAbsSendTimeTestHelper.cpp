@@ -3,13 +3,13 @@
 
 #include "test/include/RTC/BWE/helpers/RemoteBitrateEstimatorAbsSendTimeTestHelper.hpp"
 #include "Logger.hpp"
-#include "RTC/RTP/HeaderExtensionIds.hpp"
-#include "RTC/RtpDictionaries.hpp"
+#include "RTC/RTP/ExtensionMapping.hpp"
+#include "RTC/RTP/rtpDictionaries.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib> // std::abs()
-#include <limits>
+#include <limits>  // std::numeric_limits
 
 namespace bweHelpers
 {
@@ -18,7 +18,7 @@ namespace bweHelpers
 	// How far off the expected bitrate an estimation may be (bps).
 	static constexpr int64_t AcceptedBitrateErrorBps{ 50000 };
 	// Packets needed before there is a valid estimation.
-	static constexpr int NumInitialPackets{ 2 };
+	static constexpr uint32_t NumInitialPackets{ 2 };
 	// Instant the scenarios start at, which is only far from zero so that nothing
 	// passes by sharing an origin with something else.
 	static constexpr int64_t InitialTimeUs{ 100000000 };
@@ -26,6 +26,25 @@ namespace bweHelpers
 	static constexpr int64_t InitialCapacityBps{ 1000000 };
 	// Id the scenarios give to the 'abs-send-time' extension.
 	static constexpr uint8_t AbsSendTimeId{ 1 };
+
+	/* Class methods. */
+
+	uint32_t RemoteBitrateEstimatorAbsSendTimeTestHelper::AbsSendTime(int64_t t, int64_t denom)
+	{
+		MS_TRACE();
+
+		return static_cast<uint32_t>(
+		  (((static_cast<uint64_t>(t) << 18) + (static_cast<uint64_t>(denom) >> 1)) /
+			 static_cast<uint64_t>(denom)) &
+		  0x00FFFFFF);
+	}
+
+	uint32_t RemoteBitrateEstimatorAbsSendTimeTestHelper::AddAbsSendTime(uint32_t t1, uint32_t t2)
+	{
+		MS_TRACE();
+
+		return (t1 + t2) & 0x00FFFFFF;
+	}
 
 	/* Instance methods. */
 
@@ -35,20 +54,6 @@ namespace bweHelpers
 	    remoteBitrateEstimator(this)
 	{
 		MS_TRACE();
-	}
-
-	uint32_t RemoteBitrateEstimatorAbsSendTimeTestHelper::AbsSendTime(int64_t t, int64_t denom)
-	{
-		MS_TRACE();
-
-		return (((t << 18) + (denom >> 1)) / denom) & 0x00FFFFFF;
-	}
-
-	uint32_t RemoteBitrateEstimatorAbsSendTimeTestHelper::AddAbsSendTime(uint32_t t1, uint32_t t2)
-	{
-		MS_TRACE();
-
-		return (t1 + t2) & 0x00FFFFFF;
 	}
 
 	void RemoteBitrateEstimatorAbsSendTimeTestHelper::AddDefaultStream()
@@ -69,7 +74,7 @@ namespace bweHelpers
 	{
 		MS_TRACE();
 
-		std::unique_ptr<RTC::RTP::Packet> packet(
+		const std::unique_ptr<RTC::RTP::Packet> packet(
 		  RTC::RTP::Packet::Factory(rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)));
 
 		REQUIRE(packet);
@@ -81,16 +86,18 @@ namespace bweHelpers
 		packet->SetTimestamp(rtpTimestamp);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RtpHeaderExtensionUri::Type::ABS_SEND_TIME, AbsSendTimeId, /*len*/ 3, rtpCommon::DataBuffer }
+			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+			 AbsSendTimeId, /*len*/ 3,
+			 rtpCommon::DataBuffer }
 		};
 
-		packet->SetExtensions(RTC::RTP::Packet::ExtensionsType::OneByte, extensions);
+		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::HeaderExtensionIds headerExtensionIds;
+		RTC::RTP::ExtensionMapping extensionMapping;
 
-		headerExtensionIds.absSendTime = AbsSendTimeId;
+		extensionMapping.absSendTime = AbsSendTimeId;
 
-		packet->AssignExtensionIds(headerExtensionIds);
+		packet->SetExtensionMapping(extensionMapping);
 		packet->SetPayloadLength(payloadSize);
 
 		REQUIRE(packet->UpdateAbsSendTime(absSendTime));
@@ -112,6 +119,7 @@ namespace bweHelpers
 		std::vector<Packet> packets;
 
 		const int64_t nextTimeUs = this->linkSimulator.GenerateFrame(this->nowUs, packets);
+
 		bool overuse{ false };
 
 		for (const auto& packet : packets)
@@ -142,7 +150,7 @@ namespace bweHelpers
 
 	int64_t RemoteBitrateEstimatorAbsSendTimeTestHelper::SteadyStateRun(
 	  uint32_t ssrc,
-	  int maxNumberOfFrames,
+	  uint32_t maxNumberOfFrames,
 	  int64_t startBitrate,
 	  int64_t minBitrate,
 	  int64_t maxBitrate,
@@ -153,7 +161,7 @@ namespace bweHelpers
 		int64_t bitrateBps{ startBitrate };
 		bool bitrateUpdateSeen{ false };
 
-		for (int idx{ 0 }; idx < maxNumberOfFrames; ++idx)
+		for (uint32_t idx{ 0 }; idx < maxNumberOfFrames; ++idx)
 		{
 			const bool overuse = GenerateAndProcessFrame(ssrc, bitrateBps);
 
@@ -188,11 +196,12 @@ namespace bweHelpers
 		MS_TRACE();
 
 		// 50 fps to avoid rounding errors.
-		constexpr int Framerate{ 50 };
-		constexpr int FrameIntervalMs{ 1000 / Framerate };
+		constexpr uint32_t Framerate{ 50 };
+		constexpr uint32_t FrameIntervalMs{ 1000 / Framerate };
 
 		const uint32_t frameIntervalAbsSendTime =
 		  RemoteBitrateEstimatorAbsSendTimeTestHelper::AbsSendTime(1, Framerate);
+
 		uint32_t rtpTimestamp{ 0 };
 		uint32_t absSendTime{ 0 };
 
@@ -207,7 +216,7 @@ namespace bweHelpers
 		this->nowUs += 1000 * 1000;
 
 		// Inserting packets for 5 seconds to get a valid estimate.
-		for (int idx{ 0 }; idx < (5 * Framerate) + 1 + NumInitialPackets; ++idx)
+		for (uint32_t idx{ 0 }; idx < (5 * Framerate) + 1 + NumInitialPackets; ++idx)
 		{
 			if (idx == NumInitialPackets)
 			{
@@ -252,16 +261,17 @@ namespace bweHelpers
 		MS_TRACE();
 
 		// 50 fps to avoid rounding errors.
-		constexpr int Framerate{ 50 };
-		constexpr int FrameIntervalMs{ 1000 / Framerate };
+		constexpr uint32_t Framerate{ 50 };
+		constexpr uint32_t FrameIntervalMs{ 1000 / Framerate };
 
 		const uint32_t frameIntervalAbsSendTime =
 		  RemoteBitrateEstimatorAbsSendTimeTestHelper::AbsSendTime(1, Framerate);
+
 		uint32_t rtpTimestamp{ 0 };
 		uint32_t absSendTime{ 0 };
 
 		// Inserting packets for five seconds to get a valid estimate.
-		for (int idx{ 0 }; idx < (5 * Framerate) + 1 + NumInitialPackets; ++idx)
+		for (uint32_t idx{ 0 }; idx < (5 * Framerate) + 1 + NumInitialPackets; ++idx)
 		{
 			if (idx == NumInitialPackets)
 			{
@@ -288,7 +298,7 @@ namespace bweHelpers
 
 		// The same stream with every pair of packets swapped, which the estimation
 		// has to ride out unchanged.
-		for (int idx{ 0 }; idx < 10; ++idx)
+		for (uint32_t idx{ 0 }; idx < 10; ++idx)
 		{
 			this->nowUs += 2 * FrameIntervalMs * 1000;
 			rtpTimestamp += 2 * 90 * FrameIntervalMs;
@@ -309,7 +319,7 @@ namespace bweHelpers
 			  Utils::Time::TimeUsToMs(this->nowUs),
 			  rtpTimestamp - (90 * FrameIntervalMs),
 			  RemoteBitrateEstimatorAbsSendTimeTestHelper::AddAbsSendTime(
-			    absSendTime, -static_cast<int>(frameIntervalAbsSendTime)));
+			    absSendTime, static_cast<uint32_t>(-static_cast<int64_t>(frameIntervalAbsSendTime))));
 		}
 
 		REQUIRE(this->updated);
@@ -317,7 +327,7 @@ namespace bweHelpers
 	}
 
 	void RemoteBitrateEstimatorAbsSendTimeTestHelper::RateIncreaseRtpTimestampsTestHelper(
-	  int expectedIterations)
+	  uint32_t expectedIterations)
 	{
 		MS_TRACE();
 
@@ -325,7 +335,7 @@ namespace bweHelpers
 		// bitrate(i) = 1.04 * bitrate(i-1) + 1000
 		// until bitrate(i) > 500000, with bitrate(1) ~= 30000.
 		int64_t bitrateBps{ 30000 };
-		int iterations{ 0 };
+		uint32_t iterations{ 0 };
 
 		AddDefaultStream();
 
@@ -358,21 +368,21 @@ namespace bweHelpers
 	}
 
 	void RemoteBitrateEstimatorAbsSendTimeTestHelper::CapacityDropTestHelper(
-	  int numberOfStreams,
+	  uint32_t numberOfStreams,
 	  bool wrapTimestamp,
 	  int64_t expectedBitrateDropDeltaMs,
 	  int64_t receiverClockOffsetChangeMs)
 	{
 		MS_TRACE();
 
-		constexpr int Framerate{ 30 };
+		constexpr uint32_t Framerate{ 30 };
 		constexpr int64_t StartBitrate{ 900000 };
 		constexpr int64_t MinExpectedBitrate{ 800000 };
 		constexpr int64_t MaxExpectedBitrate{ 1100000 };
 		constexpr int64_t CapacityBps{ 1000000 };
 		constexpr int64_t ReducedCapacityBps{ 500000 };
 
-		int steadyStateTime{ 0 };
+		uint32_t steadyStateTime{ 0 };
 
 		if (numberOfStreams <= 1)
 		{
@@ -384,10 +394,11 @@ namespace bweHelpers
 		{
 			steadyStateTime = 10 * numberOfStreams;
 
-			int64_t bitrateSum{ 0 };
 			const int64_t bitrateDenom = numberOfStreams * (numberOfStreams - 1);
 
-			for (int idx{ 0 }; idx < numberOfStreams; ++idx)
+			int64_t bitrateSum{ 0 };
+
+			for (uint32_t idx{ 0 }; idx < numberOfStreams; ++idx)
 			{
 				// The first stream gets half of the bitrate and the rest share the
 				// other half.
@@ -444,9 +455,10 @@ namespace bweHelpers
 		this->linkSimulator.SetCapacityBps(ReducedCapacityBps);
 
 		const int64_t overuseStartTimeMs = Utils::Time::TimeUsToMs(this->nowUs);
+
 		int64_t bitrateDropTimeMs{ -1 };
 
-		for (int idx{ 0 }; idx < 100 * numberOfStreams; ++idx)
+		for (uint32_t idx{ 0 }; idx < 100 * numberOfStreams; ++idx)
 		{
 			GenerateAndProcessFrame(RemoteBitrateEstimatorAbsSendTimeTestHelper::DefaultSsrc, bitrateBps);
 
@@ -464,7 +476,7 @@ namespace bweHelpers
 		REQUIRE(std::abs((bitrateDropTimeMs - overuseStartTimeMs) - expectedBitrateDropDeltaMs) <= 33);
 
 		// Remove the streams one by one.
-		for (int idx{ 0 }; idx < numberOfStreams; ++idx)
+		for (uint32_t idx{ 0 }; idx < numberOfStreams; ++idx)
 		{
 			REQUIRE(this->remoteBitrateEstimator.GetLatestEstimate() == bitrateBps);
 
@@ -480,23 +492,24 @@ namespace bweHelpers
 		MS_TRACE();
 
 		// 50 fps to avoid rounding errors.
-		constexpr int Framerate{ 50 };
-		constexpr int FrameIntervalMs{ 1000 / Framerate };
+		constexpr uint32_t Framerate{ 50 };
+		constexpr uint32_t FrameIntervalMs{ 1000 / Framerate };
 		// How many frames go out with a single timestamp tick between them, which
 		// the estimator has to take as one group.
-		constexpr int TimestampGroupLength{ 15 };
+		constexpr uint32_t TimestampGroupLength{ 15 };
 
 		const uint32_t frameIntervalAbsSendTime =
 		  RemoteBitrateEstimatorAbsSendTimeTestHelper::AbsSendTime(1, Framerate);
+
 		uint32_t rtpTimestamp{ 0 };
 		// Started near the top of the 24 bits so that it definitely wraps during
 		// the run.
 		uint32_t absSendTime = RemoteBitrateEstimatorAbsSendTimeTestHelper::AddAbsSendTime(
-		  1 << 24, -static_cast<int>(50 * frameIntervalAbsSendTime));
+		  1U << 24, static_cast<uint32_t>(-static_cast<int64_t>(50 * frameIntervalAbsSendTime)));
 
 		// Initial set of frames to increase the bitrate, over six seconds so that
 		// there is time for the first estimation to come out.
-		for (int idx{ 0 }; idx <= 6 * Framerate; ++idx)
+		for (uint32_t idx{ 0 }; idx <= 6 * Framerate; ++idx)
 		{
 			IncomingPacket(
 			  RemoteBitrateEstimatorAbsSendTimeTestHelper::DefaultSsrc,
@@ -522,9 +535,9 @@ namespace bweHelpers
 
 		// Batches of frames sent very close together, with the gap between batches
 		// stretched so that the link looks overused.
-		for (int idx{ 0 }; idx < 100; ++idx)
+		for (uint32_t idx{ 0 }; idx < 100; ++idx)
 		{
-			for (int groupIdx{ 0 }; groupIdx < TimestampGroupLength; ++groupIdx)
+			for (uint32_t groupIdx{ 0 }; groupIdx < TimestampGroupLength; ++groupIdx)
 			{
 				IncomingPacket(
 				  RemoteBitrateEstimatorAbsSendTimeTestHelper::DefaultSsrc,
@@ -546,7 +559,8 @@ namespace bweHelpers
 			absSendTime = RemoteBitrateEstimatorAbsSendTimeTestHelper::AddAbsSendTime(
 			  absSendTime,
 			  RemoteBitrateEstimatorAbsSendTimeTestHelper::AddAbsSendTime(
-			    frameIntervalAbsSendTime, -static_cast<int>(timestampGroupLengthAbsSendTime)));
+			    frameIntervalAbsSendTime,
+			    static_cast<uint32_t>(-static_cast<int64_t>(timestampGroupLengthAbsSendTime))));
 		}
 
 		REQUIRE(this->updated);
@@ -554,15 +568,16 @@ namespace bweHelpers
 		REQUIRE(this->latestBitrate < 400000);
 	}
 
-	void RemoteBitrateEstimatorAbsSendTimeTestHelper::TestWrappingHelper(int silenceTimeS)
+	void RemoteBitrateEstimatorAbsSendTimeTestHelper::TestWrappingHelper(uint32_t silenceTimeS)
 	{
 		MS_TRACE();
 
-		constexpr int Framerate{ 100 };
-		constexpr int FrameIntervalMs{ 1000 / Framerate };
+		constexpr uint32_t Framerate{ 100 };
+		constexpr uint32_t FrameIntervalMs{ 1000 / Framerate };
 
 		const uint32_t frameIntervalAbsSendTime =
 		  RemoteBitrateEstimatorAbsSendTimeTestHelper::AbsSendTime(1, Framerate);
+
 		uint32_t rtpTimestamp{ 0 };
 		uint32_t absSendTime{ 0 };
 

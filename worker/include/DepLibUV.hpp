@@ -17,7 +17,7 @@ public:
 
 	static uv_loop_t* GetLoop()
 	{
-		return DepLibUV::loop;
+		return DepLibUV::loop.get();
 	}
 
 	/**
@@ -37,12 +37,13 @@ public:
 	}
 
 	/**
-	 * Time at which the current iteration of the event loop began (ms).
+	 * Loop time of the event loop (ms).
 	 *
 	 * @remarks
-	 * - It is taken once per iteration and cached, so every caller within the same one
-	 *   gets the very same value no matter how long the iteration takes. That is what
-	 *   tells two iterations apart, which the clocks above cannot do.
+	 * - libuv refreshes it after polling for I/O and before running timers, and caches
+	 *   it in between, so every caller in the same stretch gets the very same value no
+	 *   matter how long the stretch takes. That is what tells two stretches apart,
+	 *   which the clocks above cannot do.
 	 */
 	static uint64_t GetLoopTimeMs()
 	{
@@ -53,7 +54,7 @@ public:
 	 * Offset between our own monotonic clock and the NTP epoch (us).
 	 *
 	 * @remarks
-	 * - It is taken just once, in ClassInit(), so that the NTP timestamps we generate
+	 * - It is taken just once, in `ClassInit()`, so that the NTP timestamps we generate
 	 *   never step when the system clock is adjusted. They just drift away from the real
 	 *   wall clock as much as our monotonic clock does.
 	 */
@@ -63,9 +64,11 @@ public:
 	}
 
 private:
-	static thread_local uv_loop_t* loop;
-	// Distance from our own monotonic clock to the NTP epoch (us), taken at
-	// ClassInit().
+	static thread_local std::unique_ptr<uv_loop_t> loop;
+	/**
+	 * Distance from our own monotonic clock to the NTP epoch (us), taken at
+	 * `ClassInit()`.
+	 */
 	static thread_local int64_t ntpOffsetUs;
 };
 

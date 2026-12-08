@@ -5,18 +5,22 @@
 #include "Logger.hpp"
 #include "RTC/SCTP/rx/InterleavedReassemblyStreams.hpp"
 #include "RTC/SCTP/rx/TraditionalReassemblyStreams.hpp"
+#if MS_LOG_DEV_LEVEL == 3
 #include <string>
+#endif
 
 namespace RTC
 {
 	namespace SCTP
 	{
+		/* Instance methods. */
+
 		ReassemblyQueue::ReassemblyQueue(size_t maxLengthBytes, bool useMessageInterleaving)
 		  : maxLengthBytes(maxLengthBytes),
 		    watermarkBytes(
 		      static_cast<size_t>(this->maxLengthBytes * ReassemblyQueue::HighWatermarkLimit)),
 		    reassemblyStreams(CreateReassemblyStreams(
-		      [this](std::span<const Types::UnwrappedTsn> tsns, Message message)
+		      [this](std::span<const Types::UnwrappedTsn> tsns, Message message) -> void
 		      {
 			      AddReassembledMessage(tsns, std::move(message));
 		      },
@@ -53,15 +57,15 @@ namespace RTC
 			// and must buffer chunks until it's exited.
 			if (
 			  this->deferredResetStreams.has_value() &&
-			  unwrappedTsn > this->deferredResetStreams->senderLastAssignedTsn &&
-			  (this->deferredResetStreams->streamIds.empty() ||
-				 this->deferredResetStreams->streamIds.contains(data.GetStreamId())))
+			  unwrappedTsn > this->deferredResetStreams.value().senderLastAssignedTsn &&
+			  (this->deferredResetStreams.value().streamIds.empty() ||
+				 this->deferredResetStreams.value().streamIds.contains(data.GetStreamId())))
 			{
 				MS_DEBUG_DEV(
-				  "deferrink chunk [tsn:%" PRIu32 ", streamId:%" PRIu16 "] until tsn %" PRIu32,
+				  "deferring chunk [tsn:%" PRIu32 ", streamId:%" PRIu16 "] until tsn %" PRIu32,
 				  tsn,
 				  data.GetStreamId(),
-				  this->deferredResetStreams->senderLastAssignedTsn.Wrap());
+				  this->deferredResetStreams.value().senderLastAssignedTsn.Wrap());
 
 				// https://tools.ietf.org/html/rfc6525#section-5.2.2
 				//
@@ -77,10 +81,10 @@ namespace RTC
 				// fail to compile because `std::function` doesn't accept move-only
 				// callables and `UserData` has its copy constructor deleted, so the
 				// resulting lambda is not copyable and `std::function` will reject it.
-				auto sharedData = std::make_shared<UserData>(std::move(data));
+				const auto sharedData = std::make_shared<UserData>(std::move(data));
 
-				this->deferredResetStreams->deferredActions.emplace_back(
-				  [this, tsn, sharedData]() mutable
+				this->deferredResetStreams.value().deferredActions.emplace_back(
+				  [this, tsn, sharedData]() mutable -> void
 				  {
 					  this->queuedBytes -= sharedData->GetPayloadLength();
 
@@ -88,8 +92,8 @@ namespace RTC
 				  });
 
 				// TODO: SCTP: Once we upgrade to C++23, replace the above with:
-				// this->deferredResetStreams->deferredActions.emplace_back(
-				//   [this, tsn, data = std::move(data)]() mutable
+				// this->deferredResetStreams.value().deferredActions.emplace_back(
+				//   [this, tsn, data = std::move(data)]() mutable -> void
 				//   {
 				// 	  this->queuedBytes -= data.GetPayloadLength();
 
@@ -138,17 +142,21 @@ namespace RTC
 
 			const Types::UnwrappedTsn tsn = this->tsnUnwrapper.Unwrap(newCumulativeTsn);
 
-			if (this->deferredResetStreams.has_value() && tsn > this->deferredResetStreams->senderLastAssignedTsn)
+			if (this->deferredResetStreams.has_value() && tsn > this->deferredResetStreams.value().senderLastAssignedTsn)
 			{
 				MS_DEBUG_DEV("forward TSN to %" PRIu32 ", deferring", tsn.Wrap());
 
 				this->queuedBytes += ForwardTsnCost(skippedStreams.size());
 
-				this->deferredResetStreams->deferredActions.emplace_back(
+				// NOTE: This should not be needed but clang-tidy fails to understand
+				// this optional was already checked above and nothing could unset it
+				// in between.
+				// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+				this->deferredResetStreams.value().deferredActions.emplace_back(
 				  [this,
 					 newCumulativeTsn,
 					 skippedStreams2 = std::vector<AnyForwardTsnChunk::SkippedStream>(
-				     skippedStreams.begin(), skippedStreams.end())]
+				     skippedStreams.begin(), skippedStreams.end())]() -> void
 				  {
 					  this->queuedBytes -= ForwardTsnCost(skippedStreams2.size());
 
@@ -196,17 +204,17 @@ namespace RTC
 			{
 				MS_DEBUG_DEV(
 				  "leaving deferred reset processing, feeding back %zu actions",
-				  this->deferredResetStreams->deferredActions.size());
+				  this->deferredResetStreams.value().deferredActions.size());
 
 				// https://tools.ietf.org/html/rfc6525#section-5.2.2
 				//
 				// "Any queued TSNs (queued at step E2) MUST now be released and
 				// processed normally."
-				auto deferredActions = std::move(this->deferredResetStreams->deferredActions);
+				const auto deferredActions = std::move(this->deferredResetStreams.value().deferredActions);
 
 				this->deferredResetStreams = std::nullopt;
 
-				for (auto& action : deferredActions)
+				for (const auto& action : deferredActions)
 				{
 					action();
 				}
@@ -255,7 +263,12 @@ namespace RTC
 			return (1 + numStreams) * 4;
 		}
 
+#if MS_LOG_DEV_LEVEL == 3
 		void ReassemblyQueue::AddReassembledMessage(std::span<const Types::UnwrappedTsn> tsns, Message message)
+#else
+		void ReassemblyQueue::AddReassembledMessage(
+		  std::span<const Types::UnwrappedTsn> /*tsns*/, Message message)
+#endif
 		{
 			MS_TRACE();
 
@@ -273,7 +286,7 @@ namespace RTC
 			}
 
 			MS_DEBUG_DEV(
-			  "resetting streams [ppid:%" PRIu32 ", payloadLength:%zu, tsns:%s]",
+			  "reassembled message [ppid:%" PRIu32 ", payloadLength:%zu, tsns:%s]",
 			  message.GetPayloadProtocolId(),
 			  message.GetPayloadLength(),
 			  tsnList.c_str());
@@ -287,10 +300,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			// Allow this->queuedBytes to be larger than this->maxLengthBytes, as it's
-			// not actively enforced in this class. But in case it wraps around
-			// (becomes negative, but as it's unsigned, that would wrap to very big),
-			// this would trigger.
+			// Allow `queuedBytes` to be larger than `maxLengthBytes`, as it's not
+			// actively enforced in this class. But in case it wraps around (becomes
+			// negative, but as it's unsigned, that would wrap to very big), this
+			// would trigger.
 			MS_ASSERT(
 			  this->queuedBytes <= 2 * this->maxLengthBytes,
 			  "this->queuedBytes > 2 * this->maxLengthBytes");

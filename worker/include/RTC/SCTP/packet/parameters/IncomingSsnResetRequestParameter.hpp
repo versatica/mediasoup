@@ -31,12 +31,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class IncomingSsnResetRequestParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -44,34 +41,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a IncomingSsnResetRequestParameter.
+			 * Parse an `IncomingSsnResetRequestParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static IncomingSsnResetRequestParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a IncomingSsnResetRequestParameter.
+			 * Create an `IncomingSsnResetRequestParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static IncomingSsnResetRequestParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a IncomingSsnResetRequestParameter.
+			 * Parse an `IncomingSsnResetRequestParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static IncomingSsnResetRequestParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			IncomingSsnResetRequestParameter(uint8_t* buffer, size_t bufferLength);
 

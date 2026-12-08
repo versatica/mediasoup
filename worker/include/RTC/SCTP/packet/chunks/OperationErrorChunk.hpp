@@ -30,44 +30,50 @@ namespace RTC
 		 * Optional variable-length error causes (anyone).
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class OperationErrorChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a OperationErrorChunk.
+			 * Parse an `OperationErrorChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static OperationErrorChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a OperationErrorChunk.
+			 * Create an `OperationErrorChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static OperationErrorChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
+			/**
+			 * Length (in bytes) of an `OperationErrorChunk` carrying the given error
+			 * causes.
+			 *
+			 * @param errorCausesLength - Sum of what `ComputeLengthFor()` of each error
+			 *   cause the chunk will carry returns.
+			 */
+			static size_t ComputeLengthFor(size_t errorCausesLength);
+
 		private:
 			/**
-			 * Parse a OperationErrorChunk.
+			 * Parse an `OperationErrorChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static OperationErrorChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			OperationErrorChunk(uint8_t* buffer, size_t bufferLength);
 

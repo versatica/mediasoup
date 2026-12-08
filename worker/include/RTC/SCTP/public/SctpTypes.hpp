@@ -3,7 +3,7 @@
 
 #include "common.hpp"
 #include "Utils/UnwrappedSequenceNumber.hpp"
-#include <limits>
+#include <limits> // std::numeric_limits
 #include <string_view>
 
 namespace RTC
@@ -48,7 +48,7 @@ namespace RTC
 				SHUTTING_DOWN
 			};
 
-			constexpr std::string_view associationStateToString(AssociationState associationState)
+			constexpr std::string_view AssociationStateToString(AssociationState associationState)
 			{
 				switch (associationState)
 				{
@@ -88,7 +88,8 @@ namespace RTC
 			{
 				/**
 				 * Indicates that no error has occurred. This will never be the case when
-				 * OnError() or OnAborted() is called.
+				 * `AssociationListenerInterface::OnAssociationError()` or
+				 * `AssociationListenerInterface::OnAssociationFailed()` is called.
 				 */
 				SUCCESS,
 				/**
@@ -128,7 +129,7 @@ namespace RTC
 				UNSUPPORTED_OPERATION
 			};
 
-			constexpr std::string_view errorKindToString(ErrorKind errorKind)
+			constexpr std::string_view ErrorKindToString(ErrorKind errorKind)
 			{
 				switch (errorKind)
 				{
@@ -166,7 +167,7 @@ namespace RTC
 
 					case ErrorKind::PROTOCOL_VIOLATION:
 					{
-						return "PROTOCOL-VIOLATION";
+						return "PROTOCOL_VIOLATION";
 					}
 
 					case ErrorKind::RESOURCE_EXHAUSTION:
@@ -195,7 +196,7 @@ namespace RTC
 				USRSCTP
 			};
 
-			constexpr std::string_view sctpImplementationToString(SctpImplementation sctpImplementation)
+			constexpr std::string_view SctpImplementationToString(SctpImplementation sctpImplementation)
 			{
 				switch (sctpImplementation)
 				{
@@ -224,7 +225,7 @@ namespace RTC
 			}
 
 			/**
-			 * Return value of Association::ResetStreams().
+			 * Return value of `Association::ResetStreams()`.
 			 */
 			enum class ResetStreamsStatus : uint8_t
 			{
@@ -246,7 +247,7 @@ namespace RTC
 				NOT_SUPPORTED
 			};
 
-			constexpr std::string_view resetStreamsStatusToString(ResetStreamsStatus status)
+			constexpr std::string_view ResetStreamsStatusToString(ResetStreamsStatus status)
 			{
 				switch (status)
 				{
@@ -264,12 +265,14 @@ namespace RTC
 					{
 						return "NOT_SUPPORTED";
 					}
+
+						NO_DEFAULT();
 				}
 			}
 
 			/**
-			 * Return value of Association::SendMessage() and
-			 * Association::SendManyMessages().
+			 * Return value of `Association::SendMessage()` and
+			 * `Association::SendManyMessages()`.
 			 */
 			enum class SendMessageStatus : uint8_t
 			{
@@ -287,7 +290,7 @@ namespace RTC
 
 				/**
 				 * The message was rejected as the payload was larger than what has been
-				 * set as `SctpOptions.maxMessageSize`.
+				 * set as `SctpOptions::maxSendMessageSize`.
 				 */
 				ERROR_MESSAGE_TOO_LARGE,
 
@@ -303,7 +306,7 @@ namespace RTC
 				ERROR_SHUTTING_DOWN
 			};
 
-			constexpr std::string_view sendMessageStatusToString(SendMessageStatus status)
+			constexpr std::string_view SendMessageStatusToString(SendMessageStatus status)
 			{
 				switch (status)
 				{

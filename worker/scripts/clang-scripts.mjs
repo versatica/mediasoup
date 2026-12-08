@@ -10,25 +10,30 @@ const ROOT_DIR = getRootDir();
 const BUILD_DIR = getBuildDir();
 const NUM_CORES = getNumCores();
 const CLANG_FORMAT_VERSION = 23;
-const CLANG_TIDY_VERSION = 21;
+const CLANG_TIDY_VERSION = 23;
+// Characters with a special meaning in a regular expression.
+const REGEXP_SPECIAL_CHARS = /[.*+?^${}()|[\]\\]/g;
 
 const CLANG_FORMAT_PATHS = [
 	'../src/**/*.cpp',
 	'../include/**/*.hpp',
 	'../test/src/**/*.cpp',
-	'../test/include/**/**.hpp',
+	'../test/include/**/*.hpp',
 	'../fuzzer/src/**/*.cpp',
 	'../fuzzer/include/**/*.hpp',
 	'../mocks/src/**/*.cpp',
 	'../mocks/include/**/*.hpp',
-	'../deps/libwebrtc/libwebrtc/mediasoup_helpers.h',
 ];
 
 const CLANG_TIDY_PATHS = [
 	'../src/**/*.cpp',
+	'../include/**/*.hpp',
 	'../test/src/**/*.cpp',
+	'../test/include/**/*.hpp',
 	'../fuzzer/src/**/*.cpp',
+	'../fuzzer/include/**/*.hpp',
 	'../mocks/src/**/*.cpp',
+	'../mocks/include/**/*.hpp',
 ];
 
 const task = process.argv.slice(2).join(' ');
@@ -50,19 +55,37 @@ async function run() {
 		}
 
 		case 'tidy': {
-			tidy({ fix: false });
+			tidy({ fix: false, failOnNoFiles: true });
 
 			break;
 		}
 
 		case 'tidy:fix': {
-			tidy({ fix: true });
+			tidy({ fix: true, failOnNoFiles: true });
+
+			break;
+		}
+
+		case 'tidy-changes': {
+			tidyChanges({ fix: false });
+
+			break;
+		}
+
+		case 'tidy-changes:fix': {
+			tidyChanges({ fix: true });
 
 			break;
 		}
 
 		case 'normalize-compile-commands': {
 			normalizeCompileCommands();
+
+			break;
+		}
+
+		case 'tidy-review-include': {
+			tidyReviewInclude();
 
 			break;
 		}
@@ -103,8 +126,8 @@ function format() {
 	executeCmd(`"${clangFormat}" --Werror -i ${clangFormatFiles}`);
 }
 
-function tidy({ fix }) {
-	logInfo(`tidy() [fix:${fix}]`);
+function tidy({ fix, failOnNoFiles }) {
+	logInfo(`tidy() [fix:${fix}, failOnNoFiles:${failOnNoFiles}]`);
 
 	const clangTidy = getClangToolBinary({
 		clangToolName: 'clang-tidy',
@@ -130,28 +153,112 @@ function tidy({ fix }) {
 		? `-checks=-*,${process.env.MEDIASOUP_TIDY_CHECKS}`
 		: '';
 
-	const runClangTidyFilesArgs = process.env.MEDIASOUP_TIDY_FILES
+	const tidyFiles = new Set(
+		globSync(CLANG_TIDY_PATHS).map(file => path.resolve(file))
+	);
+	// Files given in MEDIASOUP_TIDY_FILES are limited to those in
+	// `CLANG_TIDY_PATHS`, so a glob such as `**/*.cpp` does not take files in
+	// `subprojects/` or `out/`.
+	const files = process.env.MEDIASOUP_TIDY_FILES
 		? globSync(
 				process.env.MEDIASOUP_TIDY_FILES.split(/\s/)
 					.filter(Boolean)
 					.map(filePath => `../${filePath}`)
-			).join(' ')
-		: globSync(CLANG_TIDY_PATHS).join(' ');
+			).filter(file => tidyFiles.has(path.resolve(file)))
+		: [...tidyFiles];
 
-	if (!runClangTidyFilesArgs) {
-		logError('tidy() | no files found');
+	if (files.length === 0) {
+		if (failOnNoFiles) {
+			logError('tidy() | no files found');
 
-		exitWithError();
+			exitWithError();
+		}
+
+		logInfo('tidy() | no files found');
+
+		return;
 	}
 
+	// `run-clang-tidy` takes each file as a regular expression and analyzes every
+	// file of compile_commands.json that matches it anywhere in its path, so each
+	// file is passed as a regular expression that only matches its whole
+	// absolute path.
+	//
+	// NOTE: The single quotes keep the shell from removing the backslashes. They
+	// would not work in Windows (cmd.exe), which does not matter since clang-tidy
+	// only runs in Linux and macOS.
+	const runClangTidyFilesArgs = files
+		.map(
+			file =>
+				`'^${fs.realpathSync(file).replace(REGEXP_SPECIAL_CHARS, '\\$&')}$'`
+		)
+		.join(' ');
+
+	// With MEDIASOUP_TIDY_FILES, report warnings in the requested headers only,
+	// not in every worker header that the requested files include.
+	const headerFilterArg = process.env.MEDIASOUP_TIDY_FILES
+		? `-header-filter='^(${files
+				.filter(file => file.endsWith('.hpp'))
+				.map(file =>
+					fs.realpathSync(file).replace(REGEXP_SPECIAL_CHARS, '\\$&')
+				)
+				.join('|')})$'`
+		: '';
+
 	const fixArg = fix ? '-fix' : '';
+
+	normalizeCompileCommands();
 
 	// Check .clang-tidy config file and fail if some option is invalid/unknown.
 	executeCmd(`"${clangTidy}" --verify-config`);
 
 	executeCmd(
-		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet ${fixArg} -format ${tidyChecksArg} ${runClangTidyFilesArgs}`
+		`"${PYTHON}" "${runClangTidy}" -clang-tidy-binary="${clangTidy}" -clang-apply-replacements-binary="${clangApplyReplacements}" -p="${BUILD_DIR}" -j=${NUM_CORES} -quiet -warnings-as-errors='*' ${fixArg} -format ${tidyChecksArg} ${headerFilterArg} ${runClangTidyFilesArgs}`
 	);
+}
+
+// Run `tidy()` on the files that are new (and not ignored) or modified in the
+// local git repository and not committed yet.
+function tidyChanges({ fix }) {
+	logInfo(`tidyChanges() [fix:${fix}]`);
+
+	// Run git in `worker/` so it gives paths relative to it, which is what
+	// MEDIASOUP_TIDY_FILES expects.
+	const gitOptions = {
+		cwd: path.join(ROOT_DIR, 'worker'),
+		encoding: 'utf8',
+	};
+	let files;
+
+	try {
+		// Modified files, staged or not, except those that were deleted.
+		const modifiedFiles = execSync(
+			'git diff --name-only --relative --diff-filter=d HEAD',
+			gitOptions
+		);
+		// New files that are not ignored.
+		const newFiles = execSync(
+			'git ls-files --others --exclude-standard',
+			gitOptions
+		);
+
+		files = `${modifiedFiles}\n${newFiles}`.split('\n').filter(Boolean);
+	} catch (error) {
+		logError(`tidyChanges() | failed to get changed files: ${error}`);
+
+		exitWithError();
+	}
+
+	// An empty MEDIASOUP_TIDY_FILES would make `tidy()` process every file.
+	if (files.length === 0) {
+		logInfo('tidyChanges() | no new or modified files found');
+
+		return;
+	}
+
+	process.env.MEDIASOUP_TIDY_FILES = files.join(' ');
+
+	tidy({ fix, failOnNoFiles: false });
 }
 
 function normalizeCompileCommands() {
@@ -163,19 +270,13 @@ function normalizeCompileCommands() {
 		const commands = JSON.parse(fs.readFileSync(compileCommandsFile, 'utf8'));
 
 		for (const entry of commands) {
-			if (entry.file && entry.directory) {
-				// Resolve to absolute path first.
-				const absolutePath = path.resolve(entry.directory, entry.file);
-
-				// Convert to relative path from repo root.
-				entry.file = path.relative(ROOT_DIR, absolutePath);
-			}
-
 			// Make include search paths absolute. Meson emits them relative to the
-			// build directory, which makes clang-tidy report note locations (such as
-			// those coming from Catch2 macro expansions) with relative paths that
-			// ZedThree/clang-tidy-review fails to open (it resolves them against its
-			// own working directory). Absolutizing them avoids that.
+			// build directory, which makes clang-tidy report header locations with
+			// relative paths. Those never match `HeaderFilterRegex` in
+			// `worker/.clang-tidy`, and ZedThree/clang-tidy-review fails to open
+			// note locations (such as those coming from Catch2 macro expansions)
+			// with them (it resolves them against its own working directory).
+			// Absolutizing them avoids both.
 			if (entry.directory) {
 				if (typeof entry.command === 'string') {
 					entry.command = normalizeIncludePaths(
@@ -192,6 +293,8 @@ function normalizeCompileCommands() {
 				}
 			}
 		}
+
+		addHeaderEntries(commands);
 
 		fs.writeFileSync(compileCommandsFile, JSON.stringify(commands, null, 2));
 	} catch (error) {
@@ -234,6 +337,95 @@ function normalizeIncludePaths(tokens, directory) {
 	}
 
 	return result;
+}
+
+// Add an entry for each header, since `run-clang-tidy` only analyzes files that
+// have one. It is a copy of the entry of a worker source file, with the header
+// compiled as a C++ header.
+function addHeaderEntries(commands) {
+	const srcDir = fs.realpathSync('../src');
+	const sourceEntry = commands.find(entry =>
+		path.resolve(entry.directory, entry.file).startsWith(`${srcDir}${path.sep}`)
+	);
+
+	if (!sourceEntry) {
+		throw new Error('no entry found for a worker source file');
+	}
+
+	const existingFiles = new Set(
+		commands.map(entry => path.resolve(entry.directory, entry.file))
+	);
+	const headerFiles = globSync(CLANG_TIDY_PATHS)
+		.filter(file => file.endsWith('.hpp'))
+		.map(file => fs.realpathSync(file));
+
+	for (const headerFile of headerFiles) {
+		if (existingFiles.has(headerFile)) {
+			continue;
+		}
+
+		const entry = { directory: sourceEntry.directory, file: headerFile };
+
+		if (typeof sourceEntry.command === 'string') {
+			entry.command = getHeaderArgs(
+				sourceEntry.command.split(/\s+/),
+				sourceEntry.file,
+				headerFile
+			).join(' ');
+		}
+
+		if (Array.isArray(sourceEntry.arguments)) {
+			entry.arguments = getHeaderArgs(
+				sourceEntry.arguments,
+				sourceEntry.file,
+				headerFile
+			);
+		}
+
+		commands.push(entry);
+	}
+}
+
+// Turn the compiler arguments of a source file into those of a header: drop the
+// source file and the output and dependency file options, and compile the
+// header as a C++ header.
+function getHeaderArgs(tokens, sourceFile, headerFile) {
+	const flagsWithValue = ['-o', '-MQ', '-MF'];
+	const result = [];
+
+	for (let i = 0; i < tokens.length; ++i) {
+		const token = tokens[i];
+
+		if (flagsWithValue.includes(token)) {
+			++i;
+
+			continue;
+		}
+
+		if (token === '-c' || token === '-MD' || token === sourceFile) {
+			continue;
+		}
+
+		result.push(token);
+	}
+
+	result.push('-x', 'c++-header', headerFile);
+
+	return result;
+}
+
+// Print `CLANG_TIDY_PATHS` as the `include` input of ZedThree/clang-tidy-review
+// in CI. That action matches them with Python's `fnmatch` against paths
+// relative to the repository root, and there `*` also matches `/`, so
+// `worker/src/*.cpp` matches files at any depth whereas `worker/src/**/*.cpp`
+// misses those directly in `worker/src/`. Nothing else is printed to stdout.
+function tidyReviewInclude() {
+	const patterns = CLANG_TIDY_PATHS.map(pattern =>
+		path.relative(ROOT_DIR, path.resolve(pattern)).replaceAll('**/', '')
+	);
+
+	// eslint-disable-next-line no-console
+	console.log(patterns.join(','));
 }
 
 function getClangToolBinary({ clangToolName, version, checkRequireVersion }) {

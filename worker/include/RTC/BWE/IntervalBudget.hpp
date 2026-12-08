@@ -66,12 +66,12 @@ namespace RTC
 			double GetBudgetRatio() const;
 
 		private:
-			// Passed by argument.
 			const bool canBuildUpUnderuse;
-			// Others.
 			int64_t targetBitrate{ 0 };
-			// Bytes the target bitrate delivers over the window, which is what bounds
-			// the budget in both directions.
+			/**
+			 * Bytes the target bitrate delivers over the window, which is what bounds
+			 * the budget in both directions.
+			 */
 			int64_t maxBytesInBudget{ 0 };
 			int64_t bytesRemaining{ 0 };
 		};

@@ -268,12 +268,6 @@ test('router.pipeToRouter() succeeds with audio', async () => {
 			parameters: {},
 		},
 		{
-			encrypt: false,
-			id: 7,
-			parameters: {},
-			uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
-		},
-		{
 			uri: 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay',
 			id: 10,
 			encrypt: false,
@@ -320,12 +314,6 @@ test('router.pipeToRouter() succeeds with audio', async () => {
 			id: 6,
 			encrypt: false,
 			parameters: {},
-		},
-		{
-			encrypt: false,
-			id: 7,
-			parameters: {},
-			uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
 		},
 		{
 			uri: 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay',
@@ -383,12 +371,6 @@ test('router.pipeToRouter() succeeds with video', async () => {
 	]);
 	expect(pipeConsumer.rtpParameters.headerExtensions).toEqual([
 		{
-			uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
-			id: 7,
-			encrypt: false,
-			parameters: {},
-		},
-		{
 			uri: 'urn:3gpp:video-orientation',
 			id: 8,
 			encrypt: false,
@@ -436,12 +418,6 @@ test('router.pipeToRouter() succeeds with video', async () => {
 		},
 	]);
 	expect(pipeProducer.rtpParameters.headerExtensions).toEqual([
-		{
-			uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
-			id: 7,
-			encrypt: false,
-			parameters: {},
-		},
 		{
 			uri: 'urn:3gpp:video-orientation',
 			id: 8,
@@ -500,6 +476,47 @@ test('router.pipeToRouter() gives abs-capture-time to the pipe Consumer if the P
 	expect(pipeConsumer.rtpParameters.headerExtensions).toContainEqual({
 		uri: 'http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time',
 		id: 9,
+		encrypt: false,
+		parameters: {},
+	});
+}, 2000);
+
+test('router.pipeToRouter() gives dependency-descriptor to the pipe Consumer if the Producer has it', async () => {
+	const videoProducer3 = await ctx.webRtcTransport1!.produce({
+		kind: 'video',
+		rtpParameters: {
+			mid: 'VIDEO3',
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 112,
+					clockRate: 90000,
+				},
+			],
+			headerExtensions: [
+				{
+					uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
+					id: 12,
+				},
+			],
+			encodings: [{ ssrc: 55555555 }],
+			rtcp: {
+				cname: 'FOOBAR',
+			},
+		},
+	});
+
+	const { pipeConsumer } = (await ctx.router1!.pipeToRouter({
+		producerId: videoProducer3.id,
+		router: ctx.router2!,
+	})) as {
+		pipeConsumer: mediasoup.types.Consumer;
+		pipeProducer: mediasoup.types.Producer;
+	};
+
+	expect(pipeConsumer.rtpParameters.headerExtensions).toContainEqual({
+		uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
+		id: 7,
 		encrypt: false,
 		parameters: {},
 	});
@@ -635,12 +652,6 @@ test('router.createPipeTransport() with enableRtx succeeds', async () => {
 		},
 	]);
 	expect(pipeConsumer.rtpParameters.headerExtensions).toEqual([
-		{
-			uri: 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension',
-			id: 7,
-			encrypt: false,
-			parameters: {},
-		},
 		{
 			uri: 'urn:3gpp:video-orientation',
 			id: 8,
@@ -1396,6 +1407,83 @@ test('router.pipeToRouter() called in two Routers passing one to each other as a
 
 	expect(pipeTransportsA.size).toBe(0);
 	expect(pipeTransportsB.size).toBe(0);
+}, 2000);
+
+test('pipeTransport removes BWE stuff from RTP parameters', async () => {
+	const pipeTransport = await ctx.router1!.createPipeTransport({
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+	});
+
+	const producer = await pipeTransport.produce({
+		kind: 'video',
+		rtpParameters: {
+			mid: 'VIDEO',
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 112,
+					clockRate: 90000,
+					rtcpFeedback: [
+						{ type: 'nack', parameter: 'pli' },
+						{ type: 'goog-remb' },
+						{ type: 'transport-cc' },
+					],
+				},
+			],
+			headerExtensions: [
+				{
+					uri: 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time',
+					id: 4,
+				},
+				{
+					uri: 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01',
+					id: 5,
+				},
+				{
+					uri: 'urn:3gpp:video-orientation',
+					id: 13,
+				},
+			],
+			encodings: [{ ssrc: 22222222 }],
+			rtcp: { cname: 'video-1' },
+		},
+	});
+
+	expect(producer.rtpParameters.headerExtensions).toEqual([
+		{
+			uri: 'urn:3gpp:video-orientation',
+			id: 13,
+			encrypt: false,
+			parameters: {},
+		},
+	]);
+	expect(producer.rtpParameters.codecs[0]!.rtcpFeedback).toEqual([
+		{ type: 'nack', parameter: 'pli' },
+	]);
+
+	// Consume with the full Router RTP capabilities, which do include the BWE
+	// header extensions and RTCP feedback.
+	const consumer = await pipeTransport.consume({
+		producerId: producer.id,
+	});
+
+	expect(
+		consumer.rtpParameters.headerExtensions!.map(ext => ext.uri)
+	).not.toContain('http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time');
+	expect(
+		consumer.rtpParameters.headerExtensions!.map(ext => ext.uri)
+	).not.toContain(
+		'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
+	);
+
+	for (const codec of consumer.rtpParameters.codecs) {
+		expect(codec.rtcpFeedback!.map(fb => fb.type)).not.toContain('goog-remb');
+		expect(codec.rtcpFeedback!.map(fb => fb.type)).not.toContain(
+			'transport-cc'
+		);
+	}
+
+	pipeTransport.close();
 }, 2000);
 
 test('router.pipeToRouter() with neither producerId nor dataProducerId fails', async () => {

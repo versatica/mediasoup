@@ -25,7 +25,8 @@ namespace RTC
 
 		/* Instance methods. */
 
-		RembGenerator::RembGenerator(Listener* listener) : listener(listener)
+		RembGenerator::RembGenerator(Listener* listener, RembGeneratorOptions options)
+		  : listener(listener), options(options)
 		{
 			MS_TRACE();
 		}
@@ -154,16 +155,30 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			RTC::RTCP::FeedbackPsRembPacket packet(uint32_t{ 0 }, uint32_t{ 0 });
+			const std::unique_ptr<RTC::RTCP::RembPacket> packet{ RTC::RTCP::RembPacket::Factory(
+				this->packetBuffer.data(), this->packetBuffer.size()) };
 
-			packet.SetBitrate(bitrate);
+			packet->SetSenderSsrc(this->options.rtcpSenderSsrc);
+			packet->SetBitrate(bitrate);
 
-			if (!ssrcs.empty())
+			if (ssrcs.size() > RTC::RTCP::RembPacket::MaxSsrcs)
 			{
-				packet.SetSsrcs(ssrcs);
+				MS_WARN_TAG(
+				  bwe,
+				  "ignoring SSRCs that don't fit in a REMB [ssrcs:%zu, max:%zu]",
+				  ssrcs.size(),
+				  RTC::RTCP::RembPacket::MaxSsrcs);
 			}
 
-			this->listener->OnRembGeneratorSendPacket(this, std::addressof(packet));
+			const size_t numSsrcs = std::min(ssrcs.size(), RTC::RTCP::RembPacket::MaxSsrcs);
+
+			for (size_t idx{ 0 }; idx < numSsrcs; ++idx)
+			{
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+				packet->AddSsrc(ssrcs[idx]);
+			}
+
+			this->listener->OnRembGeneratorSendPacket(this, packet.get());
 		}
 	} // namespace BWE
 } // namespace RTC

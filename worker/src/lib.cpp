@@ -2,15 +2,11 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "lib.hpp"
-#include "common.hpp"
-#include "Channel/ChannelMessageRegistrator.hpp"
-#include "Channel/ChannelNotifier.hpp"
-#include "Channel/ChannelSocket.hpp"
+#include "channel/ChannelMessageRegistrator.hpp"
+#include "channel/ChannelNotifier.hpp"
+#include "channel/ChannelSocket.hpp"
 #include "DepLibSRTP.hpp"
 #include "DepLibUV.hpp"
-#ifndef MS_USE_BUILTIN_BWE
-#include "DepLibWebRTC.hpp"
-#endif
 #include "DepOpenSSL.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
@@ -20,21 +16,19 @@
 #include "Shared.hpp"
 #include "Utils.hpp"
 #include "Worker.hpp"
-#include <csignal> // sigaction()
+#include <stdexcept> // std::runtime_error
+#ifdef MS_EXECUTABLE
+#include <ankerl/unordered_dense.h>
+#include <cerrno>  // errno
+#include <cstring> // std::strerror()
 #include <string>
+#ifndef _WIN32
+#include <signal.h> // NOLINT(modernize-deprecated-headers,hicpp-deprecated-headers) sigaction(), sigfillset()
+#endif
+#endif
 
 static void ignoreSignals();
 
-/**
- * Initializes everything and creates an instance of Worker class.
- *
- * @return
- * - 0 if the Worker terminated properly.
- * - 42 if given settings are wrong/invalid.
- * - 40 if an uncaught MediasoupError happens (only in non executable mode).
- * - 134 when any other uncaught C++ exception happens (only in non executable
- *   mode).
- */
 // NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int mediasoup_worker_run(
   int argc,
@@ -47,6 +41,9 @@ extern "C" int mediasoup_worker_run(
   ChannelWriteFn channelWriteFn,
   ChannelWriteCtx channelWriteCtx)
 {
+	// Must use `MS_TRACE_STD()` since the Channel is not yet created.
+	MS_TRACE_STD();
+
 	// Initialize libuv stuff (we need it for the Channel).
 	DepLibUV::ClassInit();
 
@@ -61,12 +58,12 @@ extern "C" int mediasoup_worker_run(
 #endif
 		if (channelReadFn)
 		{
-			channel.reset(
-			  new Channel::ChannelSocket(channelReadFn, channelReadCtx, channelWriteFn, channelWriteCtx));
+			channel = std::make_unique<Channel::ChannelSocket>(
+			  channelReadFn, channelReadCtx, channelWriteFn, channelWriteCtx);
 		}
 		else
 		{
-			channel.reset(new Channel::ChannelSocket(consumerChannelFd, producerChannelFd));
+			channel = std::make_unique<Channel::ChannelSocket>(consumerChannelFd, producerChannelFd);
 		}
 #ifndef MS_EXECUTABLE
 	}
@@ -83,9 +80,9 @@ extern "C" int mediasoup_worker_run(
 #endif
 
 	// Create a Shared singleton.
-	std::unique_ptr<Shared> shared{ new Shared(
-		/*channelMessageRegistrator*/ new Channel::ChannelMessageRegistrator(),
-		/*channelNotifier*/ new Channel::ChannelNotifier(channel.get())) };
+	const auto shared = std::make_unique<Shared>(
+	  /*channelMessageRegistrator*/ std::make_unique<Channel::ChannelMessageRegistrator>(),
+	  /*channelNotifier*/ std::make_unique<Channel::ChannelNotifier>(channel.get()));
 
 	// Initialize the Logger.
 	Logger::ClassInit(channel.get());
@@ -99,6 +96,7 @@ extern "C" int mediasoup_worker_run(
 		MS_ERROR_STD("settings error: %s", error.what());
 
 		channel->Close();
+
 		DepLibUV::RunLoop();
 		DepLibUV::ClassDestroy();
 
@@ -111,13 +109,14 @@ extern "C" int mediasoup_worker_run(
 		MS_ERROR_STD("unexpected settings error: %s", error.what());
 
 		channel->Close();
+
 		DepLibUV::RunLoop();
 		DepLibUV::ClassDestroy();
 
 		// 40 is a custom exit code to notify "unknown error" caller.
 		return 40;
 	}
-	catch (const std::runtime_error& error)
+	catch (const std::runtime_error&)
 	{
 		// 134 is the exit code for SIGABRT.
 		return 134;
@@ -146,14 +145,19 @@ extern "C" int mediasoup_worker_run(
 	DepLibUV::PrintVersion();
 
 #ifndef MS_EXECUTABLE
+	// NOTE: `DepLibSRTP::ClassDestroy()` must only be called if
+	// `DepLibSRTP::ClassInit()` succeeded, since it decrements a counter shared by
+	// every Worker in the process.
+	bool depLibSrtpInitialized{ false };
+
 	try
 	{
 #endif
 		// Initialize static stuff.
 		DepOpenSSL::ClassInit();
 		DepLibSRTP::ClassInit();
-#ifndef MS_USE_BUILTIN_BWE
-		DepLibWebRTC::ClassInit();
+#ifndef MS_EXECUTABLE
+		depLibSrtpInitialized = true;
 #endif
 		Utils::Crypto::ClassInit();
 		RTC::DtlsTransport::ClassInit();
@@ -172,9 +176,6 @@ extern "C" int mediasoup_worker_run(
 		// Free static stuff.
 		DepLibSRTP::ClassDestroy();
 		Utils::Crypto::ClassDestroy();
-#ifndef MS_USE_BUILTIN_BWE
-		DepLibWebRTC::ClassDestroy();
-#endif
 		RTC::DtlsTransport::ClassDestroy();
 		DepLibUV::ClassDestroy();
 
@@ -185,10 +186,25 @@ extern "C" int mediasoup_worker_run(
 	{
 		MS_ERROR_STD("failure exit: %s", error.what());
 
+		// Free everything initialized above, since other Workers keep running in
+		// this same process.
+		channel->Close();
+
+		DepLibUV::RunLoop();
+
+		if (depLibSrtpInitialized)
+		{
+			DepLibSRTP::ClassDestroy();
+		}
+
+		Utils::Crypto::ClassDestroy();
+		RTC::DtlsTransport::ClassDestroy();
+		DepLibUV::ClassDestroy();
+
 		// 40 is a custom exit code to notify "unknown error" caller.
 		return 40;
 	}
-	catch (const std::runtime_error& error)
+	catch (const std::runtime_error&)
 	{
 		// 134 is the exit code for SIGABRT.
 		return 134;
@@ -198,41 +214,33 @@ extern "C" int mediasoup_worker_run(
 
 static void ignoreSignals()
 {
-#ifdef MS_EXECUTABLE
-#ifndef _WIN32
 	MS_TRACE();
 
-	int err;
+#ifdef MS_EXECUTABLE
+#ifndef _WIN32
+	const ankerl::unordered_dense::map<std::string, int> ignoredSignals = {
+		{ "PIPE", SIGPIPE },
+    { "HUP",  SIGHUP  },
+    { "ALRM", SIGALRM },
+    { "USR1", SIGUSR1 },
+    { "USR2", SIGUSR2 }
+	};
+
 	// NOTE: The `struct` keyword is required since the POSIX function of the same
 	// name hides the type.
 	struct sigaction act{}; // NOLINT(cppcoreguidelines-pro-type-member-init)
 
-	// clang-format off
-	ankerl::unordered_dense::map<std::string, int> const ignoredSignals =
-	{
-		{ "PIPE", SIGPIPE },
-		{ "HUP",  SIGHUP  },
-		{ "ALRM", SIGALRM },
-		{ "USR1", SIGUSR1 },
-		{ "USR2", SIGUSR2 }
-	};
-	// clang-format on
-
 	act.sa_handler = SIG_IGN; // NOLINT(cppcoreguidelines-pro-type-cstyle-cast)
 	act.sa_flags   = 0;
-	err            = sigfillset(&act.sa_mask);
 
-	if (err != 0)
+	if (sigfillset(std::addressof(act.sa_mask)) != 0)
 	{
 		MS_THROW_ERROR("sigfillset() failed: %s", std::strerror(errno));
 	}
 
-	for (const auto& kv : ignoredSignals)
+	for (const auto& [sigName, sigId] : ignoredSignals)
 	{
-		const auto& sigName = kv.first;
-		const int sigId     = kv.second;
-
-		err = sigaction(sigId, &act, nullptr);
+		const int err = sigaction(sigId, std::addressof(act), nullptr);
 
 		if (err != 0)
 		{

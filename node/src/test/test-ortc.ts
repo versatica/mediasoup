@@ -391,6 +391,7 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		remoteRtpCapabilities,
 		pipe: false,
 		enableRtx: true,
+		enableBwe: true,
 	});
 
 	expect(consumerRtpParameters.codecs.length).toEqual(2);
@@ -486,6 +487,29 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		'number'
 	);
 	expect(pipeConsumerRtpParameters.encodings![2]!.scalabilityMode).toBe('L1T3');
+
+	// The Dependency-Descriptor header extension is not added since this Producer
+	// did not negotiate it, so there is none to forward.
+	expect(pipeConsumerRtpParameters.headerExtensions).toEqual([
+		{
+			uri: 'urn:3gpp:video-orientation',
+			id: 8,
+			encrypt: false,
+			parameters: {},
+		},
+		{
+			uri: 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay',
+			id: 10,
+			encrypt: false,
+			parameters: {},
+		},
+		{
+			uri: 'urn:mediasoup:params:rtp-hdrext:packet-id',
+			id: 11,
+			encrypt: false,
+			parameters: {},
+		},
+	]);
 
 	expect(pipeConsumerRtpParameters.rtcp).toEqual({
 		cname: rtpParameters.rtcp?.cname,

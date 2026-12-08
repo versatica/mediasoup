@@ -1,5 +1,4 @@
 #include "common.hpp"
-#include "MediaSoupErrors.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "RTC/SCTP/packet/chunks/HeartbeatAckChunk.hpp"
@@ -9,7 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memset()
 
-SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]")
+SCENARIO("SCTP Heartbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]")
 {
 	sctpCommon::ResetBuffers();
 
@@ -18,10 +17,10 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		// clang-format off
 		alignas(4) uint8_t buffer[] =
 		{
-			// Type: 5 (HEARTBEAT-ACK), Flags:0b00000000, Length: 22
+			// Type:5 (HEARTBEAT-ACK), Flags:0b00000000, Length: 22
 			// NOTE: Chunk length field must exclude padding of the last parameter.
 			0x05, 0b00000000, 0x00, 0x16,
-			// Parameter 1: Type:1 (HEARBEAT_INFO), Length: 11
+			// Parameter 1: Type:1 (HEARTBEAT-INFO), Length: 11
 			0x00, 0x01, 0x00, 0x0B,
 			// Heartbeat Information (7 bytes): 0x11223344556677
 			0x11, 0x22, 0x33, 0x44,
@@ -33,14 +32,15 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 			0xAB, 0xCD, 0x00, 0x00,
 			// Extra bytes that should be ignored
 			0xAA, 0xBB, 0xCC, 0xDD,
-			0xAA, 0xBB, 0xCC,
+			0xAA, 0xBB, 0xCC
 		};
 		// clang-format on
 
-		auto* chunk = RTC::SCTP::HeartbeatAckChunk::Parse(buffer, sizeof(buffer));
+		std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> chunk{ RTC::SCTP::HeartbeatAckChunk::Parse(
+			buffer, sizeof(buffer)) };
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ buffer,
 		  /*bufferLength*/ sizeof(buffer),
 		  /*length*/ 24,
@@ -54,7 +54,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		  /*errorCausesCount*/ 0);
 
 		const auto* parameter1 =
-		  reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
+		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter1,
@@ -78,7 +78,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		REQUIRE(parameter1->GetInfo()[7] == 0x00);
 
 		const auto* parameter2 =
-		  reinterpret_cast<const RTC::SCTP::UnknownParameter*>(chunk->GetParameterAt(1));
+		  static_cast<const RTC::SCTP::UnknownParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter2,
@@ -103,7 +103,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		std::memset(buffer, 0x00, sizeof(buffer));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::SerializeBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::SerializeBuffer),
 		  /*length*/ 24,
@@ -116,7 +116,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		parameter1 = reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
+		parameter1 = static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter1,
@@ -139,7 +139,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		// This should be padding.
 		REQUIRE(parameter1->GetInfo()[7] == 0x00);
 
-		parameter2 = reinterpret_cast<const RTC::SCTP::UnknownParameter*>(chunk->GetParameterAt(1));
+		parameter2 = static_cast<const RTC::SCTP::UnknownParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter2,
@@ -159,14 +159,12 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 
 		/* Clone it. */
 
-		const auto* clonedChunk = chunk->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer));
+		chunk.reset(chunk->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer)));
 
 		std::memset(sctpCommon::SerializeBuffer, 0x00, sizeof(sctpCommon::SerializeBuffer));
 
-		delete chunk;
-
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ clonedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::CloneBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::CloneBuffer),
 		  /*length*/ 24,
@@ -179,8 +177,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		parameter1 =
-		  reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(clonedChunk->GetParameterAt(0));
+		parameter1 = static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter1,
@@ -203,7 +200,7 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		// This should be padding.
 		REQUIRE(parameter1->GetInfo()[7] == 0x00);
 
-		parameter2 = reinterpret_cast<const RTC::SCTP::UnknownParameter*>(clonedChunk->GetParameterAt(1));
+		parameter2 = static_cast<const RTC::SCTP::UnknownParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parameter2,
@@ -220,17 +217,15 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		// These should be padding.
 		REQUIRE(parameter2->GetUnknownValue()[2] == 0x00);
 		REQUIRE(parameter2->GetUnknownValue()[3] == 0x00);
-
-		delete clonedChunk;
 	}
 
 	SECTION("HeartbeatAckChunk::Factory() succeeds")
 	{
-		auto* chunk = RTC::SCTP::HeartbeatAckChunk::Factory(
-		  sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer));
+		std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> chunk{ RTC::SCTP::HeartbeatAckChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 4,
@@ -245,22 +240,22 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 
 		/* Modify it by adding parameters. */
 
-		auto* parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
+		auto* const parameter1 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		// Info length is 5 so 3 bytes of padding will be added.
 		parameter1->SetInfo(sctpCommon::DataBuffer, 5);
 		parameter1->Consolidate();
 
-		// Let's add another RTC::SCTP::HeartbeatInfoParameter (it doesn't make sense but
+		// Let's add another `RTC::SCTP::HeartbeatInfoParameter` (it doesn't make sense but
 		// anyway).
-		auto* parameter2 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
+		auto* const parameter2 = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
 
 		// Info length is 2 so 2 bytes of padding will be added.
 		parameter2->SetInfo(sctpCommon::DataBuffer, 2);
 		parameter2->Consolidate();
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ chunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::FactoryBuffer),
 		  /*length*/ 4 + (4 + 5 + 3) + (4 + 2 + 2),
@@ -273,8 +268,8 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* addedParameter1 =
-		  reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
+		const auto* const addedParameter1 =
+		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ addedParameter1,
@@ -296,8 +291,8 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		REQUIRE(addedParameter1->GetInfo()[5] == 0x00);
 		REQUIRE(addedParameter1->GetInfo()[6] == 0x00);
 
-		const auto* addedParameter2 =
-		  reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(1));
+		const auto* const addedParameter2 =
+		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ addedParameter2,
@@ -318,13 +313,10 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 
 		/* Parse itself and compare. */
 
-		const auto* parsedChunk =
-		  RTC::SCTP::HeartbeatAckChunk::Parse(chunk->GetBuffer(), chunk->GetLength());
-
-		delete chunk;
+		chunk.reset(RTC::SCTP::HeartbeatAckChunk::Parse(chunk->GetBuffer(), chunk->GetLength()));
 
 		CHECK_SCTP_CHUNK(
-		  /*chunk*/ parsedChunk,
+		  /*chunk*/ chunk.get(),
 		  /*buffer*/ sctpCommon::FactoryBuffer,
 		  /*bufferLength*/ 4 + (4 + 5 + 3) + (4 + 2 + 2),
 		  /*length*/ 4 + (4 + 5 + 3) + (4 + 2 + 2),
@@ -337,8 +329,8 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		  /*canHaveErrorCauses*/ false,
 		  /*errorCausesCount*/ 0);
 
-		const auto* parsedParameter1 =
-		  reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(parsedChunk->GetParameterAt(0));
+		const auto* const parsedParameter1 =
+		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(0));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parsedParameter1,
@@ -360,8 +352,8 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		REQUIRE(parsedParameter1->GetInfo()[5] == 0x00);
 		REQUIRE(parsedParameter1->GetInfo()[6] == 0x00);
 
-		const auto* parsedParameter2 =
-		  reinterpret_cast<const RTC::SCTP::HeartbeatInfoParameter*>(parsedChunk->GetParameterAt(1));
+		const auto* const parsedParameter2 =
+		  static_cast<const RTC::SCTP::HeartbeatInfoParameter*>(chunk->GetParameterAt(1));
 
 		CHECK_SCTP_PARAMETER(
 		  /*parameter*/ parsedParameter2,
@@ -379,7 +371,24 @@ SCENARIO("SCTP Hearbeat Acknowledgement Chunk (5)", "[serializable][sctp][chunk]
 		// These should be padding.
 		REQUIRE(parsedParameter2->GetInfo()[2] == 0x00);
 		REQUIRE(parsedParameter2->GetInfo()[3] == 0x00);
+	}
 
-		delete parsedChunk;
+	SECTION("HeartbeatAckChunk::ComputeLengthFor() succeeds")
+	{
+		REQUIRE(RTC::SCTP::HeartbeatAckChunk::ComputeLengthFor(0) == 4);
+
+		const std::unique_ptr<RTC::SCTP::HeartbeatAckChunk> chunk{ RTC::SCTP::HeartbeatAckChunk::Factory(
+			sctpCommon::FactoryBuffer, sizeof(sctpCommon::FactoryBuffer)) };
+
+		auto* const parameter = chunk->BuildParameterInPlace<RTC::SCTP::HeartbeatInfoParameter>();
+
+		// Info length is 5 so 3 bytes of padding will be added.
+		parameter->SetInfo(sctpCommon::DataBuffer, 5);
+		parameter->Consolidate();
+
+		const size_t length = RTC::SCTP::HeartbeatAckChunk::ComputeLengthFor(parameter->GetLength());
+
+		REQUIRE(length == 16);
+		REQUIRE(chunk->GetLength() == length);
 	}
 }

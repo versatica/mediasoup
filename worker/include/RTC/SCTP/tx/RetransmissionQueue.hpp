@@ -37,7 +37,8 @@ namespace RTC
 				virtual ~Listener() = default;
 
 			public:
-				virtual void OnRetransmissionQueueNewRttUs(int64_t newRttUs)   = 0;
+				virtual void OnRetransmissionQueueNewRttUs(int64_t newRttUs) = 0;
+
 				virtual void OnRetransmissionQueueClearRetransmissionCounter() = 0;
 			};
 
@@ -45,7 +46,7 @@ namespace RTC
 			enum class CongestionAlgorithmPhase : uint8_t
 			{
 				SLOW_START,
-				CONGESTION_AVOIDANCE,
+				CONGESTION_AVOIDANCE
 			};
 
 		public:
@@ -55,7 +56,7 @@ namespace RTC
 			 * poll data from `sendQueue`. When SACKs are received, it will estimate
 			 * the RTT and call `listener->OnRetransmissionQueueNewRttUs()`. When an
 			 * outstanding chunk has been acked, it will call
-			 * `listener->OnRetransmissionQueueClearRetransmissionCounter() and will
+			 * `listener->OnRetransmissionQueueClearRetransmissionCounter()` and will
 			 * also use `t3RtxTimer`, which is the SCTP retransmission timer to manage
 			 * retransmissions.
 			 */
@@ -82,7 +83,7 @@ namespace RTC
 			/**
 			 * Handles an expired retransmission timer.
 			 */
-			void HandleT3RtxTimerExpiry();
+			void HandleT3RtxTimerExpiry(int64_t nowUs);
 
 			bool HasDataToBeFastRetransmitted() const
 			{
@@ -93,7 +94,8 @@ namespace RTC
 			 * Returns a list of chunks to "fast retransmit" that would fit in
 			 * `maxLength` (bytes). The current value of `cwnd` is ignored.
 			 */
-			std::vector<std::pair<uint32_t /*tsn*/, UserData>> GetChunksForFastRetransmit(size_t maxLength);
+			std::vector<std::pair<uint32_t /*tsn*/, UserData>> GetChunksForFastRetransmit(
+			  int64_t nowUs, size_t maxLength);
 
 			/**
 			 * Returns a list of chunks to send that would fit in `maxLength`
@@ -141,10 +143,7 @@ namespace RTC
 			/**
 			 * Overrides the current congestion window size.
 			 */
-			void SetCwnd(size_t cwnd)
-			{
-				this->cwnd = cwnd;
-			}
+			void SetCwnd(size_t cwnd);
 
 			/**
 			 * Returns the current receiver window size.
@@ -188,19 +187,21 @@ namespace RTC
 			bool ShouldSendForwardTsn(int64_t nowUs);
 
 			/**
-			 * Adds a FORWARD-TSN chunk to the given packet and returns it.
+			 * @see OutstandingData::AddForwardTsn().
 			 */
-			const ForwardTsnChunk* AddForwardTsn(Packet* packet) const
+			const ForwardTsnChunk* AddForwardTsn(
+			  Packet* packet, std::optional<uint32_t> rateLimitedTsn = std::nullopt) const
 			{
-				return this->outstandingData.AddForwardTsn(packet);
+				return this->outstandingData.AddForwardTsn(packet, rateLimitedTsn);
 			}
 
 			/**
-			 * Adds an I-FORWARD-TSN chunk to the given packet and returns it.
+			 * @see OutstandingData::AddIForwardTsn().
 			 */
-			const IForwardTsnChunk* AddIForwardTsn(Packet* packet) const
+			const IForwardTsnChunk* AddIForwardTsn(
+			  Packet* packet, std::optional<uint32_t> rateLimitedTsn = std::nullopt) const
 			{
-				return this->outstandingData.AddIForwardTsn(packet);
+				return this->outstandingData.AddIForwardTsn(packet, rateLimitedTsn);
 			}
 
 			/**
@@ -208,17 +209,28 @@ namespace RTC
 			 * related to stream resetting.
 			 */
 			void PrepareResetStream(uint16_t streamId);
+
 			bool HasStreamsReadyToBeReset() const;
+
+			size_t GetNumberOfStreamsReadyToBeReset() const;
+
 			std::vector<uint16_t /*streamId*/> BeginResetStreams();
+
 			void CommitResetStreams();
+
 			void RollbackResetStreams();
 
-		private:
 			/**
-			 * Returns how large a chunk will be, serialized, carrying the data.
+			 * Cancels the reset of the streams ready to be reset, without any request
+			 * having been sent, and resumes them. Returns the ids of those streams.
 			 */
-			size_t GetSerializedChunkLength(const UserData& data) const;
+			std::vector<uint16_t /*streamId*/> CancelResetStreams();
 
+#ifdef MS_TEST
+		public:
+#else
+		private:
+#endif
 			/**
 			 * Indicates if the congestion control algorithm is in "fast recovery".
 			 */
@@ -226,6 +238,12 @@ namespace RTC
 			{
 				return this->fastRecoveryExitTsn.has_value();
 			}
+
+		private:
+			/**
+			 * Returns how large a chunk will be, serialized, carrying the data.
+			 */
+			size_t GetSerializedChunkLength(const UserData& data) const;
 
 			/**
 			 * Indicates if the provided SACK chunk is valid given what has previously
@@ -289,37 +307,65 @@ namespace RTC
 			}
 
 		private:
-			Listener* listener;
+			Listener* const listener;
 			AssociationListenerInterface& associationListener;
 			const SctpOptions sctpOptions;
-			// If the peer supports RFC3758 "SCTP Partial Reliability Extension".
-			bool supportsPartialReliability;
-			// The length of the data chunk (DATA/I-DATA) header that is used.
+			/**
+			 * If the peer supports RFC3758 "SCTP Partial Reliability Extension".
+			 */
+			const bool supportsPartialReliability;
+			/**
+			 * Whether I-DATA chunks are used instead of DATA chunks.
+			 */
+			const bool useMessageInterleaving;
+			/**
+			 * The length of the data chunk (DATA/I-DATA) header that is used.
+			 */
 			const size_t dataChunkHeaderLength;
-			// The retransmission timer.
-			BackoffTimerHandleInterface* t3RtxTimer;
-			// Unwraps TSNs.
+			/**
+			 * The retransmission timer.
+			 */
+			BackoffTimerHandleInterface* const t3RtxTimer;
+			/**
+			 * Unwraps TSNs.
+			 */
 			Types::UnwrappedTsn::Unwrapper tsnUnwrapper;
-			// Congestion Window. Number of bytes that may be in-flight (sent, not
-			// acked).
+			/**
+			 * Congestion Window. Number of bytes that may be in-flight (sent, not
+			 * acked).
+			 */
 			size_t cwnd;
-			// Receive Window. Number of bytes available in the receiver's RX buffer.
+			/**
+			 * Receive Window. Number of bytes available in the receiver's RX buffer.
+			 */
 			size_t rwnd;
-			// Slow Start Threshold. See RFC 9260.
+			/**
+			 * Slow Start Threshold. See RFC 9260.
+			 */
 			size_t ssthresh;
-			// Partial Bytes Acked. See RFC 9260.
+			/**
+			 * Partial Bytes Acked. See RFC 9260.
+			 */
 			size_t partialBytesAcked{ 0 };
-			// See `AssociationMetrics`.
+			/**
+			 * See `AssociationMetrics`.
+			 */
 			size_t rtxPacketsCount{ 0 };
 			uint64_t rtxBytesCount{ 0 };
-			// If set, fast recovery is enabled until this TSN has been cumulative
-			// acked.
-			std::optional<Types::UnwrappedTsn> fastRecoveryExitTsn{ std::nullopt };
-			// The send queue.
+			/**
+			 * If set, fast recovery is enabled until this TSN has been cumulative
+			 * acked.
+			 */
+			std::optional<Types::UnwrappedTsn> fastRecoveryExitTsn;
+			/**
+			 * The send queue.
+			 */
 			SendQueueInterface& sendQueue;
-			// All the outstanding data chunks that are in-flight and that have not
-			// been cumulative acked. Note that it also contains chunks that have been
-			// acked in gap-ack-blocks.
+			/**
+			 * All the outstanding data chunks that are in-flight and that have not
+			 * been cumulative acked. Note that it also contains chunks that have been
+			 * acked in gap-ack-blocks.
+			 */
 			OutstandingData outstandingData;
 		};
 	} // namespace SCTP

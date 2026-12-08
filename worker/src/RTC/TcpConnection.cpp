@@ -19,8 +19,12 @@ namespace RTC
 
 	/* Instance methods. */
 
-	TcpConnection::TcpConnection(Listener* listener, SharedInterface* shared, size_t bufferSize)
-	  : ::TcpConnectionHandle::TcpConnectionHandle(bufferSize), listener(listener), shared(shared)
+	TcpConnection::TcpConnection(
+	  Listener* listener, SharedInterface* shared, const std::string& announcedAddress, size_t bufferSize)
+	  : TcpConnectionHandle::TcpConnectionHandle(bufferSize),
+	    listener(listener),
+	    shared(shared),
+	    announcedAddress(announcedAddress)
 	{
 		MS_TRACE();
 	}
@@ -46,21 +50,19 @@ namespace RTC
 		  GetPeerIp().c_str(),
 		  GetPeerPort());
 
-		/*
-		 * Framing RFC 4571
-		 *
-		 *     0                   1                   2                   3
-		 *     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-		 *     ---------------------------------------------------------------
-		 *     |             LENGTH            |  STUN / DTLS / RTP / RTCP   |
-		 *     ---------------------------------------------------------------
-		 *
-		 * A 16-bit unsigned integer LENGTH field, coded in network byte order
-		 * (big-endian), begins the frame.  If LENGTH is non-zero, an RTP or
-		 * RTCP packet follows the LENGTH field.  The value coded in the LENGTH
-		 * field MUST equal the number of octets in the RTP or RTCP packet.
-		 * Zero is a valid value for LENGTH, and it codes the null packet.
-		 */
+		// Framing RFC 4571
+		//
+		//     0                   1                   2                   3
+		//     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+		//     ---------------------------------------------------------------
+		//     |             LENGTH            |  STUN / DTLS / RTP / RTCP   |
+		//     ---------------------------------------------------------------
+		//
+		// A 16-bit unsigned integer LENGTH field, coded in network byte order
+		// (big-endian), begins the frame.  If LENGTH is non-zero, an RTP or
+		// RTCP packet follows the LENGTH field.  The value coded in the LENGTH
+		// field MUST equal the number of octets in the RTP or RTCP packet.
+		// Zero is a valid value for LENGTH, and it codes the null packet.
 
 		// Be ready to parse more than a single frame in a single TCP chunk.
 		while (true)
@@ -74,17 +76,13 @@ namespace RTC
 			}
 
 			const size_t dataLen = this->bufferDataLen - this->frameStart;
-			size_t packetLen;
+			const size_t packetLen =
+			  dataLen >= 2 ? size_t{ Utils::Byte::Get2Bytes(this->buffer + this->frameStart, 0) } : 0;
 
-			if (dataLen >= 2)
-			{
-				packetLen = size_t{ Utils::Byte::Get2Bytes(this->buffer + this->frameStart, 0) };
-			}
-
-			// We have packetLen bytes.
+			// We have `packetLen` bytes.
 			if (dataLen >= 2 && dataLen >= 2 + packetLen)
 			{
-				const uint8_t* packet = this->buffer + this->frameStart + 2;
+				const uint8_t* const packet = this->buffer + this->frameStart + 2;
 
 				// Update received bytes and notify the listener.
 				if (packetLen != 0)
@@ -140,6 +138,7 @@ namespace RTC
 
 					std::memmove(
 					  this->buffer, this->buffer + this->frameStart, this->bufferSize - this->frameStart);
+
 					this->bufferDataLen = this->bufferSize - this->frameStart;
 					this->frameStart    = 0;
 				}
@@ -176,7 +175,8 @@ namespace RTC
 
 		uint8_t frameLen[2];
 
-		Utils::Byte::Set2Bytes(frameLen, 0, len);
-		::TcpConnectionHandle::Write(frameLen, 2, data, len, std::move(cb));
+		Utils::Byte::Set2Bytes(frameLen, 0, static_cast<uint16_t>(len));
+
+		TcpConnectionHandle::Write(frameLen, 2, data, len, std::move(cb));
 	}
 } // namespace RTC

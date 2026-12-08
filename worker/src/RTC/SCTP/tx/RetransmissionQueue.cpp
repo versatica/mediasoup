@@ -3,11 +3,11 @@
 
 #include "RTC/SCTP/tx/RetransmissionQueue.hpp"
 #include "Logger.hpp"
+#include "RTC/SCTP/packet/chunks/AnyDataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/DataChunk.hpp"
 #include "RTC/SCTP/packet/chunks/IDataChunk.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include "Utils.hpp"
-#include <cmath>   // std::min()
 #include <numeric> // std::accumulate()
 #include <string>
 
@@ -33,6 +33,7 @@ namespace RTC
 		    associationListener(associationListener),
 		    sctpOptions(sctpOptions),
 		    supportsPartialReliability(supportsPartialReliability),
+		    useMessageInterleaving(useMessageInterleaving),
 		    dataChunkHeaderLength(
 		      useMessageInterleaving ? IDataChunk::IDataChunkHeaderLength
 					                       : DataChunk::DataChunkHeaderLength),
@@ -46,10 +47,9 @@ namespace RTC
 		    ssthresh(this->rwnd),
 		    sendQueue(sendQueue),
 		    outstandingData(
-		      this->dataChunkHeaderLength,
+		      this->useMessageInterleaving,
 		      this->tsnUnwrapper.Unwrap(localInitialTsn - 1),
-
-		      [this](uint16_t streamId, uint32_t outgoingMessageId)
+		      [this](uint16_t streamId, uint32_t outgoingMessageId) -> bool
 		      {
 			      return this->sendQueue.Discard(streamId, outgoingMessageId);
 		      })
@@ -90,7 +90,7 @@ namespace RTC
 			MayExitFastRecovery(cumulativeTsnAck);
 
 			const OutstandingData::AckInfo ackInfo = this->outstandingData.HandleSack(
-			  cumulativeTsnAck, receivedSackChunk->GetValidatedGapAckBlocks(), IsInFastRecovery());
+			  nowUs, cumulativeTsnAck, receivedSackChunk->GetValidatedGapAckBlocks(), IsInFastRecovery());
 
 			// Add lifecycle events for delivered messages.
 			for (const uint64_t lifecycleId : ackInfo.ackedLifecycleIds)
@@ -111,7 +111,8 @@ namespace RTC
 				MS_DEBUG_2TAGS(
 				  sctp,
 				  message,
-				  "triggering OnLifecycleMessageExpired() [lifecycleId:%" PRIu64 ", maybeDelivered:true]",
+				  "triggering OnAssociationLifecycleMessageExpired() [lifecycleId:%" PRIu64
+				  ", maybeDelivered:true]",
 				  lifecycleId);
 
 				this->associationListener.OnAssociationLifecycleMessageExpired(
@@ -164,7 +165,7 @@ namespace RTC
 			return true;
 		}
 
-		void RetransmissionQueue::HandleT3RtxTimerExpiry()
+		void RetransmissionQueue::HandleT3RtxTimerExpiry(int64_t nowUs)
 		{
 			MS_TRACE();
 
@@ -203,7 +204,7 @@ namespace RTC
 			// T3-rtx timer expired but did not fit in one MTU (rule E3 above) should
 			// be marked for retransmission and sent as soon as cwnd allows (normally,
 			// when a SACK arrives)."
-			this->outstandingData.NackAll();
+			this->outstandingData.NackAll(nowUs);
 
 			// https://datatracker.ietf.org/doc/html/rfc9260#section-6.3.3
 			//
@@ -224,7 +225,7 @@ namespace RTC
 		}
 
 		std::vector<std::pair<uint32_t /*tsn*/, UserData>> RetransmissionQueue::GetChunksForFastRetransmit(
-		  size_t maxLength)
+		  int64_t nowUs, size_t maxLength)
 		{
 			MS_TRACE();
 
@@ -235,21 +236,22 @@ namespace RTC
 			  "given maxLength %zu is not divisible by 4",
 			  maxLength);
 
-			std::vector<std::pair<uint32_t /*tsn*/, UserData>> toBeSent;
-
 #if MS_LOG_DEV_LEVEL == 3
 			const size_t oldUnackedPacketBytes = GetUnackedPacketBytes();
 #endif
 
-			toBeSent = this->outstandingData.GetChunksToBeFastRetransmitted(maxLength);
+			std::vector<std::pair<uint32_t /*tsn*/, UserData>> toBeSent =
+			  this->outstandingData.GetChunksToBeFastRetransmitted(nowUs, maxLength);
 
 			MS_ASSERT(!toBeSent.empty(), "toBeSent cannot be empty");
+
+			const uint32_t firstTsn = toBeSent.front().first;
 
 			// https://datatracker.ietf.org/doc/html/rfc9260#section-7.2.4
 			//
 			// "4)  Restart the T3-rtx timer only if ... the endpoint is retransmitting
 			// the first outstanding DATA chunk sent to that address."
-			if (toBeSent[0].first == this->outstandingData.GetLastCumulativeTsnAck().GetNextValue().Wrap())
+			if (firstTsn == this->outstandingData.GetLastCumulativeTsnAck().GetNextValue().Wrap())
 			{
 				MS_DEBUG_DEV("first outstanding data to be retransmitted, restarting T3-rtx timer");
 
@@ -270,9 +272,11 @@ namespace RTC
 			  toBeSent.begin(),
 			  toBeSent.end(),
 			  size_t{ 0 },
-			  [&](size_t r, const std::pair<uint32_t /*tsn*/, UserData>& data)
+			  [this](size_t acc, const std::pair<uint32_t /*tsn*/, UserData>& entry) -> size_t
 			  {
-				  return r + GetSerializedChunkLength(data.second);
+				  const auto& [tsn, data] = entry;
+
+				  return acc + GetSerializedChunkLength(data);
 			  });
 
 			++this->rtxPacketsCount;
@@ -312,8 +316,6 @@ namespace RTC
 			  "given maxLength %zu is not divisible by 4",
 			  maxLength);
 
-			std::vector<std::pair<uint32_t /*tsn*/, UserData>> toBeSent;
-
 			const size_t oldUnackedPacketBytes = GetUnackedPacketBytes();
 #if MS_LOG_DEV_LEVEL == 3
 			const size_t oldRwnd = this->rwnd;
@@ -325,7 +327,7 @@ namespace RTC
 			  oldUnackedPacketBytes >= this->cwnd ? 0 : this->cwnd - oldUnackedPacketBytes;
 
 			size_t maxPacketBytesAllowedByRwnd =
-			  Utils::Byte::PadTo4Bytes(GetRwnd() + this->dataChunkHeaderLength);
+			  AnyDataChunk::ComputeLengthFor(this->useMessageInterleaving, GetRwnd());
 
 			// https://datatracker.ietf.org/doc/html/rfc9260#section-6.1
 			//
@@ -340,15 +342,18 @@ namespace RTC
 			size_t maxBytes = Utils::Byte::PadDownTo4Bytes(
 			  std::min({ maxPacketBytesAllowedByCwnd, maxPacketBytesAllowedByRwnd, maxLength }));
 
-			toBeSent = this->outstandingData.GetChunksToBeRetransmitted(maxBytes);
+			std::vector<std::pair<uint32_t /*tsn*/, UserData>> toBeSent =
+			  this->outstandingData.GetChunksToBeRetransmitted(nowUs, maxBytes);
 
 			const size_t bytesRetransmitted = std::accumulate(
 			  toBeSent.begin(),
 			  toBeSent.end(),
 			  size_t{ 0 },
-			  [&](size_t r, const std::pair<uint32_t /*tsn*/, UserData>& data)
+			  [this](size_t acc, const std::pair<uint32_t /*tsn*/, UserData>& entry) -> size_t
 			  {
-				  return r + GetSerializedChunkLength(data.second);
+				  const auto& [tsn, data] = entry;
+
+				  return acc + GetSerializedChunkLength(data);
 			  });
 
 			maxBytes -= bytesRetransmitted;
@@ -374,32 +379,36 @@ namespace RTC
 					break;
 				}
 
-				const size_t chunkSize = GetSerializedChunkLength(dataToSend->data);
+				auto& dataToSendValue = dataToSend.value();
+
+				const size_t chunkSize = GetSerializedChunkLength(dataToSendValue.data);
 
 				maxBytes -= chunkSize;
 
-				this->rwnd -= dataToSend->data.GetPayloadLength();
+				// NOTE: With nothing in flight, one packet can be sent even if it does
+				// not fit in rwnd, so rwnd must not go below 0.
+				this->rwnd -= std::min(this->rwnd, dataToSendValue.data.GetPayloadLength());
 
 				const std::optional<Types::UnwrappedTsn> tsn = this->outstandingData.Insert(
-				  dataToSend->outgoingMessageId,
-				  dataToSend->data,
+				  dataToSendValue.outgoingMessageId,
+				  dataToSendValue.data,
 				  nowUs,
-				  this->supportsPartialReliability ? dataToSend->maxRetransmissions
+				  this->supportsPartialReliability ? dataToSendValue.maxRetransmissions
 					                                 : Types::MaxRetransmitsNoLimit,
-				  this->supportsPartialReliability ? dataToSend->expiresAtUs : Types::ExpiresAtUsInfinite,
-				  dataToSend->lifecycleId);
+				  this->supportsPartialReliability ? dataToSendValue.expiresAtUs : Types::ExpiresAtUsInfinite,
+				  dataToSendValue.lifecycleId);
 
 				if (tsn.has_value())
 				{
-					if (dataToSend->lifecycleId.has_value())
+					if (dataToSendValue.lifecycleId.has_value())
 					{
-						MS_ASSERT(dataToSend->data.IsEnd(), "data.IsEnd() should return true");
+						MS_ASSERT(dataToSendValue.data.IsEnd(), "data.IsEnd() should return true");
 
 						this->associationListener.OnAssociationLifecycleMessageFullySent(
-						  dataToSend->lifecycleId.value());
+						  dataToSendValue.lifecycleId.value());
 					}
 
-					toBeSent.emplace_back(tsn->Wrap(), std::move(dataToSend->data));
+					toBeSent.emplace_back(tsn.value().Wrap(), std::move(dataToSendValue.data));
 				}
 			}
 
@@ -408,6 +417,10 @@ namespace RTC
 			// "Every time a DATA chunk is sent to any address (including a
 			// retransmission), if the T3-rtx timer of that address is not running,
 			// start it running so that it will expire after the RTO of that address."
+			//
+			// NOTE: The outer block also holds the MS_LOG_DEV_LEVEL 3 log below, so
+			// both conditions cannot be merged.
+			// NOLINTNEXTLINE(readability-redundant-nested-if)
 			if (!toBeSent.empty())
 			{
 				if (!this->t3RtxTimer->IsRunning())
@@ -428,28 +441,37 @@ namespace RTC
 					tsnList += std::to_string(tsn);
 				}
 
-				const size_t bytesRetransmitted = std::accumulate(
+				const size_t bytesSent = std::accumulate(
 				  toBeSent.begin(),
 				  toBeSent.end(),
 				  size_t{ 0 },
-				  [&](size_t r, const std::pair<uint32_t, UserData>& d)
+				  [this](size_t acc, const std::pair<uint32_t /*tsn*/, UserData>& entry) -> size_t
 				  {
-					  return r + GetSerializedChunkLength(d.second);
+					  const auto& [tsn, data] = entry;
+
+					  return acc + GetSerializedChunkLength(data);
 				  });
 
 				MS_DEBUG_DEV(
 				  "sending TSN %s (%zu bytes) [unackedPacketBytes:%zu, oldUnackedPacketBytes:%zu, cwnd:%zu, rwnd:%zu, oldRwnd:%zu]",
 				  tsnList.c_str(),
-				  bytesRetransmitted,
+				  bytesSent,
 				  GetUnackedPacketBytes(),
 				  oldUnackedPacketBytes,
-				  cwnd,
-				  rwnd,
+				  this->cwnd,
+				  this->rwnd,
 				  oldRwnd);
 #endif
 			}
 
 			return toBeSent;
+		}
+
+		void RetransmissionQueue::SetCwnd(size_t cwnd)
+		{
+			MS_TRACE();
+
+			this->cwnd = cwnd;
 		}
 
 		bool RetransmissionQueue::ShouldSendForwardTsn(int64_t nowUs)
@@ -487,6 +509,13 @@ namespace RTC
 			return this->sendQueue.HasStreamsReadyToBeReset();
 		}
 
+		size_t RetransmissionQueue::GetNumberOfStreamsReadyToBeReset() const
+		{
+			MS_TRACE();
+
+			return this->sendQueue.GetNumberOfStreamsReadyToBeReset();
+		}
+
 		std::vector<uint16_t /*streamId*/> RetransmissionQueue::BeginResetStreams()
 		{
 			MS_TRACE();
@@ -510,11 +539,24 @@ namespace RTC
 			this->sendQueue.RollbackResetStreams();
 		}
 
+		std::vector<uint16_t /*streamId*/> RetransmissionQueue::CancelResetStreams()
+		{
+			MS_TRACE();
+
+			// No request was sent, so unlike `BeginResetStreams()` there is no
+			// breakpoint TSN to set in the outstanding data.
+			auto streamIds = this->sendQueue.GetStreamsReadyToBeReset();
+
+			this->sendQueue.RollbackResetStreams();
+
+			return streamIds;
+		}
+
 		size_t RetransmissionQueue::GetSerializedChunkLength(const UserData& data) const
 		{
 			MS_TRACE();
 
-			return Utils::Byte::PadTo4Bytes(this->dataChunkHeaderLength + data.GetPayloadLength());
+			return AnyDataChunk::ComputeLengthFor(this->useMessageInterleaving, data.GetPayloadLength());
 		}
 
 		bool RetransmissionQueue::IsSackChunkValid(const SackChunk* sackChunk) const
@@ -551,7 +593,7 @@ namespace RTC
 
 			return std::ranges::all_of(
 			  sackChunk->GetGapAckBlocks(),
-			  [&](const auto& block)
+			  [this, cumulativeTsnAck](const SackChunk::GapAckBlock& block) -> bool
 			  {
 				  return Types::UnwrappedTsn::AddTo(cumulativeTsnAck, block.end) <=
 					       this->outstandingData.GetHighestOutstandingTsn();

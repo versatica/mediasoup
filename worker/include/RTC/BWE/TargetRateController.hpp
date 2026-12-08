@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/BWE/BweTypes.hpp"
 #include "RTC/BWE/LossBasedController.hpp"
+#include "RTC/Consts.hpp"
 #include <deque>
 #include <vector>
 
@@ -266,41 +267,57 @@ namespace RTC
 			void ApplyTargetLimits();
 
 		private:
-			// Passed by argument.
 			const TargetRateControllerOptions options;
-			// Others.
-			// Tells congestion from the loss the link has by itself, and takes over
-			// the target as soon as it has enough observations.
+			/**
+			 * Tells congestion from the loss the link has by itself, and takes over
+			 * the target as soon as it has enough observations.
+			 */
 			LossBasedController lossBasedController;
 			LossBasedController::State lossBasedState{ LossBasedController::State::DELAY_BASED_ESTIMATE };
 			RttBackoff rttBackoff;
-			// Lowest target of the last second, as a sliding window minimum of
-			// (instant in us, bitrate in bps) pairs.
+			/**
+			 * Lowest target of the last second, as a sliding window minimum of
+			 * (instant in us, bitrate in bps) pairs.
+			 */
 			std::deque<std::pair<int64_t, int64_t>> minBitrateHistory;
-			// Loss reports too small to tell anything on their own, accumulated until
-			// they cover enough packets.
+			/**
+			 * Loss reports too small to tell anything on their own, accumulated until
+			 * they cover enough packets.
+			 */
 			int64_t lostPacketsSinceLastLossUpdate{ 0 };
 			int64_t expectedPacketsSinceLastLossUpdate{ 0 };
 			int64_t currentTarget{ 0 };
-			int64_t minBitrateConfigured{ 0 };
-			int64_t maxBitrateConfigured{ 0 };
-			// Instant of the first loss report ever received, which is when the start
-			// phase begins.
+			int64_t minBitrateConfigured{ Consts::BweMinBitrate };
+			int64_t maxBitrateConfigured{ Consts::BweMaxBitrate };
+			/**
+			 * Instant of the first loss report ever received, which is when the start
+			 * phase begins.
+			 */
 			std::optional<int64_t> firstLossReportAtUs;
-			// Instant of the latest loss report that covered enough packets to tell
-			// something.
+			/**
+			 * Instant of the latest loss report that covered enough packets to tell
+			 * something.
+			 */
 			std::optional<int64_t> lastLossReportAtUs;
-			// Instant at which the target was last decreased, by the loss rules or by
-			// the round trip time backoff.
+			/**
+			 * Instant at which the target was last decreased, by the loss rules or by
+			 * the round trip time backoff.
+			 */
 			std::optional<int64_t> lastDecreaseAtUs;
-			// Whether the target has already been decreased for the loss currently
-			// reported, so that a same report doesn't decrease it twice.
+			/**
+			 * Whether the target has already been decreased for the loss currently
+			 * reported, so that a same report doesn't decrease it twice.
+			 */
 			bool hasDecreasedSinceLastFractionLoss{ false };
 			uint8_t lastFractionLost{ 0 };
 			int64_t lastRttUs{ 0 };
-			// Upper bound asked for by the receiver of the media.
+			/**
+			 * Upper bound asked for by the receiver of the media.
+			 */
 			int64_t receiverLimit{ Types::BitrateInfinite };
-			// Upper bound produced by the delay based path.
+			/**
+			 * Upper bound produced by the delay based path.
+			 */
 			int64_t delayBasedLimit{ Types::BitrateInfinite };
 		};
 	} // namespace BWE

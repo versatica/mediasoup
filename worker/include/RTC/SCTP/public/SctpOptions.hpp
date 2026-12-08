@@ -44,12 +44,12 @@ namespace RTC
 			 * Maximum size of an SCTP packet. It doesn't include any overhead of
 			 * DTLS, TURN, UDP or IP headers.
 			 */
-			size_t mtu{ RTC::Consts::MaxSafeMtuSizeForSctp };
+			size_t mtu{ RTC::Consts::OutgoingSctpPacketMaxSize };
 
 			/**
 			 * The largest allowed message payload to be sent. Messages will be rejected
 			 * if their payload is larger than this value. Note that this doesn't affect
-			 * incoming messages, which may larger than this value (but smaller than
+			 * incoming messages, which may be larger than this value (but smaller than
 			 * `maxReceiverWindowBufferSize`).
 			 */
 			size_t maxSendMessageSize{ 256 * 1024 };
@@ -86,13 +86,14 @@ namespace RTC
 			/**
 			 * The default threshold that, when the amount of data in a stream send
 			 * buffer goes below this value, will trigger
-			 * `Association::OnAssociationStreamBufferedAmountLow()`.
+			 * `AssociationListenerInterface::OnAssociationStreamBufferedAmountLow()`.
 			 */
 			size_t defaultStreamBufferedAmountLowThreshold{ 0 };
 
 			/**
 			 * A threshold that, when the amount of data in the send buffer goes below
-			 * this value, will trigger `Association::OnAssociationTotalBufferedAmountLow()`.
+			 * this value, will trigger
+			 * `AssociationListenerInterface::OnAssociationTotalBufferedAmountLow()`.
 			 */
 			size_t totalBufferedAmountLowThreshold{ 1800000 };
 
@@ -122,7 +123,7 @@ namespace RTC
 			int64_t minRtoMs{ 400 };
 
 			/**
-			 * Minimum RTO value.
+			 * Maximum RTO value.
 			 */
 			int64_t maxRtoMs{ 60000 };
 
@@ -145,10 +146,10 @@ namespace RTC
 			 * Maximum duration of the backoff timeout. If no value is given, no
 			 * limit is set.
 			 */
-			std::optional<int64_t> timerMaxBackoffTimeoutMs{ std::nullopt };
+			std::optional<int64_t> timerMaxBackoffTimeoutMs;
 
 			/**
-			 * Hearbeat interval (on idle connections only). Set to zero to disable.
+			 * Heartbeat interval (on idle connections only). Set to zero to disable.
 			 */
 			int64_t heartbeatIntervalMs{ 30000 };
 
@@ -180,14 +181,14 @@ namespace RTC
 			 * The initial congestion window size, in number of MTUs.
 			 *
 			 * @see https://tools.ietf.org/html/rfc4960#section-7.2.1 which defaults
-			 * at ~3 and https://research.google/pubs/pub36640/ which argues for at
-			 * least ten segments.
+			 *   at ~3 and https://research.google/pubs/pub36640/ which argues for at
+			 *   least ten segments.
 			 */
 			size_t initialCwndMtus{ 10 };
 
 			/**
 			 * The minimum congestion window size, in number of MTUs, upon detection
-			 * of/ packet loss by SACK. Note that if the retransmission timer expires,
+			 * of packet loss by SACK. Note that if the retransmission timer expires,
 			 * the congestion window will be as small as one MTU.
 			 *
 			 * @see https://tools.ietf.org/html/rfc4960#section-7.2.3.
@@ -228,12 +229,12 @@ namespace RTC
 
 			/**
 			 * Maximum data retransmit attempts (for DATA, I-DATA and other chunks).
-			 * Set to std::nullopt for no limit.
+			 * Set to `std::nullopt` for no limit.
 			 */
 			std::optional<uint16_t> maxRetransmissions{ 10 };
 
 			/**
-			 * Max.Init.Retransmits. Set to std::nullopt for no limit.
+			 * Max.Init.Retransmits. Set to `std::nullopt` for no limit.
 			 *
 			 * @see https://datatracker.ietf.org/doc/html/rfc9260#section-16
 			 */
@@ -302,21 +303,21 @@ namespace RTC
 			 * received before the lifetime has expired. This is only available if
 			 * the peer supports Partial Reliability Extension (RFC 3758).
 			 */
-			std::optional<int64_t> lifetimeMs{ std::nullopt };
+			std::optional<int64_t> lifetimeMs;
 
 			/**
 			 * If set, limits the number of retransmissions. This is only available
 			 * if the peer supports Partial Reliability Extension (RFC 3758).
 			 */
-			std::optional<uint16_t> maxRetransmissions{ std::nullopt };
+			std::optional<uint16_t> maxRetransmissions;
 
 			/**
 			 * If set, will generate lifecycle events for this message. See e.g.
-			 * `AssociationListener::OnAssociationLifecycleMessageFullySent()`. This
-			 * value is decided by the application and the library will provide it to
-			 * all lifecycle callbacks.
+			 * `AssociationListenerInterface::OnAssociationLifecycleMessageFullySent()`.
+			 * This value is decided by the application and the library will provide
+			 * it to all lifecycle callbacks.
 			 */
-			std::optional<uint64_t> lifecycleId{ std::nullopt };
+			std::optional<uint64_t> lifecycleId;
 		};
 	} // namespace SCTP
 } // namespace RTC

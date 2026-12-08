@@ -30,12 +30,9 @@ namespace RTC
 		 *   not been received.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class ShutdownChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -43,34 +40,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a ShutdownChunk.
+			 * Parse a `ShutdownChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static ShutdownChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a ShutdownChunk.
+			 * Create a `ShutdownChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static ShutdownChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a ShutdownChunk.
+			 * Parse a `ShutdownChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static ShutdownChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			ShutdownChunk(uint8_t* buffer, size_t bufferLength);
 

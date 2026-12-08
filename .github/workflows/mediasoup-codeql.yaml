@@ -5,8 +5,19 @@ on:
     branches: [v3]
     paths:
       - 'worker/**'
-      - '!worker/package.json'
-      - '!worker/package-lock.json'
+      - '!worker/**/*.md'
+      - '!worker/.clang-format'
+      - '!worker/.clang-tidy'
+      - '!worker/.clangd'
+      - '!worker/Dockerfile*'
+      - '!worker/Makefile'
+      - '!worker/deps/**'
+      - '!worker/fuzzer/**'
+      - '!worker/meson.build'
+      - '!worker/ruff.toml'
+      - '!worker/scripts/**'
+      - '!worker/subprojects/.clang-tidy'
+      - '!worker/ubsan_suppressions.txt'
       - 'rust/**'
       - '!rust/CHANGELOG.md'
       - 'Cargo.toml'
@@ -16,8 +27,19 @@ on:
   pull_request:
     paths:
       - 'worker/**'
-      - '!worker/package.json'
-      - '!worker/package-lock.json'
+      - '!worker/**/*.md'
+      - '!worker/.clang-format'
+      - '!worker/.clang-tidy'
+      - '!worker/.clangd'
+      - '!worker/Dockerfile*'
+      - '!worker/Makefile'
+      - '!worker/deps/**'
+      - '!worker/fuzzer/**'
+      - '!worker/meson.build'
+      - '!worker/ruff.toml'
+      - '!worker/scripts/**'
+      - '!worker/subprojects/.clang-tidy'
+      - '!worker/ubsan_suppressions.txt'
       - 'rust/**'
       - '!rust/CHANGELOG.md'
       - 'Cargo.toml'
@@ -31,6 +53,9 @@ concurrency:
   # new workflow is triggered.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   # The `release` and `release:rust` npm scripts push a version-bump commit whose
@@ -105,7 +130,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL

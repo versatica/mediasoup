@@ -16,7 +16,8 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 	public:
 		RTC::SCTP::ReassemblyStreamsInterface::OnAssembledMessage MakeCallback()
 		{
-			return [this](std::span<const RTC::SCTP::Types::UnwrappedTsn> tsns, RTC::SCTP::Message message)
+			return
+			  [this](std::span<const RTC::SCTP::Types::UnwrappedTsn> tsns, RTC::SCTP::Message message) -> void
 			{
 				this->callCount++;
 
@@ -75,7 +76,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 
 	RTC::SCTP::Types::UnwrappedTsn::Unwrapper tsn;
 
-	const auto getTsn = [&tsn](uint32_t value)
+	const auto getTsn = [&tsn](uint32_t value) -> RTC::SCTP::Types::UnwrappedTsn
 	{
 		return tsn.Unwrap(value);
 	};
@@ -295,7 +296,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		      /*isEnd*/ false,
 		      /*isUnordered*/ false)) == 1);
 
-		// ssn=0 middle fragment (not added, consumed to advance the generator).
+		// ssn=0 middle fragment (lost, never added).
 		// RTC::SCTP::UserData(1, 0, 0, 0, 53, { 0x02, 0x03, 0x04 }, false, false, false)
 
 		REQUIRE(
@@ -348,7 +349,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		      /*isEnd*/ false,
 		      /*isUnordered*/ false)) == 1);
 
-		// ssn=0 middle fragment (not added, consumed to advance the generator).
+		// ssn=0 middle fragment (lost, never added).
 		// RTC::SCTP::UserData(1, 0, 0, 0, 53, { 0x02, 0x03, 0x04 }, false, false, false)
 
 		REQUIRE(
@@ -389,9 +390,8 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		RTC::SCTP::TraditionalReassemblyStreams traditionalReassemblyStreams(tester.MakeCallback());
 
 		// Not received: ssn=0, sid=1, tsn=1 (BE, single-chunk message).
-		// Consumed here only to advance the ssn counter conceptually.
 
-		// Deleted via FORWARD-tsn: sid=1, ssn=0.
+		// Deleted via FORWARD-TSN: sid=1, ssn=0.
 		REQUIRE(
 		  traditionalReassemblyStreams.HandleForwardTsn(
 		    getTsn(1),
@@ -420,6 +420,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages = tester.GetLastMessages();
 
 		REQUIRE(lastMessages.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages[0]).ReleasePayload() == std::vector<uint8_t>{ 0x02, 0x03, 0x04 });
 	}
 
@@ -449,6 +450,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages1 = tester.GetLastMessages();
 
 		REQUIRE(lastMessages1.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages1[0]).ReleasePayload() == std::vector<uint8_t>{ 0x01 });
 
 		tester.Reset();
@@ -463,6 +465,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages2 = tester.GetLastMessages();
 
 		REQUIRE(lastMessages2.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages2[0]).ReleasePayload() == std::vector<uint8_t>{ 0x03 });
 
 		tester.Reset();
@@ -477,6 +480,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages3 = tester.GetLastMessages();
 
 		REQUIRE(lastMessages3.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages3[0]).ReleasePayload() == std::vector<uint8_t>{ 0x02 });
 
 		tester.Reset();
@@ -491,6 +495,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages4 = tester.GetLastMessages();
 
 		REQUIRE(lastMessages4.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages4[0]).ReleasePayload() == std::vector<uint8_t>{ 0x04 });
 	}
 
@@ -514,6 +519,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages1 = tester.GetLastMessages();
 
 		REQUIRE(lastMessages1.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages1[0]).ReleasePayload() == std::vector<uint8_t>{ 0x01 });
 
 		tester.Reset();
@@ -533,10 +539,13 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 
 		auto& lastMessages2 = tester.GetLastMessages();
 
-		// Notice that here we got message ssn=2 before last message ssn=3.
+		// Notice that here we got message ssn=1 before last message ssn=2.
 		REQUIRE(lastMessages2.size() == 2);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages2[0]).ReleasePayload() == std::vector<uint8_t>{ 0x02 });
 		REQUIRE(std::move(lastMessages2[1]).ReleasePayload() == std::vector<uint8_t>{ 0x03 });
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
 		tester.Reset();
 
@@ -550,6 +559,7 @@ SCENARIO("SCTP TraditionalReassemblyStreams", "[sctp][traditionalreassemblystrea
 		auto& lastMessages3 = tester.GetLastMessages();
 
 		REQUIRE(lastMessages3.size() == 1);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(std::move(lastMessages3[0]).ReleasePayload() == std::vector<uint8_t>{ 0x04 });
 	}
 }

@@ -26,7 +26,7 @@ namespace RTC
 			void Dump(int indentation = 0) const;
 
 			/**
-			 * Increments the retransmission timer. Returns `false` if the maximum
+			 * Increments the retransmission error counter. Returns `false` if the maximum
 			 * error count has been reached, `true` otherwise.
 			 */
 			bool Increment(std::string_view reason);
@@ -53,7 +53,7 @@ namespace RTC
 			}
 
 		private:
-			std::optional<uint16_t> limit;
+			const std::optional<uint16_t> limit;
 			size_t counter{ 0 };
 		};
 	} // namespace SCTP

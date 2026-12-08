@@ -2,7 +2,7 @@
 #define MS_RTC_SRTP_SESSION_HPP
 
 #include "common.hpp"
-#include "FBS/srtpParameters.h"
+#include <FBS/srtpParameters.h>
 #include <srtp.h>
 
 namespace RTC
@@ -15,7 +15,7 @@ namespace RTC
 			AEAD_AES_256_GCM = 0,
 			AEAD_AES_128_GCM,
 			AES_CM_128_HMAC_SHA1_80,
-			AES_CM_128_HMAC_SHA1_32,
+			AES_CM_128_HMAC_SHA1_32
 		};
 
 	public:
@@ -27,28 +27,34 @@ namespace RTC
 
 	public:
 		static void ClassInit();
+
 		static FBS::SrtpParameters::SrtpCryptoSuite CryptoSuiteToFbs(CryptoSuite cryptoSuite);
+
 		static CryptoSuite CryptoSuiteFromFbs(FBS::SrtpParameters::SrtpCryptoSuite cryptoSuite);
 
 	private:
 		static void OnSrtpEvent(srtp_event_data_t* data);
 
 	public:
-		SrtpSession(Type type, CryptoSuite cryptoSuite, uint8_t* key, size_t keyLen);
+		SrtpSession(Type type, CryptoSuite cryptoSuite, const uint8_t* key, size_t keyLen);
+
 		~SrtpSession();
 
 	public:
-		bool EncryptRtp(const uint8_t** data, size_t* len);
-		bool DecryptSrtp(uint8_t* data, size_t* len);
-		bool EncryptRtcp(const uint8_t** data, size_t* len);
-		bool DecryptSrtcp(uint8_t* data, size_t* len);
+		[[nodiscard]] bool EncryptRtp(const uint8_t** data, size_t* len);
+
+		[[nodiscard]] bool DecryptSrtp(uint8_t* data, size_t* len);
+
+		[[nodiscard]] bool EncryptRtcp(const uint8_t** data, size_t* len);
+
+		[[nodiscard]] bool DecryptSrtcp(uint8_t* data, size_t* len);
+
 		void RemoveStream(uint32_t ssrc)
 		{
 			srtp_stream_remove(this->session, htonl(ssrc));
 		}
 
 	private:
-		// Allocated by this.
 		srtp_t session{ nullptr };
 	};
 } // namespace RTC

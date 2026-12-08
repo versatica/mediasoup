@@ -1,6 +1,7 @@
 #ifndef MS_SIGNAL_HANDLE_HPP
 #define MS_SIGNAL_HANDLE_HPP
 
+#include "common.hpp"
 #include <uv.h>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@ public:
 
 public:
 	explicit SignalHandle(Listener* listener);
+
 	~SignalHandle();
 
 public:
@@ -27,16 +29,14 @@ public:
 private:
 	void InternalClose();
 
-	/* Callbacks fired by UV events. */
 public:
+	// Callbacks fired by UV events.
+
 	void OnUvSignal(int signum);
 
 private:
-	// Passed by argument.
-	Listener* listener{ nullptr };
-	// Allocated by this.
+	Listener* const listener;
 	std::vector<uv_signal_t*> uvHandles;
-	// Others.
 	bool closed{ false };
 };
 

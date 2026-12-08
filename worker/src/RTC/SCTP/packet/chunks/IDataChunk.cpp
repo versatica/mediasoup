@@ -44,7 +44,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new IDataChunk(buffer, bufferLength);
+			auto* const chunk = new IDataChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::I_DATA, 0, IDataChunk::IDataChunkHeaderLength);
 
@@ -53,13 +53,22 @@ namespace RTC
 			chunk->SetStreamId(0);
 			chunk->SetReserved();
 			chunk->SetMessageId(0);
-			// NOTE: BitB is not set so we must set FSN to 0 rather than setting PPID.
+			// NOTE: Bit B is not set so we must set FSN to 0 rather than setting PPID.
 			chunk->SetFragmentSequenceNumber(0);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum IDataChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `IDataChunk` length.
 
 			return chunk;
+		}
+
+		size_t IDataChunk::ComputeLengthFor(size_t userDataPayloadLength)
+		{
+			MS_TRACE();
+
+			// The user data payload goes right after the chunk header, and the chunk
+			// is padded to 4 bytes.
+			return Utils::Byte::PadTo4Bytes(IDataChunk::IDataChunkHeaderLength + userDataPayloadLength);
 		}
 
 		IDataChunk* IDataChunk::ParseStrict(
@@ -77,10 +86,10 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* chunk = new IDataChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new IDataChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -135,7 +144,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new IDataChunk(buffer, bufferLength);
+			auto* const clonedChunk = new IDataChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -210,13 +219,13 @@ namespace RTC
 
 			if (GetB())
 			{
-				MS_THROW_ERROR("cannot set payload protocol id (PPID) if bit B is set");
+				MS_THROW_ERROR("cannot set fragment sequence number (FSN) if bit B is set");
 			}
 
 			Utils::Byte::Set4Bytes(const_cast<uint8_t*>(GetBuffer()), 16, value);
 		}
 
-		void IDataChunk::SetUserDataPayload(const uint8_t* userDataPayload, uint16_t userDataPayloadLength)
+		void IDataChunk::SetUserDataPayload(const uint8_t* userDataPayload, size_t userDataPayloadLength)
 		{
 			MS_TRACE();
 
@@ -252,7 +261,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new IDataChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk = new IDataChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

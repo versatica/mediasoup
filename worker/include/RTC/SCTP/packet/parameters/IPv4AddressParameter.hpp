@@ -9,7 +9,7 @@ namespace RTC
 	namespace SCTP
 	{
 		/**
-		 * SCTP IPv4 Adress Parameter (IPV4 ADDRESS) (5).
+		 * SCTP IPv4 Address Parameter (IPV4-ADDRESS) (5).
 		 *
 		 * @see RFC 9260.
 		 *
@@ -22,12 +22,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class IPv4AddressParameter : public Parameter
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -35,34 +32,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a IPv4AddressParameter.
+			 * Parse an `IPv4AddressParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the parameter.
+			 * - `bufferLength` may exceed the exact length of the parameter.
 			 */
 			static IPv4AddressParameter* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a IPv4AddressParameter.
+			 * Create an `IPv4AddressParameter`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the parameter real length.
+			 * - `bufferLength` could be greater than the parameter real length.
 			 */
 			static IPv4AddressParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a IPv4AddressParameter.
+			 * Parse an `IPv4AddressParameter`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseParameters()`.
+			 * - To be used only by `Chunk::ParseParameters()`.
 			 */
 			static IPv4AddressParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			IPv4AddressParameter(uint8_t* buffer, size_t bufferLength);
 
@@ -74,7 +71,7 @@ namespace RTC
 			IPv4AddressParameter* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
 			/**
-			 * @return A pointer to a 4 bytes unsigned integer in network order
+			 * @returns A pointer to a 4 bytes unsigned integer in network order
 			 * representing the binary encoded IPv4 value.
 			 */
 			const uint8_t* GetIPv4Address() const

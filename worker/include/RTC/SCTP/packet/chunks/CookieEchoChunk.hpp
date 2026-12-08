@@ -28,44 +28,47 @@ namespace RTC
 		 * - Cookie (variable length).
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class CookieEchoChunk : public Chunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
 			/**
-			 * Parse a CookieEchoChunk.
+			 * Parse a `CookieEchoChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static CookieEchoChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a CookieEchoChunk.
+			 * Create a `CookieEchoChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static CookieEchoChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
+			/**
+			 * Length (in bytes) of a `CookieEchoChunk` carrying a cookie of the
+			 * given length, padding included.
+			 */
+			static size_t ComputeLengthFor(size_t cookieLength);
+
 		private:
 			/**
-			 * Parse a CookieEchoChunk.
+			 * Parse a `CookieEchoChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static CookieEchoChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			CookieEchoChunk(uint8_t* buffer, size_t bufferLength);
 
@@ -101,7 +104,17 @@ namespace RTC
 				return GetVariableLengthValueLength();
 			}
 
-			void SetCookie(const uint8_t* cookie, uint16_t cookieLength);
+			/**
+			 * @param cookie - Cookie to copy into the chunk.
+			 * @param cookieLength - Length of the cookie.
+			 *
+			 * @remarks
+			 * - The maximum `cookieLength` is 65531, that is, 65535 (the maximum
+			 *   value of the 16 bits Length field) minus `Chunk::ChunkHeaderLength`.
+			 * - Throws `MediaSoupError` if `cookieLength` is bigger than that or if
+			 *   the buffer has no room for it, and leaves the chunk untouched.
+			 */
+			void SetCookie(const uint8_t* cookie, size_t cookieLength);
 
 		protected:
 			CookieEchoChunk* SoftClone(const uint8_t* buffer) const final;

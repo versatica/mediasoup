@@ -5,13 +5,14 @@
 #include "handles/BackoffTimerHandleInterface.hpp"
 #include "handles/TimerHandle.hpp"
 #include "handles/TimerHandleInterface.hpp"
+#include <string>
 
 // Forward declaration.
 class Shared;
 
 class BackoffTimerHandle : public BackoffTimerHandleInterface, public TimerHandleInterface::Listener
 {
-	// Only Shared class can invoke the constructor.
+	// Only `Shared` class can invoke the constructor.
 	friend class Shared;
 
 private:
@@ -44,14 +45,14 @@ public:
 
 	/**
 	 * Whether the BackoffTimer is running. Useful to check if this BackoffTimer
-	 * will timeout again within the OnTimer() callback.
+	 * will timeout again within the `OnBackoffTimer()` callback.
 	 */
 	bool IsRunning() const override
 	{
 		return this->running;
 	}
 
-	const std::string GetLabel() const override
+	const std::string& GetLabel() const override
 	{
 		return this->label;
 	}
@@ -79,21 +80,19 @@ public:
 private:
 	int64_t ComputeNextTimeoutMs() const;
 
-	/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 public:
+	// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 	void OnTimer(TimerHandleInterface* timer) override;
 
 private:
-	// Passed by argument.
-	BackoffTimerHandleInterface::Listener* listener{ nullptr };
+	BackoffTimerHandleInterface::Listener* const listener;
 	const std::string label;
 	int64_t baseTimeoutMs;
-	BackoffAlgorithm backoffAlgorithm;
-	std::optional<int64_t> maxBackoffTimeoutMs;
-	std::optional<size_t> maxRestarts;
-	// Allocated by this.
-	TimerHandle* timer{ nullptr };
-	// Others.
+	const BackoffAlgorithm backoffAlgorithm;
+	const std::optional<int64_t> maxBackoffTimeoutMs;
+	const std::optional<size_t> maxRestarts;
+	const std::unique_ptr<TimerHandle> timer;
 	bool running{ false };
 	size_t expirationCount{ 0 };
 };

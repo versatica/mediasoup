@@ -26,10 +26,11 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 		};
 		// clang-format on
 
-		auto* errorCause = RTC::SCTP::UnknownErrorCause::Parse(buffer, sizeof(buffer));
+		std::unique_ptr<RTC::SCTP::UnknownErrorCause> errorCause{ RTC::SCTP::UnknownErrorCause::Parse(
+			buffer, sizeof(buffer)) };
 
 		CHECK_SCTP_ERROR_CAUSE(
-		  /*errorCause*/ errorCause,
+		  /*errorCause*/ errorCause.get(),
 		  /*buffer*/ buffer,
 		  /*bufferLength*/ sizeof(buffer),
 		  /*length*/ 12,
@@ -39,7 +40,6 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		REQUIRE(errorCause->HasUnknownValue() == true);
 		REQUIRE(errorCause->GetUnknownValueLength() == 7);
-		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[0] == 0x01);
 		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[2] == 0x45);
@@ -57,7 +57,7 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 		std::memset(buffer, 0x00, sizeof(buffer));
 
 		CHECK_SCTP_ERROR_CAUSE(
-		  /*errorCause*/ errorCause,
+		  /*errorCause*/ errorCause.get(),
 		  /*buffer*/ sctpCommon::SerializeBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::SerializeBuffer),
 		  /*length*/ 12,
@@ -67,7 +67,6 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		REQUIRE(errorCause->HasUnknownValue() == true);
 		REQUIRE(errorCause->GetUnknownValueLength() == 7);
-		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[0] == 0x01);
 		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
 		REQUIRE(errorCause->GetUnknownValue()[2] == 0x45);
@@ -80,15 +79,12 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		/* Clone it. */
 
-		auto* clonedErrorCause =
-		  errorCause->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer));
+		errorCause.reset(errorCause->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer)));
 
 		std::memset(sctpCommon::SerializeBuffer, 0x00, sizeof(sctpCommon::SerializeBuffer));
 
-		delete errorCause;
-
 		CHECK_SCTP_ERROR_CAUSE(
-		  /*errorCause*/ clonedErrorCause,
+		  /*errorCause*/ errorCause.get(),
 		  /*buffer*/ sctpCommon::CloneBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::CloneBuffer),
 		  /*length*/ 12,
@@ -96,34 +92,31 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 		  /*causeCode*/ static_cast<RTC::SCTP::ErrorCause::ErrorCauseCode>(999),
 		  /*unknownCode*/ true);
 
-		REQUIRE(clonedErrorCause->HasUnknownValue() == true);
-		REQUIRE(clonedErrorCause->GetUnknownValueLength() == 7);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[1] == 0x23);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[0] == 0x01);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[1] == 0x23);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[2] == 0x45);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[3] == 0x67);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[4] == 0x89);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[5] == 0xAB);
-		REQUIRE(clonedErrorCause->GetUnknownValue()[6] == 0xCD);
+		REQUIRE(errorCause->HasUnknownValue() == true);
+		REQUIRE(errorCause->GetUnknownValueLength() == 7);
+		REQUIRE(errorCause->GetUnknownValue()[0] == 0x01);
+		REQUIRE(errorCause->GetUnknownValue()[1] == 0x23);
+		REQUIRE(errorCause->GetUnknownValue()[2] == 0x45);
+		REQUIRE(errorCause->GetUnknownValue()[3] == 0x67);
+		REQUIRE(errorCause->GetUnknownValue()[4] == 0x89);
+		REQUIRE(errorCause->GetUnknownValue()[5] == 0xAB);
+		REQUIRE(errorCause->GetUnknownValue()[6] == 0xCD);
 		// This should be padding.
-		REQUIRE(clonedErrorCause->GetUnknownValue()[7] == 0x00);
-
-		delete clonedErrorCause;
+		REQUIRE(errorCause->GetUnknownValue()[7] == 0x00);
 	}
 
 	SECTION("UnknownErrorCause::Parse() fails")
 	{
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Code:49159 (UNKNOWN), Length: 3
 			0xC0, 0x07, 0x00, 0x03,
 			// Unknown value: 0x0123456789ABCD
 			0x01, 0x23, 0x45, 0x67,
 			// 1 byte of padding
-			0x89, 0xAB, 0xCD, 0x00,
+			0x89, 0xAB, 0xCD, 0x00
 		};
 		// clang-format on
 
@@ -131,7 +124,7 @@ SCENARIO("Unknown Error Cause", "[serializable][sctp][errorcause]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Code:49159 (UNKNOWN), Length: 11
 			0xC0, 0x07, 0x00, 0x0B,

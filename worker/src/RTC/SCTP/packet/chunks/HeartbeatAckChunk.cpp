@@ -43,14 +43,23 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* chunk = new HeartbeatAckChunk(buffer, bufferLength);
+			auto* const chunk = new HeartbeatAckChunk(buffer, bufferLength);
 
 			chunk->InitializeHeader(Chunk::ChunkType::HEARTBEAT_ACK, 0, Chunk::ChunkHeaderLength);
 
-			// No need to invoke SetLength() since constructor invoked it with
-			// minimum HeartbeatAckChunk length.
+			// No need to invoke `SetLength()` since constructor invoked it with
+			// minimum `HeartbeatAckChunk` length.
 
 			return chunk;
+		}
+
+		size_t HeartbeatAckChunk::ComputeLengthFor(size_t parametersLength)
+		{
+			MS_TRACE();
+
+			// The parameters go right after the chunk header, and each one is already
+			// padded to 4 bytes.
+			return Chunk::ChunkHeaderLength + parametersLength;
 		}
 
 		HeartbeatAckChunk* HeartbeatAckChunk::ParseStrict(
@@ -58,7 +67,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* chunk = new HeartbeatAckChunk(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const chunk = new HeartbeatAckChunk(const_cast<uint8_t*>(buffer), bufferLength);
 
 			// Parse parameters.
 			if (!chunk->ParseParameters())
@@ -66,11 +75,12 @@ namespace RTC
 				MS_WARN_DEV("failed to parse parameters");
 
 				delete chunk;
+
 				return nullptr;
 			}
 
-			// Must always invoke SetLength() after constructing a Serializable with
-			// not fixed length.
+			// Must always invoke `SetLength()` after constructing a `Serializable`
+			// with not fixed length.
 			chunk->SetLength(chunkLength + padding);
 
 			return chunk;
@@ -105,7 +115,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedChunk = new HeartbeatAckChunk(buffer, bufferLength);
+			auto* const clonedChunk = new HeartbeatAckChunk(buffer, bufferLength);
 
 			CloneInto(clonedChunk);
 			SoftCloneInto(clonedChunk);
@@ -117,7 +127,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedChunk = new HeartbeatAckChunk(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedChunk = new HeartbeatAckChunk(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedChunk);
 

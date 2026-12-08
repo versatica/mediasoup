@@ -79,15 +79,17 @@ namespace RTC
 			}
 
 		private:
-			// Passed by argument.
-			SharedInterface* shared{ nullptr };
+			SharedInterface* const shared;
 			const AlrDetectorOptions options;
-			// Others.
-			// Budget of what the sender was expected to use, whose level is the whole
-			// signal this produces.
+			/**
+			 * Budget of what the sender was expected to use, whose level is the whole
+			 * signal this produces.
+			 */
 			IntervalBudget alrBudget;
-			// Instant of the latest send, which is what the span of the next one is
-			// measured against.
+			/**
+			 * Instant of the latest send, which is what the span of the next one is
+			 * measured against.
+			 */
 			std::optional<int64_t> lastSentAtUs;
 			std::optional<int64_t> alrStartTimeUs;
 		};

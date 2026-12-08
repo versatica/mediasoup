@@ -21,7 +21,7 @@ namespace RTC
 	 *   not every endpoint sends.
 	 * - What it reports is not the latest measurement but an average over the
 	 *   recent ones, smoothed against the previous report, so that a single
-	 *   outlier does not move it much.
+	 *   outlier does not move it much, along with the highest of the recent ones.
 	 * - It reports on its own too, since a measurement ageing out of the window
 	 *   moves the average as much as a new one arriving does.
 	 */
@@ -51,8 +51,11 @@ namespace RTC
 			 * The round trip time of the transport has moved.
 			 *
 			 * @param avgRttMs - What it is now.
+			 * @param maxRttMs - Highest measurement within the window, which is what
+			 *   waiting for a retransmission must take into account.
 			 */
-			virtual void OnRttCalculatorRttUpdated(RttCalculator* rttCalculator, int64_t avgRttMs) = 0;
+			virtual void OnRttCalculatorRttUpdated(
+			  RttCalculator* rttCalculator, int64_t avgRttMs, int64_t maxRttMs) = 0;
 		};
 
 	public:
@@ -60,7 +63,8 @@ namespace RTC
 
 		~RttCalculator() override = default;
 
-		RttCalculator(const RttCalculator&)            = delete;
+		RttCalculator(const RttCalculator&) = delete;
+
 		RttCalculator& operator=(const RttCalculator&) = delete;
 
 		/**
@@ -94,8 +98,9 @@ namespace RTC
 			return this->lastRttMs;
 		}
 
-		/* Pure virtual methods inherited from TimerHandleInterface::Listener. */
 	public:
+		// Pure virtual methods inherited from TimerHandleInterface::Listener.
+
 		void OnTimer(TimerHandleInterface* timer) override;
 
 	private:
@@ -106,13 +111,12 @@ namespace RTC
 		void UpdateAndReport(int64_t nowMs);
 
 	private:
-		// Passed by argument.
-		Listener* listener{ nullptr };
-		SharedInterface* shared{ nullptr };
-		// Allocated by this.
+		Listener* const listener;
+		SharedInterface* const shared;
 		const std::unique_ptr<TimerHandleInterface> updateTimer;
-		// Others.
-		// Measurements still within the window, oldest first.
+		/**
+		 * Measurements still within the window, oldest first.
+		 */
 		std::vector<Measurement> measurements;
 		std::optional<int64_t> avgRttMs;
 		std::optional<int64_t> lastRttMs;

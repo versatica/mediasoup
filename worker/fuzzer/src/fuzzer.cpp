@@ -3,69 +3,64 @@
 #include "common.hpp"
 #include "DepLibSRTP.hpp"
 #include "DepLibUV.hpp"
-#ifndef MS_USE_BUILTIN_BWE
-#include "DepLibWebRTC.hpp"
-#endif
 #include "DepOpenSSL.hpp"
-#include "FuzzerUtils.hpp"
 #include "RTC/DtlsTransport.hpp"
-#include "RTC/FuzzerDtlsTransport.hpp"
-#include "RTC/FuzzerRateCalculator.hpp"
-#include "RTC/FuzzerSeqManager.hpp"
-#include "RTC/FuzzerTrendCalculator.hpp"
-#include "RTC/ICE/FuzzerStunPacket.hpp"
-#include "RTC/RTCP/FuzzerPacket.hpp"
-#include "RTC/RTP/Codecs/FuzzerAV1.hpp"
-#include "RTC/RTP/Codecs/FuzzerDependencyDescriptor.hpp"
-#include "RTC/RTP/Codecs/FuzzerH264.hpp"
-#include "RTC/RTP/Codecs/FuzzerOpus.hpp"
-#include "RTC/RTP/Codecs/FuzzerVP8.hpp"
-#include "RTC/RTP/Codecs/FuzzerVP9.hpp"
-#include "RTC/RTP/FuzzerPacket.hpp"
-#include "RTC/RTP/FuzzerProbationGenerator.hpp"
-#include "RTC/RTP/FuzzerRetransmissionBuffer.hpp"
-#include "RTC/RTP/FuzzerRtpStreamSend.hpp"
-#include "RTC/SCTP/FuzzerStateCookie.hpp"
-#include "RTC/SCTP/packet/FuzzerPacket.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
+#include "fuzzer/include/FuzzerUtils.hpp"
+#include "fuzzer/include/RTC/FuzzerDtlsTransport.hpp"
+#include "fuzzer/include/RTC/FuzzerRateCalculator.hpp"
+#include "fuzzer/include/RTC/FuzzerSeqManager.hpp"
+#include "fuzzer/include/RTC/ICE/FuzzerStunPacket.hpp"
+#include "fuzzer/include/RTC/RTCP/packet/FuzzerCompoundPacket.hpp"
+#include "fuzzer/include/RTC/RTP/Codecs/FuzzerDependencyDescriptor.hpp"
+#include "fuzzer/include/RTC/RTP/Codecs/FuzzerH264.hpp"
+#include "fuzzer/include/RTC/RTP/Codecs/FuzzerOpus.hpp"
+#include "fuzzer/include/RTC/RTP/Codecs/FuzzerVP8.hpp"
+#include "fuzzer/include/RTC/RTP/Codecs/FuzzerVP9.hpp"
+#include "fuzzer/include/RTC/RTP/FuzzerPacket.hpp"
+#include "fuzzer/include/RTC/RTP/FuzzerRetransmissionBuffer.hpp"
+#include "fuzzer/include/RTC/RTP/FuzzerRtpStreamSend.hpp"
+#include "fuzzer/include/RTC/SCTP/FuzzerStateCookie.hpp"
+#include "fuzzer/include/RTC/SCTP/packet/FuzzerPacket.hpp"
 #include <cstdlib> // std::getenv()
 #include <iostream>
-#include <sstream> // std::istringstream()
+#include <sstream> // std::istringstream
 #include <string>
 #include <vector>
 
 namespace
 {
-	// NOLINTBEGIN(readability-identifier-naming)
-	bool fuzzStun   = false;
-	bool fuzzDtls   = false;
-	bool fuzzSctp   = false;
-	bool fuzzRtp    = false;
-	bool fuzzRtcp   = false;
-	bool fuzzCodecs = false;
-	bool fuzzUtils  = false;
-	// NOLINTEND(readability-identifier-naming)
-
-	int init()
+	struct EnabledFuzzers
 	{
-		std::string logLevel{ "none" };
-		std::vector<std::string> logTags = { "info" };
+		bool stun{ false };
+		bool dtls{ false };
+		bool sctp{ false };
+		bool rtp{ false };
+		bool rtcp{ false };
+		bool codecs{ false };
+		bool utils{ false };
+	};
 
-		const auto* logLevelPtr = std::getenv("MS_FUZZ_LOG_LEVEL");
-		const auto* logTagsPtr  = std::getenv("MS_FUZZ_LOG_TAGS");
+	EnabledFuzzers init()
+	{
+		const char* const logLevelPtr = std::getenv("MS_FUZZ_LOG_LEVEL");
+		const char* const logTagsPtr  = std::getenv("MS_FUZZ_LOG_TAGS");
+
+		std::string logLevel{ "none" };
+		std::vector<std::string> logTags{ "info" };
+		EnabledFuzzers enabledFuzzers;
 
 		// Get logLevel from ENV variable.
 		if (logLevelPtr)
 		{
-			logLevel = std::string(logLevelPtr);
+			logLevel = logLevelPtr;
 		}
 
 		// Get logTags from ENV variable.
 		if (logTagsPtr)
 		{
-			auto logTagsStr = std::string(logTagsPtr);
-			std::istringstream iss(logTagsStr);
+			std::istringstream iss{ logTagsPtr };
 			std::string logTag;
 
 			while (iss >> logTag)
@@ -84,132 +79,121 @@ namespace
 		{
 			std::cout << "[fuzzer] STUN fuzzer enabled" << std::endl;
 
-			fuzzStun = true;
+			enabledFuzzers.stun = true;
 		}
 
 		if (std::getenv("MS_FUZZ_DTLS"))
 		{
 			std::cout << "[fuzzer] DTLS fuzzer enabled" << std::endl;
 
-			fuzzDtls = true;
+			enabledFuzzers.dtls = true;
 		}
 
 		if (std::getenv("MS_FUZZ_SCTP"))
 		{
 			std::cout << "[fuzzer] SCTP fuzzer enabled" << std::endl;
 
-			fuzzSctp = true;
+			enabledFuzzers.sctp = true;
 		}
 
 		if (std::getenv("MS_FUZZ_RTP"))
 		{
 			std::cout << "[fuzzer] RTP fuzzer enabled" << std::endl;
 
-			fuzzRtp = true;
+			enabledFuzzers.rtp = true;
 		}
 
 		if (std::getenv("MS_FUZZ_RTCP"))
 		{
 			std::cout << "[fuzzer] RTCP fuzzer enabled" << std::endl;
 
-			fuzzRtcp = true;
+			enabledFuzzers.rtcp = true;
 		}
 
 		if (std::getenv("MS_FUZZ_CODECS"))
 		{
 			std::cout << "[fuzzer] codecs fuzzer enabled" << std::endl;
 
-			fuzzCodecs = true;
+			enabledFuzzers.codecs = true;
 		}
 
 		if (std::getenv("MS_FUZZ_UTILS"))
 		{
 			std::cout << "[fuzzer] Utils fuzzer enabled" << std::endl;
 
-			fuzzUtils = true;
+			enabledFuzzers.utils = true;
 		}
 
-		if (!fuzzStun && !fuzzDtls && !fuzzSctp && !fuzzRtp && !fuzzRtcp && !fuzzCodecs && !fuzzUtils)
+		if (
+		  !enabledFuzzers.stun && !enabledFuzzers.dtls && !enabledFuzzers.sctp && !enabledFuzzers.rtp &&
+		  !enabledFuzzers.rtcp && !enabledFuzzers.codecs && !enabledFuzzers.utils)
 		{
 			std::cout << "[fuzzer] all fuzzers enabled" << std::endl;
 
-			fuzzStun   = true;
-			fuzzDtls   = true;
-			fuzzSctp   = true;
-			fuzzRtp    = true;
-			fuzzRtcp   = true;
-			fuzzCodecs = true;
-			fuzzUtils  = true;
+			enabledFuzzers = {
+				.stun = true, .dtls = true, .sctp = true, .rtp = true, .rtcp = true, .codecs = true, .utils = true
+			};
 		}
 
 		// Initialize static stuff.
 		DepLibUV::ClassInit();
 		DepOpenSSL::ClassInit();
 		DepLibSRTP::ClassInit();
-#ifndef MS_USE_BUILTIN_BWE
-		DepLibWebRTC::ClassInit();
-#endif
 		Utils::Crypto::ClassInit();
 		RTC::DtlsTransport::ClassInit();
 
-		return 0;
+		return enabledFuzzers;
 	}
 } // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t len)
 {
-	// Trick to initialize our stuff just once.
-	// NOLINTNEXTLINE(readability-identifier-naming)
-	static thread_local const int unused = init();
+	// Initialize our stuff just once.
+	static thread_local const EnabledFuzzers Enabled = init();
 
-	// Avoid [-Wunused-variable].
-	(void)unused;
-
-	if (fuzzStun)
+	if (Enabled.stun)
 	{
 		FuzzerRtcIceStunPacket::Fuzz(data, len);
 	}
 
-	if (fuzzDtls)
+	if (Enabled.dtls)
 	{
 		FuzzerRtcDtlsTransport::Fuzz(data, len);
 	}
 
-	if (fuzzSctp)
+	if (Enabled.sctp)
 	{
 		FuzzerRtcSctpPacket::Fuzz(data, len);
 		FuzzerRtcSctpStateCookie::Fuzz(data, len);
 	}
 
-	if (fuzzRtp)
+	if (Enabled.rtp)
 	{
-		FuzzerRtcRtcPacket::Fuzz(data, len);
+		FuzzerRtcRtpPacket::Fuzz(data, len);
 		FuzzerRtcRtpStreamSend::Fuzz(data, len);
 		FuzzerRtcRtpRetransmissionBuffer::Fuzz(data, len);
-		FuzzerRtcRtpProbationGenerator::Fuzz(data, len);
 		FuzzerRtcSeqManager::Fuzz(data, len);
 		FuzzerRtcRateCalculator::Fuzz(data, len);
 	}
 
-	if (fuzzRtcp)
+	if (Enabled.rtcp)
 	{
-		FuzzerRtcRtcpPacket::Fuzz(data, len);
+		FuzzerRtcRtcpCompoundPacket::Fuzz(data, len);
 	}
 
-	if (fuzzCodecs)
+	if (Enabled.codecs)
 	{
 		FuzzerRtcRtpCodecsOpus::Fuzz(data, len);
 		FuzzerRtcRtpCodecsVP8::Fuzz(data, len);
 		FuzzerRtcRtpCodecsVP9::Fuzz(data, len);
 		FuzzerRtcRtpCodecsH264::Fuzz(data, len);
-		FuzzerRtcRtpCodecsAV1::Fuzz(data, len);
+
 		FuzzerRtcRtpCodecsDependencyDescriptor::Fuzz(data, len);
 	}
 
-	if (fuzzUtils)
+	if (Enabled.utils)
 	{
 		FuzzerUtils::Fuzz(data, len);
-		FuzzerRtcTrendCalculator::Fuzz(data, len);
 	}
 
 	return 0;

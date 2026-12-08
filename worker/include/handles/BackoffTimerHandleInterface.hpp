@@ -2,11 +2,17 @@
 #define MS_BACKOFF_TIMER_HANDLE_INTERFACE_HPP
 
 #include "common.hpp"
-#include <limits> // std::numeric_limits()
+#include <limits> // std::numeric_limits
 #include <string>
 
 class BackoffTimerHandleInterface
 {
+public:
+	/**
+	 * Maximum value accepted for any timeout (ms).
+	 */
+	static constexpr int64_t MaxTimeoutMs{ std::numeric_limits<int64_t>::max() / 2 };
+
 public:
 	class Listener
 	{
@@ -20,7 +26,7 @@ public:
 		 *
 		 * @remarks
 		 * - If the caller deletes this BackoffTimer instance within the callback
-		 *   it must signal it be setting `stop` to true.
+		 *   it must signal it by setting `stop` to true.
 		 */
 		virtual void OnBackoffTimer(
 		  BackoffTimerHandleInterface* backoffTimer, int64_t& baseTimeoutMs, bool& stop) = 0;
@@ -29,12 +35,16 @@ public:
 public:
 	enum class BackoffAlgorithm : uint8_t
 	{
-		// The base duration will be used for any restart.
+		/**
+		 * The base duration will be used for any restart.
+		 */
 		FIXED,
-		// An exponential backoff is used for restarts, with a 2x multiplier,
-		// meaning that every restart will use a duration that is twice as long as
-		// the previous.
-		EXPONENTIAL,
+		/**
+		 * An exponential backoff is used for restarts, with a 2x multiplier,
+		 * meaning that every restart will use a duration that is twice as long as
+		 * the previous.
+		 */
+		EXPONENTIAL
 	};
 
 public:
@@ -69,9 +79,6 @@ public:
 	};
 
 public:
-	static constexpr int64_t MaxTimeoutMs{ std::numeric_limits<int64_t>::max() / 2 };
-
-public:
 	BackoffTimerHandleInterface() = default;
 
 	BackoffTimerHandleInterface& operator=(const BackoffTimerHandleInterface&) = delete;
@@ -100,17 +107,18 @@ public:
 
 	/**
 	 * Whether the BackoffTimer is running. Useful to check if this BackoffTimer
-	 * will timeout again within the OnTimer() callback.
+	 * will timeout again within the `OnBackoffTimer()` callback.
 	 */
 	virtual bool IsRunning() const = 0;
 
-	virtual const std::string GetLabel() const = 0;
+	virtual const std::string& GetLabel() const = 0;
 
 	/**
 	 * Maximum number of restarts.
 	 *
 	 * @remarks
-	 * - If `maxRestarts` was not given in the constructor, this method returns 0.
+	 * - If `maxRestarts` was not given in the constructor, this method returns
+	 *   `std::nullopt`.
 	 */
 	virtual std::optional<size_t> GetMaxRestarts() const = 0;
 

@@ -6,8 +6,6 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
-#include <iterator>
-#include <ranges>
 #include <span>
 #include <vector>
 
@@ -24,7 +22,8 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 	constexpr std::array<uint8_t, 16> LongPayload    = { 1, 2,  3,  4,  5,  6,  7,  8,
 	                                                     9, 10, 11, 12, 13, 14, 15, 16 };
 
-	const auto flushMessages = [](RTC::SCTP::ReassemblyQueue& reassemblyQueue)
+	const auto flushMessages =
+	  [](RTC::SCTP::ReassemblyQueue& reassemblyQueue) -> std::vector<RTC::SCTP::Message>
 	{
 		std::vector<RTC::SCTP::Message> messages;
 
@@ -68,16 +67,19 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(ShortPayload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("large unordered chunk all permutations")
 	{
-		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
-
 		const std::span<const uint8_t> payload(LongPayload);
+
+		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
 
 		do
 		{
@@ -85,11 +87,14 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 
 			for (size_t i{ 0 }; i < tsns.size(); ++i)
 			{
+				// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				const auto span        = payload.subspan((tsns[i] - 10) * 4, 4);
 				const bool isBeginning = (tsns[i] == 10);
 				const bool isEnd       = (tsns[i] == 13);
+				// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
 				reassemblyQueue.AddData(
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				  tsns[i],
 				  RTC::SCTP::UserData(
 				    /*streamId*/ 1,
@@ -113,9 +118,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 					const auto& messages = flushMessages(reassemblyQueue);
 
 					REQUIRE(messages.size() == 1);
+
+					// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 					REQUIRE(messages[0].GetStreamId() == 1);
 					REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 					REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(LongPayload));
+					// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				}
 			}
 		} while (std::ranges::next_permutation(tsns).found);
@@ -144,30 +152,33 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(ShortPayload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("many small ordered messages")
 	{
-		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
-
 		const std::span<const uint8_t> payload(LongPayload);
+
+		std::vector<uint32_t> tsns = { 10, 11, 12, 13 };
 
 		do
 		{
 			RTC::SCTP::ReassemblyQueue reassemblyQueue(BufferLength, /*useMessageInterleaving*/ false);
 
-			for (size_t i{ 0 }; i < tsns.size(); ++i)
+			for (const uint32_t tsn : tsns)
 			{
-				const auto span = payload.subspan((tsns[i] - 10) * 4, 4);
+				const auto span = payload.subspan((tsn - 10) * 4, 4);
 				const bool isBeginning{ true };
 				const bool isEnd{ true };
-				const auto ssn = static_cast<uint16_t>(tsns[i] - 10);
+				const auto ssn = static_cast<uint16_t>(tsn - 10);
 
 				reassemblyQueue.AddData(
-				  tsns[i],
+				  tsn,
 				  RTC::SCTP::UserData(
 				    /*streamId*/ 1,
 				    /*ssn*/ ssn,
@@ -185,6 +196,8 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 			const auto& messages = flushMessages(reassemblyQueue);
 
 			REQUIRE(messages.size() == 4);
+
+			// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			REQUIRE(messages[0].GetStreamId() == 1);
 			REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 			REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(payload.subspan(0, 4)));
@@ -197,6 +210,7 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 			REQUIRE(messages[3].GetStreamId() == 1);
 			REQUIRE(messages[3].GetPayloadProtocolId() == 53);
 			REQUIRE_THAT(messages[3].GetPayload(), Catch::Matchers::RangeEquals(payload.subspan(12, 4)));
+			// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		} while (std::ranges::next_permutation(tsns).found);
 	}
 
@@ -243,9 +257,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(LongPayload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("Forward-TSN remove unordered")
@@ -285,7 +302,7 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		REQUIRE(reassemblyQueue.HasMessages() == true);
 	}
 
-	SECTION("Fforward-TSN remove ordered")
+	SECTION("Forward-TSN remove ordered")
 	{
 		RTC::SCTP::ReassemblyQueue reassemblyQueue(BufferLength, /*useMessageInterleaving*/ false);
 
@@ -329,9 +346,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(Message2Payload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("Forward-TSN remove a lot ordered")
@@ -353,10 +373,10 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		reassemblyQueue.AddData(12, RTC::SCTP::UserData(1, 0, 0, 0, 53, { 3 }, false, false, false));
 		reassemblyQueue.AddData(13, RTC::SCTP::UserData(1, 0, 0, 0, 53, { 4 }, false, true, false));
 
-		reassemblyQueue.AddData(14, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 5 }, true, false, false));
-		reassemblyQueue.AddData(15, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 6 }, false, false, false));
-		reassemblyQueue.AddData(16, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 7 }, false, false, false));
-		reassemblyQueue.AddData(17, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 8 }, false, true, false));
+		reassemblyQueue.AddData(15, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 5 }, true, false, false));
+		reassemblyQueue.AddData(16, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 6 }, false, false, false));
+		reassemblyQueue.AddData(17, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 7 }, false, false, false));
+		reassemblyQueue.AddData(18, RTC::SCTP::UserData(1, 1, 0, 0, 53, { 8 }, false, true, false));
 
 		REQUIRE(reassemblyQueue.GetQueuedBytes() == 7);
 		REQUIRE(reassemblyQueue.HasMessages() == false);
@@ -376,9 +396,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(Message2Payload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("single unordered chunk message in RFC 8260")
@@ -404,9 +427,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(ShortPayload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("two interleaved chunks")
@@ -449,39 +475,47 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 2);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(MediumPayload1));
 		REQUIRE(messages[1].GetStreamId() == 2);
 		REQUIRE(messages[1].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[1].GetPayload(), Catch::Matchers::RangeEquals(MediumPayload2));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("unordered interleaved messages all permutations")
 	{
-		std::vector<size_t> idxs = { 0, 1, 2, 3, 4, 5 };
-
 		const std::vector<uint32_t> tsns      = { 10, 11, 12, 13, 14, 15 };
 		const std::vector<uint16_t> streamIds = { 1, 2, 1, 1, 2, 2 };
 		const std::vector<uint32_t> fsns      = { 0, 0, 1, 2, 1, 2 };
 		const std::span<const uint8_t> payload(SixBytePayload);
 
+		std::vector<size_t> idxs = { 0, 1, 2, 3, 4, 5 };
+
 		do
 		{
 			RTC::SCTP::ReassemblyQueue reassemblyQueue(BufferLength, /*useMessageInterleaving*/ true);
 
-			for (auto i : idxs)
+			for (const auto i : idxs)
 			{
+				// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				const auto span        = payload.subspan(fsns[i] * 2, 2);
 				const bool isBeginning = (fsns[i] == 0);
 				const bool isEnd       = (fsns[i] == 2);
+				// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 
 				reassemblyQueue.AddData(
+				  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				  tsns[i],
 				  RTC::SCTP::UserData(
+				    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				    /*streamId*/ streamIds[i],
 				    /*ssn*/ 0,
 				    /*mid*/ 0,
+				    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				    /*fsn*/ fsns[i],
 				    /*ppid*/ 53,
 				    /*payload*/ std::vector<uint8_t>(span.begin(), span.end()),
@@ -550,9 +584,12 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 		const auto& messages = flushMessages(reassemblyQueue);
 
 		REQUIRE(messages.size() == 1);
+
+		// NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		REQUIRE(messages[0].GetStreamId() == 1);
 		REQUIRE(messages[0].GetPayloadProtocolId() == 53);
 		REQUIRE_THAT(messages[0].GetPayload(), Catch::Matchers::RangeEquals(Message2Payload));
+		// NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 	}
 
 	SECTION("account Forward-TSN size in deferred reset")
@@ -572,7 +609,7 @@ SCENARIO("SCTP ReassemblyQueue", "[sctp][reassemblyqueue]")
 
 		REQUIRE(reassemblyQueue.GetQueuedBytes() > 0);
 
-		// When deferred Forward-TSN are processed, GetQueuedBytes() should return
+		// When deferred Forward-TSN are processed, `GetQueuedBytes()` should return
 		// to the earlier value.
 		reassemblyQueue.ResetStreamsAndLeaveDeferredReset(std::vector<uint16_t>{ /*streamId*/ 1 });
 

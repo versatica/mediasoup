@@ -1,11 +1,14 @@
 #ifndef MS_RTC_WEBRTC_TRANSPORT_HPP
 #define MS_RTC_WEBRTC_TRANSPORT_HPP
 
+#include "common.hpp"
 #include "handles/SendCallbacks.hpp"
 #include "RTC/DtlsTransport.hpp"
 #include "RTC/ICE/IceCandidate.hpp"
 #include "RTC/ICE/IceServer.hpp"
 #include "RTC/ICE/StunPacket.hpp"
+#include "RTC/RTCP/packet/CompoundPacket.hpp"
+#include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/SrtpSession.hpp"
 #include "RTC/TcpConnection.hpp"
 #include "RTC/TcpServer.hpp"
@@ -13,6 +16,9 @@
 #include "RTC/TransportTuple.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "SharedInterface.hpp"
+#include <FBS/webRtcTransport.h>
+#include <uv.h>
+#include <string>
 #include <vector>
 
 namespace RTC
@@ -32,23 +38,36 @@ namespace RTC
 
 		public:
 			virtual void OnWebRtcTransportCreated(RTC::WebRtcTransport* webRtcTransport) = 0;
-			virtual void OnWebRtcTransportClosed(RTC::WebRtcTransport* webRtcTransport)  = 0;
+
+			virtual void OnWebRtcTransportClosed(RTC::WebRtcTransport* webRtcTransport) = 0;
+
 			virtual void OnWebRtcTransportLocalIceUsernameFragmentAdded(
 			  RTC::WebRtcTransport* webRtcTransport, const std::string& usernameFragment) = 0;
+
 			virtual void OnWebRtcTransportLocalIceUsernameFragmentRemoved(
 			  RTC::WebRtcTransport* webRtcTransport, const std::string& usernameFragment) = 0;
+
 			virtual void OnWebRtcTransportTransportTupleAdded(
-			  RTC::WebRtcTransport* webRtcTransport, RTC::TransportTuple* tuple) = 0;
+			  RTC::WebRtcTransport* webRtcTransport, const RTC::TransportTuple* tuple) = 0;
+
 			virtual void OnWebRtcTransportTransportTupleRemoved(
-			  RTC::WebRtcTransport* webRtcTransport, RTC::TransportTuple* tuple) = 0;
+			  RTC::WebRtcTransport* webRtcTransport, const RTC::TransportTuple* tuple) = 0;
 		};
 
 	public:
+		/**
+		 * This constructor is used when the `WebRtcTransport` doesn't use a
+		 * `WebRtcServer`.
+		 */
 		WebRtcTransport(
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
 		  const FBS::WebRtcTransport::WebRtcTransportOptions* options);
+
+		/**
+		 * This constructor is used when the `WebRtcTransport` uses a `WebRtcServer`.
+		 */
 		WebRtcTransport(
 		  SharedInterface* shared,
 		  const std::string& id,
@@ -56,80 +75,114 @@ namespace RTC
 		  WebRtcTransportListener* webRtcTransportListener,
 		  const std::vector<RTC::ICE::IceCandidate>& iceCandidates,
 		  const FBS::WebRtcTransport::WebRtcTransportOptions* options);
+
 		~WebRtcTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::WebRtcTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
 		flatbuffers::Offset<FBS::WebRtcTransport::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		flatbuffers::Offset<FBS::WebRtcTransport::GetStatsResponse> FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder);
+
 		void ProcessStunPacketFromWebRtcServer(
 		  RTC::TransportTuple* tuple, const RTC::ICE::StunPacket* packet, int64_t receivedAtUs);
+
 		void ProcessNonStunPacketFromWebRtcServer(
 		  RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
+
 		void RemoveTuple(RTC::TransportTuple* tuple);
 
-		/* Methods inherited from Channel::ChannelSocket::RequestHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::RequestHandler.
+
 		void HandleRequest(Channel::ChannelRequest* request) override;
 
-		/* Methods inherited from Channel::ChannelSocket::NotificationHandler. */
 	public:
+		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
+
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	private:
+		bool IsCongestionControlSupported() const override
+		{
+			return true;
+		}
+
+		bool IsPipe() const override
+		{
+			return false;
+		}
+
 		bool IsConnected() const override;
+
 		size_t GetPacketOverhead() const override;
+
 		void MayRunDtlsTransport();
+
 		void SendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet, onSendCallback cb = {}) override;
-		void SendRtcpPacket(RTC::RTCP::Packet* packet) override;
-		void SendRtcpCompoundPacket(RTC::RTCP::CompoundPacket* packet) override;
+
+		void SendRtcpPacket(const RTC::RTCP::Packet* packet) override;
+
+		void SendRtcpCompoundPacket(const RTC::RTCP::CompoundPacket* compoundPacket) override;
+
 		void SendMessage(
 		  RTC::DataConsumer* dataConsumer,
 		  RTC::SCTP::Message message,
 		  onMessageQueuedCallback cb = {}) override;
+
 		bool SendData(const uint8_t* data, size_t len) override;
+
 		void RecvStreamClosed(uint32_t ssrc) override;
+
 		void SendStreamClosed(uint32_t ssrc) override;
+
 		void OnPacketReceived(
 		  RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
+
 		void OnStunDataReceived(
 		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+
 		void OnDtlsDataReceived(
 		  const RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
+
 		void OnRtpDataReceived(
 		  RTC::TransportTuple* tuple,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
 		  int64_t receivedAtUs);
+
 		void OnRtcpDataReceived(
 		  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, int64_t receivedAtUs);
 
-		/* Pure virtual methods inherited from RTC::UdpSocket::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::UdpSocket::Listener.
+
 		void OnUdpSocketPacketReceived(
 		  RTC::UdpSocket* socket,
 		  const uint8_t* data,
 		  size_t len,
 		  size_t bufferLen,
-		  const struct sockaddr* remoteAddr,
+		  const sockaddr* remoteAddr,
 		  int64_t receivedAtUs) override;
 
-		/* Pure virtual methods inherited from RTC::TcpServer::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpServer::Listener.
+
 		void OnRtcTcpConnectionClosed(RTC::TcpServer* tcpServer, RTC::TcpConnection* connection) override;
 
-		/* Pure virtual methods inherited from RTC::TcpConnection::Listener. */
 	public:
+		// Pure virtual methods inherited from RTC::TcpConnection::Listener.
+
 		void OnTcpConnectionPacketReceived(
 		  RTC::TcpConnection* connection,
 		  const uint8_t* data,
@@ -137,58 +190,68 @@ namespace RTC
 		  size_t bufferLen,
 		  int64_t receivedAtUs) override;
 
-		/* Pure virtual methods inherited from RTC::ICE::IceServer::Listener. */
 	public:
-		void OnIceServerSendStunPacket(
-		  const RTC::ICE::IceServer* iceServer,
-		  const RTC::ICE::StunPacket* packet,
-		  RTC::TransportTuple* tuple) override;
-		void OnIceServerLocalUsernameFragmentAdded(
-		  const RTC::ICE::IceServer* iceServer, const std::string& usernameFragment) override;
-		void OnIceServerLocalUsernameFragmentRemoved(
-		  const RTC::ICE::IceServer* iceServer, const std::string& usernameFragment) override;
-		void OnIceServerTupleAdded(const RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) override;
-		void OnIceServerTupleRemoved(const RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) override;
-		void OnIceServerSelectedTuple(
-		  const RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) override;
-		void OnIceServerConnected(const RTC::ICE::IceServer* iceServer) override;
-		void OnIceServerCompleted(const RTC::ICE::IceServer* iceServer) override;
-		void OnIceServerDisconnected(const RTC::ICE::IceServer* iceServer) override;
+		// Pure virtual methods inherited from RTC::ICE::IceServer::Listener.
 
-		/* Pure virtual methods inherited from RTC::DtlsTransport::Listener. */
+		void OnIceServerSendStunPacket(
+		  RTC::ICE::IceServer* iceServer,
+		  const RTC::ICE::StunPacket* packet,
+		  const RTC::TransportTuple* tuple) override;
+
+		void OnIceServerLocalUsernameFragmentAdded(
+		  RTC::ICE::IceServer* iceServer, const std::string& usernameFragment) override;
+
+		void OnIceServerLocalUsernameFragmentRemoved(
+		  RTC::ICE::IceServer* iceServer, const std::string& usernameFragment) override;
+
+		void OnIceServerTupleAdded(RTC::ICE::IceServer* iceServer, const RTC::TransportTuple* tuple) override;
+
+		void OnIceServerTupleRemoved(RTC::ICE::IceServer* iceServer, RTC::TransportTuple* tuple) override;
+
+		void OnIceServerSelectedTuple(
+		  RTC::ICE::IceServer* iceServer, const RTC::TransportTuple* tuple) override;
+
+		void OnIceServerConnected(RTC::ICE::IceServer* iceServer) override;
+
+		void OnIceServerCompleted(RTC::ICE::IceServer* iceServer) override;
+
+		void OnIceServerDisconnected(RTC::ICE::IceServer* iceServer) override;
+
 	public:
-		void OnDtlsTransportConnecting(const RTC::DtlsTransport* dtlsTransport) override;
+		// Pure virtual methods inherited from RTC::DtlsTransport::Listener.
+
+		void OnDtlsTransportConnecting(RTC::DtlsTransport* dtlsTransport) override;
+
 		void OnDtlsTransportConnected(
-		  const RTC::DtlsTransport* dtlsTransport,
+		  RTC::DtlsTransport* dtlsTransport,
 		  RTC::SrtpSession::CryptoSuite srtpCryptoSuite,
-		  uint8_t* srtpLocalKey,
+		  const uint8_t* srtpLocalKey,
 		  size_t srtpLocalKeyLen,
-		  uint8_t* srtpRemoteKey,
+		  const uint8_t* srtpRemoteKey,
 		  size_t srtpRemoteKeyLen,
-		  std::string& remoteCert) override;
-		void OnDtlsTransportFailed(const RTC::DtlsTransport* dtlsTransport) override;
-		void OnDtlsTransportClosed(const RTC::DtlsTransport* dtlsTransport) override;
+		  const std::string& remoteCert) override;
+
+		void OnDtlsTransportFailed(RTC::DtlsTransport* dtlsTransport) override;
+
+		void OnDtlsTransportClosed(RTC::DtlsTransport* dtlsTransport) override;
+
 		void OnDtlsTransportSendData(
-		  const RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len) override;
+		  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len) override;
+
 		void OnDtlsTransportApplicationDataReceived(
-		  const RTC::DtlsTransport* dtlsTransport,
-		  const uint8_t* data,
-		  size_t len,
-		  int64_t receivedAtUs) override;
+		  RTC::DtlsTransport* dtlsTransport, const uint8_t* data, size_t len, int64_t receivedAtUs) override;
 
 	private:
-		// Passed by argument.
-		WebRtcTransportListener* webRtcTransportListener{ nullptr };
-		// Allocated by this.
-		RTC::ICE::IceServer* iceServer{ nullptr };
-		// Map of UdpSocket/TcpServer and local announced address (if any).
-		ankerl::unordered_dense::map<RTC::UdpSocket*, std::string> udpSockets;
-		ankerl::unordered_dense::map<RTC::TcpServer*, std::string> tcpServers;
-		RTC::DtlsTransport* dtlsTransport{ nullptr };
-		RTC::SrtpSession* srtpRecvSession{ nullptr };
-		RTC::SrtpSession* srtpSendSession{ nullptr };
-		// Others.
-		// Whether connect() was succesfully called.
+		WebRtcTransportListener* const webRtcTransportListener{ nullptr };
+		std::unique_ptr<RTC::ICE::IceServer> iceServer;
+		std::vector<std::unique_ptr<RTC::UdpSocket>> udpSockets;
+		std::vector<std::unique_ptr<RTC::TcpServer>> tcpServers;
+		std::unique_ptr<RTC::DtlsTransport> dtlsTransport;
+		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
+		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
+		/**
+		 * Whether the `WEBRTCTRANSPORT_CONNECT` request was successfully handled.
+		 */
 		bool connectCalled{ false };
 		std::vector<RTC::ICE::IceCandidate> iceCandidates;
 		RTC::DtlsTransport::Role dtlsRole{ RTC::DtlsTransport::Role::AUTO };

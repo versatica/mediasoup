@@ -25,10 +25,11 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 		};
 		// clang-format on
 
-		auto* parameter = RTC::SCTP::UnknownParameter::Parse(buffer, sizeof(buffer));
+		std::unique_ptr<RTC::SCTP::UnknownParameter> parameter{ RTC::SCTP::UnknownParameter::Parse(
+			buffer, sizeof(buffer)) };
 
 		CHECK_SCTP_PARAMETER(
-		  /*parameter*/ parameter,
+		  /*parameter*/ parameter.get(),
 		  /*buffer*/ buffer,
 		  /*bufferLength*/ sizeof(buffer),
 		  /*length*/ 12,
@@ -39,7 +40,6 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 
 		REQUIRE(parameter->HasUnknownValue() == true);
 		REQUIRE(parameter->GetUnknownValueLength() == 7);
-		REQUIRE(parameter->GetUnknownValue()[1] == 0x23);
 		REQUIRE(parameter->GetUnknownValue()[0] == 0x01);
 		REQUIRE(parameter->GetUnknownValue()[1] == 0x23);
 		REQUIRE(parameter->GetUnknownValue()[2] == 0x45);
@@ -57,7 +57,7 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 		std::memset(buffer, 0x00, sizeof(buffer));
 
 		CHECK_SCTP_PARAMETER(
-		  /*parameter*/ parameter,
+		  /*parameter*/ parameter.get(),
 		  /*buffer*/ sctpCommon::SerializeBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::SerializeBuffer),
 		  /*length*/ 12,
@@ -80,15 +80,12 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 
 		/* Clone it. */
 
-		auto* clonedParameter =
-		  parameter->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer));
+		parameter.reset(parameter->Clone(sctpCommon::CloneBuffer, sizeof(sctpCommon::CloneBuffer)));
 
 		std::memset(sctpCommon::SerializeBuffer, 0x00, sizeof(sctpCommon::SerializeBuffer));
 
-		delete parameter;
-
 		CHECK_SCTP_PARAMETER(
-		  /*parameter*/ clonedParameter,
+		  /*parameter*/ parameter.get(),
 		  /*buffer*/ sctpCommon::CloneBuffer,
 		  /*bufferLength*/ sizeof(sctpCommon::CloneBuffer),
 		  /*length*/ 12,
@@ -97,33 +94,31 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 		  /*unknownType*/ true,
 		  /*actionForUnknownParameterType*/ RTC::SCTP::Parameter::ActionForUnknownParameterType::SKIP_AND_REPORT);
 
-		REQUIRE(clonedParameter->HasUnknownValue() == true);
-		REQUIRE(clonedParameter->GetUnknownValueLength() == 7);
-		REQUIRE(clonedParameter->GetUnknownValue()[0] == 0x01);
-		REQUIRE(clonedParameter->GetUnknownValue()[1] == 0x23);
-		REQUIRE(clonedParameter->GetUnknownValue()[2] == 0x45);
-		REQUIRE(clonedParameter->GetUnknownValue()[3] == 0x67);
-		REQUIRE(clonedParameter->GetUnknownValue()[4] == 0x89);
-		REQUIRE(clonedParameter->GetUnknownValue()[5] == 0xAB);
-		REQUIRE(clonedParameter->GetUnknownValue()[6] == 0xCD);
+		REQUIRE(parameter->HasUnknownValue() == true);
+		REQUIRE(parameter->GetUnknownValueLength() == 7);
+		REQUIRE(parameter->GetUnknownValue()[0] == 0x01);
+		REQUIRE(parameter->GetUnknownValue()[1] == 0x23);
+		REQUIRE(parameter->GetUnknownValue()[2] == 0x45);
+		REQUIRE(parameter->GetUnknownValue()[3] == 0x67);
+		REQUIRE(parameter->GetUnknownValue()[4] == 0x89);
+		REQUIRE(parameter->GetUnknownValue()[5] == 0xAB);
+		REQUIRE(parameter->GetUnknownValue()[6] == 0xCD);
 		// This should be padding.
-		REQUIRE(clonedParameter->GetUnknownValue()[7] == 0x00);
-
-		delete clonedParameter;
+		REQUIRE(parameter->GetUnknownValue()[7] == 0x00);
 	}
 
 	SECTION("UnknownParameter::Parse() fails")
 	{
 		// Wrong length field.
 		// clang-format off
-		alignas(4) uint8_t buffer1[] =
+		alignas(4) const uint8_t buffer1[] =
 		{
 			// Type:49159 (UNKNOWN), Length: 3
 			0xC0, 0x07, 0x00, 0x03,
 			// Unknown value: 0x0123456789ABCD
 			0x01, 0x23, 0x45, 0x67,
 			// 1 byte of padding
-			0x89, 0xAB, 0xCD, 0x00,
+			0x89, 0xAB, 0xCD, 0x00
 		};
 		// clang-format on
 
@@ -131,7 +126,7 @@ SCENARIO("Unknown Parameter", "[serializable][sctp][parameter]")
 
 		// Wrong buffer length.
 		// clang-format off
-		alignas(4) uint8_t buffer2[] =
+		alignas(4) const uint8_t buffer2[] =
 		{
 			// Type:49159 (UNKNOWN), Length: 11
 			0xC0, 0x07, 0x00, 0x0B,

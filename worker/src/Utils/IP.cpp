@@ -17,7 +17,7 @@ namespace Utils
 			return AF_UNSPEC;
 		}
 
-		const auto* ipPtr               = ip.c_str();
+		const char* ipPtr               = ip.c_str();
 		char ipBuffer[INET6_ADDRSTRLEN] = { 0 };
 
 		if (uv_inet_pton(AF_INET, ipPtr, ipBuffer) == 0)
@@ -34,20 +34,19 @@ namespace Utils
 		}
 	}
 
-	void IP::GetAddressInfo(const struct sockaddr* addr, int& family, std::string& ip, uint16_t& port)
+	void IP::GetAddressInfo(const sockaddr* addr, int& family, std::string& ip, uint16_t& port)
 	{
 		MS_TRACE();
 
 		char ipBuffer[INET6_ADDRSTRLEN] = { 0 };
-		int err;
 
 		switch (addr->sa_family)
 		{
 			case AF_INET:
 			{
-				err = uv_inet_ntop(
+				const int err = uv_inet_ntop(
 				  AF_INET,
-				  std::addressof(reinterpret_cast<const struct sockaddr_in*>(addr)->sin_addr),
+				  std::addressof(reinterpret_cast<const sockaddr_in*>(addr)->sin_addr),
 				  ipBuffer,
 				  sizeof(ipBuffer));
 
@@ -56,16 +55,16 @@ namespace Utils
 					MS_ABORT("uv_inet_ntop() failed: %s", uv_strerror(err));
 				}
 
-				port = ntohs(reinterpret_cast<const struct sockaddr_in*>(addr)->sin_port);
+				port = ntohs(reinterpret_cast<const sockaddr_in*>(addr)->sin_port);
 
 				break;
 			}
 
 			case AF_INET6:
 			{
-				err = uv_inet_ntop(
+				const int err = uv_inet_ntop(
 				  AF_INET6,
-				  std::addressof(reinterpret_cast<const struct sockaddr_in6*>(addr)->sin6_addr),
+				  std::addressof(reinterpret_cast<const sockaddr_in6*>(addr)->sin6_addr),
 				  ipBuffer,
 				  sizeof(ipBuffer));
 
@@ -74,7 +73,7 @@ namespace Utils
 					MS_ABORT("uv_inet_ntop() failed: %s", uv_strerror(err));
 				}
 
-				port = ntohs(reinterpret_cast<const struct sockaddr_in6*>(addr)->sin6_port);
+				port = ntohs(reinterpret_cast<const sockaddr_in6*>(addr)->sin6_port);
 
 				break;
 			}
@@ -89,7 +88,7 @@ namespace Utils
 		ip.assign(ipBuffer);
 	}
 
-	size_t IP::GetAddressLen(const struct sockaddr* addr)
+	size_t IP::GetAddressLen(const sockaddr* addr)
 	{
 		MS_TRACE();
 
@@ -97,12 +96,12 @@ namespace Utils
 		{
 			case AF_INET:
 			{
-				return sizeof(struct sockaddr_in);
+				return sizeof(sockaddr_in);
 			}
 
 			case AF_INET6:
 			{
-				return sizeof(struct sockaddr_in6);
+				return sizeof(sockaddr_in6);
 			}
 
 			default:
@@ -124,7 +123,7 @@ namespace Utils
 		{
 			case AF_INET:
 			{
-				err = uv_ip4_addr(ip.c_str(), 0, reinterpret_cast<struct sockaddr_in*>(&addrStorage));
+				err = uv_ip4_addr(ip.c_str(), 0, reinterpret_cast<sockaddr_in*>(std::addressof(addrStorage)));
 
 				if (err != 0)
 				{
@@ -132,13 +131,13 @@ namespace Utils
 				}
 
 				err = uv_ip4_name(
-				  reinterpret_cast<const struct sockaddr_in*>(std::addressof(addrStorage)),
+				  reinterpret_cast<const sockaddr_in*>(std::addressof(addrStorage)),
 				  ipBuffer,
 				  sizeof(ipBuffer));
 
 				if (err != 0)
 				{
-					MS_THROW_TYPE_ERROR("uv_ipv4_name() failed [ip:'%s']: %s", ip.c_str(), uv_strerror(err));
+					MS_THROW_TYPE_ERROR("uv_ip4_name() failed [ip:'%s']: %s", ip.c_str(), uv_strerror(err));
 				}
 
 				ip.assign(ipBuffer);
@@ -148,7 +147,8 @@ namespace Utils
 
 			case AF_INET6:
 			{
-				err = uv_ip6_addr(ip.c_str(), 0, reinterpret_cast<struct sockaddr_in6*>(&addrStorage));
+				err =
+				  uv_ip6_addr(ip.c_str(), 0, reinterpret_cast<sockaddr_in6*>(std::addressof(addrStorage)));
 
 				if (err != 0)
 				{
@@ -156,13 +156,13 @@ namespace Utils
 				}
 
 				err = uv_ip6_name(
-				  reinterpret_cast<const struct sockaddr_in6*>(std::addressof(addrStorage)),
+				  reinterpret_cast<const sockaddr_in6*>(std::addressof(addrStorage)),
 				  ipBuffer,
 				  sizeof(ipBuffer));
 
 				if (err != 0)
 				{
-					MS_THROW_TYPE_ERROR("uv_ipv6_name() failed [ip:'%s']: %s", ip.c_str(), uv_strerror(err));
+					MS_THROW_TYPE_ERROR("uv_ip6_name() failed [ip:'%s']: %s", ip.c_str(), uv_strerror(err));
 				}
 
 				ip.assign(ipBuffer);

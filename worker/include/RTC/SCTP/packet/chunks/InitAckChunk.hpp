@@ -62,12 +62,9 @@ namespace RTC
 		 *   chunk and MAY include an "Unresolvable Address" error cause.
 		 */
 
-		// Forward declaration.
-		class Packet;
-
 		class InitAckChunk : public AnyInitChunk
 		{
-			// We need that packet calls protected and private methods in this class.
+			// We need that `Packet` calls protected and private methods in this class.
 			friend class Packet;
 
 		public:
@@ -75,34 +72,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a InitAckChunk.
+			 * Parse an `InitAckChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the chunk.
+			 * - `bufferLength` may exceed the exact length of the chunk.
 			 */
 			static InitAckChunk* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a InitAckChunk.
+			 * Create an `InitAckChunk`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the chunk real length.
+			 * - `bufferLength` could be greater than the chunk real length.
 			 */
 			static InitAckChunk* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a InitAckChunk.
+			 * Parse an `InitAckChunk`.
 			 *
 			 * @remarks
-			 * To be used only by `Packet::Parse()`.
+			 * - To be used only by `Packet::Parse()`.
 			 */
 			static InitAckChunk* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t chunkLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			InitAckChunk(uint8_t* buffer, size_t bufferLength);
 

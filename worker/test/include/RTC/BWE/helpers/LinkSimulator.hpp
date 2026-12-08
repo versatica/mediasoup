@@ -16,11 +16,11 @@ namespace bweHelpers
 	 */
 	struct Packet
 	{
-		uint32_t ssrc;
-		uint32_t rtpTimestamp;
-		int64_t sendTimeUs;
-		int64_t arrivalTimeUs;
-		size_t size;
+		uint32_t ssrc{ 0 };
+		uint32_t rtpTimestamp{ 0 };
+		int64_t sendTimeUs{ 0 };
+		int64_t arrivalTimeUs{ 0 };
+		size_t size{ 0 };
 	};
 
 	/**
@@ -30,8 +30,14 @@ namespace bweHelpers
 	class RtpStream
 	{
 	public:
+		/**
+		 * Orders streams by which one is due to produce a frame first.
+		 */
+		static bool Compare(const std::unique_ptr<RtpStream>& lhs, const std::unique_ptr<RtpStream>& rhs);
+
+	public:
 		RtpStream(
-		  int fps,
+		  uint32_t fps,
 		  int64_t bitrateBps,
 		  uint32_t ssrc               = 0,
 		  uint32_t frequency          = 90000,
@@ -85,13 +91,8 @@ namespace bweHelpers
 		 */
 		int64_t GenerateFrame(int64_t timeNowUs, std::vector<Packet>& packets);
 
-		/**
-		 * Orders streams by which one is due to produce a frame first.
-		 */
-		static bool Compare(const std::unique_ptr<RtpStream>& lhs, const std::unique_ptr<RtpStream>& rhs);
-
 	private:
-		const int fps;
+		const uint32_t fps;
 		const uint32_t ssrc;
 		const uint32_t frequency;
 		uint32_t rtpTimestampOffset;
@@ -160,9 +161,13 @@ namespace bweHelpers
 		int64_t GetRequiredNetworkTimeUs(size_t size) const;
 
 	private:
-		// Capacity of the simulated link (bps).
+		/**
+		 * Capacity of the simulated link (bps).
+		 */
 		int64_t capacityBps;
-		// Time at which the latest packet arrived.
+		/**
+		 * Time at which the latest packet arrived.
+		 */
 		int64_t prevArrivalTimeUs;
 		std::vector<std::unique_ptr<RtpStream>> streams;
 	};

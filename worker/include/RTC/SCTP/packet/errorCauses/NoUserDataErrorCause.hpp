@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
 #include "Utils.hpp"
+#include <string>
 
 namespace RTC
 {
@@ -23,12 +24,9 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class NoUserDataErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
@@ -36,34 +34,34 @@ namespace RTC
 
 		public:
 			/**
-			 * Parse a NoUserDataErrorCause.
+			 * Parse a `NoUserDataErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the error cause.
+			 * - `bufferLength` may exceed the exact length of the error cause.
 			 */
 			static NoUserDataErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a NoUserDataErrorCause.
+			 * Create a `NoUserDataErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the error cause real length.
+			 * - `bufferLength` could be greater than the error cause real length.
 			 */
 			static NoUserDataErrorCause* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a NoUserDataErrorCause.
+			 * Parse a `NoUserDataErrorCause`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseErrorCauses()`.
+			 * - To be used only by `Chunk::ParseErrorCauses()`.
 			 */
 			static NoUserDataErrorCause* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t causeLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			NoUserDataErrorCause(uint8_t* buffer, size_t bufferLength);
 
@@ -94,7 +92,8 @@ namespace RTC
 				return NoUserDataErrorCause::NoUserDataErrorCauseHeaderLength;
 			}
 
-			virtual const std::string ContentToString() const override final;
+		private:
+			std::string ContentToString() const final;
 		};
 	} // namespace SCTP
 } // namespace RTC

@@ -1,5 +1,5 @@
-#ifndef MS_RTC_SCTP_OUT_OF_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
-#define MS_RTC_SCTP_OUT_OF_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
+#ifndef MS_RTC_SCTP_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
+#define MS_RTC_SCTP_INVALID_MANDATORY_PARAMETER_ERROR_CAUSE_HPP
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/ErrorCause.hpp"
@@ -21,44 +21,41 @@ namespace RTC
 		 * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 		 */
 
-		// Forward declaration.
-		class Chunk;
-
 		class InvalidMandatoryParameterErrorCause : public ErrorCause
 		{
-			// We need that chunk calls protected and private methods in this class.
+			// We need that `Chunk` calls protected and private methods in this class.
 			friend class Chunk;
 
 		public:
 			/**
-			 * Parse a InvalidMandatoryParameterErrorCause.
+			 * Parse an `InvalidMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` may exceed the exact length of the error cause.
+			 * - `bufferLength` may exceed the exact length of the error cause.
 			 */
 			static InvalidMandatoryParameterErrorCause* Parse(const uint8_t* buffer, size_t bufferLength);
 
 			/**
-			 * Create a InvalidMandatoryParameterErrorCause.
+			 * Create an `InvalidMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
-			 * `bufferLength` could be greater than the error cause real length.
+			 * - `bufferLength` could be greater than the error cause real length.
 			 */
 			static InvalidMandatoryParameterErrorCause* Factory(uint8_t* buffer, size_t bufferLength);
 
 		private:
 			/**
-			 * Parse a InvalidMandatoryParameterErrorCause.
+			 * Parse an `InvalidMandatoryParameterErrorCause`.
 			 *
 			 * @remarks
-			 * To be used only by `Chunk::ParseErrorCauses()`.
+			 * - To be used only by `Chunk::ParseErrorCauses()`.
 			 */
 			static InvalidMandatoryParameterErrorCause* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t causeLength, uint8_t padding);
 
 		private:
 			/**
-			 * Only used by Parse(), ParseStrict() and Factory() static methods.
+			 * Only used by `Parse()`, `ParseStrict()` and `Factory()` static methods.
 			 */
 			InvalidMandatoryParameterErrorCause(uint8_t* buffer, size_t bufferLength);
 

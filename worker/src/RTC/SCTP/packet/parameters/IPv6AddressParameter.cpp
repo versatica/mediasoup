@@ -45,7 +45,7 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("buffer too small");
 			}
 
-			auto* parameter = new IPv6AddressParameter(buffer, bufferLength);
+			auto* const parameter = new IPv6AddressParameter(buffer, bufferLength);
 
 			parameter->InitializeHeader(
 			  Parameter::ParameterType::IPV6_ADDRESS,
@@ -54,7 +54,7 @@ namespace RTC
 			// Must also initialize the IPv6 field to zero.
 			parameter->ResetIPv6Address();
 
-			// No need to invoke SetLength() since parent constructor invoked it.
+			// No need to invoke `SetLength()` since parent constructor invoked it.
 
 			return parameter;
 		}
@@ -74,7 +74,7 @@ namespace RTC
 				return nullptr;
 			}
 
-			auto* parameter = new IPv6AddressParameter(const_cast<uint8_t*>(buffer), bufferLength);
+			auto* const parameter = new IPv6AddressParameter(const_cast<uint8_t*>(buffer), bufferLength);
 
 			return parameter;
 		}
@@ -112,7 +112,7 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* clonedParameter = new IPv6AddressParameter(buffer, bufferLength);
+			auto* const clonedParameter = new IPv6AddressParameter(buffer, bufferLength);
 
 			CloneInto(clonedParameter);
 
@@ -130,7 +130,8 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			auto* softClonedParameter = new IPv6AddressParameter(const_cast<uint8_t*>(buffer), GetLength());
+			auto* const softClonedParameter =
+			  new IPv6AddressParameter(const_cast<uint8_t*>(buffer), GetLength());
 
 			SoftCloneInto(softClonedParameter);
 

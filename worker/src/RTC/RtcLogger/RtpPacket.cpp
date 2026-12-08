@@ -3,31 +3,33 @@
 
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #include "Logger.hpp"
-#include <sstream>
+#include <sstream> // std::stringstream
 
 namespace RTC
 {
 	namespace RtcLogger
 	{
-		// clang-format off
-		const ankerl::unordered_dense::map<RtpPacket::DiscardReason, std::string> RtpPacket::DiscardReason2String = {
-			{ RtpPacket::DiscardReason::NONE,                                    "None"                               },
-			{ RtpPacket::DiscardReason::PRODUCER_NOT_FOUND,                      "ProducerNotFound"                   },
-			{ RtpPacket::DiscardReason::RECV_RTP_STREAM_NOT_FOUND,               "RecvRtpStreamNotFound"              },
-			{ RtpPacket::DiscardReason::RECV_RTP_STREAM_DISCARDED,               "RecvRtpStreamDiscarded"             },
-			{ RtpPacket::DiscardReason::RECV_RTP_RTX_STREAM_DISCARDED,           "RecvRtpRtxStreamDiscarded"          },
-			{ RtpPacket::DiscardReason::CONSUMER_INACTIVE,                       "ConsumerInactive"                   },
-			{ RtpPacket::DiscardReason::INVALID_TARGET_LAYER,                    "InvalidTargetLayer"                 },
-			{ RtpPacket::DiscardReason::UNSUPPORTED_PAYLOAD_TYPE,                "UnsupportedPayloadType"             },
-			{ RtpPacket::DiscardReason::NOT_A_KEYFRAME,                          "NotAKeyframe"                       },
-			{ RtpPacket::DiscardReason::EMPTY_PAYLOAD,                           "EmptyPayload"                       },
-			{ RtpPacket::DiscardReason::SPATIAL_LAYER_MISMATCH,                  "SpatialLayerMismatch"               },
-			{ RtpPacket::DiscardReason::PACKET_PREVIOUS_TO_SPATIAL_LAYER_SWITCH, "PacketPreviousToSpatialLayerSwitch" },
-			{ RtpPacket::DiscardReason::DROPPED_BY_CODEC,                        "DroppedByCodec"                     },
-			{ RtpPacket::DiscardReason::TOO_HIGH_TIMESTAMP_EXTRA_NEEDED,         "TooHighTimestampExtraNeeded"},
-			{ RtpPacket::DiscardReason::SEND_RTP_STREAM_DISCARDED, "SendRtpStreamDiscarded"}
+		const ankerl::unordered_dense::map<RtpPacket::DiscardReason, std::string>
+		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
+		  RtpPacket::DiscardReason2String = {
+			  { RtpPacket::DiscardReason::NONE,                                    "None"                        },
+			  { RtpPacket::DiscardReason::PRODUCER_NOT_FOUND,                      "ProducerNotFound"            },
+			  { RtpPacket::DiscardReason::RECV_RTP_STREAM_NOT_FOUND,               "RecvRtpStreamNotFound"       },
+			  { RtpPacket::DiscardReason::RECV_RTP_STREAM_DISCARDED,               "RecvRtpStreamDiscarded"      },
+			  { RtpPacket::DiscardReason::RECV_RTP_RTX_STREAM_DISCARDED,           "RecvRtpRtxStreamDiscarded"   },
+			  { RtpPacket::DiscardReason::CONSUMER_INACTIVE,                       "ConsumerInactive"            },
+			  { RtpPacket::DiscardReason::INVALID_TARGET_LAYER,                    "InvalidTargetLayer"          },
+			  { RtpPacket::DiscardReason::UNSUPPORTED_PAYLOAD_TYPE,                "UnsupportedPayloadType"      },
+			  { RtpPacket::DiscardReason::NOT_A_KEYFRAME,                          "NotAKeyframe"                },
+			  { RtpPacket::DiscardReason::EMPTY_PAYLOAD,                           "EmptyPayload"                },
+			  { RtpPacket::DiscardReason::SPATIAL_LAYER_MISMATCH,                  "SpatialLayerMismatch"        },
+			  { RtpPacket::DiscardReason::PACKET_PREVIOUS_TO_SPATIAL_LAYER_SWITCH,
+				 "PacketPreviousToSpatialLayerSwitch"                                                              },
+			  { RtpPacket::DiscardReason::DROPPED_BY_CODEC,                        "DroppedByCodec"              },
+			  { RtpPacket::DiscardReason::TOO_HIGH_TIMESTAMP_EXTRA_NEEDED,         "TooHighTimestampExtraNeeded" },
+			  { RtpPacket::DiscardReason::ALREADY_DROPPED_SEQ_NUMBER,              "AlreadyDroppedSeqNumber"     },
+			  { RtpPacket::DiscardReason::SEND_RTP_STREAM_DISCARDED,               "SendRtpStreamDiscarded"      }
 		};
-		// clang-format on
 
 		void RtpPacket::Sent()
 		{
@@ -57,7 +59,7 @@ namespace RTC
 			std::stringstream ss;
 
 			ss << "{";
-			ss << "\"timestamp\": " << this->timestamp;
+			ss << "\"timeMs\": " << this->timeMs;
 
 			if (!this->recvTransportId.empty())
 			{
@@ -85,8 +87,8 @@ namespace RTC
 			ss << ", \"recvSeqNumber\": " << this->recvSeqNumber;
 			ss << ", \"sendSeqNumber\": " << this->sendSeqNumber;
 			ss << ", \"discarded\": " << (this->discarded ? "true" : "false");
-			ss << ", \"discardReason\": '" << RtpPacket::DiscardReason2String.at(this->discardReason)
-			   << "'";
+			ss << R"(, "discardReason": ")" << RtpPacket::DiscardReason2String.at(this->discardReason)
+			   << "\"";
 			ss << "}";
 
 			MS_DUMP_CLEAN(0, "%s", ss.str().c_str());
@@ -96,12 +98,17 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			this->sendTransportId = {};
-			this->routerId        = {};
-			this->producerId      = {};
-			this->sendSeqNumber   = { 0 };
-			this->discarded       = { false };
-			this->discardReason   = { DiscardReason::NONE };
+			// The same received packet is logged once per Consumer it is handed to, and
+			// timeMs, recvTransportId, routerId, producerId, recvRtpTimestamp and
+			// recvSeqNumber are filled only once, before it is handed to any of them.
+			// Resetting them here would leave them empty for every Consumer but the
+			// first.
+			this->sendTransportId  = {};
+			this->consumerId       = {};
+			this->sendRtpTimestamp = 0;
+			this->sendSeqNumber    = 0;
+			this->discarded        = false;
+			this->discardReason    = DiscardReason::NONE;
 		}
 	} // namespace RtcLogger
 } // namespace RTC

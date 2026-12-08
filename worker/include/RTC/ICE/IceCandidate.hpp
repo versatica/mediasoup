@@ -2,10 +2,10 @@
 #define MS_RTC_ICE_ICE_CANDIDATE_HPP
 
 #include "common.hpp"
-#include "FBS/webRtcTransport.h"
 #include "RTC/TcpServer.hpp"
 #include "RTC/TransportTuple.hpp"
 #include "RTC/UdpSocket.hpp"
+#include <FBS/webRtcTransport.h>
 #include <flatbuffers/flatbuffers.h>
 #include <string>
 
@@ -15,6 +15,7 @@ namespace RTC
 	{
 		class IceCandidate
 		{
+		private:
 			using Protocol = TransportTuple::Protocol;
 
 		public:
@@ -31,61 +32,35 @@ namespace RTC
 
 		public:
 			static CandidateType CandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateType type);
+
 			static FBS::WebRtcTransport::IceCandidateType CandidateTypeToFbs(CandidateType type);
+
 			static TcpCandidateType TcpCandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateTcpType type);
+
 			static FBS::WebRtcTransport::IceCandidateTcpType TcpCandidateTypeToFbs(TcpCandidateType type);
 
 		public:
-			IceCandidate(RTC::UdpSocket* udpSocket, uint32_t priority)
-			  : foundation("udpcandidate"),
-			    priority(priority),
-			    address(udpSocket->GetLocalIp()),
-			    protocol(Protocol::UDP),
-			    port(udpSocket->GetLocalPort())
-			{
-			}
+			IceCandidate(const RTC::UdpSocket* udpSocket, uint32_t priority);
 
-			IceCandidate(RTC::UdpSocket* udpSocket, uint32_t priority, std::string& announcedAddress)
-			  : foundation("udpcandidate"),
-			    priority(priority),
-			    address(announcedAddress),
-			    protocol(Protocol::UDP),
-			    port(udpSocket->GetLocalPort())
-			{
-			}
+			IceCandidate(
+			  const RTC::UdpSocket* udpSocket, uint32_t priority, const std::string& announcedAddress);
 
-			IceCandidate(RTC::TcpServer* tcpServer, uint32_t priority)
-			  : foundation("tcpcandidate"),
-			    priority(priority),
-			    address(tcpServer->GetLocalIp()),
-			    protocol(Protocol::TCP),
-			    port(tcpServer->GetLocalPort())
+			IceCandidate(const RTC::TcpServer* tcpServer, uint32_t priority);
 
-			{
-			}
-
-			IceCandidate(RTC::TcpServer* tcpServer, uint32_t priority, std::string& announcedAddress)
-			  : foundation("tcpcandidate"),
-			    priority(priority),
-			    address(announcedAddress),
-			    protocol(Protocol::TCP),
-			    port(tcpServer->GetLocalPort())
-
-			{
-			}
+			IceCandidate(
+			  const RTC::TcpServer* tcpServer, uint32_t priority, const std::string& announcedAddress);
 
 			flatbuffers::Offset<FBS::WebRtcTransport::IceCandidate> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		private:
-			// Others.
-			std::string foundation;
-			uint32_t priority{ 0 };
-			std::string address;
-			Protocol protocol;
-			uint16_t port{ 0 };
-			CandidateType type{ CandidateType::HOST };
-			TcpCandidateType tcpType{ TcpCandidateType::PASSIVE };
+			const std::string foundation;
+			const uint32_t priority;
+			const std::string address;
+			const Protocol protocol;
+			const uint16_t port;
+			const CandidateType type{ CandidateType::HOST };
+			const TcpCandidateType tcpType{ TcpCandidateType::PASSIVE };
 		};
 	} // namespace ICE
 } // namespace RTC

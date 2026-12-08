@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "RTC/SCTP/association/Capabilities.hpp"
 #include "RTC/SCTP/association/NegotiatedCapabilities.hpp"
 #include "RTC/SCTP/packet/Chunk.hpp"
 #include "RTC/SCTP/packet/chunks/InitChunk.hpp"
@@ -79,14 +80,14 @@ SCENARIO("SCTP Negotiated Capabilities", "[sctp][negotiatedcapabilities]")
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::SupportedExtensionsParameter>();
 
 		// NOTE: Missing FORWARD-TSN, but peer announced support for it via
-		// Forward-TSN-Supported parameter negotiation).
-		// NOTE: Missing RE-CONFIG (needed for Partial Reliability Extension
+		// Forward-TSN-Supported parameter.
+		// NOTE: Missing RE-CONFIG (needed for Stream Re-Configuration
 		// negotiation).
 		// NOTE: Missing I-FORWARD-TSN (needed for Message Interleaving negotiation).
 		remoteSupportedExtensionsParameter->AddChunkType(RTC::SCTP::Chunk::ChunkType::I_DATA);
 		remoteSupportedExtensionsParameter->Consolidate();
 
-		auto* const remoteForwardTsnSupportedParameter =
+		const auto* const remoteForwardTsnSupportedParameter =
 		  remoteChunk->BuildParameterInPlace<RTC::SCTP::ForwardTsnSupportedParameter>();
 
 		remoteForwardTsnSupportedParameter->Consolidate();
