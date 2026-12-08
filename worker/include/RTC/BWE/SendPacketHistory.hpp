@@ -51,13 +51,14 @@ namespace RTC
 				 */
 				uint16_t seq{ 0 };
 				/**
-				 * Size of the packet including the overhead up to the IP layer (bytes).
+				 * Size of the packet as the network carries it (bytes): its own length
+				 * plus the IP and UDP or TCP headers and, with SRTP, the authentication
+				 * tag.
 				 *
 				 * @remarks
-				 * - What the link has to carry is what the estimation is about, so the
-				 *   length of the packet on its own falls short. The overhead of the
-				 *   path it takes is what `RTC::TransportTuple::GetPacketOverhead()`
-				 *   answers.
+				 * - The estimation is about what the link carries, so the length of the
+				 *   packet on its own falls short. `RTC::Transport::GetPacketOverhead()`
+				 *   gives that overhead.
 				 */
 				size_t size{ 0 };
 				/**

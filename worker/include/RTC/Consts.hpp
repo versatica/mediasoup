@@ -58,7 +58,7 @@ namespace RTC
 		constexpr size_t OutgoingRtpPacketMaxSize{ 2048 };
 
 		/**
-		 * Bytes that RTX encoding adds to a RTP packet (the original sequence
+		 * Bytes that RTX encoding adds to an RTP packet (the original sequence
 		 * number).
 		 *
 		 * @see https://datatracker.ietf.org/doc/html/rfc4588#section-4
@@ -66,7 +66,7 @@ namespace RTC
 		constexpr size_t RtxOverhead{ 2 };
 
 		/**
-		 * Most bytes that SRTP adds to a RTP packet when protecting it (the longest
+		 * Most bytes that SRTP adds to an RTP packet when protecting it (the longest
 		 * authentication tag).
 		 */
 		constexpr size_t SrtpMaxOverhead{ 16 };
