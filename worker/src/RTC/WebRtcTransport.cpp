@@ -944,9 +944,6 @@ namespace RTC
 			return;
 		}
 
-		// Trick for clients performing aggressive ICE regardless we are ICE-Lite.
-		this->iceServer->MayForceSelectedTuple(tuple);
-
 		// Check that DTLS status is 'connecting' or 'connected'.
 		if (
 		  this->dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CONNECTING ||
@@ -954,7 +951,13 @@ namespace RTC
 		{
 			MS_DEBUG_DEV("DTLS data received, passing it to the DTLS transport");
 
-			this->dtlsTransport->ProcessDtlsData(data, len, receivedAtUs);
+			// Trick for clients performing aggressive ICE regardless we are ICE-Lite.
+			// Only done if the data carried authenticated DTLS records, since the
+			// source address of a valid tuple can be spoofed.
+			if (this->dtlsTransport->ProcessDtlsData(data, len, receivedAtUs))
+			{
+				this->iceServer->MayForceSelectedTuple(tuple);
+			}
 		}
 		else
 		{
@@ -1098,6 +1101,9 @@ namespace RTC
 
 			return;
 		}
+
+		// Trick for clients performing aggressive ICE regardless we are ICE-Lite.
+		this->iceServer->MayForceSelectedTuple(tuple);
 
 		// Pass the packet to the parent transport.
 		RTC::Transport::ReceiveRtcpCompoundPacket(compoundPacket.get(), receivedAtUs);

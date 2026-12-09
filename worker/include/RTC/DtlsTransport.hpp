@@ -192,7 +192,11 @@ namespace RTC
 
 		bool SetRemoteFingerprint(const Fingerprint& fingerprint);
 
-		void ProcessDtlsData(const uint8_t* data, size_t len, int64_t receivedAtUs);
+		/**
+		 * @returns Whether the given data carried at least one authenticated DTLS
+		 *   record of application data, which has been passed to the listener.
+		 */
+		bool ProcessDtlsData(const uint8_t* data, size_t len, int64_t receivedAtUs);
 
 		DtlsState GetState() const
 		{

@@ -668,8 +668,10 @@ SCENARIO("DTLS Transport", "[dtls]")
 		applicationDataDatagram.insert(
 		  applicationDataDatagram.end(), closeAlertDatagram.begin(), closeAlertDatagram.end());
 
-		deliverPendingDatagrams(client, server);
-
+		REQUIRE(
+		  server.dtlsTransport->ProcessDtlsData(
+		    applicationDataDatagram.data(), applicationDataDatagram.size(), server.shared.GetTimeUs()) ==
+		  true);
 		REQUIRE(
 		  server.listener.receivedApplicationData == std::vector<std::vector<uint8_t>>{ clientData });
 		REQUIRE(server.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CLOSED);
@@ -790,12 +792,12 @@ SCENARIO("DTLS Transport", "[dtls]")
 
 		startHandshake(client, server, getLocalSha256Fingerprint());
 
-		server.dtlsTransport->ProcessDtlsData(
-		  WrongVersionRecord.data(), WrongVersionRecord.size(), server.shared.GetTimeUs());
-
-		client.dtlsTransport->ProcessDtlsData(
-		  WrongVersionRecord.data(), WrongVersionRecord.size(), client.shared.GetTimeUs());
-
+		REQUIRE(
+		  server.dtlsTransport->ProcessDtlsData(
+		    WrongVersionRecord.data(), WrongVersionRecord.size(), server.shared.GetTimeUs()) == false);
+		REQUIRE(
+		  client.dtlsTransport->ProcessDtlsData(
+		    WrongVersionRecord.data(), WrongVersionRecord.size(), client.shared.GetTimeUs()) == false);
 		REQUIRE(client.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CONNECTING);
 		REQUIRE(server.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CONNECTING);
 		REQUIRE(client.listener.onFailedCalls == 0);
@@ -814,11 +816,12 @@ SCENARIO("DTLS Transport", "[dtls]")
 
 		connectDtlsTransports(client, server);
 
-		server.dtlsTransport->ProcessDtlsData(
-		  WrongVersionRecord.data(), WrongVersionRecord.size(), server.shared.GetTimeUs());
-		server.dtlsTransport->ProcessDtlsData(
-		  UndecryptableRecord.data(), UndecryptableRecord.size(), server.shared.GetTimeUs());
-
+		REQUIRE(
+		  server.dtlsTransport->ProcessDtlsData(
+		    WrongVersionRecord.data(), WrongVersionRecord.size(), server.shared.GetTimeUs()) == false);
+		REQUIRE(
+		  server.dtlsTransport->ProcessDtlsData(
+		    UndecryptableRecord.data(), UndecryptableRecord.size(), server.shared.GetTimeUs()) == false);
 		REQUIRE(server.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CONNECTED);
 		REQUIRE(server.listener.onFailedCalls == 0);
 		REQUIRE(server.listener.onClosedCalls == 0);
