@@ -1640,11 +1640,11 @@ namespace RTC
 			return false;
 		}
 
-		this->remoteCertificate = Certificate{
-			.fingerprint = { .algorithm = FingerprintAlgorithm::SHA256, .value = sha256Fingerprint.value() },
-			.base64 = base64.value(),
-			.pem    = pem.value()
-		};
+		const Fingerprint fingerprint{ .algorithm = FingerprintAlgorithm::SHA256,
+		                               .value     = sha256Fingerprint.value() };
+
+		this->remoteCertificate =
+		  Certificate{ .fingerprint = fingerprint, .base64 = base64.value(), .pem = pem.value() };
 
 		return true;
 	}
