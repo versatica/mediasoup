@@ -495,10 +495,12 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 
 		REQUIRE(timer != nullptr);
 		REQUIRE(isSelectedTuple(iceServer, tuple1));
+		REQUIRE(iceServer.GetTuples().size() == 2);
 
 		iceServer.RemoveTuple(std::addressof(tuple1));
 
 		REQUIRE(listener.tupleRemovedCount == 1);
+		REQUIRE(iceServer.GetTuples().size() == 1);
 		REQUIRE(!iceServer.IsValidTuple(std::addressof(tuple1)));
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::CONNECTED);
 		REQUIRE(isSelectedTuple(iceServer, tuple2));
@@ -507,6 +509,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		iceServer.RemoveTuple(std::addressof(tuple2));
 
 		REQUIRE(listener.tupleRemovedCount == 2);
+		REQUIRE(iceServer.GetTuples().empty());
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::DISCONNECTED);
 		REQUIRE(listener.disconnectedCount == 1);
 		REQUIRE(iceServer.GetSelectedTuple() == nullptr);
@@ -544,6 +547,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 
 		REQUIRE(listener.tupleAddedCount == TooManyTuples);
 		REQUIRE(listener.tupleRemovedCount == 1);
+		REQUIRE(iceServer.GetTuples().size() == TooManyTuples - 1);
 
 		// The first tuple is the selected one, so the second one is removed.
 		REQUIRE(isSelectedTuple(iceServer, tuples.at(0)));

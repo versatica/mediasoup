@@ -1347,13 +1347,12 @@ namespace RTC
 	}
 
 	void WebRtcTransport::OnDtlsTransportConnected(
-	  RTC::DtlsTransport* /*dtlsTransport*/,
+	  RTC::DtlsTransport* dtlsTransport,
 	  RTC::SrtpSession::CryptoSuite srtpCryptoSuite,
 	  const uint8_t* srtpLocalKey,
 	  size_t srtpLocalKeyLen,
 	  const uint8_t* srtpRemoteKey,
-	  size_t srtpRemoteKeyLen,
-	  const std::string& remoteCert)
+	  size_t srtpRemoteKeyLen)
 	{
 		MS_TRACE();
 
@@ -1382,7 +1381,10 @@ namespace RTC
 			  FBS::WebRtcTransport::CreateDtlsStateChangeNotificationDirect(
 			    this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			    FBS::WebRtcTransport::DtlsState::CONNECTED,
-			    remoteCert.c_str());
+			    // The DTLS transport only notifies the connection once the remote
+			    // certificate has been validated, so it is set.
+			    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			    dtlsTransport->GetRemoteCertificate().value().pem.c_str());
 
 			this->shared->GetChannelNotifier()->Emit(
 			  this->id,

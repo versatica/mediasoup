@@ -54,6 +54,11 @@ public:
 	virtual int64_t GetTimeUs() = 0;
 
 	/**
+	 * Get current time since the Unix epoch (ms).
+	 */
+	virtual int64_t GetTimeEpochMs() = 0;
+
+	/**
 	 * Get the time at which the current iteration of the event loop began (ms).
 	 *
 	 * @remarks

@@ -587,12 +587,6 @@ namespace Utils
 
 	class Time
 	{
-	public:
-		/**
-		 * Seconds from Jan 1, 1900 to Jan 1, 1970.
-		 */
-		static constexpr uint32_t UnixNtpOffsetSec{ 0x83AA7E80 };
-
 	private:
 		/**
 		 * NTP fractional unit.

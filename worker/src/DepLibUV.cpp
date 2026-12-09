@@ -3,11 +3,18 @@
 
 #include "DepLibUV.hpp"
 #include "Logger.hpp"
-#include "Utils.hpp"
+
+/* Static. */
+
+/**
+ * Microseconds from Jan 1, 1900 (NTP epoch) to Jan 1, 1970 (Unix epoch).
+ */
+static constexpr int64_t UnixNtpOffsetUs{ 2208988800000000 };
 
 /* Class variables. */
 
 thread_local std::unique_ptr<uv_loop_t> DepLibUV::loop;
+thread_local int64_t DepLibUV::unixOffsetUs{ 0 };
 thread_local int64_t DepLibUV::ntpOffsetUs{ 0 };
 
 /* Static methods for UV callbacks. */
@@ -175,8 +182,9 @@ void DepLibUV::ClassInit()
 		MS_ABORT("libuv loop initialization failed");
 	}
 
-	// Take the distance from our own monotonic clock to the NTP epoch just once, so that
-	// the NTP timestamps we generate never step when the system clock is adjusted.
+	// Take the distance from our own monotonic clock to the Unix and NTP epochs just
+	// once, so that the timestamps we generate never step when the system clock is
+	// adjusted.
 	uv_timeval64_t timeval{}; // NOLINT(cppcoreguidelines-pro-type-member-init)
 
 	if (uv_gettimeofday(std::addressof(timeval)) != 0)
@@ -185,9 +193,9 @@ void DepLibUV::ClassInit()
 	}
 
 	const int64_t unixUs = (timeval.tv_sec * 1000000) + static_cast<int64_t>(timeval.tv_usec);
-	const int64_t ntpUs  = unixUs + (static_cast<int64_t>(Utils::Time::UnixNtpOffsetSec) * 1000000);
 
-	DepLibUV::ntpOffsetUs = ntpUs - DepLibUV::GetTimeUs();
+	DepLibUV::unixOffsetUs = unixUs - DepLibUV::GetTimeUs();
+	DepLibUV::ntpOffsetUs  = DepLibUV::unixOffsetUs + UnixNtpOffsetUs;
 }
 
 void DepLibUV::ClassDestroy()

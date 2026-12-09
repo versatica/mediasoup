@@ -109,6 +109,7 @@ namespace RTC
 		  { "sha-512", DtlsTransport::FingerprintAlgorithm::SHA512 }
 	};
 	thread_local std::vector<DtlsTransport::Fingerprint> DtlsTransport::localFingerprints;
+	thread_local DtlsTransport::Certificate DtlsTransport::localCertificate;
 	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 	const std::vector<DtlsTransport::SrtpCryptoSuiteMapEntry> DtlsTransport::SrtpCryptoSuites = {
 		{ .cryptoSuite = RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM,
@@ -655,80 +656,178 @@ namespace RTC
 
 		for (const auto& [algorithmString, algorithm] : DtlsTransport::String2FingerprintAlgorithm)
 		{
-			const EVP_MD* hashFunction;
+			const auto hexFingerprint =
+			  DtlsTransport::GetCertificateFingerprint(DtlsTransport::certificate, algorithm);
 
-			uint8_t binaryFingerprint[EVP_MAX_MD_SIZE];
-			unsigned int size{ 0 };
-			char hexFingerprint[(EVP_MAX_MD_SIZE * 3) + 1];
-
-			switch (algorithm)
+			if (!hexFingerprint.has_value())
 			{
-				case FingerprintAlgorithm::SHA1:
-				{
-					hashFunction = EVP_sha1();
-
-					break;
-				}
-
-				case FingerprintAlgorithm::SHA224:
-				{
-					hashFunction = EVP_sha224();
-
-					break;
-				}
-
-				case FingerprintAlgorithm::SHA256:
-				{
-					hashFunction = EVP_sha256();
-
-					break;
-				}
-
-				case FingerprintAlgorithm::SHA384:
-				{
-					hashFunction = EVP_sha384();
-
-					break;
-				}
-
-				case FingerprintAlgorithm::SHA512:
-				{
-					hashFunction = EVP_sha512();
-
-					break;
-				}
-
-				default:
-				{
-					MS_THROW_ERROR("unknown algorithm");
-				}
+				MS_THROW_ERROR("fingerprints generation failed");
 			}
 
-			const int ret = X509_digest(
-			  DtlsTransport::certificate, hashFunction, binaryFingerprint, std::addressof(size));
-
-			if (ret == 0 || size == 0)
-			{
-				MS_ERROR("X509_digest() failed");
-
-				MS_THROW_ERROR("Fingerprints generation failed");
-			}
-
-			// Convert to hexadecimal format in uppercase with colons.
-			for (unsigned int i{ 0 }; i < size; ++i)
-			{
-				std::snprintf(hexFingerprint + (i * 3), 4, "%.2X:", binaryFingerprint[i]);
-			}
-
-			hexFingerprint[(size * 3) - 1] = '\0';
-
-			MS_DEBUG_TAG(dtls, "%-7s fingerprint: %s", algorithmString.c_str(), hexFingerprint);
+			MS_DEBUG_TAG(
+			  dtls, "%-7s fingerprint: %s", algorithmString.c_str(), hexFingerprint.value().c_str());
 
 			// Store it in the vector.
-			const DtlsTransport::Fingerprint fingerprint{ .algorithm = algorithm, .value = hexFingerprint };
+			const DtlsTransport::Fingerprint fingerprint{ .algorithm = algorithm,
+			                                              .value     = hexFingerprint.value() };
 
 			DtlsTransport::localFingerprints.push_back(fingerprint);
+
+			if (algorithm == FingerprintAlgorithm::SHA256)
+			{
+				DtlsTransport::localCertificate.fingerprint = fingerprint;
+			}
 		}
+
+		const auto base64 = DtlsTransport::GetCertificateBase64(DtlsTransport::certificate);
+		const auto pem    = DtlsTransport::GetCertificatePem(DtlsTransport::certificate);
+
+		if (!base64.has_value() || !pem.has_value())
+		{
+			MS_THROW_ERROR("certificate encoding failed");
+		}
+
+		DtlsTransport::localCertificate.base64 = base64.value();
+		DtlsTransport::localCertificate.pem    = pem.value();
+	}
+
+	std::optional<std::string> DtlsTransport::GetCertificateFingerprint(
+	  const X509* certificate, FingerprintAlgorithm algorithm)
+	{
+		MS_TRACE();
+
+		const EVP_MD* hashFunction;
+
+		uint8_t binaryFingerprint[EVP_MAX_MD_SIZE];
+		unsigned int size{ 0 };
+		char hexFingerprint[(EVP_MAX_MD_SIZE * 3) + 1];
+
+		switch (algorithm)
+		{
+			case FingerprintAlgorithm::SHA1:
+			{
+				hashFunction = EVP_sha1();
+
+				break;
+			}
+
+			case FingerprintAlgorithm::SHA224:
+			{
+				hashFunction = EVP_sha224();
+
+				break;
+			}
+
+			case FingerprintAlgorithm::SHA256:
+			{
+				hashFunction = EVP_sha256();
+
+				break;
+			}
+
+			case FingerprintAlgorithm::SHA384:
+			{
+				hashFunction = EVP_sha384();
+
+				break;
+			}
+
+			case FingerprintAlgorithm::SHA512:
+			{
+				hashFunction = EVP_sha512();
+
+				break;
+			}
+
+				NO_DEFAULT();
+		}
+
+		const int ret = X509_digest(certificate, hashFunction, binaryFingerprint, std::addressof(size));
+
+		if (ret == 0 || size == 0)
+		{
+			MS_ERROR("X509_digest() failed");
+
+			return std::nullopt;
+		}
+
+		// Convert to hexadecimal format in uppercase with colons.
+		for (uint32_t i{ 0 }; i < size; ++i)
+		{
+			std::snprintf(hexFingerprint + (i * 3), 4, "%.2X:", binaryFingerprint[i]);
+		}
+
+		hexFingerprint[(size * 3) - 1] = '\0';
+
+		return hexFingerprint;
+	}
+
+	std::optional<std::string> DtlsTransport::GetCertificateBase64(const X509* certificate)
+	{
+		MS_TRACE();
+
+		// Get the length of the certificate in DER format.
+		const int len = i2d_X509(certificate, nullptr);
+
+		if (len <= 0)
+		{
+			LOG_OPENSSL_ERROR("i2d_X509() failed");
+
+			return std::nullopt;
+		}
+
+		std::vector<uint8_t> der(static_cast<size_t>(len));
+		uint8_t* derPtr = der.data();
+
+		if (i2d_X509(certificate, std::addressof(derPtr)) != len)
+		{
+			LOG_OPENSSL_ERROR("i2d_X509() failed");
+
+			return std::nullopt;
+		}
+
+		return Utils::String::Base64Encode(der.data(), der.size());
+	}
+
+	std::optional<std::string> DtlsTransport::GetCertificatePem(const X509* certificate)
+	{
+		MS_TRACE();
+
+		BIO* const bio = BIO_new(BIO_s_mem());
+
+		// Ensure the underlying `BUF_MEM` structure is also freed.
+		// NOTE: Avoid stupid "warning: value computed is not used [-Wunused-value]"
+		// since `BIO_set_close()` always returns 1.
+		static_cast<void>(BIO_set_close(bio, BIO_CLOSE));
+
+		if (PEM_write_bio_X509(bio, certificate) != 1)
+		{
+			LOG_OPENSSL_ERROR("PEM_write_bio_X509() failed");
+
+			BIO_free(bio);
+
+			return std::nullopt;
+		}
+
+		BUF_MEM* mem;
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
+		BIO_get_mem_ptr(bio, std::addressof(mem));
+
+		if (!mem || !mem->data || mem->length == 0)
+		{
+			LOG_OPENSSL_ERROR("BIO_get_mem_ptr() failed");
+
+			BIO_free(bio);
+
+			return std::nullopt;
+		}
+
+		std::string pem(mem->data, mem->length);
+
+		BIO_free(bio);
+
+		return pem;
 	}
 
 	/* Instance methods. */
@@ -824,6 +923,10 @@ namespace RTC
 	{
 		MS_TRACE();
 
+		const std::string remoteCertificateFingerprint =
+		  this->remoteCertificate.has_value() ? this->remoteCertificate.value().fingerprint.value
+			                                    : "none";
+
 		std::string state{ "new" };
 		std::string role{ "none" };
 
@@ -888,9 +991,23 @@ namespace RTC
 		}
 
 		MS_DUMP_CLEAN(indentation, "<DtlsTransport>");
+
 		MS_DUMP_CLEAN(indentation, "  state: %s", state.c_str());
 		MS_DUMP_CLEAN(indentation, "  role: %s", role.c_str());
 		MS_DUMP_CLEAN(indentation, "  handshake done: %s", this->handshakeDone ? "yes" : "no");
+		MS_DUMP_CLEAN(
+		  indentation, "  negotiated cipher: %s", GetNegotiatedCipher().value_or("none").c_str());
+		MS_DUMP_CLEAN(
+		  indentation, "  negotiated group: %s", GetNegotiatedGroup().value_or("none").c_str());
+		MS_DUMP_CLEAN(
+		  indentation,
+		  "  local certificate fingerprint (sha-256): %s",
+		  DtlsTransport::localCertificate.fingerprint.value.c_str());
+		MS_DUMP_CLEAN(
+		  indentation,
+		  "  remote certificate fingerprint (sha-256): %s",
+		  remoteCertificateFingerprint.c_str());
+
 		MS_DUMP_CLEAN(indentation, "</DtlsTransport>");
 	}
 
@@ -1098,6 +1215,52 @@ namespace RTC
 		}
 	}
 
+	std::optional<std::string> DtlsTransport::GetNegotiatedCipher() const
+	{
+		MS_TRACE();
+
+		if (!this->handshakeDone)
+		{
+			return std::nullopt;
+		}
+
+		const SSL_CIPHER* const cipher = SSL_get_current_cipher(this->ssl);
+
+		if (!cipher)
+		{
+			return std::nullopt;
+		}
+
+		const char* const name = SSL_CIPHER_standard_name(cipher);
+
+		if (!name)
+		{
+			return std::nullopt;
+		}
+
+		return name;
+	}
+
+	std::optional<std::string> DtlsTransport::GetNegotiatedGroup() const
+	{
+		MS_TRACE();
+
+		if (!this->handshakeDone)
+		{
+			return std::nullopt;
+		}
+
+		const auto groupNid    = static_cast<int>(SSL_get_negotiated_group(this->ssl));
+		const char* const name = SSL_group_to_name(this->ssl, groupNid);
+
+		if (!name)
+		{
+			return std::nullopt;
+		}
+
+		return name;
+	}
+
 	bool DtlsTransport::SendApplicationData(const uint8_t* data, size_t len)
 	{
 		MS_TRACE();
@@ -1174,6 +1337,7 @@ namespace RTC
 		this->state            = DtlsState::NEW;
 		this->handshakeDone    = false;
 		this->handshakeDoneNow = false;
+		this->remoteCertificate.reset();
 
 		// Reset SSL status.
 		const int ret = SSL_clear(this->ssl);
@@ -1429,13 +1593,7 @@ namespace RTC
 
 		MS_ASSERT(this->remoteFingerprint.has_value(), "remote fingerprint not set");
 
-		const EVP_MD* hashFunction;
-
 		X509* const certificate = SSL_get_peer_certificate(this->ssl);
-		uint8_t binaryFingerprint[EVP_MAX_MD_SIZE];
-		unsigned int size{ 0 };
-		char hexFingerprint[(EVP_MAX_MD_SIZE * 3) + 1];
-		int ret;
 
 		if (!certificate)
 		{
@@ -1444,72 +1602,23 @@ namespace RTC
 			return false;
 		}
 
-		switch (this->remoteFingerprint.value().algorithm)
-		{
-			case FingerprintAlgorithm::SHA1:
-			{
-				hashFunction = EVP_sha1();
-
-				break;
-			}
-
-			case FingerprintAlgorithm::SHA224:
-			{
-				hashFunction = EVP_sha224();
-
-				break;
-			}
-
-			case FingerprintAlgorithm::SHA256:
-			{
-				hashFunction = EVP_sha256();
-
-				break;
-			}
-
-			case FingerprintAlgorithm::SHA384:
-			{
-				hashFunction = EVP_sha384();
-
-				break;
-			}
-
-			case FingerprintAlgorithm::SHA512:
-			{
-				hashFunction = EVP_sha512();
-
-				break;
-			}
-
-				NO_DEFAULT();
-		}
-
 		// Compare the remote fingerprint with the value given via signaling.
-		ret = X509_digest(certificate, hashFunction, binaryFingerprint, std::addressof(size));
+		const auto hexFingerprint = DtlsTransport::GetCertificateFingerprint(
+		  certificate, this->remoteFingerprint.value().algorithm);
 
-		if (ret == 0 || size == 0)
+		if (!hexFingerprint.has_value())
 		{
-			MS_ERROR("X509_digest() failed");
-
 			X509_free(certificate);
 
 			return false;
 		}
 
-		// Convert to hexadecimal format in uppercase with colons.
-		for (unsigned int i{ 0 }; i < size; ++i)
-		{
-			std::snprintf(hexFingerprint + (i * 3), 4, "%.2X:", binaryFingerprint[i]);
-		}
-
-		hexFingerprint[(size * 3) - 1] = '\0';
-
-		if (this->remoteFingerprint.value().value != hexFingerprint)
+		if (this->remoteFingerprint.value().value != hexFingerprint.value())
 		{
 			MS_WARN_TAG(
 			  dtls,
 			  "fingerprint in the remote certificate (%s) does not match the announced one (%s)",
-			  hexFingerprint,
+			  hexFingerprint.value().c_str(),
 			  this->remoteFingerprint.value().value.c_str());
 
 			X509_free(certificate);
@@ -1519,46 +1628,23 @@ namespace RTC
 
 		MS_DEBUG_TAG(dtls, "valid remote fingerprint");
 
-		// Get the remote certificate in PEM format.
-
-		BIO* const bio = BIO_new(BIO_s_mem());
-
-		// Ensure the underlying `BUF_MEM` structure is also freed.
-		// NOTE: Avoid stupid "warning: value computed is not used [-Wunused-value]"
-		// since `BIO_set_close()` always returns 1.
-		static_cast<void>(BIO_set_close(bio, BIO_CLOSE));
-
-		ret = PEM_write_bio_X509(bio, certificate);
-
-		if (ret != 1)
-		{
-			LOG_OPENSSL_ERROR("PEM_write_bio_X509() failed");
-
-			X509_free(certificate);
-			BIO_free(bio);
-
-			return false;
-		}
-
-		BUF_MEM* mem;
-
-		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
-		BIO_get_mem_ptr(bio, std::addressof(mem));
-
-		if (!mem || !mem->data || mem->length == 0)
-		{
-			LOG_OPENSSL_ERROR("BIO_get_mem_ptr() failed");
-
-			X509_free(certificate);
-			BIO_free(bio);
-
-			return false;
-		}
-
-		this->remoteCert = std::string(mem->data, mem->length);
+		const auto sha256Fingerprint =
+		  DtlsTransport::GetCertificateFingerprint(certificate, FingerprintAlgorithm::SHA256);
+		const auto base64 = DtlsTransport::GetCertificateBase64(certificate);
+		const auto pem    = DtlsTransport::GetCertificatePem(certificate);
 
 		X509_free(certificate);
-		BIO_free(bio);
+
+		if (!sha256Fingerprint.has_value() || !base64.has_value() || !pem.has_value())
+		{
+			return false;
+		}
+
+		this->remoteCertificate = Certificate{
+			.fingerprint = { .algorithm = FingerprintAlgorithm::SHA256, .value = sha256Fingerprint.value() },
+			.base64 = base64.value(),
+			.pem    = pem.value()
+		};
 
 		return true;
 	}
@@ -1655,13 +1741,7 @@ namespace RTC
 		// Set state and notify the listener.
 		this->state = DtlsState::CONNECTED;
 		this->listener->OnDtlsTransportConnected(
-		  this,
-		  srtpCryptoSuite,
-		  srtpLocalMasterKey,
-		  srtpMasterLength,
-		  srtpRemoteMasterKey,
-		  srtpMasterLength,
-		  this->remoteCert);
+		  this, srtpCryptoSuite, srtpLocalMasterKey, srtpMasterLength, srtpRemoteMasterKey, srtpMasterLength);
 	}
 
 	std::optional<RTC::SrtpSession::CryptoSuite> DtlsTransport::GetNegotiatedSrtpCryptoSuite() const

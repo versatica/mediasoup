@@ -103,6 +103,11 @@ namespace RTC
 				return this->state;
 			}
 
+			const std::list<RTC::TransportTuple>& GetTuples() const
+			{
+				return this->tuples;
+			}
+
 			RTC::TransportTuple* GetSelectedTuple() const
 			{
 				return this->selectedTuple;

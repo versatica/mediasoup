@@ -1,18 +1,17 @@
 #include "common.hpp"
 #include "RTC/SrtpSession.hpp"
-#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 SCENARIO("SRTP Session", "[srtp]")
 {
 	// RTP packet with a 12 bytes header (version 2, no padding, no extension, no
 	// CSRC) followed by 8 bytes of payload.
-	const std::array<uint8_t, 20> rtpPacket{ 0x80, 0x60, 0x00, 0x01, 0x00, 0x00, 0x00,
-	                                         0x01, 0x11, 0x22, 0x33, 0x44, 0x01, 0x02,
-	                                         0x03, 0x04, 0x05, 0x06, 0x07, 0x08 };
+	const std::vector<uint8_t> rtpPacket{ 0x80, 0x60, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x11, 0x22,
+	                                      0x33, 0x44, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08 };
 
 	// Concatenated master key and salt, long enough for every crypto suite.
-	const std::array<uint8_t, 64> keyAndSalt{};
+	const std::vector<uint8_t> keyAndSalt(64, 0);
 
 	// Checks that `GetRtpProtectTrailerLength()` is exactly what encrypting an
 	// RTP packet adds to it.
@@ -53,5 +52,24 @@ SCENARIO("SRTP Session", "[srtp]")
 	{
 		// 32 bytes of master key and 12 of master salt.
 		checkRtpProtectTrailerLength(RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM, 44);
+	}
+
+	SECTION("GetCryptoSuite() returns the crypto suite given to the constructor")
+	{
+		// Every crypto suite with the length of its master key and salt.
+		const std::vector<std::pair<RTC::SrtpSession::CryptoSuite, size_t>> cryptoSuites{
+			{ RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80, 30 },
+			{ RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32, 30 },
+			{ RTC::SrtpSession::CryptoSuite::AEAD_AES_128_GCM,        28 },
+			{ RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM,        44 }
+		};
+
+		for (const auto& [cryptoSuite, keyLen] : cryptoSuites)
+		{
+			const RTC::SrtpSession srtpSession(
+			  RTC::SrtpSession::Type::INBOUND, cryptoSuite, keyAndSalt.data(), keyLen);
+
+			REQUIRE(srtpSession.GetCryptoSuite() == cryptoSuite);
+		}
 	}
 }

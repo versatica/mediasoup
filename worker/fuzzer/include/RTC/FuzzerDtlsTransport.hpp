@@ -3,7 +3,6 @@
 
 #include "common.hpp"
 #include "RTC/DtlsTransport.hpp"
-#include <string>
 
 namespace FuzzerRtcDtlsTransport
 {
@@ -20,8 +19,7 @@ namespace FuzzerRtcDtlsTransport
 		  const uint8_t* srtpLocalKey,
 		  size_t srtpLocalKeyLen,
 		  const uint8_t* srtpRemoteKey,
-		  size_t srtpRemoteKeyLen,
-		  const std::string& remoteCert) override;
+		  size_t srtpRemoteKeyLen) override;
 
 		void OnDtlsTransportFailed(RTC::DtlsTransport* dtlsTransport) override;
 

@@ -91,8 +91,7 @@ SCENARIO("DTLS Transport", "[dtls]")
 		  const uint8_t* srtpLocalKey,
 		  size_t srtpLocalKeyLen,
 		  const uint8_t* srtpRemoteKey,
-		  size_t srtpRemoteKeyLen,
-		  const std::string& /*remoteCert*/) override
+		  size_t srtpRemoteKeyLen) override
 		{
 			++this->onConnectedCalls;
 			this->srtpLocalKey.assign(srtpLocalKey, srtpLocalKey + srtpLocalKeyLen);
@@ -371,6 +370,53 @@ SCENARIO("DTLS Transport", "[dtls]")
 		connectDtlsTransports(client, server);
 		checkSentDatagrams(client.listener);
 		checkSentDatagrams(server.listener);
+	}
+
+	SECTION("negotiated parameters and remote certificate are only available once connected")
+	{
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		const auto& localCertificate = client.dtlsTransport->GetLocalCertificate();
+
+		REQUIRE(
+		  localCertificate.fingerprint.algorithm == RTC::DtlsTransport::FingerprintAlgorithm::SHA256);
+		REQUIRE(localCertificate.fingerprint.value == getLocalSha256Fingerprint().value);
+		REQUIRE(!localCertificate.base64.empty());
+		REQUIRE(localCertificate.pem.starts_with("-----BEGIN CERTIFICATE-----"));
+		REQUIRE(!client.dtlsTransport->GetNegotiatedCipher().has_value());
+		REQUIRE(!client.dtlsTransport->GetNegotiatedGroup().has_value());
+		REQUIRE(!client.dtlsTransport->GetRemoteCertificate().has_value());
+		REQUIRE(!server.dtlsTransport->GetNegotiatedCipher().has_value());
+		REQUIRE(!server.dtlsTransport->GetNegotiatedGroup().has_value());
+		REQUIRE(!server.dtlsTransport->GetRemoteCertificate().has_value());
+
+		connectDtlsTransports(client, server);
+
+		REQUIRE(client.dtlsTransport->GetNegotiatedCipher().has_value());
+		REQUIRE(client.dtlsTransport->GetNegotiatedGroup().has_value());
+		REQUIRE(
+		  client.dtlsTransport->GetNegotiatedCipher() == server.dtlsTransport->GetNegotiatedCipher());
+		REQUIRE(client.dtlsTransport->GetNegotiatedGroup() == server.dtlsTransport->GetNegotiatedGroup());
+
+		// Both DTLS transports use the same certificate, so the remote certificate
+		// of each one is the local one.
+		for (const auto* dtlsTransport : { client.dtlsTransport.get(), server.dtlsTransport.get() })
+		{
+			const auto& remoteCertificate = dtlsTransport->GetRemoteCertificate();
+
+			REQUIRE(remoteCertificate.has_value());
+
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			const auto& remoteCertificateValue = remoteCertificate.value();
+
+			REQUIRE(
+			  remoteCertificateValue.fingerprint.algorithm ==
+			  RTC::DtlsTransport::FingerprintAlgorithm::SHA256);
+			REQUIRE(remoteCertificateValue.fingerprint.value == localCertificate.fingerprint.value);
+			REQUIRE(remoteCertificateValue.base64 == localCertificate.base64);
+			REQUIRE(remoteCertificateValue.pem == localCertificate.pem);
+		}
 	}
 
 	SECTION("handshake with a certificate that does not fit in a datagram succeeds")
@@ -867,12 +913,15 @@ SCENARIO("DTLS Transport", "[dtls]")
 
 		connectDtlsTransports(client, server);
 
+		REQUIRE(client.dtlsTransport->GetRemoteCertificate().has_value());
+
 		// Changing its role resets it, which sends a close alert to the peer and
 		// nothing else, since as server it waits for a ClientHello.
 		client.dtlsTransport->Run(RTC::DtlsTransport::Role::SERVER);
 
 		REQUIRE(client.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CONNECTING);
 		REQUIRE(client.listener.pendingDatagrams.size() == 1);
+		REQUIRE(!client.dtlsTransport->GetRemoteCertificate().has_value());
 
 		deliverPendingDatagrams(client, server);
 

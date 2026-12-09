@@ -63,6 +63,23 @@ namespace RTC
 			std::string value;
 		};
 
+	public:
+		struct Certificate
+		{
+			/**
+			 * SHA-256 fingerprint of the certificate.
+			 */
+			Fingerprint fingerprint;
+			/**
+			 * Certificate in DER format, encoded in base64.
+			 */
+			std::string base64;
+			/**
+			 * Certificate in PEM format.
+			 */
+			std::string pem;
+		};
+
 	private:
 		struct SrtpCryptoSuiteMapEntry
 		{
@@ -102,8 +119,7 @@ namespace RTC
 			  const uint8_t* srtpLocalKey,
 			  size_t srtpLocalKeyLen,
 			  const uint8_t* srtpRemoteKey,
-			  size_t srtpRemoteKeyLen,
-			  const std::string& remoteCert) = 0;
+			  size_t srtpRemoteKeyLen) = 0;
 
 			/**
 			 * The DTLS connection has been closed as the result of an error (such as a
@@ -172,12 +188,32 @@ namespace RTC
 
 		static void GenerateFingerprints();
 
+		/**
+		 * @returns The fingerprint of the given certificate in hexadecimal format in
+		 *   uppercase with colons, or `std::nullopt` if it cannot be computed.
+		 */
+		static std::optional<std::string> GetCertificateFingerprint(
+		  const X509* certificate, FingerprintAlgorithm algorithm);
+
+		/**
+		 * @returns The given certificate in DER format encoded in base64, or
+		 *   `std::nullopt` if it cannot be encoded.
+		 */
+		static std::optional<std::string> GetCertificateBase64(const X509* certificate);
+
+		/**
+		 * @returns The given certificate in PEM format, or `std::nullopt` if it
+		 *   cannot be encoded.
+		 */
+		static std::optional<std::string> GetCertificatePem(const X509* certificate);
+
 	private:
 		static thread_local X509* certificate;
 		static thread_local EVP_PKEY* privateKey;
 		static thread_local SSL_CTX* sslCtx;
 		static const ankerl::unordered_dense::map<std::string, FingerprintAlgorithm> String2FingerprintAlgorithm;
 		static thread_local std::vector<Fingerprint> localFingerprints;
+		static thread_local Certificate localCertificate;
 		static const std::vector<SrtpCryptoSuiteMapEntry> SrtpCryptoSuites;
 
 	public:
@@ -213,6 +249,28 @@ namespace RTC
 		 *   if the handshake is not done.
 		 */
 		std::optional<DtlsVersion> GetNegotiatedDtlsVersion() const;
+
+		/**
+		 * @returns The standard (IANA) name of the cipher suite negotiated in the
+		 *   handshake, or `std::nullopt` if the handshake is not done.
+		 */
+		std::optional<std::string> GetNegotiatedCipher() const;
+
+		/**
+		 * @returns The (IANA) name of the group negotiated in the handshake for the
+		 *   key exchange, or `std::nullopt` if the handshake is not done.
+		 */
+		std::optional<std::string> GetNegotiatedGroup() const;
+
+		const Certificate& GetLocalCertificate() const
+		{
+			return DtlsTransport::localCertificate;
+		}
+
+		const std::optional<Certificate>& GetRemoteCertificate() const
+		{
+			return this->remoteCertificate;
+		}
 
 		/**
 		 * @returns Whether the data could be sent.
@@ -303,10 +361,21 @@ namespace RTC
 		const std::unique_ptr<TimerHandleInterface> timer;
 		DtlsState state{ DtlsState::NEW };
 		std::optional<Role> localRole;
+		/**
+		 * Fingerprint of the remote certificate given via signaling, against which
+		 * the certificate sent by the peer is validated.
+		 *
+		 * @remarks
+		 * - It may be set after the handshake is done, in which case the validation
+		 *   waits until then.
+		 */
 		std::optional<Fingerprint> remoteFingerprint;
 		bool handshakeDone{ false };
 		bool handshakeDoneNow{ false };
-		std::string remoteCert;
+		/**
+		 * Certificate sent by the peer, once validated against `remoteFingerprint`.
+		 */
+		std::optional<Certificate> remoteCertificate;
 	};
 } // namespace RTC
 
