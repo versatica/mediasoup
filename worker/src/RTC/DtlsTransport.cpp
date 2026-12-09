@@ -985,7 +985,7 @@ namespace RTC
 		return true;
 	}
 
-	void DtlsTransport::ProcessDtlsData(const uint8_t* data, size_t len, int64_t receivedAtUs)
+	bool DtlsTransport::ProcessDtlsData(const uint8_t* data, size_t len, int64_t receivedAtUs)
 	{
 		MS_TRACE();
 
@@ -993,7 +993,7 @@ namespace RTC
 		{
 			MS_ERROR("cannot process data while not running");
 
-			return;
+			return false;
 		}
 
 		// Write the received DTLS data into the `sslBioFromNetwork`.
@@ -1005,6 +1005,8 @@ namespace RTC
 			MS_WARN_TAG(
 			  dtls, "OpenSSL BIO_write() wrote less (%d bytes) than given data (%zu bytes)", written, len);
 		}
+
+		bool applicationDataReceived{ false };
 
 		// Each `SSL_read()` processes a single DTLS record, and a datagram may carry
 		// several of them, so read until nothing is left.
@@ -1026,19 +1028,19 @@ namespace RTC
 			// Check SSL status and return if it is bad/closed.
 			if (!CheckStatus(read))
 			{
-				return;
+				return applicationDataReceived;
 			}
 
 			// Set/update the DTLS timeout.
 			if (!SetTimeout())
 			{
-				return;
+				return applicationDataReceived;
 			}
 
 			// No application data and nothing left to read.
 			if (read <= 0)
 			{
-				return;
+				return applicationDataReceived;
 			}
 
 			// Application data is delivered once the handshake is done, even if the
@@ -1050,6 +1052,10 @@ namespace RTC
 				continue;
 			}
 
+			// `SSL_read()` only returns application data from records that passed
+			// decryption and authentication.
+			applicationDataReceived = true;
+
 			// Notify the listener.
 			this->listener->OnDtlsTransportApplicationDataReceived(
 			  this, static_cast<const uint8_t*>(SslReadBuffer), static_cast<size_t>(read), receivedAtUs);
@@ -1057,7 +1063,7 @@ namespace RTC
 			// The listener may have closed the DTLS transport while being notified.
 			if (!IsRunning())
 			{
-				return;
+				return applicationDataReceived;
 			}
 		}
 	}
