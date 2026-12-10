@@ -208,7 +208,7 @@ namespace RTC
 				// NOTE: Set once the packet carries what the descriptor says, so that a
 				// packet that could not be widened is left with none.
 				packet->SetPayloadDescriptorHandler(
-				  std::make_unique<PayloadDescriptorHandler>(payloadDescriptor.release()));
+				  std::make_unique<PayloadDescriptorHandler>(std::move(payloadDescriptor)));
 
 				return true;
 			}
@@ -297,8 +297,9 @@ namespace RTC
 				  data, this->encodingData.pictureId, this->encodingData.tl0PictureIndex);
 			}
 
-			VP8::PayloadDescriptorHandler::PayloadDescriptorHandler(VP8::PayloadDescriptor* payloadDescriptor)
-			  : payloadDescriptor(payloadDescriptor)
+			VP8::PayloadDescriptorHandler::PayloadDescriptorHandler(
+			  std::unique_ptr<VP8::PayloadDescriptor> payloadDescriptor)
+			  : payloadDescriptor(std::move(payloadDescriptor))
 			{
 				MS_TRACE();
 			}

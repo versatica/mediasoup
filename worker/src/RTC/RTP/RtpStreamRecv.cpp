@@ -8,7 +8,8 @@
 #include "RTC/RTCP/packet/NackPacket.hpp"
 #include "RTC/RTCP/packet/PliPacket.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
-#include <cmath> // std::pow(), std::round()
+#include <cmath>  // std::pow(), std::round()
+#include <limits> // std::numeric_limits
 
 namespace RTC
 {
@@ -381,6 +382,12 @@ namespace RTC
 			// `NackGenerator` is told so that it stops requesting it.
 			if (IsTooOldToForward(packet))
 			{
+				// A copy of a packet that already arrived is a duplicate, not one
+				// discarded for arriving late.
+				const bool isDuplicate =
+				  this->params.useNack &&
+				  this->nackGenerator->IsRequestedAndReceived(packet->GetSequenceNumber());
+
 				if (this->params.useNack)
 				{
 					this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false);
@@ -388,7 +395,11 @@ namespace RTC
 
 				// It did arrive, so it is not reported as lost.
 				this->mediaTransmissionCounter.Update(packet);
-				this->packetsDiscarded++;
+
+				if (!isDuplicate)
+				{
+					this->packetsDiscarded++;
+				}
 
 				return false;
 			}
@@ -604,9 +615,17 @@ namespace RTC
 			// `NackGenerator` is told so that it stops requesting it.
 			if (IsTooOldToForward(packet))
 			{
+				// A copy of a packet that already arrived is a duplicate, not one
+				// discarded for arriving late.
+				const bool isDuplicate =
+				  this->nackGenerator->IsRequestedAndReceived(packet->GetSequenceNumber());
+
 				this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ true);
 
-				this->packetsDiscarded++;
+				if (!isDuplicate)
+				{
+					this->packetsDiscarded++;
+				}
 
 				return false;
 			}
@@ -710,9 +729,13 @@ namespace RTC
 			const auto receivedPackets =
 			  static_cast<uint32_t>(this->mediaTransmissionCounter.GetPacketCount());
 
+			// NOTE: Only a sender that skips sequence numbers on purpose can make it go
+			// beyond the maximum of its type, so it is capped there rather than let
+			// wrap to a negative value.
 			if (expectedPackets > receivedPackets)
 			{
-				this->packetsLost = static_cast<int32_t>(expectedPackets - receivedPackets);
+				this->packetsLost = static_cast<int32_t>(std::min<uint32_t>(
+				  expectedPackets - receivedPackets, std::numeric_limits<int32_t>::max()));
 			}
 			else
 			{
@@ -751,7 +774,6 @@ namespace RTC
 			{
 				this->reportedPacketsLost += (this->packetsLost - prevPacketsLost);
 
-				reportBlock.totalLost    = this->reportedPacketsLost;
 				reportBlock.fractionLost = this->fractionLost;
 			}
 			else
@@ -767,9 +789,13 @@ namespace RTC
 
 				this->reportedPacketsLost += newLostInterval;
 
-				reportBlock.totalLost    = this->reportedPacketsLost;
 				reportBlock.fractionLost = worstRemoteFractionLost;
 			}
+
+			reportBlock.totalLost = static_cast<int32_t>(std::clamp<int64_t>(
+			  this->reportedPacketsLost,
+			  std::numeric_limits<int32_t>::min(),
+			  std::numeric_limits<int32_t>::max()));
 
 			// Fill the rest of the report block.
 			reportBlock.extendedHighestSeq = static_cast<uint32_t>(this->maxSeq) + this->cycles;

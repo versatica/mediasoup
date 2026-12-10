@@ -1419,6 +1419,10 @@ SCENARIO("SCTP Association", "[sctp][association]")
 
 		// Z reads DATA.
 		deliverFirstSentPacket(a, z);
+
+		// The SACK takes this long to come back, which is the RTT that A measures.
+		a.AdvanceNowMs(2);
+
 		// A reads SACK.
 		deliverFirstSentPacket(z, a);
 
@@ -1426,6 +1430,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(a.association.MakeMetrics()->peerRwndBytes == initialARwnd);
 		REQUIRE(a.association.MakeMetrics()->unackDataCount == 0);
 		REQUIRE(a.association.MakeMetrics()->srttMs.has_value() == true);
+		// The first RTT measured is the SRTT itself.
+		REQUIRE(a.association.MakeMetrics()->srttMs.value() == 2);
 		// NOLINTEND(bugprone-unchecked-optional-access)
 		REQUIRE(z.listener.ConsumeFirstReceivedMessage().has_value() == true);
 
@@ -2768,7 +2774,8 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		const auto buildForgedCookieEcho =
 		  [&](std::vector<uint8_t>& packetBuffer) -> std::unique_ptr<RTC::SCTP::Packet>
 		{
-			auto packet                 = buildPacket(packetBuffer, ForgedTag);
+			auto packet = buildPacket(packetBuffer, ForgedTag);
+
 			auto* const cookieEchoChunk = packet->BuildChunkInPlace<RTC::SCTP::CookieEchoChunk>();
 
 			cookieEchoChunk->SetCookie(cookieBuffer.data(), cookieBuffer.size());

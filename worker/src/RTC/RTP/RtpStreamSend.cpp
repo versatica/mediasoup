@@ -5,8 +5,9 @@
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
-#include <cmath>  // std::pow(), std::round()
-#include <limits> // std::numeric_limits
+#include <cmath>    // std::pow(), std::round()
+#include <iterator> // std::distance()
+#include <limits>   // std::numeric_limits
 
 namespace RTC
 {
@@ -343,6 +344,14 @@ namespace RTC
 			// A report that goes backwards is one that got reordered. Taking it would
 			// move the mark back and count a stretch of the stream twice.
 			if (rrSeq <= this->lastRrSeq.value())
+			{
+				return std::nullopt;
+			}
+
+			// The remote endpoint cannot have seen a packet that was never sent, so
+			// the report is broken. Taking it would move the mark past what was sent
+			// and make every valid report that follows look reordered.
+			if (rrSeq > this->highestSentSeq.value())
 			{
 				return std::nullopt;
 			}

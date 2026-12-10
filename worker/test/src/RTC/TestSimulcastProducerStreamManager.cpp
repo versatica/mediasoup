@@ -354,7 +354,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	                                  RTC::RTP::RtpStreamRecv* rtpStream,
 	                                  const std::vector<uint8_t>& temporalLayers) -> void
 	{
-		auto ownedHandler   = std::make_unique<MockPayloadDescriptorHandler>();
+		auto ownedHandler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		auto* const handler = ownedHandler.get();
 
 		packet->SetSsrc(rtpStream->GetSsrc());

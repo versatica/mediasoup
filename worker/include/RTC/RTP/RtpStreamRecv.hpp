@@ -493,7 +493,7 @@ namespace RTC
 			 */
 			int32_t transit{ 0 };
 			uint8_t firSeqNumber{ 0 };
-			int32_t reportedPacketsLost{ 0 };
+			int64_t reportedPacketsLost{ 0 };
 			/**
 			 * Only created if NACK is enabled.
 			 */

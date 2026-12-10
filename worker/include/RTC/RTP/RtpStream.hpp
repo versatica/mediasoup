@@ -237,6 +237,11 @@ namespace RTC
 				return this->packetsLost;
 			}
 
+			uint64_t GetPacketsDiscarded() const
+			{
+				return this->packetsDiscarded;
+			}
+
 			float GetLossPercentage() const
 			{
 				return static_cast<float>(this->fractionLost) * 100 / 256;

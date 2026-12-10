@@ -1443,6 +1443,7 @@ namespace RTC
 				for (auto& kv : *targetLayerRetransmissionBuffer)
 				{
 					auto& bufferedSharedPacket = kv.second;
+
 					auto* const bufferedPacket = bufferedSharedPacket.get();
 
 					if (RTC::SeqManager<uint16_t>::IsSeqHigherThan(bufferedPacket->GetSequenceNumber(), origSeq))

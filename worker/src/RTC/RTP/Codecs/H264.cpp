@@ -123,9 +123,10 @@ namespace RTC
 				// NOTE: The payload descriptor of the codec is also parsed, for the
 				// Consumers that did not negotiate the Dependency Descriptor RTP header
 				// extension.
-				const auto* const data        = packet->GetPayload();
-				const auto len                = packet->GetPayloadLength();
-				auto* const payloadDescriptor = H264::Parse(data, len);
+				const auto* const data = packet->GetPayload();
+				const auto len         = packet->GetPayloadLength();
+
+				std::unique_ptr<PayloadDescriptor> payloadDescriptor{ H264::Parse(data, len) };
 
 				if (dependencyDescriptorPayloadDescriptor)
 				{
@@ -155,7 +156,7 @@ namespace RTC
 				}
 
 				packet->SetPayloadDescriptorHandler(
-				  std::make_unique<PayloadDescriptorHandler>(payloadDescriptor));
+				  std::make_unique<PayloadDescriptorHandler>(std::move(payloadDescriptor)));
 
 				return true;
 			}
@@ -200,8 +201,9 @@ namespace RTC
 				return (this->temporalLayerSwitchPoints & (uint32_t{ 1 } << temporalLayer)) != 0;
 			}
 
-			H264::PayloadDescriptorHandler::PayloadDescriptorHandler(H264::PayloadDescriptor* payloadDescriptor)
-			  : payloadDescriptor(payloadDescriptor)
+			H264::PayloadDescriptorHandler::PayloadDescriptorHandler(
+			  std::unique_ptr<H264::PayloadDescriptor> payloadDescriptor)
+			  : payloadDescriptor(std::move(payloadDescriptor))
 			{
 				MS_TRACE();
 			}

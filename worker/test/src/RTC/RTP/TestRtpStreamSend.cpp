@@ -39,8 +39,7 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 	rtpCommon::ResetBuffers();
 
 	// Id the AV1 section below gives to the Dependency Descriptor extension.
-	static constexpr uint8_t DependencyDescriptorId{ 12 };
-
+	constexpr uint8_t DependencyDescriptorId{ 12 };
 	constexpr std::string_view RetransmissionTimerLabel{ "rtp-stream-send-retransmissions" };
 
 	// Length of the slice of `rtpCommon::FactoryBuffer` each RTP packet is built
@@ -666,14 +665,16 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		context2.SetTargetTemporalLayer(0);
 
 		// Parse the first packet.
-		auto* const payloadDescriptor1 =
-		  RTC::RTP::Codecs::VP8::Parse(packet1->GetPayload(), packet1->GetPayloadLength());
+		std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor> payloadDescriptor1{
+			RTC::RTP::Codecs::VP8::Parse(packet1->GetPayload(), packet1->GetPayloadLength())
+		};
 
 		REQUIRE(payloadDescriptor1);
 		REQUIRE(payloadDescriptor1->pictureId == 1);
 
 		auto ownedPayloadDescriptorHandler1 =
-		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(payloadDescriptor1);
+		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(std::move(payloadDescriptor1));
+
 		auto* const payloadDescriptorHandler1 = ownedPayloadDescriptorHandler1.get();
 
 		packet1->SetPayloadDescriptorHandler(std::move(ownedPayloadDescriptorHandler1));
@@ -687,14 +688,16 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(forwarded);
 
 		// Parse the second packet.
-		auto* const payloadDescriptor2 =
-		  RTC::RTP::Codecs::VP8::Parse(packet2->GetPayload(), packet2->GetPayloadLength());
+		std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor> payloadDescriptor2{
+			RTC::RTP::Codecs::VP8::Parse(packet2->GetPayload(), packet2->GetPayloadLength())
+		};
 
 		REQUIRE(payloadDescriptor2);
 		REQUIRE(payloadDescriptor2->pictureId == 2);
 
 		auto ownedPayloadDescriptorHandler2 =
-		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(payloadDescriptor2);
+		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(std::move(payloadDescriptor2));
+
 		auto* const payloadDescriptorHandler2 = ownedPayloadDescriptorHandler2.get();
 
 		packet2->SetPayloadDescriptorHandler(std::move(ownedPayloadDescriptorHandler2));
@@ -711,14 +714,16 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(!forwarded);
 
 		// Parse the third packet.
-		auto* const payloadDescriptor3 =
-		  RTC::RTP::Codecs::VP8::Parse(packet3->GetPayload(), packet3->GetPayloadLength());
+		std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor> payloadDescriptor3{
+			RTC::RTP::Codecs::VP8::Parse(packet3->GetPayload(), packet3->GetPayloadLength())
+		};
 
 		REQUIRE(payloadDescriptor3);
 		REQUIRE(payloadDescriptor3->pictureId == 3);
 
 		auto ownedPayloadDescriptorHandler3 =
-		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(payloadDescriptor3);
+		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(std::move(payloadDescriptor3));
+
 		auto* const payloadDescriptorHandler3 = ownedPayloadDescriptorHandler3.get();
 
 		packet3->SetPayloadDescriptorHandler(std::move(ownedPayloadDescriptorHandler3));
@@ -2436,6 +2441,62 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 
 		REQUIRE(duplicatesLossValue.lostPackets == 0);
 		REQUIRE(duplicatesLossValue.expectedPackets == 10);
+	}
+
+	SECTION("a Receiver Report ahead of what was sent is ignored")
+	{
+		const std::string mid;
+
+		TestRtpStreamListener testRtpStreamListener;
+		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000 };
+
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+
+		RTC::RTP::RtpStreamSend stream(
+		  std::addressof(testRtpStreamListener), std::addressof(shared), params, mid);
+
+		const auto sendPackets = [&](uint16_t firstSeq, uint16_t lastSeq) -> void
+		{
+			for (uint16_t seq{ firstSeq }; seq <= lastSeq; ++seq)
+			{
+				const auto packet(createRtpPacket(0, seq, 1000));
+
+				sendRtpPacket(
+				  {
+				    { std::addressof(stream), params.ssrc }
+        },
+				  packet.get());
+			}
+		};
+
+		const auto receiveReceiverReport =
+		  [&](uint32_t lastSeq, int32_t totalLost) -> std::optional<RTC::RTP::RtpStreamSend::Loss>
+		{
+			const RTC::RTCP::AnyReportPacket::ReportBlock reportBlock{ .ssrc               = params.ssrc,
+			                                                           .totalLost          = totalLost,
+			                                                           .extendedHighestSeq = lastSeq };
+
+			const auto result = stream.ReceiveRtcpReportBlock(reportBlock, nowUs);
+
+			return result.loss;
+		};
+
+		sendPackets(1, 10);
+
+		REQUIRE(receiveReceiverReport(10, 0).has_value());
+
+		sendPackets(11, 20);
+
+		// The remote endpoint cannot have seen a packet that was never sent, so the
+		// report is broken and measures nothing.
+		REQUIRE(receiveReceiverReport(5000, 0).has_value() == false);
+
+		REQUIRE(stream.GetPacketsLost() == 0);
+
+		// It leaves no mark either, so the next valid report is measured as usual.
+		REQUIRE(receiveReceiverReport(20, 2).has_value());
+
+		REQUIRE(stream.GetPacketsLost() == 2);
 	}
 
 	SECTION("repaired packets are discounted from the reported loss only when RTX is used")

@@ -316,7 +316,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	                          RTC::RTP::RtpStreamRecv* rtpStream,
 	                          const std::vector<RTC::ConsumerTypes::VideoLayers>& layers) -> void
 	{
-		auto ownedHandler   = std::make_unique<MockPayloadDescriptorHandler>();
+		auto ownedHandler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		auto* const handler = ownedHandler.get();
 
 		packet->SetPayloadDescriptorHandler(std::move(ownedHandler));

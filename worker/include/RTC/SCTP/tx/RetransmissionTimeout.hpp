@@ -73,7 +73,7 @@ namespace RTC
 			const int64_t minRttVarianceUs;
 			double srttUs;
 			double rtoUs;
-			double rttVarUs{ 0 };
+			double rttVarUs{ 0.0 };
 			bool firstMeasurement{ true };
 		};
 	} // namespace SCTP

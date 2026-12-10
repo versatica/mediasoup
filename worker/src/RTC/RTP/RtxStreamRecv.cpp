@@ -5,6 +5,7 @@
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTP/RtpStream.hpp"
+#include <limits> // std::numeric_limits
 
 namespace RTC
 {
@@ -114,9 +115,13 @@ namespace RTC
 			// and the interval further down is taken in full width, where it is exact.
 			const auto receivedPackets = static_cast<uint32_t>(this->packetsCount);
 
+			// NOTE: Only a sender that skips sequence numbers on purpose can make it go
+			// beyond the maximum of its type, so it is capped there rather than let
+			// wrap to a negative value.
 			if (expectedPackets > receivedPackets)
 			{
-				this->packetsLost = static_cast<int32_t>(expectedPackets - receivedPackets);
+				this->packetsLost = static_cast<int32_t>(std::min<uint32_t>(
+				  expectedPackets - receivedPackets, std::numeric_limits<int32_t>::max()));
 			}
 			else
 			{

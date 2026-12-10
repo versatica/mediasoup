@@ -81,10 +81,12 @@ SCENARIO("SCTP RetransmissionTimeout", "[sctp][retransmissiontimeout]")
 		rto.ObserveRttUs(-10 * 1000);
 
 		REQUIRE(rto.GetRtoUs() == InitialRtoMs * 1000);
+		REQUIRE(rto.HasRttMeasurement() == false);
 
 		rto.ObserveRttUs(124 * 1000);
 
 		REQUIRE(rto.GetRtoUs() == 372000);
+		REQUIRE(rto.HasRttMeasurement() == true);
 
 		// Subsequent negative value.
 		rto.ObserveRttUs(-10 * 1000);

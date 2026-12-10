@@ -51,11 +51,12 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		};
 		// clang-format on
 
-		auto* const payloadDescriptor =
-		  createVP9PayloadDescriptor(payload, sizeof(payload), pictureId, tlIndex);
+		std::unique_ptr<RTC::RTP::Codecs::VP9::PayloadDescriptor> payloadDescriptor{
+			createVP9PayloadDescriptor(payload, sizeof(payload), pictureId, tlIndex)
+		};
 
 		const auto payloadDescriptorHandler =
-		  std::make_unique<RTC::RTP::Codecs::VP9::PayloadDescriptorHandler>(payloadDescriptor);
+		  std::make_unique<RTC::RTP::Codecs::VP9::PayloadDescriptorHandler>(std::move(payloadDescriptor));
 
 		const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
 			rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };

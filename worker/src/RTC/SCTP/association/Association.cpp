@@ -363,9 +363,9 @@ namespace RTC
 				.cwndBytes       = this->tcb->GetCwnd(),
 				// NOTE: The metric mirrors RFC 6458's `spinfo_srtt`, which is in
 				// milliseconds.
-				.srttMs         = this->tcb->HasRttMeasurement()
-				                    ? std::optional<int64_t>(this->tcb->GetCurrentSrttUs() / 1000)
-				                    : std::nullopt,
+				.srttMs = this->tcb->HasRttMeasurement()
+				            ? std::optional<int64_t>(Utils::Time::TimeUsToMs(this->tcb->GetCurrentSrttUs()))
+				            : std::nullopt,
 				.unackDataCount = this->tcb->GetRetransmissionQueue().GetUnackedItems() +
 				                  ((this->sendQueue.GetTotalBufferedAmount() + packetPayloadLength - 1) /
 				                   packetPayloadLength),
@@ -2893,33 +2893,6 @@ namespace RTC
 			  static_cast<int>(currentStateStringView.size()),
 			  currentStateStringView.data(),
 			  expectedStatesStr.c_str());
-		}
-
-		template<typename... States>
-		void Association::AssertNotState(States... unexpectedStates) const
-		{
-			MS_TRACE();
-
-			static_assert((std::is_same_v<States, State> && ...), "all arguments must be of type State");
-
-			// NOTE: Using fold expression operator.
-			if ((... || (this->state == unexpectedStates)))
-			{
-				const auto currentStateStringView = Association::StateToString(this->state);
-
-				std::string unexpectedStatesStr;
-
-				// NOTE: Using fold expression operator.
-				((unexpectedStatesStr += (unexpectedStatesStr.empty() ? "" : ", "),
-				  unexpectedStatesStr += Association::StateToString(unexpectedStates)),
-				 ...);
-
-				MS_ABORT(
-				  "current internal state %.*s matches one of the given unexpected states (%s)",
-				  static_cast<int>(currentStateStringView.size()),
-				  currentStateStringView.data(),
-				  unexpectedStatesStr.c_str());
-			}
 		}
 
 		bool Association::ValidateHasTcb()

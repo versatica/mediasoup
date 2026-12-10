@@ -137,9 +137,10 @@ namespace RTC
 					    std::move(dependencyDescriptorPayloadDescriptor)));
 				}
 
-				const auto* const data        = packet->GetPayload();
-				const auto len                = packet->GetPayloadLength();
-				auto* const payloadDescriptor = VP9::Parse(data, len);
+				const auto* const data = packet->GetPayload();
+				const auto len         = packet->GetPayloadLength();
+
+				std::unique_ptr<PayloadDescriptor> payloadDescriptor{ VP9::Parse(data, len) };
 
 				if (!payloadDescriptor)
 				{
@@ -169,7 +170,7 @@ namespace RTC
 				}
 
 				packet->SetPayloadDescriptorHandler(
-				  std::make_unique<PayloadDescriptorHandler>(payloadDescriptor));
+				  std::make_unique<PayloadDescriptorHandler>(std::move(payloadDescriptor)));
 
 				return true;
 			}
@@ -208,8 +209,9 @@ namespace RTC
 				MS_DUMP_CLEAN(indentation, "</VP9::PayloadDescriptor>");
 			}
 
-			VP9::PayloadDescriptorHandler::PayloadDescriptorHandler(VP9::PayloadDescriptor* payloadDescriptor)
-			  : payloadDescriptor(payloadDescriptor)
+			VP9::PayloadDescriptorHandler::PayloadDescriptorHandler(
+			  std::unique_ptr<VP9::PayloadDescriptor> payloadDescriptor)
+			  : payloadDescriptor(std::move(payloadDescriptor))
 			{
 				MS_TRACE();
 			}
