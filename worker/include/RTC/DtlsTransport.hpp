@@ -57,6 +57,7 @@ namespace RTC
 		};
 
 	public:
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 		struct Fingerprint
 		{
 			FingerprintAlgorithm algorithm;

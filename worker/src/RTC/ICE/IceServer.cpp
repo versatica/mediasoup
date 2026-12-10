@@ -296,6 +296,9 @@ namespace RTC
 				// Or just emit 'disconnected'.
 				else
 				{
+					// Left without a selected tuple.
+					this->selectedTupleChanges++;
+
 					// Update state.
 					this->state = IceState::DISCONNECTED;
 
@@ -871,6 +874,7 @@ namespace RTC
 			}
 
 			this->selectedTuple = storedTuple;
+			this->selectedTupleChanges++;
 
 			// Notify the listener.
 			this->listener->OnIceServerSelectedTuple(this, this->selectedTuple);
@@ -956,6 +960,7 @@ namespace RTC
 
 				// Unset selected tuple.
 				this->selectedTuple = nullptr;
+				this->selectedTupleChanges++;
 
 				// Notify the listener.
 				this->listener->OnIceServerDisconnected(this);

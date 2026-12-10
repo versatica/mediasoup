@@ -495,6 +495,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 
 		REQUIRE(timer != nullptr);
 		REQUIRE(isSelectedTuple(iceServer, tuple1));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 1);
 		REQUIRE(iceServer.GetTuples().size() == 2);
 
 		iceServer.RemoveTuple(std::addressof(tuple1));
@@ -504,6 +505,8 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(!iceServer.IsValidTuple(std::addressof(tuple1)));
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::CONNECTED);
 		REQUIRE(isSelectedTuple(iceServer, tuple2));
+		// Going from one selected tuple to another is a single change.
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 2);
 		REQUIRE(timer->IsActive());
 
 		iceServer.RemoveTuple(std::addressof(tuple2));
@@ -513,6 +516,8 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::DISCONNECTED);
 		REQUIRE(listener.disconnectedCount == 1);
 		REQUIRE(iceServer.GetSelectedTuple() == nullptr);
+		// Going from a selected tuple to none is a change too.
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 3);
 		REQUIRE(!timer->IsActive());
 	}
 
@@ -582,6 +587,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		auto* const timer = shared.GetTimer(ConsentCheckTimerLabel);
 
 		REQUIRE(timer != nullptr);
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 1);
 
 		// Each Binding request restarts the consent timeout.
 		nowUs += 20 * 1000 * 1000;
@@ -609,6 +615,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(listener.tupleRemovedCount == 1);
 		REQUIRE(!iceServer.IsValidTuple(std::addressof(tuple)));
 		REQUIRE(iceServer.GetSelectedTuple() == nullptr);
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 2);
 		REQUIRE(!timer->IsActive());
 
 		// A new Binding request connects again.
@@ -623,6 +630,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::CONNECTED);
 		REQUIRE(listener.connectedCount == 1);
 		REQUIRE(isSelectedTuple(iceServer, tuple));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 3);
 		REQUIRE(timer->IsActive());
 	}
 
