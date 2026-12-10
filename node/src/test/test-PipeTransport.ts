@@ -1511,3 +1511,73 @@ test('router.pipeToRouter() with both producerId and dataProducerId fails', asyn
 		})
 	).rejects.toThrow(Error);
 }, 2000);
+
+test('piped data messages of exactly maxSendMessageSize are delivered', async () => {
+	// The piped DataConsumer prepends an encoded subchannels header to the payload
+	// of every message it sends. That header is internal framing, so it must not
+	// count against maxSendMessageSize nor maxReceiveMessageSize and a message of
+	// exactly maxSendMessageSize must still cross the PipeTransport.
+	const maxMessageSize = 1024;
+	const subchannel = 1;
+
+	const directTransport1 = await ctx.router1!.createDirectTransport();
+	const dataProducer = await directTransport1.produceData();
+
+	await ctx.router1!.pipeToRouter({
+		dataProducerId: dataProducer.id,
+		router: ctx.router2!,
+		maxSendMessageSize: maxMessageSize,
+		maxReceiveMessageSize: maxMessageSize,
+	});
+
+	const directTransport2 = await ctx.router2!.createDirectTransport();
+	const dataConsumer = await directTransport2.consumeData({
+		dataProducerId: dataProducer.id,
+		subchannels: [subchannel],
+	});
+
+	// Resolved with all received messages once the last sent one is received.
+	const receivedMessages: Buffer[] = [];
+	const received: Promise<Buffer[]> = new Promise(resolve => {
+		dataConsumer.on('message', message => {
+			const isLastMessage = message.toString('utf8') === 'bye';
+
+			receivedMessages.push(message);
+
+			if (isLastMessage) {
+				resolve(receivedMessages);
+			}
+		});
+	});
+
+	const tooLargeMessage = Buffer.alloc(maxMessageSize + 1, 'a');
+	const largestAllowedMessage = Buffer.alloc(maxMessageSize, 'b');
+
+	// Must be rejected by the piped DataConsumer, which never sends it.
+	dataProducer.send(
+		tooLargeMessage,
+		/* ppid */ undefined,
+		/* subchannels */ [subchannel],
+		/* requiredSubchannel */ subchannel
+	);
+
+	// Must be delivered even though the encoded subchannels header makes its
+	// payload larger than maxSendMessageSize while in transit.
+	dataProducer.send(
+		largestAllowedMessage,
+		/* ppid */ undefined,
+		/* subchannels */ [subchannel],
+		/* requiredSubchannel */ subchannel
+	);
+
+	// Send a message without subchannels so it's guaranteed that it will reach the
+	// final DataConsumer. And wait for reception of this message so at this time we
+	// know whether the previous ones also arrived.
+	dataProducer.send('bye');
+
+	// The too large message must have been dropped by the piped DataConsumer.
+	await expect(received).resolves.toEqual([
+		largestAllowedMessage,
+		Buffer.from('bye'),
+	]);
+}, 2000);

@@ -47,9 +47,10 @@ namespace RTC
 			size_t mtu{ RTC::Consts::OutgoingSctpPacketMaxSize };
 
 			/**
-			 * The largest allowed message payload to be sent. Messages will be rejected
-			 * if their payload is larger than this value. Note that this doesn't affect
-			 * incoming messages, which may be larger than this value (but smaller than
+			 * The largest allowed message payload to be sent, not counting
+			 * `maxMessageOverhead`. Messages will be rejected if their payload is
+			 * larger than both values together. Note that this doesn't affect incoming
+			 * messages, which may be larger than this value (but smaller than
 			 * `maxReceiverWindowBufferSize`).
 			 */
 			size_t maxSendMessageSize{ 256 * 1024 };
@@ -67,10 +68,25 @@ namespace RTC
 			size_t perStreamSendQueueLimit{ 2000000 };
 
 			/**
-			 * The largest allowed message payload to be received. This value should
-			 * be smaller than `maxReceiverWindowBufferSize`.
+			 * The largest allowed message payload to be received, not counting
+			 * `maxMessageOverhead`. Both values together should be smaller than
+			 * `maxReceiverWindowBufferSize`.
 			 */
 			size_t maxReceiveMessageSize{ 256 * 1024 };
+
+			/**
+			 * Maximum number of bytes that the layer above SCTP prepends to the
+			 * payload of the messages it sends, and removes from the payload of the
+			 * messages it receives. It is allowed on top of `maxSendMessageSize` and
+			 * `maxReceiveMessageSize`, so that such framing doesn't count against
+			 * them.
+			 *
+			 * @remarks
+			 * - This is an internal value. `maxSendMessageSize` and
+			 *   `maxReceiveMessageSize` remain the announced limits and are the ones
+			 *   reported in `SctpParameters`.
+			 */
+			size_t maxMessageOverhead{ 0 };
 
 			/**
 			 * Maximum received window buffer size. This should be a bit larger than

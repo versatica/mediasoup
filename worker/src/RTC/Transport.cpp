@@ -62,7 +62,8 @@ namespace RTC
 	  const std::string& id,
 	  RTC::Transport::Listener* listener,
 	  const FBS::Transport::Options* options,
-	  bool requireSctpStateCookieAuthentication)
+	  bool requireSctpStateCookieAuthentication,
+	  size_t maxSubchannelsHeaderLen)
 	  : id(id),
 	    shared(shared),
 	    listener(listener),
@@ -145,6 +146,20 @@ namespace RTC
 				  RTC::Consts::SctpReceiverWindowBufferMinSize);
 			}
 
+			// A message larger than the receiver window buffer could never be
+			// reassembled, and the association would be aborted once its reassembly
+			// queue got exhausted. Note that the subchannels header (if any) travels
+			// within the message payload, so it also takes room in that buffer.
+			if (this->maxReceiveMessageSize + maxSubchannelsHeaderLen > options->sctpMaxReceiverWindowBufferSize())
+			{
+				MS_THROW_TYPE_ERROR(
+				  "maxReceiveMessageSize (%zu) plus the subchannels header (%zu) must not exceed "
+				  "sctpMaxReceiverWindowBufferSize (%" PRIu32 ")",
+				  this->maxReceiveMessageSize,
+				  maxSubchannelsHeaderLen,
+				  options->sctpMaxReceiverWindowBufferSize());
+			}
+
 			if (options->sctpSendBufferSize() == 0)
 			{
 				MS_THROW_TYPE_ERROR("sctpSendBufferSize must be greater than 0");
@@ -199,6 +214,7 @@ namespace RTC
 				.maxSendBufferSize           = options->sctpSendBufferSize(),
 				.perStreamSendQueueLimit     = options->sctpPerStreamSendQueueLimit(),
 				.maxReceiveMessageSize       = this->maxReceiveMessageSize,
+				.maxMessageOverhead          = maxSubchannelsHeaderLen,
 				.maxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize(),
 				.defaultStreamBufferedAmountLowThreshold =
 				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
@@ -3571,6 +3587,21 @@ namespace RTC
 			{
 				RTC::SubchannelsCodec::DecodeSubchannels(
 				  message, subchannels, requiredSubchannel, ignoredSubchannel);
+
+				// The SCTP association accepted the message with the encoded subchannels
+				// header included. Now that the header (if any) has been removed, apply
+				// the configured limit to the message payload itself.
+				if (message.GetPayloadLength() > this->maxReceiveMessageSize)
+				{
+					MS_WARN_2TAGS(
+					  sctp,
+					  message,
+					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu]",
+					  message.GetPayloadLength(),
+					  this->maxReceiveMessageSize);
+
+					return;
+				}
 			}
 
 			dataProducer->ReceiveMessage(

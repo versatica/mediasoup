@@ -1845,3 +1845,133 @@ fn pipe_to_router_called_twice_generates_single_pair() {
         }
     });
 }
+
+#[test]
+fn piped_data_messages_of_exactly_max_send_message_size_are_delivered() {
+    future::block_on(async move {
+        let (_worker1, _worker2, router1, router2, _transport1, _transport2) = init().await;
+
+        // The piped DataConsumer prepends an encoded subchannels header to the payload of
+        // every message it sends. That header is internal framing, so it must not count
+        // against max_send_message_size nor max_receive_message_size and a message of
+        // exactly max_send_message_size must still cross the PipeTransport.
+        let max_message_size = 1024_u32;
+        let subchannel = 1_u16;
+
+        let direct_transport_1 = router1
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport in router1");
+
+        let data_producer = direct_transport_1
+            .produce_data(DataProducerOptions::new_direct())
+            .await
+            .expect("Failed to produce data");
+
+        let PipeDataProducerToRouterPair {
+            pipe_data_producer: _pipe_data_producer,
+            pipe_data_consumer: _pipe_data_consumer,
+        } = router1
+            .pipe_data_producer_to_router(data_producer.id(), {
+                let mut options = PipeToRouterOptions::new(router2.clone());
+
+                options.max_send_message_size = max_message_size;
+                options.max_receive_message_size = max_message_size;
+
+                options
+            })
+            .await
+            .expect("Failed to pipe data producer to router");
+
+        let direct_transport_2 = router2
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport in router2");
+
+        let data_consumer = direct_transport_2
+            .consume_data(DataConsumerOptions::new_direct(
+                data_producer.id(),
+                Some(vec![subchannel]),
+            ))
+            .await
+            .expect("Failed to create data consumer");
+
+        // Resolved with all received messages once the last sent one is received.
+        let (received_tx, received_rx) = async_oneshot::oneshot::<Vec<Vec<u8>>>();
+        let _handler = data_consumer.on_message({
+            let received_tx = Mutex::new(Some(received_tx));
+            let received_messages = Mutex::new(Vec::<Vec<u8>>::new());
+
+            move |message| {
+                let binary = match message {
+                    WebRtcMessage::String(binary) | WebRtcMessage::Binary(binary) => {
+                        binary.to_vec()
+                    }
+                    _ => {
+                        panic!("Unexpected empty message");
+                    }
+                };
+                let is_last_message = binary.as_slice() == "bye".as_bytes();
+
+                received_messages.lock().push(binary);
+
+                if is_last_message {
+                    if let Some(mut received_tx) = received_tx.lock().take() {
+                        let _ = received_tx.send(received_messages.lock().clone());
+                    }
+                }
+            }
+        });
+
+        let direct_data_producer = match &data_producer {
+            DataProducer::Direct(direct_data_producer) => direct_data_producer,
+            _ => {
+                panic!("Expected direct data producer");
+            }
+        };
+
+        let too_large_message = vec![b'a'; max_message_size as usize + 1];
+        let largest_allowed_message = vec![b'b'; max_message_size as usize];
+
+        // Must be rejected by the piped DataConsumer, which never sends it.
+        direct_data_producer
+            .send(
+                WebRtcMessage::Binary(Cow::Borrowed(too_large_message.as_slice())),
+                Some(vec![subchannel]),
+                Some(subchannel),
+                None,
+            )
+            .expect("Failed to send message");
+
+        // Must be delivered even though the encoded subchannels header makes its payload
+        // larger than max_send_message_size while in transit.
+        direct_data_producer
+            .send(
+                WebRtcMessage::Binary(Cow::Borrowed(largest_allowed_message.as_slice())),
+                Some(vec![subchannel]),
+                Some(subchannel),
+                None,
+            )
+            .expect("Failed to send message");
+
+        // Send a message without subchannels so it's guaranteed that it will reach the
+        // final DataConsumer. And wait for reception of this message so at this time we
+        // know whether the previous ones also arrived.
+        direct_data_producer
+            .send(
+                WebRtcMessage::String(Cow::Borrowed("bye".as_bytes())),
+                None,
+                None,
+                None,
+            )
+            .expect("Failed to send message");
+
+        let received_messages = received_rx.await.expect("Failed to receive messages");
+
+        // The too large message must have been dropped by the piped DataConsumer.
+        assert_eq!(
+            received_messages,
+            [largest_allowed_message, "bye".as_bytes().to_vec()]
+        );
+    });
+}

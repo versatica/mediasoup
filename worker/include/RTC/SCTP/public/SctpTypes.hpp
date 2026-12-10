@@ -290,7 +290,8 @@ namespace RTC
 
 				/**
 				 * The message was rejected as the payload was larger than what has been
-				 * set as `SctpOptions::maxSendMessageSize`.
+				 * set as `SctpOptions::maxSendMessageSize` plus
+				 * `SctpOptions::maxMessageOverhead`.
 				 */
 				ERROR_MESSAGE_TOO_LARGE,
 

@@ -40,7 +40,12 @@ namespace RTC
 	  // SCTP over PlainTransport is not protected by DTLS, so received State
 	  // Cookies must be authenticated to prevent forgery (RFC 9260 section 5.1.3).
 	  : RTC::Transport::Transport(
-	      shared, id, listener, options->base(), /*requireSctpStateCookieAuthentication*/ true),
+	      shared,
+	      id,
+	      listener,
+	      options->base(),
+	      /*requireSctpStateCookieAuthentication*/ true,
+	      /*maxSubchannelsHeaderLen*/ 0),
 	    rtcpMux(options->rtcpMux()),
 	    comedia(options->comedia())
 	{

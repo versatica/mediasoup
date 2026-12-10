@@ -559,6 +559,27 @@ namespace RTC
 			return false;
 		}
 
+		// NOTE: Check the message size before encoding subchannels into the payload.
+		// The encoded header is internal framing added for piped DataConsumers, so
+		// it must not count against `maxMessageSize`.
+		const size_t messageLen = message.GetPayloadLength();
+
+		if (messageLen > this->maxMessageSize)
+		{
+			MS_WARN_TAG(
+			  message,
+			  "message exceeds maxMessageSize value [maxMessageSize:%zu, len:%zu]",
+			  this->maxMessageSize,
+			  messageLen);
+
+			if (cb)
+			{
+				cb(false, /*isSendBufferFull*/ false);
+			}
+
+			return false;
+		}
+
 		// If this is a piped DataConsumer, encode given subchannels at the beginning
 		// of the message payload so the receiving PipeTransport can decode them and
 		// apply them to its own DataConsumers.
@@ -591,26 +612,8 @@ namespace RTC
 			  ignoredSubchannel);
 		}
 
-		const size_t messageLen = message.GetPayloadLength();
-
-		if (messageLen > this->maxMessageSize)
-		{
-			MS_WARN_TAG(
-			  message,
-			  "message exceeds maxMessageSize value [maxMessageSize:%zu, len:%zu]",
-			  this->maxMessageSize,
-			  messageLen);
-
-			if (cb)
-			{
-				cb(false, /*isSendBufferFull*/ false);
-			}
-
-			return false;
-		}
-
 		this->messagesSent++;
-		this->bytesSent += messageLen;
+		this->bytesSent += message.GetPayloadLength();
 
 		this->listener->OnDataConsumerSendMessage(this, std::move(message), std::move(cb));
 

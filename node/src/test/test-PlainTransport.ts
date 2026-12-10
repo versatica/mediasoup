@@ -223,6 +223,16 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 		})
 	).rejects.toThrow(TypeError);
 
+	// Messages that big could never be reassembled.
+	await expect(
+		ctx.router!.createPlainTransport({
+			listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+			enableSctp: true,
+			maxReceiveMessageSize: 131072,
+			sctpMaxReceiverWindowBufferSize: 65536,
+		})
+	).rejects.toThrow(TypeError);
+
 	// SCTP send buffer size of zero.
 	await expect(
 		ctx.router!.createPlainTransport({

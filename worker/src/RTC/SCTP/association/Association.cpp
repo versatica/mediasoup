@@ -1034,14 +1034,17 @@ namespace RTC
 
 				this->privateMetrics.rxMessagesCount++;
 
-				if (messageValue.GetPayloadLength() > this->sctpOptions.maxReceiveMessageSize)
+				if (
+				  messageValue.GetPayloadLength() >
+				  this->sctpOptions.maxReceiveMessageSize + this->sctpOptions.maxMessageOverhead)
 				{
 					MS_WARN_2TAGS(
 					  sctp,
 					  message,
-					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu]",
+					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu, maxMessageOverhead:%zu]",
 					  messageValue.GetPayloadLength(),
-					  this->sctpOptions.maxReceiveMessageSize);
+					  this->sctpOptions.maxReceiveMessageSize,
+					  this->sctpOptions.maxMessageOverhead);
 
 					continue;
 				}
@@ -1069,7 +1072,7 @@ namespace RTC
 
 				return Types::SendMessageStatus::ERROR_MESSAGE_EMPTY;
 			}
-			else if (message.GetPayloadLength() > this->sctpOptions.maxSendMessageSize)
+			else if (message.GetPayloadLength() > this->sctpOptions.maxSendMessageSize + this->sctpOptions.maxMessageOverhead)
 			{
 				if (lifecycleId.has_value())
 				{
