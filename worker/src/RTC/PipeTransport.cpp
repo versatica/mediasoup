@@ -7,6 +7,7 @@
 #include "RTC/Consts.hpp"
 #include "RTC/PortManager.hpp"
 #include "RTC/SCTP/packet/Packet.hpp"
+#include "RTC/SubchannelsCodec.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
 #include <FBS/srtpParameters.h>
@@ -25,7 +26,12 @@ namespace RTC
 	  // SCTP over PipeTransport is not protected by DTLS, so received State
 	  // Cookies must be authenticated to prevent forgery (RFC 9260 section 5.1.3).
 	  : RTC::Transport::Transport(
-	      shared, id, listener, options->base(), /*requireSctpStateCookieAuthentication*/ true),
+	      shared,
+	      id,
+	      listener,
+	      options->base(),
+	      /*requireSctpStateCookieAuthentication*/ true,
+	      /*maxSubchannelsHeaderLen*/ RTC::SubchannelsCodec::MaxHeaderLen),
 	    rtx(options->enableRtx())
 	{
 		MS_TRACE();

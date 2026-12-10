@@ -542,6 +542,21 @@ fn create_with_wrong_sctp_buffer_options_fails() {
                 .await,
             Err(RequestError::Response { .. }),
         ));
+
+        // Messages that big could never be reassembled.
+        assert!(matches!(
+            router
+                .create_plain_transport({
+                    let mut plain_transport_options = plain_transport_options();
+
+                    plain_transport_options.max_receive_message_size = 131_072;
+                    plain_transport_options.sctp_max_receiver_window_buffer_size = 65_536;
+
+                    plain_transport_options
+                })
+                .await,
+            Err(RequestError::Response { .. }),
+        ));
     });
 }
 
