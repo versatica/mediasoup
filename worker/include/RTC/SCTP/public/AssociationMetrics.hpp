@@ -55,9 +55,9 @@ namespace RTC
 
 			/**
 			 * Smoothed round trip time (in ms), corresponding to `spinfo_srtt`
-			 * defined in RFC 6458.
+			 * defined in RFC 6458. No value until a RTT has been measured.
 			 */
-			int64_t srttMs{ 0 };
+			std::optional<int64_t> srttMs;
 
 			/**
 			 * Number of data items in the retransmission queue that haven't been

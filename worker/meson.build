@@ -554,6 +554,7 @@ test_sources = [
   'test/src/RTC/RTP/Codecs/TestVP8.cpp',
   'test/src/RTC/RTP/Codecs/TestVP9.cpp',
   'test/src/RTC/RTP/Codecs/TestDependencyDescriptor.cpp',
+  'test/src/RTC/RTP/rtpDictionaries/TestParameters.cpp',
   'test/src/RTC/RTP/rtpDictionaries/TestRtpEncodingParameters.cpp',
   'test/src/RTC/RTCP/rtcpCommon.cpp',
   'test/src/RTC/RTCP/packet/TestCompoundPacket.cpp',

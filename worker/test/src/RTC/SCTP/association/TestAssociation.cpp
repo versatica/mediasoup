@@ -1399,6 +1399,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(a.association.MakeMetrics()->txPacketsCount == 2);
 		REQUIRE(a.association.MakeMetrics()->rxPacketsCount == 2);
 		REQUIRE(a.association.MakeMetrics()->txMessagesCount == 0);
+		REQUIRE(a.association.MakeMetrics()->srttMs.has_value() == false);
 		// NOLINTEND(bugprone-unchecked-optional-access)
 		REQUIRE(
 		  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
@@ -1424,6 +1425,7 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		// NOLINTBEGIN(bugprone-unchecked-optional-access)
 		REQUIRE(a.association.MakeMetrics()->peerRwndBytes == initialARwnd);
 		REQUIRE(a.association.MakeMetrics()->unackDataCount == 0);
+		REQUIRE(a.association.MakeMetrics()->srttMs.has_value() == true);
 		// NOLINTEND(bugprone-unchecked-optional-access)
 		REQUIRE(z.listener.ConsumeFirstReceivedMessage().has_value() == true);
 

@@ -27,9 +27,7 @@ impl<'a> TryFromFbs<'a> for RtpParameters {
                             Ok((
                                 Cow::Owned(parameters?.name()?.to_string()),
                                 match parameters?.value()? {
-                                    rtp_parameters::ValueRef::Boolean(_)
-                                    | rtp_parameters::ValueRef::Double(_)
-                                    | rtp_parameters::ValueRef::Integer32Array(_) => {
+                                    rtp_parameters::ValueRef::Double(_) => {
                                         // TODO: Above value variant should not exist in the
                                         //  first place
                                         panic!("Invalid parameter")

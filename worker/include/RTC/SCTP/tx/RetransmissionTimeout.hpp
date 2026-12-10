@@ -55,6 +55,17 @@ namespace RTC
 				return static_cast<int64_t>(this->srttUs);
 			}
 
+			/**
+			 * Whether a RTT has been measured yet.
+			 *
+			 * @remarks
+			 * - Until then the smoothed RTT is the initial RTO, not a measured value.
+			 */
+			bool HasRttMeasurement() const
+			{
+				return !this->firstMeasurement;
+			}
+
 		private:
 			const int64_t minRtoUs;
 			const int64_t maxRtoUs;

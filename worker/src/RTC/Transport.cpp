@@ -3238,6 +3238,16 @@ namespace RTC
 		  this, dataProducer, std::move(message), subchannels, requiredSubchannel, ignoredSubchannel);
 	}
 
+	RTC::SCTP::Types::AssociationState Transport::OnDataProducerNeedSctpState(
+	  const RTC::DataProducer* /*dataProducer*/) const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->sctpAssociation, "no SCTP association");
+
+		return this->sctpAssociation->GetAssociationState();
+	}
+
 	void Transport::OnDataProducerPaused(RTC::DataProducer* dataProducer)
 	{
 		MS_TRACE();
@@ -3291,6 +3301,16 @@ namespace RTC
 		{
 			bufferedAmountLowThreshold = 0;
 		}
+	}
+
+	RTC::SCTP::Types::AssociationState Transport::OnDataConsumerNeedSctpState(
+	  const RTC::DataConsumer* /*dataConsumer*/) const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->sctpAssociation, "no SCTP association");
+
+		return this->sctpAssociation->GetAssociationState();
 	}
 
 	void Transport::OnDataConsumerSetBufferedAmountLowThreshold(

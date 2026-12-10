@@ -363,7 +363,9 @@ namespace RTC
 				.cwndBytes       = this->tcb->GetCwnd(),
 				// NOTE: The metric mirrors RFC 6458's `spinfo_srtt`, which is in
 				// milliseconds.
-				.srttMs         = this->tcb->GetCurrentSrttUs() / 1000,
+				.srttMs = this->tcb->HasRttMeasurement()
+				            ? std::optional<int64_t>(this->tcb->GetCurrentSrttUs() / 1000)
+				            : std::nullopt,
 				.unackDataCount = this->tcb->GetRetransmissionQueue().GetUnackedItems() +
 				                  ((this->sendQueue.GetTotalBufferedAmount() + packetPayloadLength - 1) /
 				                   packetPayloadLength),
