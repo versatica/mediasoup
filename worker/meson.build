@@ -240,7 +240,7 @@ common_sources = [
   'src/RTC/RTP/RtpStream.cpp',
   'src/RTC/RTP/RtpStreamRecv.cpp',
   'src/RTC/RTP/RtpStreamSend.cpp',
-  'src/RTC/RTP/RtxStream.cpp',
+  'src/RTC/RTP/RtxStreamRecv.cpp',
   'src/RTC/RTP/PacketUtils.cpp',
   'src/RTC/RTP/Codecs/AV1.cpp',
   'src/RTC/RTP/Codecs/H264.cpp',

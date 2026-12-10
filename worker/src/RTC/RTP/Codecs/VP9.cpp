@@ -143,7 +143,9 @@ namespace RTC
 
 				if (!payloadDescriptor)
 				{
-					return true;
+					// A padding only packet carries no payload descriptor. Any other packet
+					// that has an unparseable one is not forwarded.
+					return len == 0;
 				}
 
 				// Extend the pictureId into the 15 bits, that is, carrying the cycles a 7

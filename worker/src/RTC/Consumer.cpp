@@ -1606,7 +1606,7 @@ namespace RTC
 
 		for (const auto& rtpStream : this->rtpStreams)
 		{
-			if (rtpStream->HasRtx() && rtpStream->GetRtxSsrc() == reportBlock.ssrc)
+			if (rtpStream->GetRtxSsrc() == reportBlock.ssrc)
 			{
 				return rtpStream->ReceiveRtxRtcpReportBlock(reportBlock);
 			}

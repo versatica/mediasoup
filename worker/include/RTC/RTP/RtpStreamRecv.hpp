@@ -12,6 +12,7 @@
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PictureIdUnwrapper.hpp"
 #include "RTC/RTP/RtpStream.hpp"
+#include "RTC/RTP/RtxStreamRecv.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "Utils.hpp"
 #include <vector>
@@ -183,8 +184,13 @@ namespace RTC
 			~RtpStreamRecv() override;
 
 		public:
+			flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const override;
+
 			flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
 			  flatbuffers::FlatBufferBuilder& builder) override;
+
+			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 
 			bool ReceivePacket(RTP::Packet* packet, int64_t receivedAtUs);
 
@@ -198,8 +204,8 @@ namespace RTC
 			{
 				// Nothing to report about if no RTP packet has been received yet, or if
 				// none has been received for too long.
-				return this->lastPacketReceivedAtUs.has_value() &&
-				       Utils::Time::TimeUsToMs(nowUs - this->lastPacketReceivedAtUs.value()) <
+				return this->lastPacketAtUs.has_value() &&
+				       Utils::Time::TimeUsToMs(nowUs - this->lastPacketAtUs.value()) <
 				         RTC::Consts::RtcpReportBlockTimeoutMs;
 			}
 
@@ -463,9 +469,21 @@ namespace RTC
 			 */
 			std::optional<SenderReportTiming> lastSenderReportTiming;
 			/**
+			 * Sender's packet count of the most recent Sender Report received.
+			 */
+			uint32_t lastSenderReportPacketCount{ 0 };
+			/**
+			 * Sender's octet count of the most recent Sender Report received.
+			 */
+			uint32_t lastSenderReportOctetCount{ 0 };
+			/**
+			 * Number of Sender Reports received.
+			 */
+			uint64_t senderReportsCount{ 0 };
+			/**
 			 * Local time at which the last valid RTP packet arrived.
 			 */
-			std::optional<int64_t> lastPacketReceivedAtUs;
+			std::optional<int64_t> lastPacketAtUs;
 			/**
 			 * Most recent 'abs-capture-time' RTP header extension received.
 			 */
@@ -480,6 +498,10 @@ namespace RTC
 			 * Only created if NACK is enabled.
 			 */
 			const std::unique_ptr<RTC::NackGenerator> nackGenerator;
+			/**
+			 * Only created by `SetRtx()`.
+			 */
+			std::unique_ptr<RTP::RtxStreamRecv> rtxStream;
 			const std::unique_ptr<TimerHandleInterface> inactivityCheckPeriodicTimer;
 			bool inactive{ false };
 			/**
@@ -493,13 +515,31 @@ namespace RTC
 			 */
 			std::vector<bool> spatialLayersActivity;
 			/**
-			 * Valid media + valid RTX.
+			 * Media packets that are forwarded, each one counted once whether it
+			 * arrives in the media stream or recovered by RTX, per spatial and temporal
+			 * layer.
+			 *
+			 * @remarks
+			 * - It measures the bitrate of the media of each layer, so a RTX packet
+			 *   that recovers a packet already received is not counted again.
 			 */
 			TransmissionCounter transmissionCounter;
 			/**
 			 * Just valid media.
 			 */
 			RTC::RtpDataCounter mediaTransmissionCounter;
+			/**
+			 * Payload bytes, leaving out RTP headers and padding, of every media packet
+			 * whose sequence number is valid, whether it is forwarded or not.
+			 *
+			 * @remarks
+			 * - RTX packets are counted by the RTX stream.
+			 */
+			uint64_t payloadBytes{ 0 };
+			/**
+			 * RTP header and padding bytes of the same packets as `payloadBytes`.
+			 */
+			uint64_t headerBytes{ 0 };
 			/**
 			 * Template dependency structure for Dependency Descriptor.
 			 */

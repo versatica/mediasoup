@@ -89,9 +89,6 @@ namespace RTC
 			RTP::RtpStream::SetRtx(payloadType, ssrc);
 
 			this->rtxSeq = Utils::Crypto::GetRandomUInt<uint16_t>(0, 0xFFFF);
-			this->rtxSeqUnwrapper.Reset();
-			this->lastRtxRrSeq.reset();
-			this->lastRtxRrTotalLost = 0;
 		}
 
 		RtpStreamSend::ReceivePacketResult RtpStreamSend::ReceivePacket(const RTP::Packet* packet)
@@ -102,7 +99,7 @@ namespace RTC
 			  packet->GetSsrc() == this->params.ssrc, "RTP packet SSRC does not match the encodings SSRC");
 
 			// Call the parent method.
-			if (!RtpStream::ReceiveStreamPacket(packet))
+			if (!RtpStream::ReceiveStreamPacket(packet).accepted)
 			{
 				return { .accepted = false };
 			}
@@ -135,7 +132,9 @@ namespace RTC
 
 			// Increase transmission counters.
 			this->transmissionCounter.Update(packet);
-			this->sentPayloadBytes += packet->GetPayloadLength();
+			this->payloadBytes += packet->GetPayloadLength();
+			this->headerBytes += packet->GetLength() - packet->GetPayloadLength();
+			this->lastPacketAtUs = this->shared->GetTimeUs();
 
 			return { .accepted = true, .retransmissionBufferItem = retransmissionBufferItem };
 		}
@@ -259,6 +258,8 @@ namespace RTC
 				  static_cast<float>(Utils::Time::CompactNtpRttToTimeUs(compactNtp - dlsr - lastSr)) / 1000;
 
 				this->rttMs = measuredRttMs;
+				this->totalRttMs += measuredRttMs.value();
+				this->rttMeasurementsCount++;
 			}
 
 			this->jitter = static_cast<float>(reportBlock.jitter);
@@ -266,6 +267,14 @@ namespace RTC
 			// Determine how much of what it reports as lost really was lost on the way
 			// to it, which is the only part this link is answerable for.
 			const auto loss = UpdateSendLoss(reportBlock);
+
+			this->receiverReportsCount++;
+
+			if (loss.has_value())
+			{
+				this->remotePacketsReceived +=
+				  static_cast<uint64_t>(loss.value().expectedPackets - loss.value().lostPackets);
+			}
 
 			// Update the score with the received RR.
 			UpdateScore(loss);
@@ -415,12 +424,18 @@ namespace RTC
 			const int64_t diffTs = (diffUs * GetClockRate()) / 1000000;
 			const auto rtpTs     = static_cast<uint32_t>(this->maxPacketTs + diffTs);
 
+			// Retransmissions sent in this stream count, the ones sent in the RTX
+			// stream do not.
+			const uint64_t packetCount = this->transmissionCounter.GetPacketCount() +
+			                             (HasRtx() ? 0 : this->retransmissions.packetsCount);
+			const uint64_t octetCount =
+			  this->payloadBytes + (HasRtx() ? 0 : this->retransmissions.payloadBytes);
+
 			senderReportPacket->SetSsrc(GetSsrc());
 			// NOTE: Both fields are 32 bits wide and are meant to wrap, so the counters
 			// are truncated into them on purpose.
-			senderReportPacket->SetPacketCount(
-			  static_cast<uint32_t>(this->transmissionCounter.GetPacketCount()));
-			senderReportPacket->SetOctetCount(static_cast<uint32_t>(this->sentPayloadBytes));
+			senderReportPacket->SetPacketCount(static_cast<uint32_t>(packetCount));
+			senderReportPacket->SetOctetCount(static_cast<uint32_t>(octetCount));
 			senderReportPacket->SetNtp(ntp);
 			senderReportPacket->SetRtpTimestamp(rtpTs);
 			senderReportPacket->Consolidate();
@@ -641,7 +656,7 @@ namespace RTC
 				}
 
 				// If we use RTX, encode it.
-				if (HasRtx())
+				if (this->rtx.has_value())
 				{
 					// Increment RTX seq.
 					this->rtxSeq++;
@@ -655,8 +670,13 @@ namespace RTC
 						this->lastRtxRrSeq = unwrappedRtxSeq - 1;
 					}
 
-					packet->RtxEncode(this->params.rtxPayloadType, this->params.rtxSsrc, this->rtxSeq);
+					packet->RtxEncode(this->rtx.value().payloadType, this->rtx.value().ssrc, this->rtxSeq);
 				}
+
+				this->retransmissions.packetsCount++;
+				this->retransmissions.payloadBytes += packet->GetPayloadLength();
+				this->retransmissions.headerBytes += packet->GetLength() - packet->GetPayloadLength();
+				this->lastPacketAtUs = this->shared->GetTimeUs();
 
 				// Retransmit the packet.
 				static_cast<RTP::RtpStreamSend::Listener*>(this->listener)

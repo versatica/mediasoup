@@ -30,6 +30,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 	constexpr uint32_t SendNackDelay{ 0 }; // In ms.
 	constexpr bool UseRtpInactivityCheck{ false };
+	constexpr uint32_t RtxSsrc{ 1234 };
+	constexpr uint8_t RtxPayloadType{ 96 };
 
 	class RtpStreamRecvListener : public RTC::RTP::RtpStreamRecv::Listener
 	{
@@ -175,13 +177,9 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	packet->SetSsrc(5);
 	packet->SetPayloadLength(4);
 
-	RTC::RTP::RtpStream::Params params{ .ssrc           = packet->GetSsrc(),
-	                                    .clockRate      = 90000,
-	                                    .rtxSsrc        = 1234,
-	                                    .rtxPayloadType = 96,
-	                                    .useNack        = true,
-	                                    .usePli         = true,
-	                                    .useFir         = false };
+	RTC::RTP::RtpStream::Params params{
+		.ssrc = packet->GetSsrc(), .clockRate = 90000, .useNack = true, .usePli = true, .useFir = false
+	};
 
 	SECTION("NACK one packet")
 	{
@@ -295,6 +293,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
+
 		packet->SetSequenceNumber(1);
 
 		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
@@ -320,7 +320,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		const auto originalPayloadType = packet->GetPayloadType();
 
 		packet->SetSequenceNumber(6);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1000);
 
 		REQUIRE(rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()));
 
@@ -605,7 +605,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(!rtpStream.AddRtxRtcpReportBlock(receiverReportPacket.get(), shared.GetTimeUs()));
 		REQUIRE(receiverReportPacket->GetNumberOfReportBlocks() == 0);
 
-		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
 
 		// Neither while the RTX stream has received no packet.
 		REQUIRE(!rtpStream.HasRtxRtcpReportBlock(shared.GetTimeUs()));
@@ -613,7 +613,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(receiverReportPacket->GetNumberOfReportBlocks() == 0);
 
 		packet->SetSequenceNumber(1);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1000);
 
 		rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
 
@@ -622,7 +622,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 			RTC::RTCP::SenderReportPacket::Factory(rtcpCommon::FactoryBuffer + 1000, 1000)
 		};
 
-		senderReportPacket->SetSsrc(params.rtxSsrc);
+		senderReportPacket->SetSsrc(RtxSsrc);
 		senderReportPacket->SetNtp({ .seconds = 0, .fractions = 0 });
 
 		rtpStream.ReceiveRtxRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs() - 500000);
@@ -642,13 +642,13 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  receiverReportPacket->GetReportBlocks();
 		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock0 = reportBlocks.at(0);
 
-		REQUIRE(reportBlock0.ssrc == params.rtxSsrc);
+		REQUIRE(reportBlock0.ssrc == RtxSsrc);
 		REQUIRE(reportBlock0.lastSenderReport == 0);
 		REQUIRE(reportBlock0.delaySinceLastSenderReport == 0);
 
 		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock1 = reportBlocks.at(1);
 
-		REQUIRE(reportBlock1.ssrc == params.rtxSsrc);
+		REQUIRE(reportBlock1.ssrc == RtxSsrc);
 		// Middle 32 bits out of 64 in the NTP timestamp of the Sender Report.
 		REQUIRE(reportBlock1.lastSenderReport == 0x00020003);
 		// Half a second in units of 1/65536 seconds.
@@ -658,6 +658,10 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	SECTION(
 	  "RtpStreamRecv::AddRtcpReportBlock() and RtpStreamRecv::AddRtxRtcpReportBlock() stop reporting about streams that receive nothing for too long")
 	{
+		// VP8 payload descriptor with no optional fields, followed by 3 bytes of
+		// VP8 payload.
+		const uint8_t payload[] = { 0x00, 0x01, 0x02, 0x03 };
+
 		int64_t nowUs{ 1000 * 1000 };
 
 		mocks::MockShared sharedWithClock(/*getTimeUs*/
@@ -679,18 +683,19 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  SendNackDelay,
 		  UseRtpInactivityCheck);
 
-		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
 
 		// Nothing to report about until a packet is received.
 		REQUIRE(!rtpStream.HasRtcpReportBlock(nowUs));
 		REQUIRE(!rtpStream.HasRtxRtcpReportBlock(nowUs));
 
 		packet->SetSequenceNumber(1);
+		packet->SetPayload(payload, sizeof(payload));
 
 		rtpStream.ReceivePacket(packet.get(), sharedWithClock.GetTimeUs());
 
 		packet->SetSequenceNumber(2);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1000);
 
 		rtpStream.ReceiveRtxPacket(packet.get(), sharedWithClock.GetTimeUs());
 
@@ -843,10 +848,10 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		const auto originalSsrc        = packet->GetSsrc();
 		const auto originalPayloadType = packet->GetPayloadType();
 
-		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
 
 		packet->SetSequenceNumber(1);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1000);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1000);
 
 		rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
 
@@ -854,7 +859,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 			RTC::RTCP::SenderReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
 		};
 
-		senderReportPacket->SetSsrc(params.rtxSsrc);
+		senderReportPacket->SetSsrc(RtxSsrc);
 		senderReportPacket->SetNtp({ .seconds = 1000, .fractions = 0 });
 
 		rtpStream.ReceiveRtxRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
@@ -874,7 +879,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		// the RTX stream report again.
 		packet->RtxDecode(originalPayloadType, originalSsrc);
 		packet->SetSequenceNumber(2);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1001);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1001);
 
 		rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
 
@@ -890,7 +895,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		  receiverReportPacket->GetReportBlocks();
 		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock = reportBlocks.at(0);
 
-		REQUIRE(reportBlock.ssrc == params.rtxSsrc);
+		REQUIRE(reportBlock.ssrc == RtxSsrc);
 		// The Sender Report from before the BYE is not answered.
 		REQUIRE(reportBlock.lastSenderReport == 0);
 		REQUIRE(reportBlock.delaySinceLastSenderReport == 0);
@@ -907,7 +912,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
-		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
 
 		for (uint16_t seq{ 0 }; seq <= 2; ++seq)
 		{
@@ -922,7 +927,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		for (uint16_t rtxSeq{ 0 }; rtxSeq <= 2; ++rtxSeq)
 		{
 			packet->SetSequenceNumber(rtxSeq);
-			packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, rtxSeq);
+			packet->RtxEncode(RtxPayloadType, RtxSsrc, rtxSeq);
 
 			rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs());
 		}
@@ -1163,7 +1168,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
 
-		rtpStream.SetRtx(params.rtxPayloadType, params.rtxSsrc);
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
 
 		packet->SetSequenceNumber(1);
 
@@ -1191,14 +1196,14 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		// The retransmission of sequence number 2 arrives too late to be forwarded.
 		packet->SetSequenceNumber(2);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 0);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 0);
 
 		REQUIRE(!rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()));
 
 		// Then the one of sequence number 3, which was not requested, as part of a
 		// burst of consecutive retransmissions.
 		packet->SetSequenceNumber(3);
-		packet->RtxEncode(params.rtxPayloadType, params.rtxSsrc, /*seq*/ 1);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1);
 
 		REQUIRE(!rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()));
 
@@ -1281,6 +1286,8 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock = reportBlocks.at(0);
 
 		REQUIRE(reportBlock.extendedHighestSeq == 2004);
+		// The retransmission of sequence number 2 did arrive, so it is not lost.
+		REQUIRE(reportBlock.totalLost == 0);
 	}
 
 	SECTION("late copies of retransmissions already received never restart the stream")
@@ -1441,5 +1448,87 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		// 1 packet lost out of 6 expected is 42.67 as a fixed point number with 8
 		// bits of fraction, which RFC 3550 truncates.
 		REQUIRE(reportBlock.fractionLost == 42);
+	}
+
+	SECTION("a packet whose payload the codec cannot parse is not forwarded but is not lost either")
+	{
+		// VP8 payload descriptor with no optional fields, followed by 3 bytes of
+		// VP8 payload.
+		const uint8_t validPayload[] = { 0x00, 0x01, 0x02, 0x03 };
+		// VP8 payload descriptor whose X bit says that an extension byte follows,
+		// but the payload ends there.
+		const uint8_t invalidPayload[] = { 0x80 };
+
+		// Needed by the codec processing of the packets.
+		params.payloadType      = packet->GetPayloadType();
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
+
+		packet->SetSequenceNumber(1);
+		packet->SetPayload(validPayload, sizeof(validPayload));
+
+		REQUIRE(rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
+
+		packet->SetSequenceNumber(2);
+		packet->SetPayload(invalidPayload, sizeof(invalidPayload));
+
+		REQUIRE(!rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
+
+		packet->SetSequenceNumber(3);
+		packet->SetPayload(validPayload, sizeof(validPayload));
+
+		REQUIRE(rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
+
+		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
+			RTC::RTCP::ReceiverReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
+		};
+
+		REQUIRE(rtpStream.AddRtcpReportBlock(receiverReportPacket.get(), shared.GetTimeUs()));
+
+		const std::vector<RTC::RTCP::AnyReportPacket::ReportBlock> reportBlocks =
+		  receiverReportPacket->GetReportBlocks();
+		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock = reportBlocks.at(0);
+
+		// The packet the codec could not parse did arrive, so it is not lost.
+		REQUIRE(reportBlock.fractionLost == 0);
+		REQUIRE(reportBlock.totalLost == 0);
+	}
+
+	SECTION("a VP9 packet whose payload descriptor cannot be parsed is not forwarded")
+	{
+		// VP9 payload descriptor with no optional fields, followed by 3 bytes of
+		// VP9 payload.
+		const uint8_t validPayload[] = { 0x00, 0x01, 0x02, 0x03 };
+		// VP9 payload descriptor whose I bit says that a pictureId follows, but the
+		// payload ends there.
+		const uint8_t invalidPayload[] = { 0x80 };
+
+		// Needed by the codec processing of the packets.
+		params.payloadType      = packet->GetPayloadType();
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP9;
+
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelay, UseRtpInactivityCheck);
+
+		packet->SetSequenceNumber(1);
+		packet->SetPayload(validPayload, sizeof(validPayload));
+
+		REQUIRE(rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
+
+		packet->SetSequenceNumber(2);
+		packet->SetPayload(invalidPayload, sizeof(invalidPayload));
+
+		REQUIRE(!rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
+
+		packet->SetSequenceNumber(3);
+		packet->SetPayload(validPayload, sizeof(validPayload));
+
+		REQUIRE(rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
 	}
 }

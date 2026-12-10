@@ -1,7 +1,7 @@
-#define MS_CLASS "RTC::RTP::RtxStream"
+#define MS_CLASS "RTC::RTP::RtxStreamRecv"
 // #define MS_LOG_DEV_LEVEL 3
 
-#include "RTC/RTP/RtxStream.hpp"
+#include "RTC/RTP/RtxStreamRecv.hpp"
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTP/RtpStream.hpp"
@@ -12,7 +12,7 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		RtxStream::RtxStream(SharedInterface* shared, const RTP::RtxStream::Params& params)
+		RtxStreamRecv::RtxStreamRecv(SharedInterface* shared, const RTP::RtxStreamRecv::Params& params)
 		  : shared(shared), params(params)
 		{
 			MS_TRACE();
@@ -22,12 +22,12 @@ namespace RTC
 			  "mimeType.subtype is not RTX");
 		}
 
-		RtxStream::~RtxStream()
+		RtxStreamRecv::~RtxStreamRecv()
 		{
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtxStream::RtxDump> RtxStream::FillBuffer(
+		flatbuffers::Offset<FBS::RtxStream::RtxDump> RtxStreamRecv::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -38,7 +38,7 @@ namespace RTC
 			return FBS::RtxStream::CreateRtxDump(builder, params);
 		}
 
-		bool RtxStream::ReceivePacket(const RTP::Packet* packet, int64_t receivedAtUs)
+		bool RtxStreamRecv::ReceivePacket(const RTP::Packet* packet, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
@@ -71,15 +71,16 @@ namespace RTC
 				this->maxPacketTs = packet->GetTimestamp();
 			}
 
-			// Increase packet count.
+			// Increase packet and byte counts.
 			this->packetsCount++;
-
-			this->lastPacketReceivedAtUs = receivedAtUs;
+			this->payloadBytes += packet->GetPayloadLength();
+			this->headerBytes += packet->GetLength() - packet->GetPayloadLength();
+			this->lastPacketAtUs = receivedAtUs;
 
 			return true;
 		}
 
-		bool RtxStream::AddRtcpReportBlock(
+		bool RtxStreamRecv::AddRtcpReportBlock(
 		  RTC::RTCP::ReceiverReportPacket* receiverReportPacket, int64_t nowUs)
 		{
 			MS_TRACE();
@@ -185,7 +186,7 @@ namespace RTC
 			return true;
 		}
 
-		void RtxStream::ReceiveRtcpSenderReportPacket(
+		void RtxStreamRecv::ReceiveRtcpSenderReportPacket(
 		  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs)
 		{
 			MS_TRACE();
@@ -204,18 +205,18 @@ namespace RTC
 			}
 		}
 
-		void RtxStream::ReceiveRtcpBye()
+		void RtxStreamRecv::ReceiveRtcpBye()
 		{
 			MS_TRACE();
 
 			// Stop reporting about it (RFC 3550 section 6.3.7).
-			this->lastPacketReceivedAtUs.reset();
+			this->lastPacketAtUs.reset();
 
 			// A Sender Report of a sender that left is not answered.
 			this->lastSenderReportTiming.reset();
 		}
 
-		bool RtxStream::UpdateSeq(const RTP::Packet* packet)
+		bool RtxStreamRecv::UpdateSeq(const RTP::Packet* packet)
 		{
 			MS_TRACE();
 
@@ -286,7 +287,7 @@ namespace RTC
 			return true;
 		}
 
-		void RtxStream::InitSeq(uint16_t seq)
+		void RtxStreamRecv::InitSeq(uint16_t seq)
 		{
 			MS_TRACE();
 
@@ -298,7 +299,7 @@ namespace RTC
 			this->cycles = 0;
 		}
 
-		flatbuffers::Offset<FBS::RtxStream::Params> RtxStream::Params::FillBuffer(
+		flatbuffers::Offset<FBS::RtxStream::Params> RtxStreamRecv::Params::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();

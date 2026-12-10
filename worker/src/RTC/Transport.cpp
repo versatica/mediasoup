@@ -771,6 +771,13 @@ namespace RTC
 					this->recvRtpExtensionMapping.absCaptureTime = producerRtpExtensionMapping.absCaptureTime;
 				}
 
+				// NOTE: Not transport related either, but needed here so that
+				// `RtpStreamRecv` can read the voice activity off received packets.
+				if (producerRtpExtensionMapping.ssrcAudioLevel != 0)
+				{
+					this->recvRtpExtensionMapping.ssrcAudioLevel = producerRtpExtensionMapping.ssrcAudioLevel;
+				}
+
 				// Create status response.
 				const auto responseOffset = FBS::Transport::CreateProduceResponse(
 				  request->GetBufferBuilder(), FBS::RtpParameters::Type(producer->GetType()));
@@ -1155,13 +1162,13 @@ namespace RTC
 						this->receiverTransportCongestionController->RemoveStream(rtpStream->GetSsrc());
 					}
 
-					if (rtpStream->HasRtx())
+					if (const auto rtxSsrc = rtpStream->GetRtxSsrc(); rtxSsrc.has_value())
 					{
-						RecvStreamClosed(rtpStream->GetRtxSsrc());
+						RecvStreamClosed(rtxSsrc.value());
 
 						if (this->receiverTransportCongestionController)
 						{
-							this->receiverTransportCongestionController->RemoveStream(rtpStream->GetRtxSsrc());
+							this->receiverTransportCongestionController->RemoveStream(rtxSsrc.value());
 						}
 					}
 				}

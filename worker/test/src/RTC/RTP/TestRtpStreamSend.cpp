@@ -2072,6 +2072,103 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 		REQUIRE(report->GetOctetCount() == 10 + 20);
 	}
 
+	SECTION(
+	  "Sender Report counts the retransmissions sent in the media stream but not the ones sent in the RTX stream")
+	{
+		constexpr size_t PayloadLength{ 10 };
+
+		const std::string mid;
+
+		TestRtpStreamListener testRtpStreamListener;
+		RTC::RTP::RtpStream::Params params{ .ssrc = 1111, .clockRate = 90000, .useNack = true };
+
+		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+
+		// Forward a run of packets, each one with the same payload length.
+		const auto sendPackets =
+		  [&](RTC::RTP::RtpStreamSend& stream, uint16_t firstSeq, uint16_t lastSeq) -> void
+		{
+			for (uint16_t seq{ firstSeq }; seq <= lastSeq; ++seq)
+			{
+				const auto packet(createRtpPacket(0, seq, 1000));
+
+				packet->SetPayload(rtpCommon::DataBuffer, PayloadLength);
+
+				sendRtpPacket(
+				  {
+				    { std::addressof(stream), params.ssrc }
+        },
+				  packet.get());
+			}
+		};
+
+		// Ask for the retransmission of the first two packets, which go right away
+		// since they fit in a single iteration.
+		const auto retransmitFirstTwoPackets = [&](RTC::RTP::RtpStreamSend& stream) -> void
+		{
+			const std::unique_ptr<RTC::RTCP::NackPacket> nackPacket(
+			  RTC::RTCP::NackPacket::Factory(rtcpCommon::FactoryBuffer, sizeof(rtcpCommon::FactoryBuffer)));
+
+			nackPacket->SetMediaSsrc(params.ssrc);
+			nackPacket->AddItem(1, 0b0000000000000001);
+
+			stream.ReceiveRtcpNackPacket(nackPacket.get());
+
+			REQUIRE(expireRetransmissionTimer(shared2) == false);
+			REQUIRE(testRtpStreamListener.retransmittedPackets.size() == 2);
+
+			testRtpStreamListener.retransmittedPackets.clear();
+		};
+
+		// Without RTX.
+		{
+			RTC::RTP::RtpStreamSend stream(
+			  std::addressof(testRtpStreamListener), std::addressof(shared2), params, mid);
+
+			sendPackets(stream, 1, 4);
+			retransmitFirstTwoPackets(stream);
+
+			const std::unique_ptr<RTC::RTCP::CompoundPacket> compoundPacket(
+			  RTC::RTCP::CompoundPacket::Factory(
+			    rtcpCommon::FactoryBuffer + 1000, sizeof(rtcpCommon::FactoryBuffer) - 1000));
+
+			REQUIRE(stream.AddRtcpSenderReportPacket(compoundPacket.get(), nowUs));
+
+			const auto* const report =
+			  compoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+			// The two retransmissions travel in the media stream, so they count.
+			REQUIRE(report);
+			REQUIRE(report->GetPacketCount() == 4 + 2);
+			REQUIRE(report->GetOctetCount() == (4 + 2) * PayloadLength);
+		}
+
+		// With RTX.
+		{
+			RTC::RTP::RtpStreamSend stream(
+			  std::addressof(testRtpStreamListener), std::addressof(shared2), params, mid);
+
+			stream.SetRtx(96, 2222);
+
+			sendPackets(stream, 1, 4);
+			retransmitFirstTwoPackets(stream);
+
+			const std::unique_ptr<RTC::RTCP::CompoundPacket> compoundPacket(
+			  RTC::RTCP::CompoundPacket::Factory(
+			    rtcpCommon::FactoryBuffer + 1000, sizeof(rtcpCommon::FactoryBuffer) - 1000));
+
+			REQUIRE(stream.AddRtcpSenderReportPacket(compoundPacket.get(), nowUs));
+
+			const auto* const report =
+			  compoundPacket->GetFirstPacketOfType<RTC::RTCP::SenderReportPacket>();
+
+			// The two retransmissions travel in the RTX stream, so they do not count.
+			REQUIRE(report);
+			REQUIRE(report->GetPacketCount() == 4);
+			REQUIRE(report->GetOctetCount() == 4 * PayloadLength);
+		}
+	}
+
 	SECTION("RTT is computed from Receiver Reports")
 	{
 		// The compact NTP representation has 16 bits of seconds, so it wraps around
