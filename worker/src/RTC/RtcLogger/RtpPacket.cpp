@@ -3,7 +3,6 @@
 
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #include "Logger.hpp"
-#include <sstream> // std::stringstream
 
 namespace RTC
 {
@@ -56,42 +55,57 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			std::stringstream ss;
+			std::string jsonStr;
 
-			ss << "{";
-			ss << "\"timeMs\": " << this->timeMs;
+			jsonStr += "{\"timeMs\": ";
+			jsonStr += std::to_string(this->timeMs);
 
 			if (!this->recvTransportId.empty())
 			{
-				ss << R"(, "recvTransportId": ")" << this->recvTransportId << "\"";
+				jsonStr += R"(, "recvTransportId": ")";
+				jsonStr += this->recvTransportId;
+				jsonStr += '"';
 			}
 			if (!this->sendTransportId.empty())
 			{
-				ss << R"(, "sendTransportId": ")" << this->sendTransportId << "\"";
+				jsonStr += R"(, "sendTransportId": ")";
+				jsonStr += this->sendTransportId;
+				jsonStr += '"';
 			}
 			if (!this->routerId.empty())
 			{
-				ss << R"(, "routerId": ")" << this->routerId << "\"";
+				jsonStr += R"(, "routerId": ")";
+				jsonStr += this->routerId;
+				jsonStr += '"';
 			}
 			if (!this->producerId.empty())
 			{
-				ss << R"(, "producerId": ")" << this->producerId << "\"";
+				jsonStr += R"(, "producerId": ")";
+				jsonStr += this->producerId;
+				jsonStr += '"';
 			}
 			if (!this->consumerId.empty())
 			{
-				ss << R"(, "consumerId": ")" << this->consumerId << "\"";
+				jsonStr += R"(, "consumerId": ")";
+				jsonStr += this->consumerId;
+				jsonStr += '"';
 			}
 
-			ss << ", \"recvRtpTimestamp\": " << this->recvRtpTimestamp;
-			ss << ", \"sendRtpTimestamp\": " << this->sendRtpTimestamp;
-			ss << ", \"recvSeqNumber\": " << this->recvSeqNumber;
-			ss << ", \"sendSeqNumber\": " << this->sendSeqNumber;
-			ss << ", \"discarded\": " << (this->discarded ? "true" : "false");
-			ss << R"(, "discardReason": ")" << RtpPacket::DiscardReason2String.at(this->discardReason)
-			   << "\"";
-			ss << "}";
+			jsonStr += ", \"recvRtpTimestamp\": ";
+			jsonStr += std::to_string(this->recvRtpTimestamp);
+			jsonStr += ", \"sendRtpTimestamp\": ";
+			jsonStr += std::to_string(this->sendRtpTimestamp);
+			jsonStr += ", \"recvSeqNumber\": ";
+			jsonStr += std::to_string(this->recvSeqNumber);
+			jsonStr += ", \"sendSeqNumber\": ";
+			jsonStr += std::to_string(this->sendSeqNumber);
+			jsonStr += ", \"discarded\": ";
+			jsonStr += this->discarded ? "true" : "false";
+			jsonStr += R"(, "discardReason": ")";
+			jsonStr += RtpPacket::DiscardReason2String.at(this->discardReason);
+			jsonStr += "\"}";
 
-			MS_DUMP_CLEAN(0, "%s", ss.str().c_str());
+			MS_DUMP_CLEAN(0, "%s", jsonStr.c_str());
 		}
 
 		void RtpPacket::Clear()

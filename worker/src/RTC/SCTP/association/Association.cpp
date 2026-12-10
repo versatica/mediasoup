@@ -16,8 +16,7 @@
 #include "RTC/SCTP/packet/parameters/SupportedExtensionsParameter.hpp"
 #include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "Utils.hpp"
-#include <limits>  // std::numeric_limits
-#include <sstream> // std::ostringstream
+#include <limits> // std::numeric_limits
 #include <string>
 #include <type_traits> // std::is_same_v
 
@@ -2880,22 +2879,18 @@ namespace RTC
 
 			const auto currentStateStringView = Association::StateToString(this->state);
 
-			std::ostringstream expectedStatesOss;
-			bool firstExpectedState = true;
+			std::string expectedStatesStr;
 
 			// NOTE: Using fold expression operator.
-			((expectedStatesOss << (firstExpectedState ? "" : ", ")
-			                    << Association::StateToString(expectedStates),
-			  firstExpectedState = false),
+			((expectedStatesStr += (expectedStatesStr.empty() ? "" : ", "),
+			  expectedStatesStr += Association::StateToString(expectedStates)),
 			 ...);
-
-			const auto expectedStatesString = expectedStatesOss.str();
 
 			MS_ABORT(
 			  "current internal state %.*s does not match any of the given expected states (%s)",
 			  static_cast<int>(currentStateStringView.size()),
 			  currentStateStringView.data(),
-			  expectedStatesString.c_str());
+			  expectedStatesStr.c_str());
 		}
 
 		template<typename... States>
@@ -2910,22 +2905,18 @@ namespace RTC
 			{
 				const auto currentStateStringView = Association::StateToString(this->state);
 
-				std::ostringstream unexpectedStatesOss;
-				bool firstUnexpectedState = true;
+				std::string unexpectedStatesStr;
 
 				// NOTE: Using fold expression operator.
-				((unexpectedStatesOss << (firstUnexpectedState ? "" : ", ")
-				                      << Association::StateToString(unexpectedStates),
-				  firstUnexpectedState = false),
+				((unexpectedStatesStr += (unexpectedStatesStr.empty() ? "" : ", "),
+				  unexpectedStatesStr += Association::StateToString(unexpectedStates)),
 				 ...);
-
-				const auto unexpectedStatesString = unexpectedStatesOss.str();
 
 				MS_ABORT(
 				  "current internal state %.*s matches one of the given unexpected states (%s)",
 				  static_cast<int>(currentStateStringView.size()),
 				  currentStateStringView.data(),
-				  unexpectedStatesString.c_str());
+				  unexpectedStatesStr.c_str());
 			}
 		}
 

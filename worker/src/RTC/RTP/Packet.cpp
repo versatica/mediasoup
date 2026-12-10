@@ -5,10 +5,8 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/Consts.hpp"
-#include <cstring>  // std::memmove(), std::memset()
-#include <iterator> // std::ostream_iterator
-#include <limits>   // std::numeric_limits
-#include <sstream>  // std::ostringstream
+#include <cstring> // std::memmove(), std::memset()
+#include <limits>  // std::numeric_limits
 
 namespace RTC
 {
@@ -167,7 +165,7 @@ namespace RTC
 			if (HasExtensions())
 			{
 				std::vector<std::string> extIds;
-				std::ostringstream extIdsStream;
+				std::string extIdsStr;
 
 				if (HasOneByteExtensions())
 				{
@@ -210,15 +208,21 @@ namespace RTC
 
 				if (!extIds.empty())
 				{
-					std::ranges::copy(
-					  extIds.begin(), extIds.end() - 1, std::ostream_iterator<std::string>(extIdsStream, ", "));
-					extIdsStream << extIds.back();
+					for (const auto& extId : extIds)
+					{
+						if (!extIdsStr.empty())
+						{
+							extIdsStr += ", ";
+						}
+
+						extIdsStr += extId;
+					}
 
 					MS_DUMP_CLEAN(
 					  indentation,
 					  "  RFC5285 extensions (%s): %s",
 					  HasOneByteExtensions() ? "One-Byte" : "Two-Byte",
-					  extIdsStream.str().c_str());
+					  extIdsStr.c_str());
 				}
 
 				MS_DUMP_CLEAN(indentation + 1, "<Extensions>");

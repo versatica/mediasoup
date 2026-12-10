@@ -4,8 +4,7 @@
 #include "RTC/NackGenerator.hpp"
 #include "Logger.hpp"
 #if MS_LOG_DEV_LEVEL == 3
-#include <iterator> // std::ostream_iterator
-#include <sstream>  // std::ostringstream
+#include <string>
 #endif
 
 namespace RTC
@@ -399,20 +398,25 @@ namespace RTC
 #if MS_LOG_DEV_LEVEL == 3
 		if (!nackBatch.empty())
 		{
-			std::ostringstream seqsStream;
+			std::string seqsStr;
 
-			std::ranges::copy(
-			  nackBatch.begin(), nackBatch.end() - 1, std::ostream_iterator<uint32_t>(seqsStream, ","));
+			for (const auto seq : nackBatch)
+			{
+				if (!seqsStr.empty())
+				{
+					seqsStr += ',';
+				}
 
-			seqsStream << nackBatch.back();
+				seqsStr += std::to_string(seq);
+			}
 
 			if (filter == NackFilter::SEQ)
 			{
-				MS_DEBUG_DEV("[filter:SEQ, asking seqs:%s]", seqsStream.str().c_str());
+				MS_DEBUG_DEV("[filter:SEQ, asking seqs:%s]", seqsStr.c_str());
 			}
 			else
 			{
-				MS_DEBUG_DEV("[filter:TIME, asking seqs:%s]", seqsStream.str().c_str());
+				MS_DEBUG_DEV("[filter:TIME, asking seqs:%s]", seqsStr.c_str());
 			}
 		}
 #endif

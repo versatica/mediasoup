@@ -3,7 +3,6 @@
 
 #include "RTC/RtcLogger/SendBurst.hpp"
 #include "Logger.hpp"
-#include <sstream> // std::stringstream
 
 namespace RTC
 {
@@ -56,13 +55,15 @@ namespace RTC
 				return;
 			}
 
-			std::stringstream ss;
+			std::string jsonStr;
 
-			ss << "{";
-			ss << R"("transportId": ")" << this->transportId << "\"";
-			ss << ", \"maxPackets\": " << this->maxPackets;
-			ss << ", \"maxBytes\": " << this->maxBytes;
-			ss << ", \"bursts\": [";
+			jsonStr += R"({"transportId": ")";
+			jsonStr += this->transportId;
+			jsonStr += R"(", "maxPackets": )";
+			jsonStr += std::to_string(this->maxPackets);
+			jsonStr += ", \"maxBytes\": ";
+			jsonStr += std::to_string(this->maxBytes);
+			jsonStr += ", \"bursts\": [";
 
 			bool first{ true };
 
@@ -70,21 +71,25 @@ namespace RTC
 			{
 				if (!first)
 				{
-					ss << ", ";
+					jsonStr += ", ";
 				}
 
 				first = false;
 
-				ss << "{\"packets\": " << packets;
-				ss << ", \"count\": " << counters.count;
-				ss << ", \"retransmissions\": " << counters.retransmissions;
-				ss << ", \"probations\": " << counters.probations;
-				ss << "}";
+				jsonStr += "{\"packets\": ";
+				jsonStr += std::to_string(packets);
+				jsonStr += ", \"count\": ";
+				jsonStr += std::to_string(counters.count);
+				jsonStr += ", \"retransmissions\": ";
+				jsonStr += std::to_string(counters.retransmissions);
+				jsonStr += ", \"probations\": ";
+				jsonStr += std::to_string(counters.probations);
+				jsonStr += '}';
 			}
 
-			ss << "]}";
+			jsonStr += "]}";
 
-			MS_DUMP_CLEAN(0, "%s", ss.str().c_str());
+			MS_DUMP_CLEAN(0, "%s", jsonStr.c_str());
 
 			Clear();
 		}
