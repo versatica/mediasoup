@@ -364,18 +364,14 @@ namespace RTC
 		// path behaves exactly as before (no rewrite, no overhead beyond a
 		// single boolean check).
 		bool hasEgressRemap{ false };
-		// egressPayloadTypeMap[producerPt] = wirePt; 0 means no mapping.
+		// egressPayloadTypeMap[producerPt] = wirePt, valid only where the same
+		// index is set in egressPayloadTypeMapped (wire PT 0 is allowed).
 		std::array<uint8_t, 128> egressPayloadTypeMap{};
+		std::bitset<128> egressPayloadTypeMapped;
 		// egressHeaderExtensionIdMap[producerId] = wireId; 0 means no mapping.
 		// Index 0 is unused; indices 1..14 are meaningful for RFC 8285
 		// one-byte extension ids.
 		std::array<uint8_t, 15> egressHeaderExtensionIdMap{};
-		// Mirror of `rtpExtensionMapping` with every non-zero id routed
-		// through `egressHeaderExtensionIdMap`. Used as the `newExtensionMapping`
-		// argument to `Packet::ApplyEgressRewrite` so that the Transport's
-		// UpdateAbsSendTime / UpdateTransportWideCc01 (which consult the
-		// packet's own extensionMapping) observe the wire ids.
-		RTC::RTP::ExtensionMapping egressExtensionMapping;
 
 		const bool pipe;
 		std::vector<std::unique_ptr<RTC::RTP::RtpStreamSend>> rtpStreams;

@@ -551,10 +551,9 @@ namespace RTC
 			 *
 			 * @param newPayloadType The on-wire payload type for this Consumer.
 			 * @param extIdRemap `extIdRemap[oldId] = newId`; 0 means keep as is.
-			 * @param newExtensionMapping Pre-computed `ExtensionMapping` that mirrors
-			 *        the producer-side ids mapped through `extIdRemap`. Used so that
-			 *        `UpdateAbsSendTime` / `UpdateTransportWideCc01` called by the
-			 *        Transport observe the wire ids.
+			 * @param newExtensionMapping The Consumer's `rtpExtensionMapping` (wire
+			 *        ids), so that `UpdateAbsSendTime` / `UpdateTransportWideCc01`
+			 *        called by the Transport observe the wire ids.
 			 * @param undo Out: token for a subsequent `RevertEgressRewrite`.
 			 */
 			void ApplyEgressRewrite(
