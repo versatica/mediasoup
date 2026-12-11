@@ -778,6 +778,85 @@ test('transport.consume() with rtpParameters override rejects on pipe transport'
 	).rejects.toThrow(TypeError);
 }, 2000);
 
+test('transport.consume() with rtpParameters override rejects duplicated payload types', async () => {
+	const consumableH264 = ctx.videoProducer!.consumableRtpParameters.codecs.find(
+		c => c.mimeType === 'video/H264'
+	)!;
+
+	// Both codecs resolve to a mapping entry, so the wire PT 96 would be
+	// used for two different consumable PTs.
+	const override: mediasoup.types.RtpParameters = {
+		codecs: [
+			{
+				mimeType: 'video/H264',
+				payloadType: 96,
+				clockRate: 90000,
+				parameters: consumableH264.parameters,
+				rtcpFeedback: [],
+			},
+			{
+				mimeType: 'video/rtx',
+				payloadType: 96,
+				clockRate: 90000,
+				parameters: { apt: 96 },
+				rtcpFeedback: [],
+			},
+		],
+	};
+
+	await expect(
+		ctx.webRtcTransport2!.consume({
+			producerId: ctx.videoProducer!.id,
+			rtpCapabilities: ctx.consumerDeviceCapabilities,
+			rtpParameters: override,
+		})
+	).rejects.toThrow('duplicated consumerPayloadType in RTP mapping');
+}, 2000);
+
+test('transport.consume() with rtpParameters override rejects duplicated header extension ids', async () => {
+	const consumable = ctx.videoProducer!.consumableRtpParameters;
+	const consumableH264 = consumable.codecs.find(
+		c => c.mimeType === 'video/H264'
+	)!;
+	// Any two extensions present on the producer side, declared with the same
+	// wire id.
+	const [extA, extB] = consumable.headerExtensions!;
+
+	const override: mediasoup.types.RtpParameters = {
+		codecs: [
+			{
+				mimeType: 'video/H264',
+				payloadType: 96,
+				clockRate: 90000,
+				parameters: consumableH264.parameters,
+				rtcpFeedback: [],
+			},
+		],
+		headerExtensions: [
+			{
+				uri: extA!.uri,
+				id: 3,
+				encrypt: false,
+				parameters: {},
+			},
+			{
+				uri: extB!.uri,
+				id: 3,
+				encrypt: false,
+				parameters: {},
+			},
+		],
+	};
+
+	await expect(
+		ctx.webRtcTransport2!.consume({
+			producerId: ctx.videoProducer!.id,
+			rtpCapabilities: ctx.consumerDeviceCapabilities,
+			rtpParameters: override,
+		})
+	).rejects.toThrow('duplicated consumerExtId in RTP mapping');
+}, 2000);
+
 test('transport.consume() with invalid rtpParameters override rejects', async () => {
 	const override: mediasoup.types.RtpParameters = {
 		codecs: [
