@@ -47,6 +47,7 @@ fn router_close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.rtcp_mux = false;
 

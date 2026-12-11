@@ -93,6 +93,7 @@ fn smoke() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     }));
 
                 options.enable_sctp = true;
@@ -282,6 +283,7 @@ fn smoke() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 options.enable_sctp = true;

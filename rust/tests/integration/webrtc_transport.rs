@@ -153,6 +153,7 @@ fn enable_bwe_false_removes_bwe_stuff() {
                 flags: None,
                 send_buffer_size: None,
                 recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
             }));
 
         transport_options.enable_bwe = false;
@@ -258,6 +259,7 @@ fn create_succeeds() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     }),
                 ))
                 .await
@@ -298,6 +300,7 @@ fn create_succeeds() {
                                 flags: None,
                                 send_buffer_size: None,
                                 recv_buffer_size: None,
+                                tcp_validation_timeout_ms: None,
                             },
                             ListenInfo {
                                 protocol: Protocol::Udp,
@@ -309,6 +312,7 @@ fn create_succeeds() {
                                 flags: None,
                                 send_buffer_size: None,
                                 recv_buffer_size: None,
+                                tcp_validation_timeout_ms: None,
                             },
                             ListenInfo {
                                 protocol: Protocol::Udp,
@@ -320,6 +324,7 @@ fn create_succeeds() {
                                 flags: None,
                                 send_buffer_size: None,
                                 recv_buffer_size: None,
+                                tcp_validation_timeout_ms: None,
                             },
                         ]
                         .try_into()
@@ -449,6 +454,7 @@ fn create_with_fixed_port_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }))
             })
             .await
@@ -479,6 +485,7 @@ fn create_with_port_range_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }))
             })
             .await
@@ -499,6 +506,7 @@ fn create_with_port_range_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }))
             })
             .await
@@ -520,6 +528,7 @@ fn create_with_port_range_succeeds() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     }))
                 })
                 .await,
@@ -545,6 +554,7 @@ fn weak() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -578,6 +588,7 @@ fn create_non_bindable_ip() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     },)
                 ))
                 .await,
@@ -603,6 +614,7 @@ fn get_stats_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -655,6 +667,7 @@ fn connect_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -707,6 +720,7 @@ fn set_max_incoming_bitrate_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -742,6 +756,7 @@ fn set_max_outgoing_bitrate_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -777,6 +792,7 @@ fn set_min_outgoing_bitrate_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -812,6 +828,7 @@ fn restart_ice_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -850,6 +867,7 @@ fn enable_trace_event_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -928,6 +946,7 @@ fn close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -963,6 +982,7 @@ fn closes_tcp_connections_that_do_not_become_ice_tuples() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: Some(2000),
                 }),
             ))
             .await
@@ -996,7 +1016,7 @@ fn closes_tcp_connections_that_do_not_become_ice_tuples() {
                 .expect("Failed to connect to WebRTC transport");
 
             stream
-                .set_read_timeout(Some(Duration::from_secs(15)))
+                .set_read_timeout(Some(Duration::from_secs(4)))
                 .expect("Failed to set read timeout");
 
             if let Some(data) = data {

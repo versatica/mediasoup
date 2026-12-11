@@ -37,7 +37,8 @@ namespace RTC
 	public:
 		/**
 		 * @param validationTimeoutMs - Time given to the connection to be
-		 *   validated (see `Validate()`) before it is closed.
+		 *   validated (see `Validate()`) before it is closed. If 0, the connection
+		 *   is never closed for not being validated.
 		 */
 		TcpConnection(
 		  Listener* listener,

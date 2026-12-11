@@ -446,7 +446,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 						portRangeToFbs(listenInfo.portRange),
 						socketFlagsToFbs(listenInfo.flags),
 						listenInfo.sendBufferSize,
-						listenInfo.recvBufferSize
+						listenInfo.recvBufferSize,
+						listenInfo.tcpValidationTimeoutMs
 					)
 				);
 			}
@@ -685,7 +686,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 				portRangeToFbs(listenInfo!.portRange),
 				socketFlagsToFbs(listenInfo!.flags),
 				listenInfo!.sendBufferSize,
-				listenInfo!.recvBufferSize
+				listenInfo!.recvBufferSize,
+				/* tcpValidationTimeoutMs */ 0
 			),
 			rtcpListenInfo
 				? new FbsTransport.ListenInfoT(
@@ -699,7 +701,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 						portRangeToFbs(rtcpListenInfo.portRange),
 						socketFlagsToFbs(rtcpListenInfo.flags),
 						rtcpListenInfo.sendBufferSize,
-						rtcpListenInfo.recvBufferSize
+						rtcpListenInfo.recvBufferSize,
+						/* tcpValidationTimeoutMs */ 0
 					)
 				: undefined,
 			rtcpMux,
@@ -849,7 +852,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 				portRangeToFbs(listenInfo!.portRange),
 				socketFlagsToFbs(listenInfo!.flags),
 				listenInfo!.sendBufferSize,
-				listenInfo!.recvBufferSize
+				listenInfo!.recvBufferSize,
+				/* tcpValidationTimeoutMs */ 0
 			),
 			enableRtx,
 			enableSrtp

@@ -296,6 +296,7 @@ fn pipe_transport_removes_bwe_stuff() {
                 flags: None,
                 send_buffer_size: None,
                 recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
             }))
             .await
             .expect("Failed to create pipe transport");
@@ -437,6 +438,7 @@ async fn init() -> (
             flags: None,
             send_buffer_size: None,
             recv_buffer_size: None,
+            tcp_validation_timeout_ms: None,
         }));
     transport_options.enable_sctp = true;
 
@@ -898,6 +900,7 @@ fn weak() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 options.enable_rtx = true;
 
@@ -935,6 +938,7 @@ fn create_with_fixed_port_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 })
             })
             .await
@@ -961,6 +965,7 @@ fn create_with_enable_rtx_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 options.enable_rtx = true;
 
@@ -1065,6 +1070,7 @@ fn create_with_enable_srtp_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 options.enable_srtp = true;
 
@@ -1123,6 +1129,7 @@ fn create_with_invalid_srtp_parameters_fails() {
                 flags: None,
                 send_buffer_size: None,
                 recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
             }))
             .await
             .expect("Failed to create Pipe transport");
@@ -1788,6 +1795,7 @@ fn pipe_to_router_called_twice_generates_single_pair() {
                 flags: None,
                 send_buffer_size: None,
                 recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
             }));
         transport_options.enable_sctp = true;
 

@@ -992,11 +992,16 @@ impl ToFbs for RouterCreatePlainTransportData {
                 sctp_zero_checksum: self.sctp_zero_checksum.to_fbs(),
                 is_data_channel: self.is_data_channel,
             }),
-            listen_info: Box::new(self.listen_info.clone().to_fbs()),
-            rtcp_listen_info: self
-                .rtcp_listen_info
-                .clone()
-                .map(|listen_info| Box::new(listen_info.to_fbs())),
+            listen_info: Box::new(transport::ListenInfo {
+                tcp_validation_timeout_ms: 0,
+                ..self.listen_info.clone().to_fbs()
+            }),
+            rtcp_listen_info: self.rtcp_listen_info.clone().map(|listen_info| {
+                Box::new(transport::ListenInfo {
+                    tcp_validation_timeout_ms: 0,
+                    ..listen_info.to_fbs()
+                })
+            }),
             rtcp_mux: self.rtcp_mux,
             comedia: self.comedia,
             enable_srtp: self.enable_srtp,
@@ -1143,7 +1148,10 @@ impl ToFbs for RouterCreatePipeTransportData {
                 sctp_zero_checksum: self.sctp_zero_checksum.to_fbs(),
                 is_data_channel: self.is_data_channel,
             }),
-            listen_info: Box::new(self.listen_info.clone().to_fbs()),
+            listen_info: Box::new(transport::ListenInfo {
+                tcp_validation_timeout_ms: 0,
+                ..self.listen_info.clone().to_fbs()
+            }),
             enable_rtx: self.enable_rtx,
             enable_srtp: self.enable_srtp,
         }

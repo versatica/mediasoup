@@ -146,6 +146,7 @@ fn enable_bwe_false_removes_bwe_stuff() {
             flags: None,
             send_buffer_size: None,
             recv_buffer_size: None,
+            tcp_validation_timeout_ms: None,
         });
 
         transport_options.enable_bwe = false;
@@ -251,6 +252,7 @@ fn create_succeeds() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
                     plain_transport_options.rtcp_mux = false;
 
@@ -292,6 +294,7 @@ fn create_succeeds() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
                     plain_transport_options.rtcp_mux = true;
                     plain_transport_options.enable_sctp = true;
@@ -381,6 +384,7 @@ fn create_succeeds() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
                     plain_transport_options.rtcp_mux = false;
 
@@ -394,6 +398,7 @@ fn create_succeeds() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
 
                     plain_transport_options
@@ -466,6 +471,7 @@ fn create_with_fixed_port_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 })
             })
             .await
@@ -491,6 +497,7 @@ fn create_with_wrong_sctp_buffer_options_fails() {
                 flags: None,
                 send_buffer_size: None,
                 recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
             });
 
             plain_transport_options.enable_sctp = true;
@@ -562,6 +569,7 @@ fn weak() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.rtcp_mux = false;
 
@@ -598,6 +606,7 @@ fn create_enable_srtp_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.enable_srtp = true;
 
@@ -666,6 +675,7 @@ fn connect_enable_srtp_comedia_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.enable_srtp = true;
                 plain_transport_options.comedia = true;
@@ -736,6 +746,7 @@ fn create_non_bindable_ip() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }))
                 .await,
             Err(RequestError::Response { .. }),
@@ -768,6 +779,7 @@ fn create_two_transports_binding_to_same_ip_port_with_udp_reuse_port_flag_succee
                     }),
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 })
             })
             .await
@@ -788,6 +800,7 @@ fn create_two_transports_binding_to_same_ip_port_with_udp_reuse_port_flag_succee
                     }),
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 })
             })
             .await
@@ -822,6 +835,7 @@ fn create_two_transports_binding_to_same_ip_port_without_udp_reuse_port_flag_fai
                     }),
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 })
             })
             .await
@@ -842,6 +856,7 @@ fn create_two_transports_binding_to_same_ip_port_without_udp_reuse_port_flag_fai
                     }),
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }))
                 .await,
             Err(RequestError::Response { .. }),
@@ -868,6 +883,7 @@ fn get_stats_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.rtcp_mux = false;
 
@@ -928,6 +944,7 @@ fn connect_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.rtcp_mux = false;
 
@@ -1006,6 +1023,7 @@ fn connect_wrong_arguments() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.rtcp_mux = false;
 
@@ -1049,6 +1067,7 @@ fn close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 plain_transport_options.rtcp_mux = false;
 

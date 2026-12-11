@@ -35,6 +35,7 @@ table ListenInfo {
     flags: SocketFlags (required);
     send_buffer_size: uint32 = 0;
     recv_buffer_size: uint32 = 0;
+    tcp_validation_timeout_ms: uint32 = 10000;
 }
 
 table RestartIceResponse {
