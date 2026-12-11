@@ -137,13 +137,16 @@ namespace RTC
 					    std::move(dependencyDescriptorPayloadDescriptor)));
 				}
 
-				const auto* const data        = packet->GetPayload();
-				const auto len                = packet->GetPayloadLength();
-				auto* const payloadDescriptor = VP9::Parse(data, len);
+				const auto* const data = packet->GetPayload();
+				const auto len         = packet->GetPayloadLength();
+
+				std::unique_ptr<PayloadDescriptor> payloadDescriptor{ VP9::Parse(data, len) };
 
 				if (!payloadDescriptor)
 				{
-					return true;
+					// A padding only packet carries no payload descriptor. Any other packet
+					// that has an unparseable one is not forwarded.
+					return len == 0;
 				}
 
 				// Extend the pictureId into the 15 bits, that is, carrying the cycles a 7
@@ -167,7 +170,7 @@ namespace RTC
 				}
 
 				packet->SetPayloadDescriptorHandler(
-				  std::make_unique<PayloadDescriptorHandler>(payloadDescriptor));
+				  std::make_unique<PayloadDescriptorHandler>(std::move(payloadDescriptor)));
 
 				return true;
 			}
@@ -206,8 +209,9 @@ namespace RTC
 				MS_DUMP_CLEAN(indentation, "</VP9::PayloadDescriptor>");
 			}
 
-			VP9::PayloadDescriptorHandler::PayloadDescriptorHandler(VP9::PayloadDescriptor* payloadDescriptor)
-			  : payloadDescriptor(payloadDescriptor)
+			VP9::PayloadDescriptorHandler::PayloadDescriptorHandler(
+			  std::unique_ptr<VP9::PayloadDescriptor> payloadDescriptor)
+			  : payloadDescriptor(std::move(payloadDescriptor))
 			{
 				MS_TRACE();
 			}

@@ -479,6 +479,9 @@ namespace RTC
 		  std::optional<uint16_t> requiredSubchannel,
 		  std::optional<uint16_t> ignoredSubchannel) override;
 
+		RTC::SCTP::Types::AssociationState OnDataProducerNeedSctpState(
+		  const RTC::DataProducer* dataProducer) const override;
+
 		void OnDataProducerPaused(RTC::DataProducer* dataProducer) override;
 
 		void OnDataProducerResumed(RTC::DataProducer* dataProducer) override;
@@ -494,6 +497,9 @@ namespace RTC
 
 		void OnDataConsumerNeedBufferedAmountLowThreshold(
 		  const RTC::DataConsumer* dataConsumer, uint32_t& bufferedAmountLowThreshold) const override;
+
+		RTC::SCTP::Types::AssociationState OnDataConsumerNeedSctpState(
+		  const RTC::DataConsumer* dataConsumer) const override;
 
 		void OnDataConsumerSetBufferedAmountLowThreshold(
 		  RTC::DataConsumer* dataConsumer, uint32_t bytes) const override;

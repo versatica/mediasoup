@@ -1347,17 +1347,20 @@ namespace RTC
 	}
 
 	void WebRtcTransport::OnDtlsTransportConnected(
-	  RTC::DtlsTransport* /*dtlsTransport*/,
+	  RTC::DtlsTransport* dtlsTransport,
 	  RTC::SrtpSession::CryptoSuite srtpCryptoSuite,
 	  const uint8_t* srtpLocalKey,
 	  size_t srtpLocalKeyLen,
 	  const uint8_t* srtpRemoteKey,
-	  size_t srtpRemoteKeyLen,
-	  const std::string& remoteCert)
+	  size_t srtpRemoteKeyLen)
 	{
 		MS_TRACE();
 
 		MS_DEBUG_TAG(dtls, "DTLS connected");
+
+		const auto& remoteCertificate = dtlsTransport->GetRemoteCertificate();
+
+		MS_ASSERT(remoteCertificate.has_value(), "remote certificate not set");
 
 		// Close it if it was already set and update it.
 		this->srtpSendSession.reset();
@@ -1382,7 +1385,7 @@ namespace RTC
 			  FBS::WebRtcTransport::CreateDtlsStateChangeNotificationDirect(
 			    this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			    FBS::WebRtcTransport::DtlsState::CONNECTED,
-			    remoteCert.c_str());
+			    remoteCertificate.value().pem.c_str());
 
 			this->shared->GetChannelNotifier()->Emit(
 			  this->id,

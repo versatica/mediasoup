@@ -771,6 +771,13 @@ namespace RTC
 					this->recvRtpExtensionMapping.absCaptureTime = producerRtpExtensionMapping.absCaptureTime;
 				}
 
+				// NOTE: Not transport related either, but needed here so that
+				// `RtpStreamRecv` can read the voice activity off received packets.
+				if (producerRtpExtensionMapping.ssrcAudioLevel != 0)
+				{
+					this->recvRtpExtensionMapping.ssrcAudioLevel = producerRtpExtensionMapping.ssrcAudioLevel;
+				}
+
 				// Create status response.
 				const auto responseOffset = FBS::Transport::CreateProduceResponse(
 				  request->GetBufferBuilder(), FBS::RtpParameters::Type(producer->GetType()));
@@ -1155,13 +1162,13 @@ namespace RTC
 						this->receiverTransportCongestionController->RemoveStream(rtpStream->GetSsrc());
 					}
 
-					if (rtpStream->HasRtx())
+					if (const auto rtxSsrc = rtpStream->GetRtxSsrc(); rtxSsrc.has_value())
 					{
-						RecvStreamClosed(rtpStream->GetRtxSsrc());
+						RecvStreamClosed(rtxSsrc.value());
 
 						if (this->receiverTransportCongestionController)
 						{
-							this->receiverTransportCongestionController->RemoveStream(rtpStream->GetRtxSsrc());
+							this->receiverTransportCongestionController->RemoveStream(rtxSsrc.value());
 						}
 					}
 				}
@@ -3238,6 +3245,16 @@ namespace RTC
 		  this, dataProducer, std::move(message), subchannels, requiredSubchannel, ignoredSubchannel);
 	}
 
+	RTC::SCTP::Types::AssociationState Transport::OnDataProducerNeedSctpState(
+	  const RTC::DataProducer* /*dataProducer*/) const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->sctpAssociation, "no SCTP association");
+
+		return this->sctpAssociation->GetAssociationState();
+	}
+
 	void Transport::OnDataProducerPaused(RTC::DataProducer* dataProducer)
 	{
 		MS_TRACE();
@@ -3291,6 +3308,16 @@ namespace RTC
 		{
 			bufferedAmountLowThreshold = 0;
 		}
+	}
+
+	RTC::SCTP::Types::AssociationState Transport::OnDataConsumerNeedSctpState(
+	  const RTC::DataConsumer* /*dataConsumer*/) const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->sctpAssociation, "no SCTP association");
+
+		return this->sctpAssociation->GetAssociationState();
 	}
 
 	void Transport::OnDataConsumerSetBufferedAmountLowThreshold(

@@ -3,6 +3,8 @@
 
 #include "Logger.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
+#include <array>
+#include <charconv> // std::to_chars()
 
 namespace RTC
 {
@@ -21,17 +23,6 @@ namespace RTC
 			{
 				switch (value.type)
 				{
-					case Value::Type::BOOLEAN:
-					{
-						const auto valueOffset = FBS::RtpParameters::CreateBoolean(builder, value.booleanValue);
-
-						parameters.emplace_back(
-						  FBS::RtpParameters::CreateParameterDirect(
-						    builder, key.c_str(), FBS::RtpParameters::Value::Boolean, valueOffset.Union()));
-
-						break;
-					}
-
 					case Value::Type::INTEGER:
 					{
 						const auto valueOffset = FBS::RtpParameters::CreateInteger32(builder, value.integerValue);
@@ -65,18 +56,6 @@ namespace RTC
 
 						break;
 					}
-
-					case Value::Type::ARRAY_OF_INTEGERS:
-					{
-						const auto valueOffset = FBS::RtpParameters::CreateInteger32ArrayDirect(
-						  builder, std::addressof(value.arrayOfIntegers));
-
-						parameters.emplace_back(
-						  FBS::RtpParameters::CreateParameterDirect(
-						    builder, key.c_str(), FBS::RtpParameters::Value::Integer32Array, valueOffset.Union()));
-
-						break;
-					}
 				}
 			}
 
@@ -94,13 +73,6 @@ namespace RTC
 
 				switch (parameter->value_type())
 				{
-					case FBS::RtpParameters::Value::Boolean:
-					{
-						this->mapKeyValues.emplace(key, Value(parameter->value_as_Boolean()->value() != 0));
-
-						break;
-					}
-
 					case FBS::RtpParameters::Value::Integer32:
 					{
 						this->mapKeyValues.emplace(key, Value(parameter->value_as_Integer32()->value()));
@@ -122,39 +94,9 @@ namespace RTC
 						break;
 					}
 
-					case FBS::RtpParameters::Value::Integer32Array:
-					{
-						const auto* const arrayOfIntegers = parameter->value_as_Integer32Array()->value();
-
-						this->mapKeyValues.emplace(
-						  key,
-						  Value(
-						    arrayOfIntegers
-						      ? std::vector<int32_t>(arrayOfIntegers->begin(), arrayOfIntegers->end())
-									: std::vector<int32_t>()));
-
-						break;
-					}
-
 					default:; // Just ignore other value types.
 				}
 			}
-		}
-
-		bool Parameters::HasBoolean(const std::string& key) const
-		{
-			MS_TRACE();
-
-			const auto it = this->mapKeyValues.find(key);
-
-			if (it == this->mapKeyValues.end())
-			{
-				return false;
-			}
-
-			const auto& value = it->second;
-
-			return value.type == Value::Type::BOOLEAN;
 		}
 
 		bool Parameters::HasInteger(const std::string& key) const
@@ -221,52 +163,6 @@ namespace RTC
 			return value.type == Value::Type::STRING;
 		}
 
-		bool Parameters::HasArrayOfIntegers(const std::string& key) const
-		{
-			MS_TRACE();
-
-			const auto it = this->mapKeyValues.find(key);
-
-			if (it == this->mapKeyValues.end())
-			{
-				return false;
-			}
-
-			const auto& value = it->second;
-
-			return value.type == Value::Type::ARRAY_OF_INTEGERS;
-		}
-
-		bool Parameters::IncludesInteger(const std::string& key, int32_t integer) const
-		{
-			MS_TRACE();
-
-			const auto it = this->mapKeyValues.find(key);
-
-			if (it == this->mapKeyValues.end())
-			{
-				return false;
-			}
-
-			const auto& value = it->second;
-			const auto& array = value.arrayOfIntegers;
-
-			return std::ranges::find(array, integer) != array.end();
-		}
-
-		bool Parameters::GetBoolean(const std::string& key) const
-		{
-			MS_TRACE();
-
-			const auto it = this->mapKeyValues.find(key);
-
-			MS_ASSERT(it != this->mapKeyValues.end(), "key does not exist [key:%s]", key.c_str());
-
-			const auto& value = it->second;
-
-			return value.booleanValue;
-		}
-
 		int32_t Parameters::GetInteger(const std::string& key) const
 		{
 			MS_TRACE();
@@ -306,17 +202,54 @@ namespace RTC
 			return value.stringValue;
 		}
 
-		const std::vector<int32_t>& Parameters::GetArrayOfIntegers(const std::string& key) const
+		std::string Parameters::Stringify() const
 		{
 			MS_TRACE();
 
-			const auto it = this->mapKeyValues.find(key);
+			std::string str;
 
-			MS_ASSERT(it != this->mapKeyValues.end(), "key does not exist [key:%s]", key.c_str());
+			for (const auto& [key, value] : this->mapKeyValues)
+			{
+				if (!str.empty())
+				{
+					str += ';';
+				}
 
-			const auto& value = it->second;
+				str += key;
+				str += '=';
 
-			return value.arrayOfIntegers;
+				switch (value.type)
+				{
+					case Value::Type::INTEGER:
+					{
+						str += std::to_string(value.integerValue);
+
+						break;
+					}
+
+					case Value::Type::DOUBLE:
+					{
+						// The shortest representation of a double takes 24 characters at most.
+						std::array<char, 32> buffer{};
+
+						const auto result =
+						  std::to_chars(buffer.data(), buffer.data() + buffer.size(), value.doubleValue);
+
+						str.append(buffer.data(), result.ptr);
+
+						break;
+					}
+
+					case Value::Type::STRING:
+					{
+						str += value.stringValue;
+
+						break;
+					}
+				}
+			}
+
+			return str;
 		}
 	} // namespace RTP
 } // namespace RTC

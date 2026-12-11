@@ -4,7 +4,6 @@
 #include "RTC/SCTP/packet/errorCauses/MissingMandatoryParameterErrorCause.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <sstream> // std::ostringstream
 
 namespace RTC
 {
@@ -188,22 +187,26 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			std::ostringstream missingParameterTypesOss;
-			bool firstParameterType = true;
+			std::string missingParameterTypesStr{ "types:[" };
 
 			for (uint32_t idx{ 0 }; idx < GetNumberOfMissingParameters(); ++idx)
 			{
 				const auto parameterType = GetMissingParameterTypeAt(idx);
 
-				missingParameterTypesOss << (firstParameterType ? "" : ", ")
-				                         << RTC::SCTP::Parameter::ParameterTypeToString(parameterType).c_str()
-				                         << " (" << std::to_string(static_cast<uint16_t>(parameterType))
-				                         << ")";
+				if (idx > 0)
+				{
+					missingParameterTypesStr += ", ";
+				}
 
-				firstParameterType = false;
+				missingParameterTypesStr += RTC::SCTP::Parameter::ParameterTypeToString(parameterType);
+				missingParameterTypesStr += " (";
+				missingParameterTypesStr += std::to_string(static_cast<uint16_t>(parameterType));
+				missingParameterTypesStr += ')';
 			}
 
-			return "types:[" + missingParameterTypesOss.str() + "]";
+			missingParameterTypesStr += ']';
+
+			return missingParameterTypesStr;
 		}
 
 		void MissingMandatoryParameterErrorCause::SetNumberOfMissingParameters(uint32_t value)

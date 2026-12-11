@@ -419,7 +419,7 @@ export abstract class TransportImpl<
 	async setMaxIncomingBitrate(bitrate: number): Promise<void> {
 		logger.debug(`setMaxIncomingBitrate() [bitrate:${bitrate}]`);
 
-		if (!utils.isUnsignedSafeInteger(bitrate)) {
+		if (!utils.isSafeUnsignedInteger(bitrate)) {
 			throw new TypeError('bitrate must be an unsigned integer');
 		}
 
@@ -441,7 +441,7 @@ export abstract class TransportImpl<
 	async setMaxOutgoingBitrate(bitrate: number): Promise<void> {
 		logger.debug(`setMaxOutgoingBitrate() [bitrate:${bitrate}]`);
 
-		if (!utils.isUnsignedSafeInteger(bitrate)) {
+		if (!utils.isSafeUnsignedInteger(bitrate)) {
 			throw new TypeError('bitrate must be an unsigned integer');
 		}
 
@@ -461,7 +461,7 @@ export abstract class TransportImpl<
 	async setMinOutgoingBitrate(bitrate: number): Promise<void> {
 		logger.debug(`setMinOutgoingBitrate() [bitrate:${bitrate}]`);
 
-		if (!utils.isUnsignedSafeInteger(bitrate)) {
+		if (!utils.isSafeUnsignedInteger(bitrate)) {
 			throw new TypeError('bitrate must be an unsigned integer');
 		}
 

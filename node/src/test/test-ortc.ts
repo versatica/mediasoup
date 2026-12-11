@@ -600,3 +600,72 @@ test('getProducerRtpParametersMapping() with RTX apt pointing to a non media cod
 		ortc.getProducerRtpParametersMapping(rtpParameters, routerRtpCapabilities)
 	).toThrow(TypeError);
 });
+
+test('validateAndNormalizeRtpParameters() and validateAndNormalizeRtpCapabilities() with an integer parameter that does not fit in 32 bits throw TypeError', () => {
+	const createRtpParameters = (
+		codecValue: number,
+		extValue: number
+	): mediasoup.types.RtpParameters => ({
+		codecs: [
+			{
+				mimeType: 'video/VP8',
+				payloadType: 101,
+				clockRate: 90000,
+				parameters: { foo: codecValue },
+			},
+		],
+		headerExtensions: [
+			{
+				uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
+				id: 1,
+				parameters: { bar: extValue },
+			},
+		],
+		encodings: [{ ssrc: 11111111 }],
+		rtcp: {
+			cname: 'qwerty1234',
+		},
+	});
+
+	const createRtpCapabilities = (
+		codecValue: number
+	): mediasoup.types.RtpCapabilities => ({
+		codecs: [
+			{
+				kind: 'video',
+				mimeType: 'video/VP8',
+				preferredPayloadType: 101,
+				clockRate: 90000,
+				parameters: { foo: codecValue },
+			},
+		],
+	});
+
+	// The highest and the lowest values that fit in 32 bits are valid.
+	expect(() =>
+		ortc.validateAndNormalizeRtpParameters(
+			createRtpParameters(2 ** 31 - 1, -(2 ** 31))
+		)
+	).not.toThrow();
+
+	expect(() =>
+		ortc.validateAndNormalizeRtpCapabilities(createRtpCapabilities(2 ** 31 - 1))
+	).not.toThrow();
+
+	// In a codec parameter.
+	expect(() =>
+		ortc.validateAndNormalizeRtpParameters(createRtpParameters(2 ** 31, 0))
+	).toThrow(TypeError);
+
+	// In a header extension parameter.
+	expect(() =>
+		ortc.validateAndNormalizeRtpParameters(
+			createRtpParameters(0, -(2 ** 31) - 1)
+		)
+	).toThrow(TypeError);
+
+	// In a codec capability parameter.
+	expect(() =>
+		ortc.validateAndNormalizeRtpCapabilities(createRtpCapabilities(2 ** 31))
+	).toThrow(TypeError);
+});

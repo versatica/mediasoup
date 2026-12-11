@@ -161,6 +161,11 @@ namespace RTC
 				return this->rto.GetSrttUs();
 			}
 
+			bool HasRttMeasurement() const
+			{
+				return this->rto.HasRttMeasurement();
+			}
+
 			/**
 			 * @remarks
 			 * - Implements `TransmissionControlBlockContextInterface`.

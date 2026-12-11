@@ -91,9 +91,10 @@ namespace RTC
 			{
 				MS_TRACE();
 
-				const auto* const data        = packet->GetPayload();
-				const auto len                = packet->GetPayloadLength();
-				auto* const payloadDescriptor = Opus::Parse(data, len);
+				const auto* const data = packet->GetPayload();
+				const auto len         = packet->GetPayloadLength();
+
+				std::unique_ptr<PayloadDescriptor> payloadDescriptor{ Opus::Parse(data, len) };
 
 				if (!payloadDescriptor)
 				{
@@ -101,7 +102,7 @@ namespace RTC
 				}
 
 				packet->SetPayloadDescriptorHandler(
-				  std::make_unique<PayloadDescriptorHandler>(payloadDescriptor));
+				  std::make_unique<PayloadDescriptorHandler>(std::move(payloadDescriptor)));
 			}
 
 			/* Instance methods. */
@@ -117,8 +118,9 @@ namespace RTC
 				MS_DUMP_CLEAN(indentation, "</Opus::PayloadDescriptor>");
 			}
 
-			Opus::PayloadDescriptorHandler::PayloadDescriptorHandler(Opus::PayloadDescriptor* payloadDescriptor)
-			  : payloadDescriptor(payloadDescriptor)
+			Opus::PayloadDescriptorHandler::PayloadDescriptorHandler(
+			  std::unique_ptr<Opus::PayloadDescriptor> payloadDescriptor)
+			  : payloadDescriptor(std::move(payloadDescriptor))
 			{
 				MS_TRACE();
 			}

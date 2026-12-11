@@ -5,6 +5,7 @@
 #include "channel/ChannelNotifier.hpp"
 #include "channel/ChannelSocket.hpp"
 #include "SharedInterface.hpp"
+#include "Utils.hpp"
 #include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "mocks/include/handles/MockBackoffTimerHandle.hpp"
 #include "mocks/include/handles/MockTimerHandle.hpp"
@@ -45,6 +46,16 @@ namespace mocks
 		int64_t GetTimeUs() override
 		{
 			return this->getTimeUs();
+		}
+
+		/**
+		 * @remarks
+		 * - The Unix epoch is made to be the very clock given by argument, so that tests can
+		 *   reason about a single set of values.
+		 */
+		int64_t GetTimeEpochMs() override
+		{
+			return Utils::Time::TimeUsToMs(GetTimeUs());
 		}
 
 		/**

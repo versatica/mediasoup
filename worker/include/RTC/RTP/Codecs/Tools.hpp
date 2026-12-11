@@ -64,6 +64,8 @@ namespace RTC
 				 * - It returns false if the Dependency Descriptor could not be parsed.
 				 * - It returns false if the payload has no room for what the codec writes
 				 *   into it.
+				 * - Some codecs return false if they parse the payload and it is not
+				 *   valid.
 				 */
 				[[nodiscard]] static bool ProcessRtpPacket(
 				  RTP::Packet* packet,

@@ -3,7 +3,6 @@
 
 #include "common.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/RtxStream.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/rtpStream.h>
@@ -44,10 +43,20 @@ namespace RTC
 			};
 
 		public:
+			/**
+			 * RTX settings.
+			 */
+			struct Rtx
+			{
+				uint32_t ssrc;
+				uint8_t payloadType;
+			};
+
+		public:
 			struct Params
 			{
 				flatbuffers::Offset<FBS::RtpStream::Params> FillBuffer(
-				  flatbuffers::FlatBufferBuilder& builder) const;
+				  flatbuffers::FlatBufferBuilder& builder, const std::optional<Rtx>& rtx) const;
 
 				size_t encodingIdx{ 0 };
 				uint32_t ssrc{ 0 };
@@ -60,8 +69,6 @@ namespace RTC
 				 * Sender SSRC of the RTCP feedback about this stream (NACK, PLI and FIR).
 				 */
 				uint32_t rtcpSenderSsrc{ 0 };
-				uint32_t rtxSsrc{ 0 };
-				uint8_t rtxPayloadType{ 0 };
 				bool useNack{ false };
 				bool usePli{ false };
 				bool useFir{ false };
@@ -90,6 +97,21 @@ namespace RTC
 			};
 
 		public:
+			struct ReceiveStreamPacketResult
+			{
+				/**
+				 * Whether the packet was accepted by the stream.
+				 */
+				bool accepted{ false };
+				/**
+				 * Whether the packet moves the stream forward, that is, whether it is the
+				 * first one or it raises the highest sequence number seen. Late packets
+				 * (reordered or retransmitted) do not.
+				 */
+				bool movesStreamForward{ false };
+			};
+
+		public:
 			RtpStream(
 			  RTP::RtpStream::Listener* listener,
 			  SharedInterface* shared,
@@ -99,7 +121,8 @@ namespace RTC
 			virtual ~RtpStream();
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+			virtual flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			virtual flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
 			  flatbuffers::FlatBufferBuilder& builder);
@@ -141,19 +164,30 @@ namespace RTC
 
 			bool HasRtx() const
 			{
-				return this->rtxStream != nullptr;
+				return this->rtx.has_value();
 			}
 
+			/**
+			 * @remarks
+			 * - It must be called once at most. A second call aborts.
+			 */
 			virtual void SetRtx(uint8_t payloadType, uint32_t ssrc);
 
-			uint32_t GetRtxSsrc() const
+			/**
+			 * @returns No value if this stream has no RTX.
+			 */
+			std::optional<uint32_t> GetRtxSsrc() const
 			{
-				return this->params.rtxSsrc;
+				return this->rtx.has_value() ? std::optional<uint32_t>(this->rtx.value().ssrc) : std::nullopt;
 			}
 
-			uint8_t GetRtxPayloadType() const
+			/**
+			 * @returns No value if this stream has no RTX.
+			 */
+			std::optional<uint8_t> GetRtxPayloadType() const
 			{
-				return this->params.rtxPayloadType;
+				return this->rtx.has_value() ? std::optional<uint8_t>(this->rtx.value().payloadType)
+				                             : std::nullopt;
 			}
 
 			uint8_t GetSpatialLayers() const
@@ -180,7 +214,7 @@ namespace RTC
 				return this->params.ksvc;
 			}
 
-			virtual bool ReceiveStreamPacket(const RTP::Packet* packet);
+			virtual ReceiveStreamPacketResult ReceiveStreamPacket(const RTP::Packet* packet);
 
 			virtual void Pause() = 0;
 
@@ -201,6 +235,11 @@ namespace RTC
 			int32_t GetPacketsLost() const
 			{
 				return this->packetsLost;
+			}
+
+			uint64_t GetPacketsDiscarded() const
+			{
+				return this->packetsDiscarded;
 			}
 
 			float GetLossPercentage() const
@@ -252,8 +291,9 @@ namespace RTC
 			bool UpdateSeq(const RTP::Packet* packet);
 
 			/**
-			 * Same as `UpdateSeq()` but for a requested retransmission, recovered by RTX
-			 * or not, which never restarts the stream since it may be any requested
+			 * Validates the sequence number of a requested retransmission, recovered
+			 * by RTX or not. Unlike `UpdateSeq()`, it never changes the sequence
+			 * number state nor restarts the stream, since it may be any requested
 			 * packet, however old.
 			 *
 			 * @returns Whether the packet is valid, which it is unless it is too far
@@ -275,14 +315,6 @@ namespace RTC
 			void PacketRetransmitted(const RTP::Packet* packet);
 
 			void PacketRepaired(const RTP::Packet* packet);
-
-			/**
-			 * Whether at least a RTP packet has been received.
-			 */
-			bool IsStarted() const
-			{
-				return this->started;
-			}
 
 			uint32_t GetExpectedPackets() const
 			{
@@ -360,7 +392,13 @@ namespace RTC
 			// Counters never reset nor bounded, so as wide as their stats fields.
 
 			uint64_t packetsDiscarded{ 0 };
+			/**
+			 * TODO: Remove when new stats are done.
+			 */
 			uint64_t packetsRetransmitted{ 0 };
+			/**
+			 * TODO: Remove when new stats are done.
+			 */
 			uint64_t packetsRepaired{ 0 };
 			uint64_t nackCount{ 0 };
 			uint64_t nackPacketCount{ 0 };
@@ -386,7 +424,23 @@ namespace RTC
 			 * Round trip time measured on this stream (ms).
 			 */
 			std::optional<float> rttMs;
-			std::unique_ptr<RTP::RtxStream> rtxStream;
+			/**
+			 * Sum of all the round trip times measured on this stream (ms).
+			 */
+			double totalRttMs{ 0.0 };
+			/**
+			 * Number of round trip times measured on this stream.
+			 */
+			uint64_t rttMeasurementsCount{ 0 };
+			/**
+			 * V (voice activity) bit of the 'ssrc-audio-level' RTP header extension in
+			 * the last valid RTP packet that carried it.
+			 */
+			std::optional<bool> lastVoiceActivityFlag;
+			/**
+			 * No value until `SetRtx()` is called.
+			 */
+			std::optional<Rtx> rtx;
 
 		private:
 			uint8_t score;

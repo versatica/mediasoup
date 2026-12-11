@@ -4,8 +4,7 @@
 #include "RTC/NackGenerator.hpp"
 #include "Logger.hpp"
 #if MS_LOG_DEV_LEVEL == 3
-#include <iterator> // std::ostream_iterator
-#include <sstream>  // std::ostringstream
+#include <string>
 #endif
 
 namespace RTC
@@ -42,9 +41,19 @@ namespace RTC
 
 		if (!this->started)
 		{
+			const auto requestedIt = this->requestedList.find(seq);
+
+			// Any later copy of a requested packet that arrives is a duplicate.
+			if (requestedIt != this->requestedList.end())
+			{
+				auto& [requestedSeq, received] = *requestedIt;
+
+				received = true;
+			}
+
 			// Do not start with a retransmission, whose sequence number may be far
 			// behind the current one.
-			if (isRecovered || this->requestedList.contains(seq))
+			if (isRecovered || requestedIt != this->requestedList.end())
 			{
 				return false;
 			}
@@ -73,8 +82,9 @@ namespace RTC
 			// It was a nacked packet.
 			if (this->nackList.erase(seq) != 0)
 			{
-				// Remember it, so any later copy of it is known to be a retransmission.
-				this->requestedList.insert(seq);
+				// Remember it, so any later copy of it is known to be a retransmission,
+				// and a duplicate.
+				this->requestedList.insert_or_assign(seq, true);
 
 				// Remove old ones so we don't accumulate requested packets.
 				const auto it =
@@ -96,6 +106,16 @@ namespace RTC
 				// `nackInfo.retries == 0`) because we would request it later anyway.
 
 				return true;
+			}
+
+			const auto requestedIt = this->requestedList.find(seq);
+
+			// Any later copy of a requested packet that arrives is a duplicate.
+			if (requestedIt != this->requestedList.end())
+			{
+				auto& [requestedSeq, received] = *requestedIt;
+
+				received = true;
 			}
 
 			// Out of order packet or already handled NACKed packet.
@@ -205,7 +225,7 @@ namespace RTC
 		{
 			const auto& nackInfo = kv.second;
 
-			this->requestedList.insert(nackInfo.seq);
+			this->requestedList.try_emplace(nackInfo.seq, false);
 		}
 
 		this->nackList.clear();
@@ -250,7 +270,7 @@ namespace RTC
 				{
 					const auto& nackInfo = kv.second;
 
-					this->requestedList.insert(nackInfo.seq);
+					this->requestedList.try_emplace(nackInfo.seq, false);
 				}
 
 				this->nackList.clear();
@@ -294,7 +314,7 @@ namespace RTC
 				{
 					const auto& nackInfo = removedIt->second;
 
-					this->requestedList.insert(nackInfo.seq);
+					this->requestedList.try_emplace(nackInfo.seq, false);
 				}
 
 				this->nackList.erase(this->nackList.begin(), it);
@@ -351,7 +371,7 @@ namespace RTC
 					  seq);
 
 					// The NACKs just sent may still be answered.
-					this->requestedList.insert(seq);
+					this->requestedList.try_emplace(seq, false);
 
 					it = this->nackList.erase(it);
 				}
@@ -381,7 +401,7 @@ namespace RTC
 					  seq);
 
 					// The NACKs just sent may still be answered.
-					this->requestedList.insert(seq);
+					this->requestedList.try_emplace(seq, false);
 
 					it = this->nackList.erase(it);
 				}
@@ -399,20 +419,25 @@ namespace RTC
 #if MS_LOG_DEV_LEVEL == 3
 		if (!nackBatch.empty())
 		{
-			std::ostringstream seqsStream;
+			std::string seqsStr;
 
-			std::ranges::copy(
-			  nackBatch.begin(), nackBatch.end() - 1, std::ostream_iterator<uint32_t>(seqsStream, ","));
+			for (const auto seq : nackBatch)
+			{
+				if (!seqsStr.empty())
+				{
+					seqsStr += ',';
+				}
 
-			seqsStream << nackBatch.back();
+				seqsStr += std::to_string(seq);
+			}
 
 			if (filter == NackFilter::SEQ)
 			{
-				MS_DEBUG_DEV("[filter:SEQ, asking seqs:%s]", seqsStream.str().c_str());
+				MS_DEBUG_DEV("[filter:SEQ, asking seqs:%s]", seqsStr.c_str());
 			}
 			else
 			{
-				MS_DEBUG_DEV("[filter:TIME, asking seqs:%s]", seqsStream.str().c_str());
+				MS_DEBUG_DEV("[filter:TIME, asking seqs:%s]", seqsStr.c_str());
 			}
 		}
 #endif

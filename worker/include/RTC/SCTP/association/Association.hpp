@@ -559,9 +559,6 @@ namespace RTC
 			template<typename... States>
 			void AssertState(States... expectedStates) const;
 
-			template<typename... States>
-			void AssertNotState(States... unexpectedStates) const;
-
 			/**
 			 * @returns `true` if there is a TCB, and `false` otherwise (and reports an
 			 *   error).

@@ -6,6 +6,7 @@
 #include "channel/ChannelSocket.hpp"
 #include "handles/SendCallbacks.hpp"
 #include "RTC/SCTP/public/Message.hpp"
+#include "RTC/SCTP/public/SctpTypes.hpp"
 #include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/dataConsumer.h>
@@ -33,6 +34,15 @@ namespace RTC
 
 			virtual void OnDataConsumerNeedBufferedAmountLowThreshold(
 			  const RTC::DataConsumer* dataConsumer, uint32_t& bufferedAmountLowThreshold) const = 0;
+
+			/**
+			 * Obtains the current state of the SCTP association.
+			 *
+			 * @remarks
+			 * - Only called for DataConsumers of type SCTP.
+			 */
+			virtual RTC::SCTP::Types::AssociationState OnDataConsumerNeedSctpState(
+			  const RTC::DataConsumer* dataConsumer) const = 0;
 
 			virtual void OnDataConsumerSetBufferedAmountLowThreshold(
 			  RTC::DataConsumer* dataConsumer, uint32_t bytes) const = 0;

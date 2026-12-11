@@ -143,6 +143,7 @@ namespace RTC
 	// through a pointer, or the constructor throws.
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 	SrtpSession::SrtpSession(Type type, CryptoSuite cryptoSuite, const uint8_t* key, size_t keyLen)
+	  : cryptoSuite(cryptoSuite)
 	{
 		MS_TRACE();
 

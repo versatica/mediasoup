@@ -41,6 +41,11 @@ namespace RTC
 		~SrtpSession();
 
 	public:
+		CryptoSuite GetCryptoSuite() const
+		{
+			return this->cryptoSuite;
+		}
+
 		/**
 		 * Bytes that protecting an RTP packet adds to it (the authentication tag).
 		 */
@@ -63,6 +68,7 @@ namespace RTC
 		}
 
 	private:
+		const CryptoSuite cryptoSuite;
 		srtp_t session{ nullptr };
 		size_t rtpProtectTrailerLength;
 	};
