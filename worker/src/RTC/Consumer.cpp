@@ -228,22 +228,33 @@ namespace RTC
 
 			this->hasEgressRemap = true;
 
+			ankerl::unordered_dense::set<uint8_t> mappedConsumerPts;
+			ankerl::unordered_dense::set<uint8_t> mappedConsumerExtIds;
+
 			for (const auto* entry : *mapping->codecs())
 			{
 				const uint8_t producerPt = entry->producerPayloadType();
 				const uint8_t consumerPt = entry->consumerPayloadType();
 
-				if (producerPt == 0u || producerPt >= 128u)
+				if (producerPt >= 128u)
 				{
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (producer payload type out of range)");
 				}
 
-				if (consumerPt == 0u || consumerPt >= 128u)
+				if (consumerPt >= 128u)
 				{
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (consumer payload type out of range)");
 				}
 
-				this->egressPayloadTypeMap[producerPt] = consumerPt;
+				const bool consumerPtInserted = mappedConsumerPts.insert(consumerPt).second;
+
+				if (!consumerPtInserted)
+				{
+					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (duplicated consumer payload type)");
+				}
+
+				this->egressPayloadTypeMap[producerPt]    = consumerPt;
+				this->egressPayloadTypeMapped[producerPt] = true;
 			}
 
 			for (const auto* entry : *mapping->headerExtensions())
@@ -263,34 +274,16 @@ namespace RTC
 					  "invalid consumerRtpMapping header extension (consumer ext id out of range)");
 				}
 
+				const bool consumerExtIdInserted = mappedConsumerExtIds.insert(consumerExtId).second;
+
+				if (!consumerExtIdInserted)
+				{
+					MS_THROW_TYPE_ERROR(
+					  "invalid consumerRtpMapping header extension (duplicated consumer ext id)");
+				}
+
 				this->egressHeaderExtensionIdMap[producerExtId] = consumerExtId;
 			}
-
-			// Build egressExtensionMapping by routing each non-zero id in
-			// rtpExtensionMapping through the remap table. Fields without a
-			// remap entry keep their original id (so the view stays consistent
-			// for extensions the caller did not need to re-label).
-			this->egressExtensionMapping = this->rtpExtensionMapping;
-
-			auto remap = [this](uint8_t& id)
-			{
-				if (id != 0u && this->egressHeaderExtensionIdMap[id] != 0u)
-				{
-					id = this->egressHeaderExtensionIdMap[id];
-				}
-			};
-
-			remap(this->egressExtensionMapping.mid);
-			remap(this->egressExtensionMapping.rid);
-			remap(this->egressExtensionMapping.rrid);
-			remap(this->egressExtensionMapping.absSendTime);
-			remap(this->egressExtensionMapping.transportWideCc01);
-			remap(this->egressExtensionMapping.ssrcAudioLevel);
-			remap(this->egressExtensionMapping.dependencyDescriptor);
-			remap(this->egressExtensionMapping.videoOrientation);
-			remap(this->egressExtensionMapping.absCaptureTime);
-			remap(this->egressExtensionMapping.playoutDelay);
-			remap(this->egressExtensionMapping.mediasoupPacketId);
 		}
 
 		// Fill supported codec payload types.
@@ -302,15 +295,15 @@ namespace RTC
 		//
 		// In the remap path, `rtpParameters.codecs[i].payloadType` holds the
 		// *wire* PT, and the packet in SendRtpPacket still carries the
-		// producer-side consumable PT. Iterate `egressPayloadTypeMap`
-		// directly: a non-zero entry at index `producerPt` means the caller
+		// producer-side consumable PT. Iterate `egressPayloadTypeMapped`
+		// directly: a set bit at index `producerPt` means the caller
 		// declared an egress mapping for that consumable PT (media or RTX),
 		// so that is the PT we must accept.
 		if (this->hasEgressRemap)
 		{
-			for (size_t producerPt = 0u; producerPt < this->egressPayloadTypeMap.size(); ++producerPt)
+			for (size_t producerPt = 0u; producerPt < this->egressPayloadTypeMapped.size(); ++producerPt)
 			{
-				if (this->egressPayloadTypeMap[producerPt] != 0u)
+				if (this->egressPayloadTypeMapped[producerPt])
 				{
 					this->supportedCodecPayloadTypes[producerPt] = true;
 				}
@@ -1463,16 +1456,18 @@ namespace RTC
 		// Per-Consumer egress PT / ext-id rewrite (no-op unless
 		// ConsumeRequest carried a ConsumerRtpMapping). Must happen before
 		// rtpStream->ReceivePacket so the RTX store observes the wire PT.
-		RTC::RTP::Packet::EgressRewriteUndo egressUndo;
-		const bool doEgressRemap = this->hasEgressRemap && this->egressPayloadTypeMap[payloadType] != 0u;
+		std::optional<RTC::RTP::Packet::EgressRewriteUndo> egressUndo;
+		const bool doEgressRemap = this->hasEgressRemap && this->egressPayloadTypeMapped[payloadType];
 
 		if (doEgressRemap)
 		{
+			egressUndo.emplace();
+
 			packet->ApplyEgressRewrite(
 			  this->egressPayloadTypeMap[payloadType],
 			  this->egressHeaderExtensionIdMap,
-			  this->egressExtensionMapping,
-			  egressUndo);
+			  this->rtpExtensionMapping,
+			  egressUndo.value());
 		}
 
 #ifdef MS_RTC_LOGGER_RTP
@@ -1574,7 +1569,7 @@ namespace RTC
 		// the packet) sees the pristine Router-canonical PT / ext-id view.
 		if (doEgressRemap)
 		{
-			packet->RevertEgressRewrite(egressUndo);
+			packet->RevertEgressRewrite(egressUndo.value());
 		}
 
 		// If sent packet was the first packet of a key frame, let's send buffered

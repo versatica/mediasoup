@@ -899,8 +899,14 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const auto rewriteId = [&extIdRemap](uint8_t oldId)
+			const auto rewriteId = [&extIdRemap](uint8_t oldId) -> uint8_t
 			{
+				// Two-byte extension ids are beyond the remap table, keep them as is.
+				if (static_cast<size_t>(oldId) >= extIdRemap.size())
+				{
+					return oldId;
+				}
+
 				const auto newId = extIdRemap[oldId];
 
 				return newId == 0u ? oldId : newId;
@@ -917,6 +923,12 @@ namespace RTC
 
 			if (HasOneByteExtensions())
 			{
+				// The new layout is built from the snapshot and assigned in one go,
+				// so swapped or chained ids cannot overwrite each other.
+				std::array<ssize_t, 14> newOneByteExtensions;
+
+				std::ranges::fill(newOneByteExtensions, -1);
+
 				for (uint8_t oldId = 1u; oldId <= 14u; ++oldId)
 				{
 					const auto off = undo.origOneByteExtensions[oldId - 1];
@@ -928,35 +940,35 @@ namespace RTC
 
 					const auto newId = rewriteId(oldId);
 
-					if (newId == oldId)
+					if (newId != oldId)
 					{
-						continue;
+						auto* idByte = extensionsStart + off;
+						*idByte      = static_cast<uint8_t>((newId << 4) | (*idByte & 0x0F));
 					}
 
-					auto* idByte = extensionsStart + off;
-					*idByte      = static_cast<uint8_t>((newId << 4) | (*idByte & 0x0F));
-
-					this->oneByteExtensions[newId - 1] = off;
-					this->oneByteExtensions[oldId - 1] = -1;
+					newOneByteExtensions[newId - 1] = off;
 				}
+
+				this->oneByteExtensions = newOneByteExtensions;
 			}
 			else
 			{
+				std::map<uint8_t, ssize_t> newTwoBytesExtensions;
+
 				for (const auto& [oldId, off] : undo.origTwoBytesExtensions)
 				{
 					const auto newId = rewriteId(oldId);
 
-					if (newId == oldId)
+					if (newId != oldId)
 					{
-						continue;
+						auto* idByte = extensionsStart + off;
+						*idByte      = newId;
 					}
 
-					auto* idByte = extensionsStart + off;
-					*idByte      = newId;
-
-					this->twoByteExtensions.erase(oldId);
-					this->twoByteExtensions[newId] = off;
+					newTwoBytesExtensions[newId] = off;
 				}
+
+				this->twoByteExtensions = std::move(newTwoBytesExtensions);
 			}
 
 			this->extensionMapping = newExtensionMapping;

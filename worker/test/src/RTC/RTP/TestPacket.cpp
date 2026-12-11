@@ -2909,4 +2909,155 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		REQUIRE_FALSE(packet->HasExtension(11));
 		REQUIRE_FALSE(packet->HasExtension(13));
 	}
+
+	SECTION("Packet::ApplyEgressRewrite() with swapped one-byte extension ids")
+	{
+		// clang-format off
+		alignas(4) uint8_t buffer[] =
+		{
+			0x90, 0x01, 0x00, 0x08,
+			0x00, 0x00, 0x00, 0x04,
+			0x00, 0x00, 0x00, 0x05,
+			0xbe, 0xde, 0x00, 0x03, // Header Extension
+			0x10, 0xaa, 0x21, 0xbb, // - id: 1, len: 1 / id: 2, len: 2
+			0xff, 0x00, 0x00, 0x33, // - id: 2 (value), padding, id: 3, len: 4
+			0xff, 0xff, 0xff, 0xff, // - id: 3 (value)
+			0x12, 0x23
+		};
+		// clang-format on
+
+		alignas(4) uint8_t snapshot[sizeof(buffer)];
+		std::memcpy(snapshot, buffer, sizeof(buffer));
+
+		std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(buffer, sizeof(buffer)) };
+
+		REQUIRE(packet);
+		REQUIRE(packet->HasOneByteExtensions());
+		REQUIRE(packet->HasExtension(1));
+		REQUIRE(packet->HasExtension(2));
+		REQUIRE(packet->HasExtension(3));
+
+		// Cyclic remap 1 -> 2 -> 3 -> 1, where every destination id is also a
+		// source id.
+		std::array<uint8_t, 15> extIdRemap{};
+		extIdRemap[1] = 2;
+		extIdRemap[2] = 3;
+		extIdRemap[3] = 1;
+
+		RTC::RTP::ExtensionMapping newExtensionMapping{};
+
+		RTC::RTP::Packet::EgressRewriteUndo undo;
+
+		packet->ApplyEgressRewrite(97, extIdRemap, newExtensionMapping, undo);
+
+		REQUIRE(packet->GetPayloadType() == 97);
+
+		// The value of id 1 (len 1, 0xaa) must now be found under id 2, the
+		// value of id 2 (len 2, 0xbb 0xff) under id 3 and the value of id 3
+		// (len 4) under id 1.
+		uint8_t len;
+		auto* val = packet->GetExtensionValue(2, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 1);
+		REQUIRE(val[0] == 0xaa);
+
+		val = packet->GetExtensionValue(3, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 2);
+		REQUIRE(val[0] == 0xbb);
+		REQUIRE(val[1] == 0xff);
+
+		val = packet->GetExtensionValue(1, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 4);
+
+		// Revert and check bit-for-bit equality.
+		packet->RevertEgressRewrite(undo);
+
+		REQUIRE(packet->GetPayloadType() == 1);
+		REQUIRE(std::memcmp(buffer, snapshot, sizeof(buffer)) == 0);
+
+		val = packet->GetExtensionValue(1, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 1);
+		REQUIRE(val[0] == 0xaa);
+
+		val = packet->GetExtensionValue(2, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 2);
+
+		val = packet->GetExtensionValue(3, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 4);
+	}
+
+	SECTION("Packet::ApplyEgressRewrite() keeps two-byte extension ids beyond the remap table")
+	{
+		// clang-format off
+		alignas(4) uint8_t buffer[] =
+		{
+			0x90, 0x01, 0x00, 0x08,
+			0x00, 0x00, 0x00, 0x04,
+			0x00, 0x00, 0x00, 0x05,
+			0x10, 0x00, 0x00, 0x03, // Header Extension (Two-Bytes)
+			0x01, 0x02, 0xaa, 0xbb, // - id: 1, len: 2
+			0x14, 0x01, 0xcc, 0x00, // - id: 20, len: 1
+			0x05, 0x00, 0x00, 0x00, // - id: 5, len: 0
+			0x12, 0x23
+		};
+		// clang-format on
+
+		alignas(4) uint8_t snapshot[sizeof(buffer)];
+		std::memcpy(snapshot, buffer, sizeof(buffer));
+
+		std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(buffer, sizeof(buffer)) };
+
+		REQUIRE(packet);
+		REQUIRE(packet->HasTwoByteExtensions());
+		REQUIRE(packet->HasExtension(1));
+		REQUIRE(packet->HasExtension(5));
+		REQUIRE(packet->HasExtension(20));
+
+		// Two-byte extension ids go up to 255 while the remap table only covers
+		// ids 1..14, so id 20 has no entry and must be left untouched.
+		std::array<uint8_t, 15> extIdRemap{};
+		extIdRemap[1] = 11;
+		extIdRemap[5] = 13;
+
+		RTC::RTP::ExtensionMapping newExtensionMapping{};
+
+		RTC::RTP::Packet::EgressRewriteUndo undo;
+
+		packet->ApplyEgressRewrite(42, extIdRemap, newExtensionMapping, undo);
+
+		REQUIRE(packet->GetPayloadType() == 42);
+		REQUIRE(packet->HasExtension(11));
+		REQUIRE(packet->HasExtension(13));
+		REQUIRE(packet->HasExtension(20));
+		REQUIRE_FALSE(packet->HasExtension(1));
+		REQUIRE_FALSE(packet->HasExtension(5));
+
+		uint8_t len;
+		auto* val = packet->GetExtensionValue(20, len);
+
+		REQUIRE(val != nullptr);
+		REQUIRE(len == 1);
+		REQUIRE(val[0] == 0xcc);
+
+		// Revert and check bit-for-bit equality.
+		packet->RevertEgressRewrite(undo);
+
+		REQUIRE(std::memcmp(buffer, snapshot, sizeof(buffer)) == 0);
+		REQUIRE(packet->HasExtension(1));
+		REQUIRE(packet->HasExtension(5));
+		REQUIRE(packet->HasExtension(20));
+		REQUIRE_FALSE(packet->HasExtension(11));
+		REQUIRE_FALSE(packet->HasExtension(13));
+	}
 }
