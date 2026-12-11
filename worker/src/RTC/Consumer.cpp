@@ -226,7 +226,6 @@ namespace RTC
 		{
 			const auto* mapping = data->consumerRtpMapping();
 
-			ankerl::unordered_dense::set<uint8_t> mappedConsumerPts;
 			ankerl::unordered_dense::set<uint8_t> mappedConsumerExtIds;
 
 			for (const auto* entry : *mapping->codecs())
@@ -242,13 +241,6 @@ namespace RTC
 				if (consumerPt >= 128u)
 				{
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (consumer payload type out of range)");
-				}
-
-				const bool consumerPtInserted = mappedConsumerPts.insert(consumerPt).second;
-
-				if (!consumerPtInserted)
-				{
-					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (duplicated consumer payload type)");
 				}
 
 				this->egressPayloadTypeMap[producerPt] = consumerPt;
