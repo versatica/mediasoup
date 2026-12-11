@@ -908,7 +908,7 @@ namespace RTC
 
 			undo.origPayloadType        = GetFixedHeaderPointer()->payloadType;
 			undo.origOneByteExtensions  = this->oneByteExtensions;
-			undo.origTwoBytesExtensions = this->twoBytesExtensions;
+			undo.origTwoBytesExtensions = this->twoByteExtensions;
 			undo.origExtensionMapping   = this->extensionMapping;
 
 			GetFixedHeaderPointer()->payloadType = newPayloadType;
@@ -954,8 +954,8 @@ namespace RTC
 					auto* idByte = extensionsStart + off;
 					*idByte      = newId;
 
-					this->twoBytesExtensions.erase(oldId);
-					this->twoBytesExtensions[newId] = off;
+					this->twoByteExtensions.erase(oldId);
+					this->twoByteExtensions[newId] = off;
 				}
 			}
 
@@ -993,7 +993,7 @@ namespace RTC
 			}
 
 			this->oneByteExtensions              = undo.origOneByteExtensions;
-			this->twoBytesExtensions             = undo.origTwoBytesExtensions;
+			this->twoByteExtensions              = undo.origTwoBytesExtensions;
 			this->extensionMapping               = undo.origExtensionMapping;
 			GetFixedHeaderPointer()->payloadType = undo.origPayloadType;
 		}

@@ -2881,7 +2881,7 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(buffer, sizeof(buffer)) };
 
 		REQUIRE(packet);
-		REQUIRE(packet->HasTwoBytesExtensions());
+		REQUIRE(packet->HasTwoByteExtensions());
 		REQUIRE(packet->HasExtension(1));
 		REQUIRE(packet->HasExtension(3));
 
