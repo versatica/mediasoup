@@ -527,7 +527,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
 	}
 
-	SECTION("SvcProducerStreamManager::ProcessRtpPacket() returns DROP when ProcessPayload fails")
+	SECTION(
+	  "SvcProducerStreamManager::ProcessRtpPacket() returns DROP when Packet::ProcessPayload() fails")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>();

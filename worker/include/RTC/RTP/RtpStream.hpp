@@ -291,8 +291,9 @@ namespace RTC
 			bool UpdateSeq(const RTP::Packet* packet);
 
 			/**
-			 * Same as `UpdateSeq()` but for a requested retransmission, recovered by RTX
-			 * or not, which never restarts the stream since it may be any requested
+			 * Validates the sequence number of a requested retransmission, recovered
+			 * by RTX or not. Unlike `UpdateSeq()`, it never changes the sequence
+			 * number state nor restarts the stream, since it may be any requested
 			 * packet, however old.
 			 *
 			 * @returns Whether the packet is valid, which it is unless it is too far

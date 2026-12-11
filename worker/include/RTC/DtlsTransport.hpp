@@ -259,7 +259,8 @@ namespace RTC
 
 		/**
 		 * @returns The (IANA) name of the group negotiated in the handshake for the
-		 *   key exchange, or `std::nullopt` if the handshake is not done.
+		 *   key exchange, or `std::nullopt` if the handshake is not done or the
+		 *   key exchange used no group.
 		 */
 		std::optional<std::string> GetNegotiatedGroup() const;
 

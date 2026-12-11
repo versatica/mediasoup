@@ -1358,6 +1358,10 @@ namespace RTC
 
 		MS_DEBUG_TAG(dtls, "DTLS connected");
 
+		const auto& remoteCertificate = dtlsTransport->GetRemoteCertificate();
+
+		MS_ASSERT(remoteCertificate.has_value(), "remote certificate not set");
+
 		// Close it if it was already set and update it.
 		this->srtpSendSession.reset();
 		this->srtpRecvSession.reset();
@@ -1381,10 +1385,7 @@ namespace RTC
 			  FBS::WebRtcTransport::CreateDtlsStateChangeNotificationDirect(
 			    this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			    FBS::WebRtcTransport::DtlsState::CONNECTED,
-			    // The DTLS transport only notifies the connection once the remote
-			    // certificate has been validated, so it is set.
-			    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-			    dtlsTransport->GetRemoteCertificate().value().pem.c_str());
+			    remoteCertificate.value().pem.c_str());
 
 			this->shared->GetChannelNotifier()->Emit(
 			  this->id,

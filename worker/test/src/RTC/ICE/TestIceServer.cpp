@@ -392,12 +392,14 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::COMPLETED);
 		REQUIRE(isSelectedTuple(iceServer, tuple1));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 1);
 
 		// Higher nomination on another tuple.
 		processRequest(
 		  iceServer, tuple2, usernameFragment, password, /*useCandidate*/ true, /*nomination*/ 2);
 
 		REQUIRE(isSelectedTuple(iceServer, tuple2));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 2);
 
 		// Equal nomination is ignored, even with USE-CANDIDATE.
 		processRequest(
@@ -405,6 +407,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 
 		REQUIRE(listener.sentPacketClass == RTC::ICE::StunPacket::Class::SUCCESS_RESPONSE);
 		REQUIRE(isSelectedTuple(iceServer, tuple2));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 2);
 
 		// Lower nomination is ignored, even with USE-CANDIDATE.
 		processRequest(
@@ -412,6 +415,7 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 
 		REQUIRE(listener.sentPacketClass == RTC::ICE::StunPacket::Class::SUCCESS_RESPONSE);
 		REQUIRE(isSelectedTuple(iceServer, tuple2));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 2);
 
 		// USE-CANDIDATE without nomination is a regular nomination.
 		processRequest(
@@ -425,6 +429,19 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(isSelectedTuple(iceServer, tuple1));
 		REQUIRE(iceServer.GetState() == RTC::ICE::IceServer::IceState::COMPLETED);
 		REQUIRE(listener.completedCount == 1);
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 3);
+
+		// Nominating the selected tuple again is not a change.
+		processRequest(
+		  iceServer,
+		  tuple1,
+		  usernameFragment,
+		  password,
+		  /*useCandidate*/ true,
+		  /*nomination*/ std::nullopt);
+
+		REQUIRE(isSelectedTuple(iceServer, tuple1));
+		REQUIRE(iceServer.GetSelectedTupleChanges() == 3);
 	}
 
 	SECTION("nomination not higher than the current one does not move from 'connected' to 'completed'")

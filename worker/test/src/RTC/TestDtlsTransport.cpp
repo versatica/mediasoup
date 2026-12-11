@@ -12,6 +12,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <deque>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +36,11 @@ SCENARIO("DTLS Transport", "[dtls]")
 	constexpr const char* LargeCertificateFile{ "test/data/dtls-large-cert.pem" };
 	constexpr const char* LargePrivateKeyFile{ "test/data/dtls-large-key.pem" };
 	constexpr size_t LargeCertificateLength{ 2430 };
+
+	// PEM files of a certificate that is 50425 bytes long in DER, so its base64
+	// encoding is longer than 64 KB.
+	constexpr const char* HugeCertificateFile{ "test/data/dtls-huge-cert.pem" };
+	constexpr const char* HugePrivateKeyFile{ "test/data/dtls-huge-key.pem" };
 
 	// Label of the timer of `RTC::DtlsTransport`.
 	constexpr std::string_view DtlsTransportTimerLabel{ "dtls-transport" };
@@ -419,6 +425,39 @@ SCENARIO("DTLS Transport", "[dtls]")
 		}
 	}
 
+	SECTION("handshake whose remote fingerprint is set once it is done succeeds")
+	{
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		const auto fingerprint = getLocalSha256Fingerprint();
+
+		client.dtlsTransport->SetRemoteFingerprint(fingerprint);
+
+		server.dtlsTransport->Run(RTC::DtlsTransport::Role::SERVER);
+		client.dtlsTransport->Run(RTC::DtlsTransport::Role::CLIENT);
+
+		exchangeDatagrams(client, server);
+
+		// The server cannot validate the remote certificate yet.
+		REQUIRE(server.dtlsTransport->GetState() == RTC::DtlsTransport::DtlsState::CONNECTING);
+		REQUIRE(server.listener.onConnectedCalls == 0);
+		REQUIRE(!server.dtlsTransport->GetRemoteCertificate().has_value());
+
+		REQUIRE(server.dtlsTransport->SetRemoteFingerprint(fingerprint));
+
+		checkConnected(client, server);
+
+		const auto& remoteCertificate = server.dtlsTransport->GetRemoteCertificate();
+
+		REQUIRE(remoteCertificate.has_value());
+
+		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+		const auto& remoteCertificateValue = remoteCertificate.value();
+
+		REQUIRE(remoteCertificateValue.pem == server.dtlsTransport->GetLocalCertificate().pem);
+	}
+
 	SECTION("handshake with a certificate that does not fit in a datagram succeeds")
 	{
 		const std::string previousCertificateFile = Settings::configuration.dtlsCertificateFile;
@@ -442,6 +481,51 @@ SCENARIO("DTLS Transport", "[dtls]")
 		// was fragmented at DTLS level into several datagrams.
 		REQUIRE(getSentLength(client.listener) > LargeCertificateLength);
 		REQUIRE(getSentLength(server.listener) > LargeCertificateLength);
+
+		Settings::configuration.dtlsCertificateFile = previousCertificateFile;
+		Settings::configuration.dtlsPrivateKeyFile  = previousPrivateKeyFile;
+
+		RTC::DtlsTransport::ClassDestroy();
+		RTC::DtlsTransport::ClassInit();
+	}
+
+	SECTION("handshake with a certificate whose base64 encoding is longer than 64 KB succeeds")
+	{
+		// Length of the base64 encoding of the 50425 bytes of the certificate.
+		constexpr size_t HugeCertificateBase64Length{ 67236 };
+
+		const std::string previousCertificateFile = Settings::configuration.dtlsCertificateFile;
+		const std::string previousPrivateKeyFile  = Settings::configuration.dtlsPrivateKeyFile;
+
+		Settings::configuration.dtlsCertificateFile = HugeCertificateFile;
+		Settings::configuration.dtlsPrivateKeyFile  = HugePrivateKeyFile;
+
+		RTC::DtlsTransport::ClassDestroy();
+		RTC::DtlsTransport::ClassInit();
+
+		DtlsTransportUnderTest client;
+		DtlsTransportUnderTest server;
+
+		const auto& localCertificate = client.dtlsTransport->GetLocalCertificate();
+
+		REQUIRE(localCertificate.base64.size() == HugeCertificateBase64Length);
+
+		connectDtlsTransports(client, server);
+
+		// Both DTLS transports use the same certificate, so the remote certificate
+		// of each one is the local one.
+		for (const auto* dtlsTransport : { client.dtlsTransport.get(), server.dtlsTransport.get() })
+		{
+			const auto& remoteCertificate = dtlsTransport->GetRemoteCertificate();
+
+			REQUIRE(remoteCertificate.has_value());
+
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			const auto& remoteCertificateValue = remoteCertificate.value();
+
+			REQUIRE(remoteCertificateValue.base64 == localCertificate.base64);
+			REQUIRE(remoteCertificateValue.pem == localCertificate.pem);
+		}
 
 		Settings::configuration.dtlsCertificateFile = previousCertificateFile;
 		Settings::configuration.dtlsPrivateKeyFile  = previousPrivateKeyFile;
@@ -784,6 +868,8 @@ SCENARIO("DTLS Transport", "[dtls]")
 		REQUIRE(server.listener.onFailedCalls == 1);
 		REQUIRE(client.listener.onConnectedCalls == 0);
 		REQUIRE(server.listener.onConnectedCalls == 0);
+		REQUIRE(!client.dtlsTransport->GetRemoteCertificate().has_value());
+		REQUIRE(!server.dtlsTransport->GetRemoteCertificate().has_value());
 	}
 
 	SECTION("handshake fails if a close alert comes in the same datagram as the last handshake message")

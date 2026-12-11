@@ -54,7 +54,7 @@ SCENARIO("SRTP Session", "[srtp]")
 		checkRtpProtectTrailerLength(RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM, 44);
 	}
 
-	SECTION("GetCryptoSuite() returns the crypto suite given to the constructor")
+	SECTION("SrtpSession::GetCryptoSuite() returns the crypto suite given to the constructor")
 	{
 		// Every crypto suite with the length of its master key and salt.
 		const std::vector<std::pair<RTC::SrtpSession::CryptoSuite, size_t>> cryptoSuites{

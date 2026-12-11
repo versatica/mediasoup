@@ -26,8 +26,12 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	rtpCommon::ResetBuffers();
 	rtcpCommon::ResetBuffers();
 
-	// 17: 16 bit mask + the initial sequence number.
-	constexpr uint16_t MaxRequestedPackets{ 17 };
+	// 17: 16 bit mask + the initial sequence number. It's `static` because the
+	// local class `RtpStreamRecvListener` uses it. A local class can only read
+	// a non-static local variable of the enclosing function as a plain value.
+	// Passing it by reference, for example to `REQUIRE()`, would not compile.
+	static constexpr uint16_t MaxRequestedPackets{ 17 };
+
 	constexpr uint32_t SendNackDelayMs{ 0 };
 	constexpr bool UseRtpInactivityCheck{ false };
 	constexpr uint32_t RtxSsrc{ 1234 };
@@ -325,6 +329,43 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()));
 
 		packet->RtxDecode(originalPayloadType, originalSsrc);
+	}
+
+	SECTION("a packet recovered by RTX ahead of the stream does not change its report block")
+	{
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
+
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
+
+		for (uint16_t seq{ 1 }; seq <= 100; ++seq)
+		{
+			packet->SetSequenceNumber(seq);
+
+			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+		}
+
+		// Sequence number 101 arrives via RTX before the original RTP packet.
+		packet->SetSequenceNumber(101);
+		packet->RtxEncode(RtxPayloadType, RtxSsrc, /*seq*/ 1000);
+
+		REQUIRE(rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()));
+
+		const std::unique_ptr<RTC::RTCP::ReceiverReportPacket> receiverReportPacket{
+			RTC::RTCP::ReceiverReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
+		};
+
+		REQUIRE(rtpStream.AddRtcpReportBlock(receiverReportPacket.get(), shared.GetTimeUs()));
+
+		const std::vector<RTC::RTCP::AnyReportPacket::ReportBlock> reportBlocks =
+		  receiverReportPacket->GetReportBlocks();
+		const RTC::RTCP::AnyReportPacket::ReportBlock& reportBlock = reportBlocks.at(0);
+
+		// The report block of the stream only tells about the packets received in
+		// its own SSRC.
+		REQUIRE(reportBlock.extendedHighestSeq == 100);
+		REQUIRE(reportBlock.totalLost == 0);
 	}
 
 	SECTION("wrapping sequence numbers")
@@ -1388,6 +1429,49 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(reportBlock.totalLost == 0);
 	}
 
+	SECTION("a stream that only receives retransmissions too late to be forwarded is reported about")
+	{
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
+
+		packet->SetSequenceNumber(1);
+
+		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+
+		// Sequence number 2 is lost and NACKed.
+		packet->SetSequenceNumber(3);
+
+		listener.shouldTriggerNack = true;
+
+		rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+
+		REQUIRE(listener.nackedSeqNumbers.size() == 1);
+
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+		REQUIRE(listener.nackedSeqNumbers[0] == 2);
+
+		// The stream goes on for longer than the allowed misorder.
+		for (uint16_t seq{ 4 }; seq <= 2003; ++seq)
+		{
+			packet->SetSequenceNumber(seq);
+
+			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+		}
+
+		// Once the stream has received nothing else for as long as the report
+		// block timeout, the retransmission of sequence number 2 arrives in the
+		// stream itself (there is no RTX), too late to be forwarded.
+		const int64_t lateUs = shared.GetTimeUs() + (RTC::Consts::RtcpReportBlockTimeoutMs * 1000);
+
+		packet->SetSequenceNumber(2);
+
+		REQUIRE(!rtpStream.ReceivePacket(packet.get(), lateUs));
+
+		// The packet was received, so the stream is reported about.
+		REQUIRE(rtpStream.HasRtcpReportBlock(lateUs));
+	}
+
 	SECTION("late copies of retransmissions already received never restart the stream")
 	{
 		RtpStreamRecvListener listener;
@@ -1641,6 +1725,30 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		// The packet the codec could not parse did arrive, so it is not lost.
 		REQUIRE(reportBlock.fractionLost == 0);
 		REQUIRE(reportBlock.totalLost == 0);
+	}
+
+	SECTION("a stream that only receives packets the codec cannot parse is reported about")
+	{
+		// Needed by the codec processing of the packets.
+		params.payloadType      = packet->GetPayloadType();
+		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
+
+		// VP8 payload descriptor whose X bit says that an extension byte follows,
+		// but the payload ends there.
+		const uint8_t invalidPayload[] = { 0x80 };
+
+		packet->SetSequenceNumber(1);
+		packet->SetPayload(invalidPayload, sizeof(invalidPayload));
+
+		REQUIRE(!rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs()));
+
+		// The packet was received, so the stream is reported about.
+		REQUIRE(rtpStream.HasRtcpReportBlock(shared.GetTimeUs()));
 	}
 
 	SECTION("a VP9 packet whose payload descriptor cannot be parsed is not forwarded")

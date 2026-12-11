@@ -7,7 +7,7 @@
 
 SCENARIO("RTC::RTP::Parameters")
 {
-	SECTION("Stringify() serializes the parameters in the order they were given")
+	SECTION("Parameters::Stringify() serializes the parameters in the order they were given")
 	{
 		RTC::RTP::Parameters parameters;
 		flatbuffers::FlatBufferBuilder builder;
@@ -52,7 +52,7 @@ SCENARIO("RTC::RTP::Parameters")
 		  "profile-level-id=42e01f;packetization-mode=1;foo=222.222;bar=-5;baz=0.1234567");
 	}
 
-	SECTION("Stringify() returns an empty string if there are no parameters")
+	SECTION("Parameters::Stringify() returns an empty string if there are no parameters")
 	{
 		const RTC::RTP::Parameters parameters;
 

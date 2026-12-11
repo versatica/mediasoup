@@ -1056,9 +1056,12 @@ function validateAndNormalizeRtpCodecCapability(
 			value = '';
 		}
 
-		if (typeof value !== 'string' && typeof value !== 'number') {
+		if (
+			(typeof value !== 'string' && typeof value !== 'number') ||
+			(Number.isInteger(value) && !utils.isSafeInt32(value))
+		) {
 			throw new TypeError(
-				`invalid codec parameter [key:${key}s, value:${value}]`
+				`invalid codec parameter [key:${key}, value:${value}]`
 			);
 		}
 
@@ -1199,9 +1202,12 @@ function validateAndNormalizeRtpCodecParameters(
 			value = '';
 		}
 
-		if (typeof value !== 'string' && typeof value !== 'number') {
+		if (
+			(typeof value !== 'string' && typeof value !== 'number') ||
+			(Number.isInteger(value) && !utils.isSafeInt32(value))
+		) {
 			throw new TypeError(
-				`invalid codec parameter [key:${key}s, value:${value}]`
+				`invalid codec parameter [key:${key}, value:${value}]`
 			);
 		}
 
@@ -1264,7 +1270,10 @@ function validateAndNormalizeRtpHeaderExtensionParameters(
 			value = '';
 		}
 
-		if (typeof value !== 'string' && typeof value !== 'number') {
+		if (
+			(typeof value !== 'string' && typeof value !== 'number') ||
+			(Number.isInteger(value) && !utils.isSafeInt32(value))
+		) {
 			throw new TypeError('invalid header extension parameter');
 		}
 	}
@@ -1318,7 +1327,7 @@ function validateAndNormalizeRtpEncodingParameters(
 	// maxBitrate is optional.
 	if (
 		encoding.maxBitrate !== undefined &&
-		!utils.isUnsignedSafeInteger(encoding.maxBitrate)
+		!utils.isSafeUnsignedInteger(encoding.maxBitrate)
 	) {
 		throw new TypeError('invalid encoding.maxBitrate');
 	}

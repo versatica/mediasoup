@@ -757,3 +757,45 @@ fn get_producer_rtp_parameters_mapping_rtx_apt_is_not_media_codec() {
         Err(RtpParametersMappingError::MissingMediaCodecForRtx { payload_type: 112 }),
     ));
 }
+
+#[test]
+fn validate_rtp_parameters_and_capabilities_integer_parameter_does_not_fit_in_32_bits() {
+    let create_rtp_parameters = |value: u32| RtpParameters {
+        mid: None,
+        codecs: vec![RtpCodecParameters::Video {
+            mime_type: MimeTypeVideo::Vp8,
+            payload_type: 101,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::from([("foo", value.into())]),
+            rtcp_feedback: vec![],
+        }],
+        header_extensions: vec![],
+        encodings: vec![RtpEncodingParameters {
+            ssrc: Some(11111111),
+            ..RtpEncodingParameters::default()
+        }],
+        rtcp: RtcpParameters {
+            cname: Some("qwerty1234".to_string()),
+            ..RtcpParameters::default()
+        },
+        msid: None,
+    };
+
+    let create_rtp_capabilities = |value: u32| RtpCapabilities {
+        codecs: vec![RtpCodecCapability::Video {
+            mime_type: MimeTypeVideo::Vp8,
+            preferred_payload_type: None,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::from([("foo", value.into())]),
+            rtcp_feedback: vec![],
+        }],
+        header_extensions: vec![],
+    };
+
+    // The highest value that fits in 32 bits is valid.
+    assert!(validate_rtp_parameters(&create_rtp_parameters(i32::MAX as u32)).is_ok());
+    assert!(validate_rtp_capabilities(&create_rtp_capabilities(i32::MAX as u32)).is_ok());
+
+    assert!(validate_rtp_parameters(&create_rtp_parameters(i32::MAX as u32 + 1)).is_err());
+    assert!(validate_rtp_capabilities(&create_rtp_capabilities(i32::MAX as u32 + 1)).is_err());
+}

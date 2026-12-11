@@ -38,8 +38,13 @@ SCENARIO("RtpStreamSend", "[rtp][rtcp][nack][rtpstream][rtpstreamsend]")
 {
 	rtpCommon::ResetBuffers();
 
-	// Id the AV1 section below gives to the Dependency Descriptor extension.
-	constexpr uint8_t DependencyDescriptorId{ 12 };
+	// Id the AV1 section below gives to the Dependency Descriptor extension. It's
+	// `static` because the local class `TestRtpStreamListener` uses it. A local
+	// class can only read a non-static local variable of the enclosing function
+	// as a plain value. Passing it by reference, for example to `REQUIRE()`,
+	// would not compile.
+	static constexpr uint8_t DependencyDescriptorId{ 12 };
+
 	constexpr std::string_view RetransmissionTimerLabel{ "rtp-stream-send-retransmissions" };
 
 	// Length of the slice of `rtpCommon::FactoryBuffer` each RTP packet is built

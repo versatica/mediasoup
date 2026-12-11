@@ -5,6 +5,7 @@
 #include "channel/ChannelNotifier.hpp"
 #include "channel/ChannelSocket.hpp"
 #include "SharedInterface.hpp"
+#include "Utils.hpp"
 #include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "mocks/include/handles/MockBackoffTimerHandle.hpp"
 #include "mocks/include/handles/MockTimerHandle.hpp"
@@ -54,7 +55,7 @@ namespace mocks
 		 */
 		int64_t GetTimeEpochMs() override
 		{
-			return GetTimeMs();
+			return Utils::Time::TimeUsToMs(GetTimeUs());
 		}
 
 		/**

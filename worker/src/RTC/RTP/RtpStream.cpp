@@ -277,11 +277,12 @@ namespace RTC
 			const uint16_t seq    = packet->GetSequenceNumber();
 			const uint16_t udelta = seq - this->maxSeq;
 
-			// Ahead of the highest sequence number seen but not "so much bigger", so it
-			// moves the stream forward as any other packet would.
+			// Ahead of the highest sequence number seen but not "so much bigger". It
+			// leaves the sequence number state as it is, since that state only tells
+			// about the packets received in the SSRC of the stream.
 			if (udelta < RtpStream::MaxDropout)
 			{
-				return UpdateSeq(packet);
+				return true;
 			}
 
 			// Behind the highest sequence number seen, however far. It leaves the

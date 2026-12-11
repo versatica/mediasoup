@@ -376,6 +376,7 @@ namespace RTC
 			// The packet is counted as received whether it is forwarded or not.
 			this->payloadBytes += packet->GetPayloadLength();
 			this->headerBytes += packet->GetLength() - packet->GetPayloadLength();
+			this->lastPacketAtUs = receivedAtUs;
 
 			// A requested retransmission that arrives this late is not forwarded, since
 			// the streams of the Consumers would take it as invalid, but the
@@ -506,8 +507,6 @@ namespace RTC
 
 			// Increase media transmission counter.
 			this->mediaTransmissionCounter.Update(packet);
-
-			this->lastPacketAtUs = receivedAtUs;
 
 			// Padding only packet, do not consider it for stream activation.
 			if (packet->GetPayloadLength() == 0)

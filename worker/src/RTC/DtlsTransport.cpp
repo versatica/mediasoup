@@ -173,6 +173,9 @@ namespace RTC
 		}
 
 		DtlsTransport::localFingerprints.clear();
+
+		// NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization)
+		DtlsTransport::localCertificate = {};
 	}
 
 	DtlsTransport::Role DtlsTransport::RoleFromFbs(FBS::WebRtcTransport::DtlsRole role)
@@ -786,7 +789,18 @@ namespace RTC
 			return std::nullopt;
 		}
 
-		return Utils::String::Base64Encode(der.data(), der.size());
+		// Each 3 bytes are encoded into 4 characters. `EVP_EncodeBlock()` also
+		// writes a NUL character after them.
+		const size_t base64Length = 4 * ((der.size() + 2) / 3);
+
+		std::string base64(base64Length + 1, '\0');
+
+		const int encodedLength =
+		  EVP_EncodeBlock(reinterpret_cast<unsigned char*>(base64.data()), der.data(), len);
+
+		base64.resize(static_cast<size_t>(encodedLength));
+
+		return base64;
 	}
 
 	std::optional<std::string> DtlsTransport::GetCertificatePem(const X509* certificate)
@@ -794,6 +808,13 @@ namespace RTC
 		MS_TRACE();
 
 		BIO* const bio = BIO_new(BIO_s_mem());
+
+		if (!bio)
+		{
+			LOG_OPENSSL_ERROR("BIO_new() failed");
+
+			return std::nullopt;
+		}
 
 		// Ensure the underlying `BUF_MEM` structure is also freed.
 		// NOTE: Avoid stupid "warning: value computed is not used [-Wunused-value]"
