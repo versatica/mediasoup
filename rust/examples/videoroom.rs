@@ -489,6 +489,7 @@ mod participant {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }));
             let producer_transport = room
                 .router()

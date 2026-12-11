@@ -68,7 +68,7 @@ namespace RTC
 		const std::string announcedAddress;
 		/**
 		 * Time given to each accepted connection to be validated before it is
-		 * closed.
+		 * closed. If 0, connections are never closed for not being validated.
 		 */
 		const int64_t validationTimeoutMs;
 		const bool fixedPort;

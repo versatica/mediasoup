@@ -189,6 +189,7 @@ impl PipeToRouterOptions {
                 flags: None,
                 send_buffer_size: None,
                 recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
             },
             enable_sctp: true,
             max_send_message_size: 262_144,
@@ -675,6 +676,7 @@ impl Router {
     ///             flags: None,
     ///             send_buffer_size: None,
     ///             recv_buffer_size: None,
+    ///             tcp_validation_timeout_ms: None,
     ///         },
     ///     )))
     ///     .await?;
@@ -766,6 +768,7 @@ impl Router {
     ///         flags: None,
     ///         send_buffer_size: None,
     ///         recv_buffer_size: None,
+    ///         tcp_validation_timeout_ms: None,
     ///     }))
     ///     .await?;
     /// # Ok(())
@@ -834,6 +837,7 @@ impl Router {
     ///         flags: None,
     ///         send_buffer_size: None,
     ///         recv_buffer_size: None,
+    ///         tcp_validation_timeout_ms: None,
     ///     }))
     ///     .await?;
     /// # Ok(())
@@ -1048,6 +1052,7 @@ impl Router {
     ///             flags: None,
     ///             send_buffer_size: None,
     ///             recv_buffer_size: None,
+    ///             tcp_validation_timeout_ms: None,
     ///         },
     ///     )))
     ///     .await?;
@@ -1093,6 +1098,7 @@ impl Router {
     ///             flags: None,
     ///             send_buffer_size: None,
     ///             recv_buffer_size: None,
+    ///             tcp_validation_timeout_ms: None,
     ///         },
     ///     )))
     ///     .await?;
@@ -1292,6 +1298,7 @@ impl Router {
     ///                 flags: None,
     ///                 send_buffer_size: None,
     ///                 recv_buffer_size: None,
+    ///                 tcp_validation_timeout_ms: None,
     ///             },
     ///         ));
     ///         options.enable_sctp = true;
@@ -1326,6 +1333,7 @@ impl Router {
     ///                 flags: None,
     ///                 send_buffer_size: None,
     ///                 recv_buffer_size: None,
+    ///                 tcp_validation_timeout_ms: None,
     ///             },
     ///         ));
     ///         options.enable_sctp = true;

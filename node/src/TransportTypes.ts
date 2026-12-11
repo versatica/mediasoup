@@ -70,6 +70,13 @@ export type TransportListenInfo = {
 	 * Recv buffer size (bytes).
 	 */
 	recvBufferSize?: number;
+
+	/**
+	 * Time (in milliseconds) given to an accepted TCP connection to become an
+	 * ICE tuple before it is closed. If 0, it is never closed for that reason.
+	 * Ignored if `protocol` is 'udp'. Default 10000.
+	 */
+	tcpValidationTimeoutMs?: number;
 };
 
 /**

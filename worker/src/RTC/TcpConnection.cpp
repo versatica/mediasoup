@@ -34,7 +34,10 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		this->validationTimer->Start(validationTimeoutMs);
+		if (validationTimeoutMs != 0)
+		{
+			this->validationTimer->Start(validationTimeoutMs);
+		}
 	}
 
 	TcpConnection::~TcpConnection()

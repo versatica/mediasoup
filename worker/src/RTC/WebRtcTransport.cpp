@@ -21,10 +21,6 @@ namespace RTC
 	// We do not support non rtcp-mux so component is always 1.
 	static constexpr uint16_t IceComponent{ 1 };
 
-	// Time given to an accepted TCP connection to become an ICE tuple before it
-	// is closed.
-	static constexpr int64_t TcpConnectionValidationTimeoutMs{ 10000 };
-
 	static uint32_t generateIceCandidatePriority(uint16_t localPreference)
 	{
 		MS_TRACE();
@@ -182,7 +178,7 @@ namespace RTC
 					  listenInfo->portRange()->min(),
 					  listenInfo->portRange()->max(),
 					  flags,
-					  TcpConnectionValidationTimeoutMs,
+					  listenInfo->tcpValidationTimeoutMs(),
 					  portRangeKey);
 				}
 				else if (listenInfo->port() != 0)
@@ -195,7 +191,7 @@ namespace RTC
 					  announcedAddress,
 					  listenInfo->port(),
 					  flags,
-					  TcpConnectionValidationTimeoutMs);
+					  listenInfo->tcpValidationTimeoutMs());
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
 				// In the future this should throw since `port` or `portRange` will be
@@ -213,7 +209,7 @@ namespace RTC
 					  Settings::configuration.rtcMinPort,
 					  Settings::configuration.rtcMaxPort,
 					  flags,
-					  TcpConnectionValidationTimeoutMs,
+					  listenInfo->tcpValidationTimeoutMs(),
 					  portRangeKey);
 				}
 

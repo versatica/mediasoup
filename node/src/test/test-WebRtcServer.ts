@@ -642,7 +642,14 @@ test('WebRtcServer closes TCP connections that do not become an ICE tuple', asyn
 	});
 
 	await ctx.worker!.createWebRtcServer({
-		listenInfos: [{ protocol: 'tcp', ip: '127.0.0.1', port }],
+		listenInfos: [
+			{
+				protocol: 'tcp',
+				ip: '127.0.0.1',
+				port,
+				tcpValidationTimeoutMs: 2000,
+			},
+		],
 	});
 
 	// RFC 4571 framed non STUN data.
@@ -688,4 +695,4 @@ test('WebRtcServer closes TCP connections that do not become an ICE tuple', asyn
 
 	// The worker closes the three connections gracefully.
 	expect(hadErrors).toEqual([false, false, false]);
-}, 15000);
+}, 4000);

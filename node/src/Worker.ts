@@ -462,7 +462,8 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 					portRangeToFbs(listenInfo.portRange),
 					socketFlagsToFbs(listenInfo.flags),
 					listenInfo.sendBufferSize,
-					listenInfo.recvBufferSize
+					listenInfo.recvBufferSize,
+					listenInfo.tcpValidationTimeoutMs
 				)
 			);
 		}
