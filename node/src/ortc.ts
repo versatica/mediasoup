@@ -1045,7 +1045,6 @@ export function getConsumerRtpMapping(
 	}
 
 	const usedProducerCodecPts: Set<number> = new Set();
-	const usedConsumerCodecPts: Set<number> = new Set();
 
 	for (const consumerCodec of consumerRtpParameters.codecs) {
 		for (const producerCodec of producerRtpParameters.codecs) {
@@ -1069,12 +1068,7 @@ export function getConsumerRtpMapping(
 				}
 			}
 
-			if (usedConsumerCodecPts.has(consumerCodec.payloadType)) {
-				throw new TypeError('duplicated consumerPayloadType in RTP mapping');
-			}
-
 			usedProducerCodecPts.add(producerCodec.payloadType);
-			usedConsumerCodecPts.add(consumerCodec.payloadType);
 			mapping.codecs.push({
 				producerPayloadType: producerCodec.payloadType,
 				consumerPayloadType: consumerCodec.payloadType,
