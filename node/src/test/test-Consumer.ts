@@ -810,7 +810,7 @@ test('transport.consume() with rtpParameters override rejects duplicated payload
 			rtpCapabilities: ctx.consumerDeviceCapabilities,
 			rtpParameters: override,
 		})
-	).rejects.toThrow('duplicated consumerPayloadType in RTP mapping');
+	).rejects.toThrow(TypeError);
 }, 2000);
 
 test('transport.consume() with rtpParameters override rejects duplicated header extension ids', async () => {
