@@ -226,8 +226,6 @@ namespace RTC
 		{
 			const auto* mapping = data->consumerRtpMapping();
 
-			this->hasEgressRemap = true;
-
 			ankerl::unordered_dense::set<uint8_t> mappedConsumerPts;
 			ankerl::unordered_dense::set<uint8_t> mappedConsumerExtIds;
 
@@ -253,8 +251,7 @@ namespace RTC
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (duplicated consumer payload type)");
 				}
 
-				this->egressPayloadTypeMap[producerPt]    = consumerPt;
-				this->egressPayloadTypeMapped[producerPt] = true;
+				this->egressPayloadTypeMap[producerPt] = consumerPt;
 			}
 
 			for (const auto* entry : *mapping->headerExtensions())
@@ -295,15 +292,15 @@ namespace RTC
 		//
 		// In the remap path, `rtpParameters.codecs[i].payloadType` holds the
 		// *wire* PT, and the packet in SendRtpPacket still carries the
-		// producer-side consumable PT. Iterate `egressPayloadTypeMapped`
-		// directly: a set bit at index `producerPt` means the caller
-		// declared an egress mapping for that consumable PT (media or RTX),
-		// so that is the PT we must accept.
-		if (this->hasEgressRemap)
+		// producer-side consumable PT. Iterate `egressPayloadTypeMap`
+		// directly: a value at index `producerPt` means the caller declared
+		// an egress mapping for that consumable PT (media or RTX), so that
+		// is the PT we must accept.
+		if (data->consumerRtpMapping() != nullptr)
 		{
-			for (size_t producerPt = 0u; producerPt < this->egressPayloadTypeMapped.size(); ++producerPt)
+			for (size_t producerPt = 0u; producerPt < this->egressPayloadTypeMap.size(); ++producerPt)
 			{
-				if (this->egressPayloadTypeMapped[producerPt])
+				if (this->egressPayloadTypeMap[producerPt])
 				{
 					this->supportedCodecPayloadTypes[producerPt] = true;
 				}
@@ -1276,8 +1273,8 @@ namespace RTC
 		packet->logger.consumerId = this->id;
 #endif
 
-		// When this Consumer carries a per-Consumer egress PT / ext-id remap,
-		// do NOT write to the Router's fan-out sharedPacket (which is shared
+		// When the packet gets a per-Consumer egress PT / ext-id remap, do NOT
+		// write to the Router's fan-out sharedPacket (which is shared
 		// across all Consumers of the same Producer). A remap would otherwise
 		// leak our wire PT / ext-id into every other Consumer's retransmission
 		// buffer via the same underlying shared slot.
@@ -1286,10 +1283,11 @@ namespace RTC
 		// retransmission buffer will hold the wire-state clone exclusively,
 		// while the Router's sharedPacket stays untouched (and the next
 		// non-remap Consumer will keep benefiting from fan-out sharing).
-		// Cost: one extra clone per packet per remap Consumer.
+		// Cost: one extra clone per rewritten packet.
+		const auto wirePayloadType = this->egressPayloadTypeMap[packet->GetPayloadType()];
 		std::shared_ptr<RTC::RTP::Packet> localSharedPacket;
 		std::shared_ptr<RTC::RTP::Packet>& activeSharedPacket =
-		  this->hasEgressRemap ? localSharedPacket : sharedPacket;
+		  wirePayloadType ? localSharedPacket : sharedPacket;
 
 		RTC::RTP::RtpStreamSend* rtpStream;
 
@@ -1453,18 +1451,17 @@ namespace RTC
 		packet->SetTimestamp(timestamp);
 		packet->SetMarker(action.marker);
 
-		// Per-Consumer egress PT / ext-id rewrite (no-op unless
-		// ConsumeRequest carried a ConsumerRtpMapping). Must happen before
-		// rtpStream->ReceivePacket so the RTX store observes the wire PT.
+		// Per-Consumer egress PT / ext-id rewrite (no-op unless this PT is
+		// mapped). Must happen before rtpStream->ReceivePacket so the RTX
+		// store observes the wire PT.
 		std::optional<RTC::RTP::Packet::EgressRewriteUndo> egressUndo;
-		const bool doEgressRemap = this->hasEgressRemap && this->egressPayloadTypeMapped[payloadType];
 
-		if (doEgressRemap)
+		if (wirePayloadType)
 		{
 			egressUndo.emplace();
 
 			packet->ApplyEgressRewrite(
-			  this->egressPayloadTypeMap[payloadType],
+			  wirePayloadType.value(),
 			  this->egressHeaderExtensionIdMap,
 			  this->rtpExtensionMapping,
 			  egressUndo.value());
@@ -1540,7 +1537,7 @@ namespace RTC
 		// this Consumer (the stream reapplies its own values and payload encoding on
 		// every retransmission).
 		//
-		// For remap Consumers `activeSharedPacket` is a per-call local clone, so
+		// For rewritten packets `activeSharedPacket` is a per-call local clone, so
 		// the Router's fan-out sharedPacket is not polluted with our wire
 		// PT / ext-ids: the clone happens while the packet still carries the
 		// egress-remapped values (RevertEgressRewrite runs below).
@@ -1567,7 +1564,7 @@ namespace RTC
 		// Revert the egress remap on the packet so the next Consumer in the
 		// Router fan-out (and any further logic in this Consumer that reads
 		// the packet) sees the pristine Router-canonical PT / ext-id view.
-		if (doEgressRemap)
+		if (wirePayloadType)
 		{
 			packet->RevertEgressRewrite(egressUndo.value());
 		}

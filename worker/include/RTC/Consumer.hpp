@@ -360,14 +360,10 @@ namespace RTC
 		TraceEventTypes traceEventTypes;
 
 		// Per-Consumer egress rewrite state. Populated when the ConsumeRequest
-		// carries a ConsumerRtpMapping; otherwise remains zeroed and the send
-		// path behaves exactly as before (no rewrite, no overhead beyond a
-		// single boolean check).
-		bool hasEgressRemap{ false };
-		// egressPayloadTypeMap[producerPt] = wirePt, valid only where the same
-		// index is set in egressPayloadTypeMapped (wire PT 0 is allowed).
-		std::array<uint8_t, 128> egressPayloadTypeMap{};
-		std::bitset<128> egressPayloadTypeMapped;
+		// carries a ConsumerRtpMapping; otherwise remains empty and the send
+		// path behaves exactly as before (no rewrite).
+		// egressPayloadTypeMap[producerPt] = wirePt, empty means no mapping.
+		std::array<std::optional<uint8_t>, 128> egressPayloadTypeMap{};
 		// egressHeaderExtensionIdMap[producerId] = wireId; 0 means no mapping.
 		// Index 0 is unused; indices 1..14 are meaningful for RFC 8285
 		// one-byte extension ids.
