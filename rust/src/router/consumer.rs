@@ -342,8 +342,9 @@ pub enum ConsumerType {
     Simulcast,
     /// A single RTP stream is sent with spatial/temporal layers.
     Svc,
-    /// Special type for consumers created on a
-    /// [`PipeTransport`](crate::pipe_transport::PipeTransport).
+    /// All RTP streams of the producer are sent with all their layers. Used by consumers on a
+    /// [`PipeTransport`](crate::pipe_transport::PipeTransport) and by those created with
+    /// [`ConsumerOptions::pipe`].
     Pipe,
 }
 
