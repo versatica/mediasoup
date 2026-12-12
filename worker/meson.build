@@ -542,6 +542,7 @@ test_sources = [
   'test/src/RTC/ICE/TestIceServer.cpp',
   'test/src/RTC/ICE/TestStunPacket.cpp',
   'test/src/RTC/RTP/rtpCommon.cpp',
+  'test/src/RTC/RTP/TestEgressRewrite.cpp',
   'test/src/RTC/RTP/TestPacket.cpp',
   'test/src/RTC/RTP/TestRetransmissionBuffer.cpp',
   'test/src/RTC/RTP/TestRtpStreamSend.cpp',

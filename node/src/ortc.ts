@@ -674,17 +674,13 @@ export function getConsumerRtpParameters({
 				capExt => capExt.preferredId === ext.id && capExt.uri === ext.uri
 			);
 	} else {
-		const override = remoteRtpCapabilities;
-
-		// validateAndNormalizeRtpParameters dereferences params.rtcp. Fall back
-		// to the producer-side consumable values for rtcp / msid the caller
-		// did not provide so that validation has a valid view.
-		const rtcp = override.rtcp ?? consumableRtpParameters.rtcp;
-		const msid = override.msid ?? consumableRtpParameters.msid;
-		const toValidate: RtpParameters = { ...override, rtcp };
+		const override = utils.clone({
+			...remoteRtpCapabilities,
+			rtcp: remoteRtpCapabilities.rtcp ?? consumableRtpParameters.rtcp,
+		});
 
 		try {
-			validateAndNormalizeRtpParameters(toValidate);
+			validateAndNormalizeRtpParameters(override);
 		} catch (err) {
 			throw new TypeError(
 				`invalid consumer.rtpParameters: ${
@@ -699,18 +695,14 @@ export function getConsumerRtpParameters({
 			codecs: [],
 			headerExtensions: [],
 			encodings: [],
-			rtcp,
-			msid,
+			rtcp: override.rtcp,
+			msid: override.msid ?? consumableRtpParameters.msid,
 		};
 		// Consumable is still the Router-canonical view used for structural
 		// matching; we iterate the caller's override (which dictates wire PTs
 		// and extension ids).
-		consumableCodecs =
-			utils.clone<RtpCodecParameters[] | undefined>(
-				consumableRtpParameters.codecs
-			) ?? [];
-		remoteCodecs =
-			utils.clone<RtpCodecParameters[] | undefined>(override.codecs) ?? [];
+		consumableCodecs = consumableRtpParameters.codecs;
+		remoteCodecs = override.codecs;
 		remoteHeaderExtensions = override.headerExtensions ?? [];
 		// The caller explicitly declares wire-level ext ids that may differ
 		// from the Router's canonical ones, so we only check URI presence in
@@ -1038,42 +1030,49 @@ export function getConsumerRtpMapping(
 		headerExtensions: [],
 	};
 
-	const consumerCodecPts: Set<number> = new Set();
-
-	for (const codec of consumerRtpParameters.codecs) {
-		consumerCodecPts.add(codec.payloadType);
-	}
-
-	const usedProducerCodecPts: Set<number> = new Set();
+	const usedProducerPts = new Set<number>();
 
 	for (const consumerCodec of consumerRtpParameters.codecs) {
-		for (const producerCodec of producerRtpParameters.codecs) {
-			if (usedProducerCodecPts.has(producerCodec.payloadType)) {
-				continue;
-			}
+		if (isRtxCodec(consumerCodec)) {
+			continue;
+		}
 
-			if (isRtxCodec(producerCodec) !== isRtxCodec(consumerCodec)) {
-				continue;
-			}
+		const producerCodec = producerRtpParameters.codecs.find(
+			codec =>
+				!usedProducerPts.has(codec.payloadType) &&
+				matchCodecs(codec, consumerCodec, { strict: true })
+		);
 
-			if (!matchCodecs(producerCodec, consumerCodec, { strict: true })) {
-				continue;
-			}
+		if (!producerCodec) {
+			continue;
+		}
 
-			if (isRtxCodec(producerCodec)) {
-				const apt = consumerCodec.parameters?.['apt'];
+		usedProducerPts.add(producerCodec.payloadType);
+		mapping.codecs.push({
+			producerPayloadType: producerCodec.payloadType,
+			consumerPayloadType: consumerCodec.payloadType,
+		});
 
-				if (typeof apt !== 'number' || !consumerCodecPts.has(apt)) {
-					continue;
-				}
-			}
+		const consumerRtx = consumerRtpParameters.codecs.find(
+			codec =>
+				isRtxCodec(codec) &&
+				codec.parameters?.['apt'] === consumerCodec.payloadType
+		);
+		const producerRtx = producerRtpParameters.codecs.find(
+			codec =>
+				isRtxCodec(codec) &&
+				codec.parameters?.['apt'] === producerCodec.payloadType
+		);
 
-			usedProducerCodecPts.add(producerCodec.payloadType);
+		if (
+			producerRtx &&
+			consumerRtx &&
+			matchCodecs(producerRtx, consumerRtx, { strict: true })
+		) {
 			mapping.codecs.push({
-				producerPayloadType: producerCodec.payloadType,
-				consumerPayloadType: consumerCodec.payloadType,
+				producerPayloadType: producerRtx.payloadType,
+				consumerPayloadType: consumerRtx.payloadType,
 			});
-			break;
 		}
 	}
 

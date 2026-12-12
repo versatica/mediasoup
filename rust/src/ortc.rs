@@ -1183,51 +1183,36 @@ pub(crate) fn get_consumer_rtp_mapping(
 ) -> ConsumerRtpMapping {
     let mut mapping = ConsumerRtpMapping::default();
 
-    let consumer_codec_pts: std::collections::HashSet<u8> = consumer_rtp_parameters
+    let mut used_producer_pts = std::collections::HashSet::new();
+
+    for consumer_codec in consumer_rtp_parameters
         .codecs
         .iter()
-        .map(|c| c.payload_type())
-        .collect();
+        .filter(|c| !c.is_rtx())
+    {
+        let Some(producer_codec) = producer_rtp_parameters.codecs.iter().find(|codec| {
+            !used_producer_pts.contains(&codec.payload_type())
+                && match_codecs((*codec).into(), consumer_codec.into(), true).is_ok()
+        }) else {
+            continue;
+        };
 
-    let mut used_producer_codec_pts: std::collections::HashSet<u8> =
-        std::collections::HashSet::new();
+        used_producer_pts.insert(producer_codec.payload_type());
+        mapping.codecs.push(ConsumerCodecMapping {
+            producer_payload_type: producer_codec.payload_type(),
+            consumer_payload_type: consumer_codec.payload_type(),
+        });
 
-    for consumer_codec in &consumer_rtp_parameters.codecs {
-        for producer_codec in &producer_rtp_parameters.codecs {
-            if used_producer_codec_pts.contains(&producer_codec.payload_type()) {
-                continue;
+        if let (Some(producer_rtx), Some(consumer_rtx)) = (
+            associated_rtx_codec(producer_rtp_parameters, producer_codec.payload_type()),
+            associated_rtx_codec(consumer_rtp_parameters, consumer_codec.payload_type()),
+        ) {
+            if match_codecs(producer_rtx.into(), consumer_rtx.into(), true).is_ok() {
+                mapping.codecs.push(ConsumerCodecMapping {
+                    producer_payload_type: producer_rtx.payload_type(),
+                    consumer_payload_type: consumer_rtx.payload_type(),
+                });
             }
-
-            if producer_codec.is_rtx() != consumer_codec.is_rtx() {
-                continue;
-            }
-
-            if match_codecs(producer_codec.into(), consumer_codec.into(), true).is_err() {
-                continue;
-            }
-
-            if producer_codec.is_rtx() {
-                let apt = match consumer_codec.parameters().get("apt") {
-                    Some(RtpCodecParametersParametersValue::Number(apt)) => {
-                        match u8::try_from(*apt) {
-                            Ok(v) => v,
-                            Err(_) => continue,
-                        }
-                    }
-                    _ => continue,
-                };
-
-                if !consumer_codec_pts.contains(&apt) {
-                    continue;
-                }
-            }
-
-            used_producer_codec_pts.insert(producer_codec.payload_type());
-            mapping.codecs.push(ConsumerCodecMapping {
-                producer_payload_type: producer_codec.payload_type(),
-                consumer_payload_type: consumer_codec.payload_type(),
-            });
-            break;
         }
     }
 
@@ -1258,6 +1243,14 @@ pub(crate) fn get_consumer_rtp_mapping(
     }
 
     mapping
+}
+
+fn associated_rtx_codec(parameters: &RtpParameters, media_pt: u8) -> Option<&RtpCodecParameters> {
+    parameters.codecs.iter().find(|codec| {
+        codec.is_rtx()
+            && matches!(codec.parameters().get("apt"),
+                Some(RtpCodecParametersParametersValue::Number(apt)) if *apt == u32::from(media_pt))
+    })
 }
 
 struct CodecToMatch<'a> {

@@ -759,6 +759,44 @@ fn get_producer_rtp_parameters_mapping_rtx_apt_is_not_media_codec() {
 }
 
 #[test]
+fn consumer_rtx_mapping_follows_media_payload_types() {
+    let codec = |mime_type, payload_type, apt: Option<u32>| RtpCodecParameters::Video {
+        mime_type,
+        payload_type,
+        clock_rate: NonZeroU32::new(90000).unwrap(),
+        parameters: apt.map_or_else(Default::default, |pt| {
+            RtpCodecParametersParameters::from([("apt", pt.into())])
+        }),
+        rtcp_feedback: vec![],
+    };
+    let producer = RtpParameters {
+        codecs: vec![
+            codec(MimeTypeVideo::Vp8, 100, None),
+            codec(MimeTypeVideo::Rtx, 101, Some(100)),
+            codec(MimeTypeVideo::Vp9, 102, None),
+            codec(MimeTypeVideo::Rtx, 103, Some(102)),
+        ],
+        ..Default::default()
+    };
+    let consumer = RtpParameters {
+        codecs: vec![
+            codec(MimeTypeVideo::Vp9, 110, None),
+            codec(MimeTypeVideo::Rtx, 111, Some(110)),
+            codec(MimeTypeVideo::Vp8, 112, None),
+            codec(MimeTypeVideo::Rtx, 113, Some(112)),
+        ],
+        ..Default::default()
+    };
+
+    let pairs: Vec<_> = get_consumer_rtp_mapping(&producer, &consumer)
+        .codecs
+        .into_iter()
+        .map(|codec| (codec.producer_payload_type, codec.consumer_payload_type))
+        .collect();
+    assert_eq!(pairs, [(102, 110), (103, 111), (100, 112), (101, 113)]);
+}
+
+#[test]
 fn validate_rtp_parameters_and_capabilities_integer_parameter_does_not_fit_in_32_bits() {
     let create_rtp_parameters = |value: u32| RtpParameters {
         mid: None,

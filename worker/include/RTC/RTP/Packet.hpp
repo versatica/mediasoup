@@ -530,6 +530,12 @@ namespace RTC
 			 */
 			struct EgressRewriteUndo
 			{
+				struct PaddedExtension
+				{
+					ssize_t offset;
+					std::vector<uint8_t> bytes;
+				};
+
 				uint8_t origPayloadType{ 0 };
 				// Snapshotted producer-side extension layouts. `RevertEgressRewrite`
 				// walks these to rewrite id bytes in-place (length nibbles in the
@@ -539,6 +545,7 @@ namespace RTC
 					{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
 				};
 				std::map<uint8_t, ssize_t> origTwoBytesExtensions;
+				std::vector<PaddedExtension> paddedExtensions;
 				RTP::ExtensionMapping origExtensionMapping;
 			};
 
@@ -550,7 +557,7 @@ namespace RTC
 			 * fan-out sees the pristine packet.
 			 *
 			 * @param newPayloadType The on-wire payload type for this Consumer.
-			 * @param extIdRemap `extIdRemap[oldId] = newId`; 0 means keep as is.
+			 * @param extIdRemap `extIdRemap[oldId] = newId`; 0 keeps the id unless a mapped extension claims it.
 			 * @param newExtensionMapping The Consumer's `rtpExtensionMapping` (wire
 			 *        ids), so that `UpdateAbsSendTime` / `UpdateTransportWideCc01`
 			 *        called by the Transport observe the wire ids.

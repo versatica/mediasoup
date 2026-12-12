@@ -913,9 +913,15 @@ namespace RTC
 
 				const auto newId = extIdRemap.at(oldId);
 
-				return newId == 0 ? oldId : newId;
+				if (newId == 0 && std::ranges::find(extIdRemap, oldId) == extIdRemap.end())
+				{
+					return oldId;
+				}
+
+				return newId;
 			};
 
+			undo.paddedExtensions.clear();
 			undo.origPayloadType        = GetFixedHeaderPointer()->payloadType;
 			undo.origOneByteExtensions  = this->oneByteExtensions;
 			undo.origTwoBytesExtensions = this->twoByteExtensions;
@@ -923,7 +929,14 @@ namespace RTC
 
 			GetFixedHeaderPointer()->payloadType = newPayloadType;
 
-			auto* extensionsStart = GetHeaderExtensionValue();
+			auto* const extensionsStart = GetHeaderExtensionValue();
+			const auto padExtension     = [&undo, extensionsStart](ssize_t offset, size_t size)
+			{
+				auto* const begin = extensionsStart + offset;
+
+				undo.paddedExtensions.emplace_back(offset, std::vector<uint8_t>(begin, begin + size));
+				std::ranges::fill_n(begin, size, uint8_t{ 0 });
+			};
 
 			if (HasOneByteExtensions())
 			{
@@ -940,6 +953,15 @@ namespace RTC
 					}
 
 					const auto newId = rewriteId(oldId);
+
+					if (newId == 0)
+					{
+						const auto* extension = reinterpret_cast<const OneByteExtension*>(extensionsStart + off);
+
+						padExtension(off, sizeof(OneByteExtension) + extension->len + 1);
+
+						continue;
+					}
 
 					if (newId != oldId)
 					{
@@ -958,10 +980,19 @@ namespace RTC
 				{
 					const auto newId = rewriteId(oldId);
 
+					if (newId == 0)
+					{
+						const auto* extension = reinterpret_cast<const TwoByteExtension*>(extensionsStart + off);
+
+						padExtension(off, sizeof(TwoByteExtension) + extension->len);
+
+						continue;
+					}
+
 					if (newId != oldId)
 					{
 						auto* idByte = extensionsStart + off;
-						*idByte = newId;
+						*idByte      = newId;
 					}
 
 					newTwoBytesExtensions[newId] = off;
@@ -978,6 +1009,11 @@ namespace RTC
 			MS_TRACE();
 
 			auto* extensionsStart = GetHeaderExtensionValue();
+
+			for (const auto& extension : undo.paddedExtensions)
+			{
+				std::ranges::copy(extension.bytes, extensionsStart + extension.offset);
+			}
 
 			if (HasOneByteExtensions())
 			{

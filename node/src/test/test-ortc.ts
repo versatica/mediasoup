@@ -719,6 +719,52 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 		]);
 	});
 
+	test('pairs RTX by the mapped media PT when the codec groups are reordered', () => {
+		const consumable = makeConsumable();
+		consumable.codecs.push(
+			{ mimeType: 'video/VP8', payloadType: 103, clockRate: 90000 },
+			{
+				mimeType: 'video/rtx',
+				payloadType: 104,
+				clockRate: 90000,
+				parameters: { apt: 103 },
+			}
+		);
+
+		const override = {
+			codecs: [
+				{ ...consumable.codecs[2]!, payloadType: 110 },
+				{
+					...consumable.codecs[3]!,
+					payloadType: 111,
+					parameters: { apt: 110 },
+				},
+				{ ...consumable.codecs[0]!, payloadType: 112 },
+				{
+					...consumable.codecs[1]!,
+					payloadType: 113,
+					parameters: { apt: 112 },
+				},
+			],
+		};
+		const original = structuredClone(override);
+		const params = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			remoteRtpCapabilities: override,
+			pipe: false,
+			enableRtx: true,
+			enableBwe: false,
+		});
+
+		expect(override).toStrictEqual(original);
+		expect(ortc.getConsumerRtpMapping(consumable, params).codecs).toEqual([
+			{ producerPayloadType: 103, consumerPayloadType: 110 },
+			{ producerPayloadType: 104, consumerPayloadType: 111 },
+			{ producerPayloadType: 101, consumerPayloadType: 112 },
+			{ producerPayloadType: 102, consumerPayloadType: 113 },
+		]);
+	});
+
 	test('auto-generates SSRCs regardless of caller-provided encodings', () => {
 		const consumable = makeConsumable();
 		const override: mediasoup.types.RtpParameters = {
