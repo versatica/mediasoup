@@ -533,22 +533,11 @@ namespace RTC
 			 */
 			struct EgressRewriteUndo
 			{
-				struct PaddedExtension
-				{
-					ssize_t offset;
-					std::vector<uint8_t> bytes;
-				};
-
 				uint8_t origPayloadType{ 0 };
-				// Snapshotted producer-side extension layouts. `RevertEgressRewrite`
-				// walks these to rewrite id bytes in-place (length nibbles in the
-				// one-byte scheme are preserved across the rewrite) and then
-				// swaps them back into the live maps.
-				std::array<ssize_t, 14> origOneByteExtensions{
-					{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
-				};
-				std::map<uint8_t, ssize_t> origTwoBytesExtensions;
-				std::vector<PaddedExtension> paddedExtensions;
+				std::array<ssize_t, 14> origOneByteExtensions{};
+				std::map<uint8_t, ssize_t> origTwoByteExtensions;
+				// Complete padded extensions in ascending original id order.
+				std::vector<uint8_t> paddedBytes;
 				RTP::ExtensionMapping origExtensionMapping;
 			};
 
@@ -575,9 +564,9 @@ namespace RTC
 			/**
 			 * Revert the in-place mutations from a previous
 			 * `ApplyEgressRewrite` call. `undo` must have been initialised by
-			 * a matching `ApplyEgressRewrite`.
+			 * a matching `ApplyEgressRewrite` and is consumed by this call.
 			 */
-			void RevertEgressRewrite(const EgressRewriteUndo& undo);
+			void RevertEgressRewrite(EgressRewriteUndo& undo);
 
 			bool ReadMid(std::string& mid) const;
 
@@ -1113,6 +1102,7 @@ namespace RTC
 			 *   the process.
 			 */
 			void SetExtensionLength(uint8_t id, uint8_t len);
+			size_t GetExtensionSize(const uint8_t* header) const;
 
 #ifdef MS_RTC_LOGGER_RTP
 		public:

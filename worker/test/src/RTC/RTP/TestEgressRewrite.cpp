@@ -41,7 +41,7 @@ SCENARIO("Consumer extension ID collides with an unmapped extension", "[rtp][pac
 	}
 
 	const std::unique_ptr<RTC::RTP::Packet> wire{ RTC::RTP::Packet::Parse(buffer.data(), buffer.size()) };
-	
+
 	REQUIRE(wire);
 	REQUIRE(!wire->HasExtension(5));
 
@@ -58,4 +58,69 @@ SCENARIO("Consumer extension ID collides with an unmapped extension", "[rtp][pac
 	REQUIRE(buffer == original);
 	REQUIRE(packet->HasExtension(4));
 	REQUIRE(packet->HasExtension(5));
+}
+
+SCENARIO("Restore multiple padded RTP extensions in original id order", "[rtp][packet]")
+{
+	alignas(4) std::array<uint8_t, 28> buffer{};
+
+	SECTION("One-byte extensions with different lengths")
+	{
+		buffer = { 0x90, 96, 0,    1, 0, 0, 0,    1, 0,    0, 0,    1, 0xbe, 0xde,
+		           0,    3,  0x62, 1, 2, 3, 0x50, 4, 0x40, 5, 0x70, 6, 0,    0 };
+	}
+
+	SECTION("Two-byte extensions including an empty value")
+	{
+		buffer = { 0x90, 96, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0x10, 0,
+		           0,    3,  6, 2, 1, 2, 5, 1, 4, 4, 0, 7, 1,    6 };
+	}
+
+	const auto original = buffer;
+	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(
+		buffer.data(), buffer.size()) };
+	std::array<uint8_t, 15> remap{};
+	RTC::RTP::Packet::EgressRewriteUndo undo;
+
+	REQUIRE(packet);
+
+	remap.at(4) = RTC::RTP::Packet::PadExtensionId;
+	remap.at(5) = 4;
+	remap.at(6) = RTC::RTP::Packet::PadExtensionId;
+	remap.at(7) = 6;
+
+	packet->ApplyEgressRewrite(97, remap, {}, undo);
+
+	REQUIRE(!packet->HasExtension(5));
+	REQUIRE(!packet->HasExtension(7));
+
+	packet->RevertEgressRewrite(undo);
+
+	REQUIRE(buffer == original);
+	REQUIRE(packet->HasExtension(5));
+	REQUIRE(packet->HasExtension(7));
+
+	packet->ApplyEgressRewrite(98, {}, {}, undo);
+	packet->RevertEgressRewrite(undo);
+
+	REQUIRE(buffer == original);
+}
+
+SCENARIO("Egress rewrite without RTP header extensions", "[rtp][packet]")
+{
+	alignas(4) std::array<uint8_t, 13> buffer{ 0x80, 96, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0xaa };
+	const auto original = buffer;
+	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(
+		buffer.data(), buffer.size()) };
+	RTC::RTP::Packet::EgressRewriteUndo undo;
+
+	REQUIRE(packet);
+
+	packet->ApplyEgressRewrite(97, {}, {}, undo);
+
+	REQUIRE(packet->GetPayloadType() == 97);
+
+	packet->RevertEgressRewrite(undo);
+
+	REQUIRE(buffer == original);
 }
