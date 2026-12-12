@@ -661,23 +661,17 @@ export abstract class TransportImpl<
 			enableRtx = producer.kind === 'video';
 		}
 
-		let consumerRtpMapping: ortc.ConsumerRtpMapping | undefined;
-
-		// This may throw.
-		const rtpParameters: RtpParameters = ortc.getConsumerRtpParameters({
-			consumableRtpParameters: producer.consumableRtpParameters,
-			remoteRtpCapabilities: overrideRtpParameters ?? clonedRtpCapabilities,
-			pipe,
-			enableRtx,
-			enableBwe: this.enableBwe,
-		});
-
-		if (overrideRtpParameters) {
-			consumerRtpMapping = ortc.getConsumerRtpMapping(
-				producer.consumableRtpParameters,
-				rtpParameters
-			);
-		}
+		const { rtpParameters, consumerRtpMapping } = ortc.getConsumerRtpParameters(
+			{
+				consumableRtpParameters: producer.consumableRtpParameters,
+				source: overrideRtpParameters
+					? { parameters: overrideRtpParameters }
+					: { capabilities: clonedRtpCapabilities },
+				pipe,
+				enableRtx,
+				enableBwe: this.enableBwe,
+			}
+		);
 
 		// Set MID. Priority:
 		//   1. mid already set on rtpParameters (override path, taken from

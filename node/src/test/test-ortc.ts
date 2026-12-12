@@ -386,13 +386,14 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		],
 	};
 
-	const consumerRtpParameters = ortc.getConsumerRtpParameters({
-		consumableRtpParameters,
-		remoteRtpCapabilities,
-		pipe: false,
-		enableRtx: true,
-		enableBwe: true,
-	});
+	const { rtpParameters: consumerRtpParameters } =
+		ortc.getConsumerRtpParameters({
+			consumableRtpParameters,
+			source: { capabilities: remoteRtpCapabilities },
+			pipe: false,
+			enableRtx: true,
+			enableBwe: true,
+		});
 
 	expect(consumerRtpParameters.codecs.length).toEqual(2);
 	expect(consumerRtpParameters.codecs[0]).toEqual({
@@ -687,13 +688,14 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			],
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
-			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
-			pipe: false,
-			enableRtx: true,
-			enableBwe: true,
-		});
+		const { rtpParameters, consumerRtpMapping: mapping } =
+			ortc.getConsumerRtpParameters({
+				consumableRtpParameters: consumable,
+				source: { parameters: override },
+				pipe: false,
+				enableRtx: true,
+				enableBwe: true,
+			});
 
 		expect(rtpParameters.codecs.length).toBe(2);
 		expect(rtpParameters.codecs[0]!.payloadType).toBe(97);
@@ -704,16 +706,16 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			reducedSize: true,
 		});
 
-		const mapping = ortc.getConsumerRtpMapping(consumable, rtpParameters);
+		expect(mapping).toBeDefined();
 
-		expect(mapping.codecs).toEqual(
+		expect(mapping!.codecs).toEqual(
 			expect.arrayContaining([
 				{ producerPayloadType: 101, consumerPayloadType: 97 },
 				{ producerPayloadType: 102, consumerPayloadType: 98 },
 			])
 		);
 
-		expect(mapping.headerExtensions).toEqual([
+		expect(mapping!.headerExtensions).toEqual([
 			{ producerExtId: 1, consumerExtId: 3 },
 			{ producerExtId: 5, consumerExtId: 7 },
 		]);
@@ -721,6 +723,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 
 	test('pairs RTX by the mapped media PT when the codec groups are reordered', () => {
 		const consumable = makeConsumable();
+
 		consumable.codecs.push(
 			{ mimeType: 'video/VP8', payloadType: 103, clockRate: 90000 },
 			{
@@ -748,21 +751,47 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			],
 		};
 		const original = structuredClone(override);
-		const params = ortc.getConsumerRtpParameters({
+		const { consumerRtpMapping } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: true,
 			enableBwe: false,
 		});
 
 		expect(override).toStrictEqual(original);
-		expect(ortc.getConsumerRtpMapping(consumable, params).codecs).toEqual([
+		expect(consumerRtpMapping!.codecs).toEqual([
 			{ producerPayloadType: 103, consumerPayloadType: 110 },
 			{ producerPayloadType: 104, consumerPayloadType: 111 },
 			{ producerPayloadType: 101, consumerPayloadType: 112 },
 			{ producerPayloadType: 102, consumerPayloadType: 113 },
 		]);
+	});
+
+	test('omits unpaired RTX and disabled BWE extensions from both negotiation results', () => {
+		const consumable = makeConsumable();
+		const override = makeConsumable();
+
+		consumable.codecs.pop();
+		const { rtpParameters, consumerRtpMapping } = ortc.getConsumerRtpParameters(
+			{
+				consumableRtpParameters: consumable,
+				source: { parameters: override },
+				pipe: false,
+				enableRtx: true,
+				enableBwe: false,
+			}
+		);
+
+		expect(rtpParameters.codecs).toHaveLength(1);
+		expect(rtpParameters.encodings![0]!.rtx).toBeUndefined();
+		expect(rtpParameters.headerExtensions).toEqual([
+			override.headerExtensions![0],
+		]);
+		expect(consumerRtpMapping).toEqual({
+			codecs: [{ producerPayloadType: 101, consumerPayloadType: 101 }],
+			headerExtensions: [{ producerExtId: 1, consumerExtId: 1 }],
+		});
 	});
 
 	test('auto-generates SSRCs regardless of caller-provided encodings', () => {
@@ -797,9 +826,9 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			],
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: true,
 			enableBwe: true,
@@ -830,9 +859,9 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			rtcp: { cname: 'custom-cname' },
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: false,
 			enableBwe: true,
@@ -859,7 +888,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 		expect(() =>
 			ortc.getConsumerRtpParameters({
 				consumableRtpParameters: consumable,
-				remoteRtpCapabilities: override,
+				source: { parameters: override },
 				pipe: false,
 				enableRtx: true,
 				enableBwe: true,
@@ -892,9 +921,9 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			headerExtensions: [],
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: true,
 			enableBwe: true,
@@ -935,9 +964,9 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			],
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: false,
 			enableBwe: true,
@@ -980,9 +1009,9 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			],
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: false,
 			enableBwe: true,
@@ -1016,9 +1045,9 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			headerExtensions: [],
 		};
 
-		const rtpParameters = ortc.getConsumerRtpParameters({
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: consumable,
-			remoteRtpCapabilities: override,
+			source: { parameters: override },
 			pipe: false,
 			enableRtx: false,
 			enableBwe: true,

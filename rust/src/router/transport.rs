@@ -671,9 +671,7 @@ pub(super) trait TransportImpl: TransportGeneric {
 
         // Caller-provided wire-level rtpParameters are incompatible with pipe
         // semantics (which already passes through all encodings verbatim).
-        if override_rtp_parameters.is_some()
-            && (pipe || transport_type == TransportType::Pipe)
-        {
+        if override_rtp_parameters.is_some() && (pipe || transport_type == TransportType::Pipe) {
             return Err(ConsumeError::OverrideNotSupportedOnPipe);
         }
 
@@ -689,17 +687,18 @@ pub(super) trait TransportImpl: TransportGeneric {
 
         let enable_rtx = enable_rtx.unwrap_or(producer.kind() == MediaKind::Video);
 
-        let mut consumer_rtp_mapping: Option<ortc::ConsumerRtpMapping> = None;
-
-        let rtp_parameters = if transport_type == TransportType::Pipe {
-            ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx)
+        let (rtp_parameters, consumer_rtp_mapping) = if transport_type == TransportType::Pipe {
+            (
+                ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx),
+                None,
+            )
         } else {
             let source = match &override_rtp_parameters {
                 Some(o) => ortc::RemoteRtpSource::Parameters(o),
                 None => ortc::RemoteRtpSource::Capabilities(&rtp_capabilities),
             };
 
-            let mut rtp_parameters = ortc::get_consumer_rtp_parameters(
+            let (mut rtp_parameters, mapping) = ortc::get_consumer_rtp_parameters(
                 producer.consumable_rtp_parameters(),
                 source,
                 pipe,
@@ -707,13 +706,6 @@ pub(super) trait TransportImpl: TransportGeneric {
                 enable_bwe,
             )
             .map_err(ConsumeError::BadConsumerRtpParameters)?;
-
-            if override_rtp_parameters.is_some() {
-                consumer_rtp_mapping = Some(ortc::get_consumer_rtp_mapping(
-                    producer.consumable_rtp_parameters(),
-                    &rtp_parameters,
-                ));
-            }
 
             if !pipe && rtp_parameters.mid.is_none() {
                 // Set MID. Priority:
@@ -731,7 +723,7 @@ pub(super) trait TransportImpl: TransportGeneric {
                 })
             }
 
-            rtp_parameters
+            (rtp_parameters, mapping)
         };
 
         let consumer_id = ConsumerId::new();

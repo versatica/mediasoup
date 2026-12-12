@@ -30,6 +30,7 @@ SCENARIO("Consumer extension ID collides with an unmapped extension", "[rtp][pac
 
 	REQUIRE(packet);
 
+	remap.at(4) = RTC::RTP::Packet::PadExtensionId;
 	remap.at(5) = 4;
 
 	packet->ApplyEgressRewrite(97, remap, {}, undo);

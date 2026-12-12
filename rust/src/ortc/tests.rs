@@ -447,7 +447,7 @@ fn get_producer_rtp_parameters_mapping_get_consumable_rtp_parameters_get_consume
         ],
     };
 
-    let consumer_rtp_parameters = get_consumer_rtp_parameters(
+    let (consumer_rtp_parameters, mapping) = get_consumer_rtp_parameters(
         &consumable_rtp_parameters,
         RemoteRtpSource::Capabilities(&remote_rtp_capabilities),
         false,
@@ -455,6 +455,7 @@ fn get_producer_rtp_parameters_mapping_get_consumable_rtp_parameters_get_consume
         false,
     )
     .expect("Failed to get consumer RTP parameters");
+    assert!(mapping.is_none());
 
     assert_eq!(
         consumer_rtp_parameters.codecs,
@@ -788,7 +789,17 @@ fn consumer_rtx_mapping_follows_media_payload_types() {
         ..Default::default()
     };
 
-    let pairs: Vec<_> = get_consumer_rtp_mapping(&producer, &consumer)
+    let (params, mapping) = get_consumer_rtp_parameters(
+        &producer,
+        RemoteRtpSource::Parameters(&consumer),
+        false,
+        true,
+        false,
+    )
+    .unwrap();
+    assert_eq!(params.codecs, consumer.codecs);
+    let pairs: Vec<_> = mapping
+        .unwrap()
         .codecs
         .into_iter()
         .map(|codec| (codec.producer_payload_type, codec.consumer_payload_type))

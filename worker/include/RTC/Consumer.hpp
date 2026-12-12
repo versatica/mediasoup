@@ -364,7 +364,7 @@ namespace RTC
 		// path behaves exactly as before (no rewrite).
 		// egressPayloadTypeMap[producerPt] = wirePt, empty means no mapping.
 		std::array<std::optional<uint8_t>, 128> egressPayloadTypeMap{};
-		// egressHeaderExtensionIdMap[producerId] = wireId; 0 means no mapping.
+		// Zero keeps the original id. `Packet::PadExtensionId` selects padding.
 		// Index 0 is unused; indices 1..14 are meaningful for RFC 8285
 		// one-byte extension ids.
 		std::array<uint8_t, 15> egressHeaderExtensionIdMap{};

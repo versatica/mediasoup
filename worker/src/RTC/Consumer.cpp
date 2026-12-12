@@ -275,6 +275,15 @@ namespace RTC
 
 				this->egressHeaderExtensionIdMap.at(producerExtId) = consumerExtId;
 			}
+
+			// Pad unmapped extensions whose ids are claimed by another extension.
+			for (const auto id : mappedConsumerExtIds)
+			{
+				if (this->egressHeaderExtensionIdMap.at(id) == 0)
+				{
+					this->egressHeaderExtensionIdMap.at(id) = RTC::RTP::Packet::PadExtensionId;
+				}
+			}
 		}
 		else
 		{

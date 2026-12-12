@@ -35,6 +35,9 @@ namespace RTC
 			 */
 			static constexpr size_t FixedHeaderMinLength{ 12 };
 
+			// Reserved id in the one-byte extension namespace, used only in the rewrite table.
+			static constexpr uint8_t PadExtensionId{ 15 };
+
 		public:
 			/**
 			 * RTP Fixed Header.
@@ -557,7 +560,7 @@ namespace RTC
 			 * fan-out sees the pristine packet.
 			 *
 			 * @param newPayloadType The on-wire payload type for this Consumer.
-			 * @param extIdRemap `extIdRemap[oldId] = newId`; 0 keeps the id unless a mapped extension claims it.
+			 * @param extIdRemap `extIdRemap[oldId] = newId`; 0 keeps the original id and `PadExtensionId` selects padding.
 			 * @param newExtensionMapping The Consumer's `rtpExtensionMapping` (wire
 			 *        ids), so that `UpdateAbsSendTime` / `UpdateTransportWideCc01`
 			 *        called by the Transport observe the wire ids.

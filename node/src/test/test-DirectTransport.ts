@@ -543,3 +543,115 @@ test('DirectTransport emits "routerclose" if Worker is closed', async () => {
 
 	await expect(directTransport.getStats()).rejects.toThrow(WorkerClosedError);
 }, 2000);
+
+test('RTP fan-out isolates MID collisions and RTX mappings after NACK', async () => {
+	const router = await ctx.worker!.createRouter({
+		mediaCodecs: [
+			{
+				kind: 'video',
+				mimeType: 'video/VP8',
+				clockRate: 90000,
+				preferredPayloadType: 100,
+			},
+		],
+	});
+	const transport = await router.createDirectTransport();
+	const vp8 = {
+		mimeType: 'video/VP8',
+		payloadType: 112,
+		clockRate: 90000,
+		rtcpFeedback: [{ type: 'nack' }],
+	};
+	const producer = await transport.produce({
+		kind: 'video',
+		rtpParameters: { codecs: [vp8], encodings: [{ ssrc: 1234 }] },
+	});
+	const options = {
+		producerId: producer.id,
+		rtpCapabilities: router.rtpCapabilities,
+	};
+	const mapped = await transport.consume({
+		...options,
+		rtpParameters: {
+			mid: 'A',
+			codecs: [
+				{ ...vp8, payloadType: 96 },
+				{
+					mimeType: 'video/rtx',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: { apt: 96 },
+				},
+			],
+			// ID 4 is occupied by the Router's abs-send-time extension.
+			headerExtensions: [{ uri: 'urn:ietf:params:rtp-hdrext:sdes:mid', id: 4 }],
+		},
+	});
+	const regular = await transport.consume({ ...options, mid: 'B' });
+	const nextPacket = (consumer: mediasoup.types.Consumer): Promise<Buffer> =>
+		new Promise<Buffer>(resolve => consumer.once('rtp', resolve));
+	const packets = Promise.all([nextPacket(mapped), nextPacket(regular)]);
+
+	// VP8 key frame, sequence 1, SSRC 1234.
+	producer.send(
+		Buffer.from('80f0000100000001000004d2100000009d012a10001000', 'hex')
+	);
+	const [first, second] = await packets;
+
+	function checkMid(packet: Buffer, id: number, mid: string): number {
+		expect(packet.readUInt16BE(12)).toBe(0xbede);
+		const end = 16 + 4 * packet.readUInt16BE(14);
+		const values: string[] = [];
+
+		for (let pos = 16; pos < end;) {
+			const header = packet.readUInt8(pos++);
+
+			if (header === 0) {
+				continue;
+			}
+			const length = (header & 15) + 1;
+
+			if (header >> 4 === id) {
+				values.push(packet.toString('ascii', pos, pos + length));
+			}
+			pos += length;
+		}
+		expect(values).toEqual([mid]);
+
+		return end;
+	}
+
+	expect(first.readUInt8(1) & 127).toBe(96);
+	expect(second.readUInt8(1) & 127).toBe(100);
+	for (const [consumer, packet, id, mid, rtxPt] of [
+		[mapped, first, 4, 'A', 97],
+		[
+			regular,
+			second,
+			1,
+			'B',
+			regular.rtpParameters.codecs.find(
+				codec => codec.mimeType === 'video/rtx'
+			)!.payloadType,
+		],
+	] as const) {
+		const payload = checkMid(packet, id, mid);
+		const nack = Buffer.from('81cd0003000000010000000000000000', 'hex');
+
+		nack.writeUInt32BE(packet.readUInt32BE(8), 8);
+		nack.writeUInt16BE(packet.readUInt16BE(2), 12);
+		const retransmission = nextPacket(consumer);
+
+		transport.sendRtcp(nack);
+		const rtx = await retransmission;
+
+		expect(rtx.readUInt8(1) & 127).toBe(rtxPt);
+		expect(rtx.readUInt32BE(8)).toBe(
+			consumer.rtpParameters.encodings![0]!.rtx!.ssrc
+		);
+		const offset = checkMid(rtx, id, mid);
+
+		expect(rtx.readUInt16BE(offset)).toBe(packet.readUInt16BE(2));
+		expect(rtx.subarray(offset + 2)).toEqual(packet.subarray(payload));
+	}
+});

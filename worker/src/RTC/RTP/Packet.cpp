@@ -913,12 +913,12 @@ namespace RTC
 
 				const auto newId = extIdRemap.at(oldId);
 
-				if (newId == 0 && std::ranges::find(extIdRemap, oldId) == extIdRemap.end())
+				if (newId == PadExtensionId)
 				{
-					return oldId;
+					return 0;
 				}
 
-				return newId;
+				return newId == 0 ? oldId : newId;
 			};
 
 			undo.paddedExtensions.clear();

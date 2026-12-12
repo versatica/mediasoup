@@ -612,33 +612,27 @@ export function canConsume(
  */
 export function getConsumerRtpParameters({
 	consumableRtpParameters,
-	remoteRtpCapabilities,
+	source,
 	pipe,
 	enableRtx,
 	enableBwe,
 }: {
 	consumableRtpParameters: RtpParameters;
-	// Can be either RtpCapabilities (default path, derived from the remote
-	// endpoint's capabilities) or RtpParameters (override path, where the
-	// caller explicitly dictates the on-wire PT / header-extension ids).
-	remoteRtpCapabilities: RtpCapabilities | RtpParameters;
+	source: { capabilities: RtpCapabilities } | { parameters: RtpParameters };
 	pipe: boolean;
 	enableRtx: boolean;
 	enableBwe: boolean;
-}): RtpParameters {
-	const isOverride = isRtpParameters(remoteRtpCapabilities);
-
+}): { rtpParameters: RtpParameters; consumerRtpMapping?: ConsumerRtpMapping } {
 	let consumerParams: RtpParameters;
-	let consumableCodecs: RtpCodecParameters[];
-	let remoteCodecs: RtpCodecParameters[];
-	let remoteHeaderExtensions: RtpHeaderExtensionParameters[];
-	// Decides whether a given header extension from `remoteHeaderExtensions`
-	// should make it into the final consumerParams.headerExtensions. Differs
-	// between the RtpCapabilities and RtpParameters branches.
-	let matchConsumerExt: (ext: RtpHeaderExtensionParameters) => boolean;
+	let mapping: ConsumerRtpMapping | undefined;
+	const allowExtension = (ext: RtpHeaderExtensionParameters): boolean =>
+		enableBwe ||
+		(ext.uri !== 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
+			ext.uri !==
+				'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01');
 
-	if (!isOverride) {
-		const caps = remoteRtpCapabilities;
+	if ('capabilities' in source) {
+		const caps = source.capabilities;
 
 		for (const capCodec of caps.codecs ?? []) {
 			validateAndNormalizeRtpCodecCapability(capCodec);
@@ -651,32 +645,33 @@ export function getConsumerRtpParameters({
 			rtcp: consumableRtpParameters.rtcp,
 			msid: consumableRtpParameters.msid,
 		};
-		// Iterate producer-side consumable codecs; the caller's capabilities
-		// are used as the codec-match table so that its rtcpFeedback makes it
-		// into the final consumerParams.
-		remoteCodecs =
-			utils.clone<RtpCodecParameters[] | undefined>(
-				consumableRtpParameters.codecs
-			) ?? [];
-		consumableCodecs = (caps.codecs ?? []).map(c => ({
-			mimeType: c.mimeType,
-			payloadType: c.preferredPayloadType,
-			clockRate: c.clockRate,
-			channels: c.channels,
-			parameters: c.parameters ?? {},
-			rtcpFeedback: c.rtcpFeedback ?? [],
-		}));
-		remoteHeaderExtensions = consumableRtpParameters.headerExtensions ?? [];
-		// Keep the producer-side extension only when the remote capability
-		// advertises the same URI AND `preferredId`.
-		matchConsumerExt = ext =>
-			(caps.headerExtensions ?? []).some(
-				capExt => capExt.preferredId === ext.id && capExt.uri === ext.uri
+		for (const codec of utils.clone(consumableRtpParameters.codecs)) {
+			if (!enableRtx && isRtxCodec(codec)) {
+				continue;
+			}
+			const matched = caps.codecs?.find(cap =>
+				matchCodecs(cap, codec, { strict: true })
 			);
+
+			if (!matched) {
+				continue;
+			}
+			codec.rtcpFeedback = matched.rtcpFeedback;
+			consumerParams.codecs.push(codec);
+		}
+
+		consumerParams.headerExtensions =
+			consumableRtpParameters.headerExtensions?.filter(
+				ext =>
+					allowExtension(ext) &&
+					caps.headerExtensions?.some(
+						cap => cap.preferredId === ext.id && cap.uri === ext.uri
+					)
+			) ?? [];
 	} else {
 		const override = utils.clone({
-			...remoteRtpCapabilities,
-			rtcp: remoteRtpCapabilities.rtcp ?? consumableRtpParameters.rtcp,
+			...source.parameters,
+			rtcp: source.parameters.rtcp ?? consumableRtpParameters.rtcp,
 		});
 
 		try {
@@ -698,47 +693,86 @@ export function getConsumerRtpParameters({
 			rtcp: override.rtcp,
 			msid: override.msid ?? consumableRtpParameters.msid,
 		};
-		// Consumable is still the Router-canonical view used for structural
-		// matching; we iterate the caller's override (which dictates wire PTs
-		// and extension ids).
-		consumableCodecs = consumableRtpParameters.codecs;
-		remoteCodecs = override.codecs;
-		remoteHeaderExtensions = override.headerExtensions ?? [];
-		// The caller explicitly declares wire-level ext ids that may differ
-		// from the Router's canonical ones, so we only check URI presence in
-		// the producer-side consumable set. The worker rewrites the producer
-		// ext-id to the caller-declared one using ConsumerRtpMapping.
-		matchConsumerExt = ext =>
-			(consumableRtpParameters.headerExtensions ?? []).some(
-				cExt => cExt.uri === ext.uri
+		mapping = { codecs: [], headerExtensions: [] };
+		const selected: Set<RtpCodecParameters> = new Set();
+		const usedProducerPts: Set<number> = new Set();
+
+		for (const media of override.codecs) {
+			if (isRtxCodec(media)) {
+				continue;
+			}
+			const producer = consumableRtpParameters.codecs.find(
+				codec =>
+					!usedProducerPts.has(codec.payloadType) &&
+					matchCodecs(codec, media, { strict: true })
 			);
-	}
 
-	for (const codec of remoteCodecs) {
-		if (!enableRtx && isRtxCodec(codec)) {
-			continue;
+			if (!producer) {
+				continue;
+			}
+
+			usedProducerPts.add(producer.payloadType);
+			selected.add(media);
+			mapping.codecs.push({
+				producerPayloadType: producer.payloadType,
+				consumerPayloadType: media.payloadType,
+			});
+
+			if (!enableRtx) {
+				continue;
+			}
+			const wireRtx = override.codecs.find(
+				codec =>
+					isRtxCodec(codec) && codec.parameters?.['apt'] === media.payloadType
+			);
+			const producerRtx = consumableRtpParameters.codecs.find(
+				codec =>
+					isRtxCodec(codec) &&
+					codec.parameters?.['apt'] === producer.payloadType
+			);
+
+			if (
+				wireRtx &&
+				producerRtx &&
+				matchCodecs(producerRtx, wireRtx, { strict: true })
+			) {
+				selected.add(wireRtx);
+				mapping.codecs.push({
+					producerPayloadType: producerRtx.payloadType,
+					consumerPayloadType: wireRtx.payloadType,
+				});
+			}
 		}
-
-		const matchedCodec = consumableCodecs.find(cc =>
-			matchCodecs(cc, codec, { strict: true })
+		consumerParams.codecs = override.codecs.filter(codec =>
+			selected.has(codec)
 		);
+		for (const ext of override.headerExtensions ?? []) {
+			if (!allowExtension(ext)) {
+				continue;
+			}
+			const producer = consumableRtpParameters.headerExtensions?.find(
+				candidate => candidate.uri === ext.uri
+			);
 
-		if (!matchedCodec) {
-			continue;
+			if (!producer) {
+				continue;
+			}
+			if (
+				mapping.headerExtensions.some(entry => entry.consumerExtId === ext.id)
+			) {
+				throw new TypeError('duplicated consumerExtId in RTP mapping');
+			}
+			consumerParams.headerExtensions!.push(ext);
+			mapping.headerExtensions.push({
+				producerExtId: producer.id,
+				consumerExtId: ext.id,
+			});
 		}
-
-		// Pick the caller-advertised rtcpFeedback list so that the final
-		// Consumer rtpParameters stay compliant with RFC 4585 §4.2.2
-		// (answer rtcpFeedback must be a subset of the offer):
-		//   - Capabilities path: matchedCodec came from caps (caller side).
-		//   - Parameters  path:  codec       came from override (caller side).
-		const feedbackSource = isOverride ? codec : matchedCodec;
-
-		codec.rtcpFeedback = (feedbackSource.rtcpFeedback ?? []).filter(
+	}
+	for (const codec of consumerParams.codecs) {
+		codec.rtcpFeedback = (codec.rtcpFeedback ?? []).filter(
 			fb => enableRtx || fb.type !== 'nack' || fb.parameter
 		);
-
-		consumerParams.codecs.push(codec);
 	}
 
 	let rtxSupported = false;
@@ -766,25 +800,6 @@ export function getConsumerRtpParameters({
 		isRtxCodec(consumerParams.codecs[0]!)
 	) {
 		throw new UnsupportedError('no compatible media codecs');
-	}
-
-	for (const ext of remoteHeaderExtensions) {
-		if (matchConsumerExt(ext)) {
-			consumerParams.headerExtensions!.push(ext);
-		}
-	}
-
-	// A transport that doesn't run bandwidth estimation must not negotiate it.
-	// Dropping its header extensions is enough, since the RTCP feedback below is
-	// reduced out of them.
-	if (!enableBwe) {
-		consumerParams.headerExtensions = consumerParams.headerExtensions?.filter(
-			ext =>
-				ext.uri !==
-					'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
-				ext.uri !==
-					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
-		);
 	}
 
 	// Reduce codecs' RTCP feedback. Use Transport-CC if available, REMB otherwise.
@@ -886,32 +901,7 @@ export function getConsumerRtpParameters({
 		consumerParams.encodings!.push(consumerEncoding);
 	}
 
-	return consumerParams;
-}
-
-// Heuristic to discriminate the two input shapes of
-// `getConsumerRtpParameters.remoteRtpCapabilities`: RtpCodecParameters has a
-// required `payloadType`, RtpCodecCapability has `preferredPayloadType`
-// instead. We fall back to checking for `encodings` / `rtcp` / `msid` / `mid`
-// if the codec list is empty so the empty-override edge case still lands on
-// the `RtpParameters` branch.
-function isRtpParameters(
-	value: RtpCapabilities | RtpParameters
-): value is RtpParameters {
-	const firstCodec = value.codecs?.[0];
-
-	if (firstCodec) {
-		return (firstCodec as RtpCodecParameters).payloadType !== undefined;
-	}
-
-	const asParams = value as RtpParameters;
-
-	return (
-		Array.isArray(asParams.encodings) ||
-		asParams.rtcp !== undefined ||
-		asParams.msid !== undefined ||
-		asParams.mid !== undefined
-	);
+	return { rtpParameters: consumerParams, consumerRtpMapping: mapping };
 }
 
 /**
@@ -1013,94 +1003,6 @@ export function disableBweInRtpParameters(rtpParameters: RtpParameters): void {
 			fb => fb.type !== 'transport-cc' && fb.type !== 'goog-remb'
 		);
 	}
-}
-
-/**
- * Build a per-Consumer egress mapping between the Router's canonical
- * (consumable) RTP space and the wire-level RTP space dictated by the final
- * Consumer rtpParameters. The worker uses this mapping to rewrite outgoing
- * RTP packet payload types and header-extension ids in place.
- */
-export function getConsumerRtpMapping(
-	producerRtpParameters: RtpParameters,
-	consumerRtpParameters: RtpParameters
-): ConsumerRtpMapping {
-	const mapping: ConsumerRtpMapping = {
-		codecs: [],
-		headerExtensions: [],
-	};
-
-	const usedProducerPts = new Set<number>();
-
-	for (const consumerCodec of consumerRtpParameters.codecs) {
-		if (isRtxCodec(consumerCodec)) {
-			continue;
-		}
-
-		const producerCodec = producerRtpParameters.codecs.find(
-			codec =>
-				!usedProducerPts.has(codec.payloadType) &&
-				matchCodecs(codec, consumerCodec, { strict: true })
-		);
-
-		if (!producerCodec) {
-			continue;
-		}
-
-		usedProducerPts.add(producerCodec.payloadType);
-		mapping.codecs.push({
-			producerPayloadType: producerCodec.payloadType,
-			consumerPayloadType: consumerCodec.payloadType,
-		});
-
-		const consumerRtx = consumerRtpParameters.codecs.find(
-			codec =>
-				isRtxCodec(codec) &&
-				codec.parameters?.['apt'] === consumerCodec.payloadType
-		);
-		const producerRtx = producerRtpParameters.codecs.find(
-			codec =>
-				isRtxCodec(codec) &&
-				codec.parameters?.['apt'] === producerCodec.payloadType
-		);
-
-		if (
-			producerRtx &&
-			consumerRtx &&
-			matchCodecs(producerRtx, consumerRtx, { strict: true })
-		) {
-			mapping.codecs.push({
-				producerPayloadType: producerRtx.payloadType,
-				consumerPayloadType: consumerRtx.payloadType,
-			});
-		}
-	}
-
-	const producerExtByUri: Map<string, number> = new Map();
-
-	for (const ext of producerRtpParameters.headerExtensions ?? []) {
-		producerExtByUri.set(ext.uri, ext.id);
-	}
-
-	const usedConsumerExtIds: Set<number> = new Set();
-
-	for (const consumerExt of consumerRtpParameters.headerExtensions ?? []) {
-		const producerExtId = producerExtByUri.get(consumerExt.uri);
-
-		if (producerExtId !== undefined) {
-			if (usedConsumerExtIds.has(consumerExt.id)) {
-				throw new TypeError('duplicated consumerExtId in RTP mapping');
-			}
-
-			usedConsumerExtIds.add(consumerExt.id);
-			mapping.headerExtensions.push({
-				producerExtId,
-				consumerExtId: consumerExt.id,
-			});
-		}
-	}
-
-	return mapping;
 }
 
 export function serializeConsumerRtpMapping(
