@@ -6,6 +6,7 @@
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "test/include/testHelpers.hpp"
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy(), std::memset()
 #include <string>
@@ -2765,9 +2766,10 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 
 		// Remap producer ids (1,2,3) -> wire ids (5,7,9), and PT 1 -> 97.
 		std::array<uint8_t, 15> extIdRemap{};
-		extIdRemap[1] = 5;
-		extIdRemap[2] = 7;
-		extIdRemap[3] = 9;
+
+		extIdRemap.at(1) = 5;
+		extIdRemap.at(2) = 7;
+		extIdRemap.at(3) = 9;
 
 		RTC::RTP::ExtensionMapping newExtensionMapping{};
 		// For this unit test we do not care about which URI maps to which id;
@@ -2841,10 +2843,9 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 
 		REQUIRE(packet);
 
-		std::array<uint8_t, 15> extIdRemap{};
 		// All zeros: identity remap (no-op).
-
-		RTC::RTP::ExtensionMapping newExtensionMapping{};
+		const std::array<uint8_t, 15> extIdRemap{};
+		const RTC::RTP::ExtensionMapping newExtensionMapping{};
 
 		RTC::RTP::Packet::EgressRewriteUndo undo;
 
@@ -2886,10 +2887,12 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		REQUIRE(packet->HasExtension(3));
 
 		std::array<uint8_t, 15> extIdRemap{};
-		extIdRemap[1] = 11;
-		extIdRemap[3] = 13;
 
-		RTC::RTP::ExtensionMapping newExtensionMapping{};
+		extIdRemap.at(1) = 11;
+		extIdRemap.at(3) = 13;
+
+		const RTC::RTP::ExtensionMapping newExtensionMapping{};
+
 		RTC::RTP::Packet::EgressRewriteUndo undo;
 
 		packet->ApplyEgressRewrite(42, extIdRemap, newExtensionMapping, undo);
@@ -2940,11 +2943,12 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Cyclic remap 1 -> 2 -> 3 -> 1, where every destination id is also a
 		// source id.
 		std::array<uint8_t, 15> extIdRemap{};
-		extIdRemap[1] = 2;
-		extIdRemap[2] = 3;
-		extIdRemap[3] = 1;
 
-		RTC::RTP::ExtensionMapping newExtensionMapping{};
+		extIdRemap.at(1) = 2;
+		extIdRemap.at(2) = 3;
+		extIdRemap.at(3) = 1;
+
+		const RTC::RTP::ExtensionMapping newExtensionMapping{};
 
 		RTC::RTP::Packet::EgressRewriteUndo undo;
 
@@ -3027,10 +3031,11 @@ SCENARIO("RTP Packet", "[serializable][rtp][packet]")
 		// Two-byte extension ids go up to 255 while the remap table only covers
 		// ids 1..14, so id 20 has no entry and must be left untouched.
 		std::array<uint8_t, 15> extIdRemap{};
-		extIdRemap[1] = 11;
-		extIdRemap[5] = 13;
 
-		RTC::RTP::ExtensionMapping newExtensionMapping{};
+		extIdRemap.at(1) = 11;
+		extIdRemap.at(5) = 13;
+
+		const RTC::RTP::ExtensionMapping newExtensionMapping{};
 
 		RTC::RTP::Packet::EgressRewriteUndo undo;
 

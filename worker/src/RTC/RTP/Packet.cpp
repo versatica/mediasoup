@@ -911,7 +911,7 @@ namespace RTC
 					return oldId;
 				}
 
-				const auto newId = extIdRemap[oldId];
+				const auto newId = extIdRemap.at(oldId);
 
 				return newId == 0 ? oldId : newId;
 			};
@@ -927,15 +927,12 @@ namespace RTC
 
 			if (HasOneByteExtensions())
 			{
-				// The new layout is built from the snapshot and assigned in one go,
-				// so swapped or chained ids cannot overwrite each other.
-				std::array<ssize_t, 14> newOneByteExtensions;
-
-				std::ranges::fill(newOneByteExtensions, -1);
+				// Read offsets from the snapshot so swapped or chained ids keep their original offsets.
+				std::ranges::fill(this->oneByteExtensions, -1);
 
 				for (uint8_t oldId = 1; oldId <= 14; ++oldId)
 				{
-					const auto off = undo.origOneByteExtensions[oldId - 1];
+					const auto off = undo.origOneByteExtensions.at(oldId - 1);
 
 					if (off == -1)
 					{
@@ -947,13 +944,11 @@ namespace RTC
 					if (newId != oldId)
 					{
 						auto* idByte = extensionsStart + off;
-						*idByte      = static_cast<uint8_t>((newId << 4) | (*idByte & 0x0F));
+						*idByte = static_cast<uint8_t>((uint32_t{ newId } << 4) | (uint32_t{ *idByte } & 0x0F));
 					}
 
-					newOneByteExtensions[newId - 1] = off;
+					this->oneByteExtensions.at(newId - 1) = off;
 				}
-
-				this->oneByteExtensions = newOneByteExtensions;
 			}
 			else
 			{
@@ -966,7 +961,7 @@ namespace RTC
 					if (newId != oldId)
 					{
 						auto* idByte = extensionsStart + off;
-						*idByte      = newId;
+						*idByte = newId;
 					}
 
 					newTwoBytesExtensions[newId] = off;
@@ -988,7 +983,7 @@ namespace RTC
 			{
 				for (uint8_t oldId = 1; oldId <= 14; ++oldId)
 				{
-					const auto off = undo.origOneByteExtensions[oldId - 1];
+					const auto off = undo.origOneByteExtensions.at(oldId - 1);
 
 					if (off == -1)
 					{
@@ -996,7 +991,7 @@ namespace RTC
 					}
 
 					auto* idByte = extensionsStart + off;
-					*idByte      = static_cast<uint8_t>((oldId << 4) | (*idByte & 0x0F));
+					*idByte = static_cast<uint8_t>((uint32_t{ oldId } << 4) | (uint32_t{ *idByte } & 0x0F));
 				}
 			}
 			else
@@ -1004,7 +999,7 @@ namespace RTC
 				for (const auto& [oldId, off] : undo.origTwoBytesExtensions)
 				{
 					auto* idByte = extensionsStart + off;
-					*idByte      = oldId;
+					*idByte = oldId;
 				}
 			}
 

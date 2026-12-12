@@ -243,7 +243,9 @@ namespace RTC
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (consumer payload type out of range)");
 				}
 
-				this->egressPayloadTypeMap[producerPt] = consumerPt;
+				// The packet still carries the producer payload type when checking codec support.
+				this->egressPayloadTypeMap.at(producerPt) = consumerPt;
+				this->supportedCodecPayloadTypes.set(producerPt);
 			}
 
 			for (const auto* entry : *mapping->headerExtensions())
@@ -271,31 +273,7 @@ namespace RTC
 					  "invalid consumerRtpMapping header extension (duplicated consumer ext id)");
 				}
 
-				this->egressHeaderExtensionIdMap[producerExtId] = consumerExtId;
-			}
-		}
-
-		// Fill supported codec payload types.
-		//
-		// In the legacy (no-remap) path, `rtpParameters.codecs[i].payloadType`
-		// is the consumable PT (same space as the packet seen in SendRtpPacket
-		// after Producer::MangleRtpPacket), so indexing the bitset by it is
-		// correct.
-		//
-		// In the remap path, `rtpParameters.codecs[i].payloadType` holds the
-		// *wire* PT, and the packet in SendRtpPacket still carries the
-		// producer-side consumable PT. Iterate `egressPayloadTypeMap`
-		// directly: a value at index `producerPt` means the caller declared
-		// an egress mapping for that consumable PT (media or RTX), so that
-		// is the PT we must accept.
-		if (data->consumerRtpMapping() != nullptr)
-		{
-			for (size_t producerPt = 0; producerPt < this->egressPayloadTypeMap.size(); ++producerPt)
-			{
-				if (this->egressPayloadTypeMap[producerPt])
-				{
-					this->supportedCodecPayloadTypes[producerPt] = true;
-				}
+				this->egressHeaderExtensionIdMap.at(producerExtId) = consumerExtId;
 			}
 		}
 		else
@@ -1276,7 +1254,7 @@ namespace RTC
 		// while the Router's sharedPacket stays untouched (and the next
 		// non-remap Consumer will keep benefiting from fan-out sharing).
 		// Cost: one extra clone per rewritten packet.
-		const auto wirePayloadType = this->egressPayloadTypeMap[packet->GetPayloadType()];
+		const auto wirePayloadType = this->egressPayloadTypeMap.at(packet->GetPayloadType());
 		std::shared_ptr<RTC::RTP::Packet> localSharedPacket;
 		std::shared_ptr<RTC::RTP::Packet>& activeSharedPacket =
 		  wirePayloadType ? localSharedPacket : sharedPacket;
@@ -1556,7 +1534,7 @@ namespace RTC
 		// Revert the egress remap on the packet so the next Consumer in the
 		// Router fan-out (and any further logic in this Consumer that reads
 		// the packet) sees the pristine Router-canonical PT / ext-id view.
-		if (wirePayloadType)
+		if (egressUndo.has_value())
 		{
 			packet->RevertEgressRewrite(egressUndo.value());
 		}
