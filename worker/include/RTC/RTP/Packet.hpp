@@ -530,7 +530,7 @@ namespace RTC
 			 */
 			struct EgressRewriteUndo
 			{
-				uint8_t origPayloadType{ 0u };
+				uint8_t origPayloadType{ 0 };
 				// Snapshotted producer-side extension layouts. `RevertEgressRewrite`
 				// walks these to rewrite id bytes in-place (length nibbles in the
 				// one-byte scheme are preserved across the rewrite) and then

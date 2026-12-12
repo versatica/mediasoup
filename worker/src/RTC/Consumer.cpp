@@ -233,12 +233,12 @@ namespace RTC
 				const uint8_t producerPt = entry->producerPayloadType();
 				const uint8_t consumerPt = entry->consumerPayloadType();
 
-				if (producerPt >= 128u)
+				if (producerPt >= 128)
 				{
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (producer payload type out of range)");
 				}
 
-				if (consumerPt >= 128u)
+				if (consumerPt >= 128)
 				{
 					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (consumer payload type out of range)");
 				}
@@ -251,13 +251,13 @@ namespace RTC
 				const uint8_t producerExtId = entry->producerExtId();
 				const uint8_t consumerExtId = entry->consumerExtId();
 
-				if (producerExtId == 0u || producerExtId >= 15u)
+				if (producerExtId == 0 || producerExtId >= 15)
 				{
 					MS_THROW_TYPE_ERROR(
 					  "invalid consumerRtpMapping header extension (producer ext id out of range)");
 				}
 
-				if (consumerExtId == 0u || consumerExtId >= 15u)
+				if (consumerExtId == 0 || consumerExtId >= 15)
 				{
 					MS_THROW_TYPE_ERROR(
 					  "invalid consumerRtpMapping header extension (consumer ext id out of range)");
@@ -290,7 +290,7 @@ namespace RTC
 		// is the PT we must accept.
 		if (data->consumerRtpMapping() != nullptr)
 		{
-			for (size_t producerPt = 0u; producerPt < this->egressPayloadTypeMap.size(); ++producerPt)
+			for (size_t producerPt = 0; producerPt < this->egressPayloadTypeMap.size(); ++producerPt)
 			{
 				if (this->egressPayloadTypeMap[producerPt])
 				{

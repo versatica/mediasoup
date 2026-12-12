@@ -913,7 +913,7 @@ namespace RTC
 
 				const auto newId = extIdRemap[oldId];
 
-				return newId == 0u ? oldId : newId;
+				return newId == 0 ? oldId : newId;
 			};
 
 			undo.origPayloadType        = GetFixedHeaderPointer()->payloadType;
@@ -933,7 +933,7 @@ namespace RTC
 
 				std::ranges::fill(newOneByteExtensions, -1);
 
-				for (uint8_t oldId = 1u; oldId <= 14u; ++oldId)
+				for (uint8_t oldId = 1; oldId <= 14; ++oldId)
 				{
 					const auto off = undo.origOneByteExtensions[oldId - 1];
 
@@ -986,7 +986,7 @@ namespace RTC
 
 			if (HasOneByteExtensions())
 			{
-				for (uint8_t oldId = 1u; oldId <= 14u; ++oldId)
+				for (uint8_t oldId = 1; oldId <= 14; ++oldId)
 				{
 					const auto off = undo.origOneByteExtensions[oldId - 1];
 
