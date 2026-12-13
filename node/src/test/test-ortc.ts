@@ -386,13 +386,14 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		],
 	};
 
-	const consumerRtpParameters = ortc.getConsumerRtpParameters({
-		consumableRtpParameters,
-		remoteRtpCapabilities,
-		pipe: false,
-		enableRtx: true,
-		enableBwe: true,
-	});
+	const { rtpParameters: consumerRtpParameters } =
+		ortc.getConsumerRtpParameters({
+			consumableRtpParameters,
+			source: { capabilities: remoteRtpCapabilities },
+			pipe: false,
+			enableRtx: true,
+			enableBwe: true,
+		});
 
 	expect(consumerRtpParameters.codecs.length).toEqual(2);
 	expect(consumerRtpParameters.codecs[0]).toEqual({
@@ -599,6 +600,463 @@ test('getProducerRtpParametersMapping() with RTX apt pointing to a non media cod
 	expect(() =>
 		ortc.getProducerRtpParametersMapping(rtpParameters, routerRtpCapabilities)
 	).toThrow(TypeError);
+});
+
+describe('getConsumerRtpParameters() with RtpParameters override', () => {
+	const makeConsumable = (): mediasoup.types.RtpParameters => ({
+		codecs: [
+			{
+				mimeType: 'video/H264',
+				payloadType: 101,
+				clockRate: 90000,
+				parameters: {
+					'packetization-mode': 1,
+					'profile-level-id': '4d0032',
+				},
+				rtcpFeedback: [
+					{ type: 'nack', parameter: '' },
+					{ type: 'nack', parameter: 'pli' },
+				],
+			},
+			{
+				mimeType: 'video/rtx',
+				payloadType: 102,
+				clockRate: 90000,
+				parameters: { apt: 101 },
+				rtcpFeedback: [],
+			},
+		],
+		headerExtensions: [
+			{
+				uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
+				id: 1,
+				encrypt: false,
+				parameters: {},
+			},
+			{
+				uri: 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01',
+				id: 5,
+				encrypt: false,
+				parameters: {},
+			},
+		],
+		encodings: [
+			{
+				ssrc: 10000001,
+				maxBitrate: 500000,
+				scalabilityMode: 'L1T3',
+			},
+		],
+		rtcp: { cname: 'cname1234', reducedSize: true },
+	});
+
+	test('succeeds with happy path and produces a mapping', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+				{
+					mimeType: 'video/rtx',
+					payloadType: 98,
+					clockRate: 90000,
+					parameters: { apt: 97 },
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [
+				{
+					uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
+					id: 3,
+					encrypt: false,
+					parameters: {},
+				},
+				{
+					uri: 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01',
+					id: 7,
+					encrypt: false,
+					parameters: {},
+				},
+			],
+		};
+
+		const { rtpParameters, consumerRtpMapping: mapping } =
+			ortc.getConsumerRtpParameters({
+				consumableRtpParameters: consumable,
+				source: { parameters: override },
+				pipe: false,
+				enableRtx: true,
+				enableBwe: true,
+			});
+
+		expect(rtpParameters.codecs.length).toBe(2);
+		expect(rtpParameters.codecs[0]!.payloadType).toBe(97);
+		expect(rtpParameters.codecs[1]!.payloadType).toBe(98);
+
+		expect(rtpParameters.rtcp).toEqual({
+			cname: 'cname1234',
+			reducedSize: true,
+		});
+
+		expect(mapping).toBeDefined();
+
+		expect(mapping!.codecs).toEqual(
+			expect.arrayContaining([
+				{ producerPayloadType: 101, consumerPayloadType: 97 },
+				{ producerPayloadType: 102, consumerPayloadType: 98 },
+			])
+		);
+
+		expect(mapping!.headerExtensions).toEqual([
+			{ producerExtId: 1, consumerExtId: 3 },
+			{ producerExtId: 5, consumerExtId: 7 },
+		]);
+	});
+
+	test('pairs RTX by the mapped media PT when the codec groups are reordered', () => {
+		const consumable = makeConsumable();
+
+		consumable.codecs.push(
+			{ mimeType: 'video/VP8', payloadType: 103, clockRate: 90000 },
+			{
+				mimeType: 'video/rtx',
+				payloadType: 104,
+				clockRate: 90000,
+				parameters: { apt: 103 },
+			}
+		);
+
+		const override = {
+			codecs: [
+				{ ...consumable.codecs[2]!, payloadType: 110 },
+				{
+					...consumable.codecs[3]!,
+					payloadType: 111,
+					parameters: { apt: 110 },
+				},
+				{ ...consumable.codecs[0]!, payloadType: 112 },
+				{
+					...consumable.codecs[1]!,
+					payloadType: 113,
+					parameters: { apt: 112 },
+				},
+			],
+		};
+		const original = structuredClone(override);
+		const { consumerRtpMapping } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: true,
+			enableBwe: false,
+		});
+
+		expect(override).toStrictEqual(original);
+		expect(consumerRtpMapping!.codecs).toEqual([
+			{ producerPayloadType: 103, consumerPayloadType: 110 },
+			{ producerPayloadType: 104, consumerPayloadType: 111 },
+			{ producerPayloadType: 101, consumerPayloadType: 112 },
+			{ producerPayloadType: 102, consumerPayloadType: 113 },
+		]);
+	});
+
+	test('omits unpaired RTX and disabled BWE extensions from both negotiation results', () => {
+		const consumable = makeConsumable();
+		const override = makeConsumable();
+
+		consumable.codecs.pop();
+		const { rtpParameters, consumerRtpMapping } = ortc.getConsumerRtpParameters(
+			{
+				consumableRtpParameters: consumable,
+				source: { parameters: override },
+				pipe: false,
+				enableRtx: true,
+				enableBwe: false,
+			}
+		);
+
+		expect(rtpParameters.codecs).toHaveLength(1);
+		expect(rtpParameters.encodings![0]!.rtx).toBeUndefined();
+		expect(rtpParameters.headerExtensions).toEqual([
+			override.headerExtensions![0],
+		]);
+		expect(consumerRtpMapping).toEqual({
+			codecs: [{ producerPayloadType: 101, consumerPayloadType: 101 }],
+			headerExtensions: [{ producerExtId: 1, consumerExtId: 1 }],
+		});
+	});
+
+	test('auto-generates SSRCs regardless of caller-provided encodings', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+				{
+					mimeType: 'video/rtx',
+					payloadType: 98,
+					clockRate: 90000,
+					parameters: { apt: 97 },
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [
+				{
+					uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
+					id: 3,
+					encrypt: false,
+					parameters: {},
+				},
+			],
+		};
+
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: true,
+			enableBwe: true,
+		});
+
+		expect(rtpParameters.encodings).toBeDefined();
+		expect(rtpParameters.encodings!.length).toBe(1);
+		expect(typeof rtpParameters.encodings![0]!.ssrc).toBe('number');
+		expect(typeof rtpParameters.encodings![0]!.rtx?.ssrc).toBe('number');
+	});
+
+	test('rtcp.cname from caller is preserved when provided', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [],
+			rtcp: { cname: 'custom-cname' },
+		};
+
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: false,
+			enableBwe: true,
+		});
+
+		expect(rtpParameters.rtcp?.cname).toBe('custom-cname');
+	});
+
+	test('throws when no codec has a consumable counterpart', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {},
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [],
+		};
+
+		expect(() =>
+			ortc.getConsumerRtpParameters({
+				consumableRtpParameters: consumable,
+				source: { parameters: override },
+				pipe: false,
+				enableRtx: true,
+				enableBwe: true,
+			})
+		).toThrow(UnsupportedError);
+	});
+
+	test('drops RTX codec when its apt points to no consumer-side codec', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+				{
+					mimeType: 'video/rtx',
+					payloadType: 98,
+					clockRate: 90000,
+					parameters: { apt: 123 },
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [],
+		};
+
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: true,
+			enableBwe: true,
+		});
+
+		expect(rtpParameters.codecs.length).toBe(1);
+		expect(rtpParameters.codecs[0]!.payloadType).toBe(97);
+	});
+
+	test('drops unknown header extension URIs from the final rtpParameters', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [
+				{
+					uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
+					id: 3,
+					encrypt: false,
+					parameters: {},
+				},
+				{
+					uri: 'urn:3gpp:video-orientation',
+					id: 2,
+					encrypt: false,
+					parameters: {},
+				},
+			],
+		};
+
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: false,
+			enableBwe: true,
+		});
+
+		expect(rtpParameters.headerExtensions!.length).toBe(1);
+		expect(rtpParameters.headerExtensions![0]!.uri).toBe(
+			'urn:ietf:params:rtp-hdrext:sdes:mid'
+		);
+	});
+
+	test('keeps all matching header extensions (no early break)', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [
+				{
+					uri: 'urn:ietf:params:rtp-hdrext:sdes:mid',
+					id: 3,
+					encrypt: false,
+					parameters: {},
+				},
+				{
+					uri: 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01',
+					id: 7,
+					encrypt: false,
+					parameters: {},
+				},
+			],
+		};
+
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: false,
+			enableBwe: true,
+		});
+
+		expect(rtpParameters.headerExtensions!.length).toBe(2);
+	});
+
+	test('enableRtx=false strips RTX from the caller-provided codec list', () => {
+		const consumable = makeConsumable();
+		const override: mediasoup.types.RtpParameters = {
+			codecs: [
+				{
+					mimeType: 'video/H264',
+					payloadType: 97,
+					clockRate: 90000,
+					parameters: {
+						'packetization-mode': 1,
+						'profile-level-id': '4d0032',
+					},
+					rtcpFeedback: [],
+				},
+				{
+					mimeType: 'video/rtx',
+					payloadType: 98,
+					clockRate: 90000,
+					parameters: { apt: 97 },
+					rtcpFeedback: [],
+				},
+			],
+			headerExtensions: [],
+		};
+
+		const { rtpParameters } = ortc.getConsumerRtpParameters({
+			consumableRtpParameters: consumable,
+			source: { parameters: override },
+			pipe: false,
+			enableRtx: false,
+			enableBwe: true,
+		});
+
+		expect(rtpParameters.codecs.length).toBe(1);
+		expect(rtpParameters.codecs[0]!.payloadType).toBe(97);
+		expect(rtpParameters.encodings?.[0]?.rtx).toBeUndefined();
+	});
 });
 
 test('validateAndNormalizeRtpParameters() and validateAndNormalizeRtpCapabilities() with an integer parameter that does not fit in 32 bits throw TypeError', () => {

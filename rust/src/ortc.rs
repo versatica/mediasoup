@@ -109,6 +109,66 @@ impl ToFbs for RtpMapping {
     }
 }
 
+/// Single producer-side -> consumer-side (wire-level) payload-type pair used
+/// by the worker to rewrite outgoing RTP packet headers for a per-Consumer
+/// egress remap.
+#[doc(hidden)]
+#[derive(Debug, Default, Clone, Copy, Ord, PartialOrd, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsumerCodecMapping {
+    pub producer_payload_type: u8,
+    pub consumer_payload_type: u8,
+}
+
+/// Single producer-side -> consumer-side (wire-level) RTP header-extension id
+/// pair.
+#[doc(hidden)]
+#[derive(Debug, Default, Clone, Copy, Ord, PartialOrd, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsumerHeaderExtensionMapping {
+    pub producer_ext_id: u8,
+    pub consumer_ext_id: u8,
+}
+
+/// Per-Consumer egress mapping between the Router's canonical (consumable)
+/// RTP space and the wire-level RTP space declared by the caller via
+/// [`ConsumerOptions::rtp_parameters`](crate::consumer::ConsumerOptions::rtp_parameters).
+///
+/// The worker uses this mapping to rewrite outgoing RTP packet payload types
+/// and header-extension ids in place for this Consumer only.
+#[doc(hidden)]
+#[derive(Debug, Default, Clone, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsumerRtpMapping {
+    pub codecs: Vec<ConsumerCodecMapping>,
+    pub header_extensions: Vec<ConsumerHeaderExtensionMapping>,
+}
+
+impl ToFbs for ConsumerRtpMapping {
+    type FbsType = rtp_parameters::ConsumerRtpMapping;
+
+    fn to_fbs(&self) -> Self::FbsType {
+        rtp_parameters::ConsumerRtpMapping {
+            codecs: self
+                .codecs
+                .iter()
+                .map(|m| rtp_parameters::ConsumerCodecMapping {
+                    producer_payload_type: m.producer_payload_type,
+                    consumer_payload_type: m.consumer_payload_type,
+                })
+                .collect(),
+            header_extensions: self
+                .header_extensions
+                .iter()
+                .map(|m| rtp_parameters::ConsumerHeaderExtensionMapping {
+                    producer_ext_id: m.producer_ext_id,
+                    consumer_ext_id: m.consumer_ext_id,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// Error caused by invalid RTP parameters.
 #[derive(Debug, Error, Eq, PartialEq)]
 pub enum RtpParametersError {
@@ -181,6 +241,9 @@ pub enum RtpParametersMappingError {
 /// Error caused by bad consumer RTP parameters.
 #[derive(Debug, Error, Eq, PartialEq)]
 pub enum ConsumerRtpParametersError {
+    /// Header extension ID cannot be represented in the worker mapping.
+    #[error("Invalid header extension ID: {0}")]
+    InvalidExtensionId(u16),
     /// Invalid capabilities
     #[error("Invalid capabilities: {0}")]
     InvalidCapabilities(RtpCapabilitiesError),
@@ -755,6 +818,20 @@ pub(crate) fn can_consume(
         .unwrap_or_default())
 }
 
+/// Input source for [`get_consumer_rtp_parameters`].
+///
+/// - [`RemoteRtpSource::Capabilities`] runs the default ORTC path: iterate the
+///   producer-side consumable codecs and keep the ones matching any of the
+///   caller's capabilities, inheriting rtcpFeedback from the matched
+///   capability.
+/// - [`RemoteRtpSource::Parameters`] runs the override path: iterate the
+///   caller-provided rtpParameters codecs (which dictate wire PTs / ext ids)
+///   and keep the ones that have a compatible producer-side counterpart.
+pub(crate) enum RemoteRtpSource<'a> {
+    Capabilities(&'a RtpCapabilities),
+    Parameters(&'a RtpParameters),
+}
+
 /// Generate RTP parameters for a specific Consumer.
 ///
 /// It reduces encodings to just one and takes into account given RTP capabilities to reduce codecs,
@@ -762,44 +839,158 @@ pub(crate) fn can_consume(
 #[allow(clippy::suspicious_operation_groupings)]
 pub(crate) fn get_consumer_rtp_parameters(
     consumable_rtp_parameters: &RtpParameters,
-    remote_rtp_capabilities: &RtpCapabilities,
+    remote: RemoteRtpSource<'_>,
     pipe: bool,
     enable_rtx: bool,
     enable_bwe: bool,
-) -> Result<RtpParameters, ConsumerRtpParametersError> {
-    let mut consumer_params = RtpParameters {
-        rtcp: consumable_rtp_parameters.rtcp.clone(),
-        msid: consumable_rtp_parameters.msid.clone(),
-        ..RtpParameters::default()
+) -> Result<(RtpParameters, Option<ConsumerRtpMapping>), ConsumerRtpParametersError> {
+    let mut consumer_mapping = None;
+    let allow_extension = |uri| {
+        enable_bwe
+            || !matches!(
+                uri,
+                RtpHeaderExtensionUri::AbsSendTime | RtpHeaderExtensionUri::TransportWideCcDraft01
+            )
     };
+    let mut consumer_params: RtpParameters;
 
-    for cap_codec in &remote_rtp_capabilities.codecs {
-        validate_rtp_codec_capability(cap_codec)
-            .map_err(ConsumerRtpParametersError::InvalidCapabilities)?;
+    match remote {
+        RemoteRtpSource::Capabilities(caps) => {
+            for cap_codec in &caps.codecs {
+                validate_rtp_codec_capability(cap_codec)
+                    .map_err(ConsumerRtpParametersError::InvalidCapabilities)?;
+            }
+
+            consumer_params = RtpParameters {
+                rtcp: consumable_rtp_parameters.rtcp.clone(),
+                msid: consumable_rtp_parameters.msid.clone(),
+                ..RtpParameters::default()
+            };
+            // Iterate producer-side consumable codecs; the caller's
+            // capabilities are used as the codec-match table so that its
+            // rtcpFeedback makes it into the final consumer_params.
+            for mut codec in consumable_rtp_parameters.codecs.clone() {
+                if !enable_rtx && codec.is_rtx() {
+                    continue;
+                }
+
+                if let Some(matched_cap_codec) = caps
+                    .codecs
+                    .iter()
+                    .find(|c| match_codecs((*c).into(), (&codec).into(), true).is_ok())
+                {
+                    *codec.rtcp_feedback_mut() = matched_cap_codec
+                        .rtcp_feedback()
+                        .iter()
+                        .filter(|&&fb| enable_rtx || fb != RtcpFeedback::Nack)
+                        .copied()
+                        .collect();
+                    consumer_params.codecs.push(codec);
+                }
+            }
+
+            // Keep the producer-side extension only when the remote capability
+            // advertises the same URI AND `preferred_id`.
+            consumer_params.header_extensions = consumable_rtp_parameters
+                .header_extensions
+                .iter()
+                .filter(|ext| {
+                    allow_extension(ext.uri)
+                        && caps
+                            .header_extensions
+                            .iter()
+                            .any(|cap_ext| cap_ext.preferred_id == ext.id && cap_ext.uri == ext.uri)
+                })
+                .cloned()
+                .collect();
+        }
+        RemoteRtpSource::Parameters(override_params) => {
+            consumer_params = RtpParameters {
+                mid: override_params.mid.clone(),
+                rtcp: override_params.rtcp.clone(),
+                msid: override_params
+                    .msid
+                    .clone()
+                    .or_else(|| consumable_rtp_parameters.msid.clone()),
+                ..RtpParameters::default()
+            };
+            let mut mapping = ConsumerRtpMapping::default();
+
+            let mut used_producer_pts = std::collections::HashSet::new();
+
+            for consumer_codec in override_params.codecs.iter().filter(|c| !c.is_rtx()) {
+                let Some(producer_codec) = consumable_rtp_parameters.codecs.iter().find(|codec| {
+                    !used_producer_pts.contains(&codec.payload_type())
+                        && match_codecs((*codec).into(), consumer_codec.into(), true).is_ok()
+                }) else {
+                    continue;
+                };
+
+                used_producer_pts.insert(producer_codec.payload_type());
+                mapping.codecs.push(ConsumerCodecMapping {
+                    producer_payload_type: producer_codec.payload_type(),
+                    consumer_payload_type: consumer_codec.payload_type(),
+                });
+
+                if !enable_rtx {
+                    continue;
+                }
+                if let (Some(producer_rtx), Some(consumer_rtx)) = (
+                    associated_rtx_codec(consumable_rtp_parameters, producer_codec.payload_type()),
+                    associated_rtx_codec(override_params, consumer_codec.payload_type()),
+                ) {
+                    if match_codecs(producer_rtx.into(), consumer_rtx.into(), true).is_ok() {
+                        mapping.codecs.push(ConsumerCodecMapping {
+                            producer_payload_type: producer_rtx.payload_type(),
+                            consumer_payload_type: consumer_rtx.payload_type(),
+                        });
+                    }
+                }
+            }
+
+            for codec in &override_params.codecs {
+                if mapping
+                    .codecs
+                    .iter()
+                    .any(|pair| pair.consumer_payload_type == codec.payload_type())
+                {
+                    let mut selected = codec.clone();
+                    selected
+                        .rtcp_feedback_mut()
+                        .retain(|fb| enable_rtx || *fb != RtcpFeedback::Nack);
+                    consumer_params.codecs.push(selected);
+                }
+            }
+
+            for ext in &override_params.header_extensions {
+                if !allow_extension(ext.uri) {
+                    continue;
+                }
+                let Some(producer) = consumable_rtp_parameters
+                    .header_extensions
+                    .iter()
+                    .find(|candidate| candidate.uri == ext.uri)
+                else {
+                    continue;
+                };
+                let producer_ext_id = u8::try_from(producer.id)
+                    .map_err(|_| ConsumerRtpParametersError::InvalidExtensionId(producer.id))?;
+                let consumer_ext_id = u8::try_from(ext.id)
+                    .map_err(|_| ConsumerRtpParametersError::InvalidExtensionId(ext.id))?;
+                mapping
+                    .header_extensions
+                    .push(ConsumerHeaderExtensionMapping {
+                        producer_ext_id,
+                        consumer_ext_id,
+                    });
+                consumer_params.header_extensions.push(ext.clone());
+            }
+            consumer_mapping = Some(mapping);
+        }
     }
 
     let mut rtx_supported = false;
 
-    for mut codec in consumable_rtp_parameters.codecs.clone() {
-        if !enable_rtx && codec.is_rtx() {
-            continue;
-        }
-
-        if let Some(matched_cap_codec) = remote_rtp_capabilities
-            .codecs
-            .iter()
-            .find(|cap_codec| match_codecs((*cap_codec).into(), (&codec).into(), true).is_ok())
-        {
-            *codec.rtcp_feedback_mut() = matched_cap_codec
-                .rtcp_feedback()
-                .iter()
-                .filter(|&&fb| enable_rtx || fb != RtcpFeedback::Nack)
-                .copied()
-                .collect();
-
-            consumer_params.codecs.push(codec);
-        }
-    }
     // Must sanitize the list of matched codecs by removing useless RTX codecs.
     let mut remove_codecs = Vec::new();
     for (idx, codec) in consumer_params.codecs.iter().enumerate() {
@@ -828,29 +1019,6 @@ pub(crate) fn get_consumer_rtp_parameters(
     // Ensure there is at least one media codec.
     if consumer_params.codecs.is_empty() || consumer_params.codecs[0].is_rtx() {
         return Err(ConsumerRtpParametersError::NoCompatibleMediaCodecs);
-    }
-
-    consumer_params.header_extensions = consumable_rtp_parameters
-        .header_extensions
-        .iter()
-        .filter(|ext| {
-            remote_rtp_capabilities
-                .header_extensions
-                .iter()
-                .any(|cap_ext| cap_ext.preferred_id == ext.id && cap_ext.uri == ext.uri)
-        })
-        .cloned()
-        .collect();
-
-    // A transport that doesn't run bandwidth estimation must not negotiate it. Dropping its header
-    // extensions is enough, since the RTCP feedback below is reduced out of them.
-    if !enable_bwe {
-        consumer_params.header_extensions.retain(|ext| {
-            !matches!(
-                ext.uri,
-                RtpHeaderExtensionUri::AbsSendTime | RtpHeaderExtensionUri::TransportWideCcDraft01
-            )
-        });
     }
 
     // Reduce codecs' RTCP feedback. Use Transport-CC if available, REMB otherwise.
@@ -944,7 +1112,7 @@ pub(crate) fn get_consumer_rtp_parameters(
         consumer_params.encodings.push(consumer_encoding);
     }
 
-    Ok(consumer_params)
+    Ok((consumer_params, consumer_mapping))
 }
 
 /// Generate RTP parameters for a pipe Consumer.
@@ -1031,6 +1199,14 @@ pub(crate) fn disable_bwe_in_rtp_parameters(rtp_parameters: &mut RtpParameters) 
             .rtcp_feedback_mut()
             .retain(|fb| !matches!(fb, RtcpFeedback::GoogRemb | RtcpFeedback::TransportCc));
     }
+}
+
+fn associated_rtx_codec(parameters: &RtpParameters, media_pt: u8) -> Option<&RtpCodecParameters> {
+    parameters.codecs.iter().find(|codec| {
+        codec.is_rtx()
+            && matches!(codec.parameters().get("apt"),
+                Some(RtpCodecParametersParametersValue::Number(apt)) if *apt == u32::from(media_pt))
+    })
 }
 
 struct CodecToMatch<'a> {

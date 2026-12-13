@@ -18,6 +18,8 @@ import type {
 import type { SctpStreamParameters } from './sctpParametersTypes';
 import * as utils from './utils';
 import { UnsupportedError } from './errors';
+import type * as flatbuffers from 'flatbuffers';
+import * as FbsRtpParameters from './fbs/rtp-parameters';
 
 export type RtpCodecsEncodingsMapping = {
 	codecs: {
@@ -28,6 +30,25 @@ export type RtpCodecsEncodingsMapping = {
 		ssrc?: number;
 		rid?: string;
 		mappedSsrc: number;
+	}[];
+};
+
+/**
+ * Per-Consumer egress mapping between the Router's canonical (consumable) RTP
+ * space and the wire-level RTP space declared by the caller via
+ * `ConsumerOptions.rtpParameters`.
+ *
+ * The worker uses this mapping to rewrite outgoing RTP packet payload types
+ * and header-extension ids in place.
+ */
+export type ConsumerRtpMapping = {
+	codecs: {
+		producerPayloadType: number;
+		consumerPayloadType: number;
+	}[];
+	headerExtensions: {
+		producerExtId: number;
+		consumerExtId: number;
 	}[];
 };
 
@@ -591,62 +612,177 @@ export function canConsume(
  */
 export function getConsumerRtpParameters({
 	consumableRtpParameters,
-	remoteRtpCapabilities,
+	source,
 	pipe,
 	enableRtx,
 	enableBwe,
 }: {
 	consumableRtpParameters: RtpParameters;
-	remoteRtpCapabilities: RtpCapabilities;
+	source: { capabilities: RtpCapabilities } | { parameters: RtpParameters };
 	pipe: boolean;
 	enableRtx: boolean;
 	enableBwe: boolean;
-}): RtpParameters {
-	const consumerParams: RtpParameters = {
-		codecs: [],
-		headerExtensions: [],
-		encodings: [],
-		rtcp: consumableRtpParameters.rtcp,
-		msid: consumableRtpParameters.msid,
-	};
+}): { rtpParameters: RtpParameters; consumerRtpMapping?: ConsumerRtpMapping } {
+	let consumerParams: RtpParameters;
+	let mapping: ConsumerRtpMapping | undefined;
+	const allowExtension = (ext: RtpHeaderExtensionParameters): boolean =>
+		enableBwe ||
+		(ext.uri !== 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
+			ext.uri !==
+				'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01');
 
-	for (const capCodec of remoteRtpCapabilities.codecs!) {
-		validateAndNormalizeRtpCodecCapability(capCodec);
+	if ('capabilities' in source) {
+		const caps = source.capabilities;
+
+		for (const capCodec of caps.codecs ?? []) {
+			validateAndNormalizeRtpCodecCapability(capCodec);
+		}
+
+		consumerParams = {
+			codecs: [],
+			headerExtensions: [],
+			encodings: [],
+			rtcp: consumableRtpParameters.rtcp,
+			msid: consumableRtpParameters.msid,
+		};
+		for (const codec of utils.clone(consumableRtpParameters.codecs)) {
+			if (!enableRtx && isRtxCodec(codec)) {
+				continue;
+			}
+			const matched = caps.codecs?.find(cap =>
+				matchCodecs(cap, codec, { strict: true })
+			);
+
+			if (!matched) {
+				continue;
+			}
+			codec.rtcpFeedback = matched.rtcpFeedback;
+			consumerParams.codecs.push(codec);
+		}
+
+		consumerParams.headerExtensions =
+			consumableRtpParameters.headerExtensions?.filter(
+				ext =>
+					allowExtension(ext) &&
+					caps.headerExtensions?.some(
+						cap => cap.preferredId === ext.id && cap.uri === ext.uri
+					)
+			) ?? [];
+	} else {
+		const override = utils.clone({
+			...source.parameters,
+			rtcp: source.parameters.rtcp ?? consumableRtpParameters.rtcp,
+		});
+
+		try {
+			validateAndNormalizeRtpParameters(override);
+		} catch (err) {
+			throw new TypeError(
+				`invalid consumer.rtpParameters: ${
+					err instanceof Error ? err.message : String(err)
+				}`,
+				{ cause: err }
+			);
+		}
+
+		consumerParams = {
+			mid: override.mid,
+			codecs: [],
+			headerExtensions: [],
+			encodings: [],
+			rtcp: override.rtcp,
+			msid: override.msid ?? consumableRtpParameters.msid,
+		};
+		mapping = { codecs: [], headerExtensions: [] };
+		const selected: Set<RtpCodecParameters> = new Set();
+		const usedProducerPts: Set<number> = new Set();
+
+		for (const media of override.codecs) {
+			if (isRtxCodec(media)) {
+				continue;
+			}
+			const producer = consumableRtpParameters.codecs.find(
+				codec =>
+					!usedProducerPts.has(codec.payloadType) &&
+					matchCodecs(codec, media, { strict: true })
+			);
+
+			if (!producer) {
+				continue;
+			}
+
+			usedProducerPts.add(producer.payloadType);
+			selected.add(media);
+			mapping.codecs.push({
+				producerPayloadType: producer.payloadType,
+				consumerPayloadType: media.payloadType,
+			});
+
+			if (!enableRtx) {
+				continue;
+			}
+			const wireRtx = override.codecs.find(
+				codec =>
+					isRtxCodec(codec) && codec.parameters?.['apt'] === media.payloadType
+			);
+			const producerRtx = consumableRtpParameters.codecs.find(
+				codec =>
+					isRtxCodec(codec) &&
+					codec.parameters?.['apt'] === producer.payloadType
+			);
+
+			if (
+				wireRtx &&
+				producerRtx &&
+				matchCodecs(producerRtx, wireRtx, { strict: true })
+			) {
+				selected.add(wireRtx);
+				mapping.codecs.push({
+					producerPayloadType: producerRtx.payloadType,
+					consumerPayloadType: wireRtx.payloadType,
+				});
+			}
+		}
+		consumerParams.codecs = override.codecs.filter(codec =>
+			selected.has(codec)
+		);
+		for (const ext of override.headerExtensions ?? []) {
+			if (!allowExtension(ext)) {
+				continue;
+			}
+			const producer = consumableRtpParameters.headerExtensions?.find(
+				candidate => candidate.uri === ext.uri
+			);
+
+			if (!producer) {
+				continue;
+			}
+			if (
+				mapping.headerExtensions.some(entry => entry.consumerExtId === ext.id)
+			) {
+				throw new TypeError('duplicated consumerExtId in RTP mapping');
+			}
+			consumerParams.headerExtensions!.push(ext);
+			mapping.headerExtensions.push({
+				producerExtId: producer.id,
+				consumerExtId: ext.id,
+			});
+		}
 	}
-
-	const consumableCodecs =
-		utils.clone<RtpCodecParameters[] | undefined>(
-			consumableRtpParameters.codecs
-		) ?? [];
+	for (const codec of consumerParams.codecs) {
+		codec.rtcpFeedback = (codec.rtcpFeedback ?? []).filter(
+			fb => enableRtx || fb.type !== 'nack' || fb.parameter
+		);
+	}
 
 	let rtxSupported = false;
 
-	for (const codec of consumableCodecs) {
-		if (!enableRtx && isRtxCodec(codec)) {
-			continue;
-		}
-
-		const matchedCapCodec = remoteRtpCapabilities.codecs!.find(capCodec =>
-			matchCodecs(capCodec, codec, { strict: true })
-		);
-
-		if (!matchedCapCodec) {
-			continue;
-		}
-
-		codec.rtcpFeedback = matchedCapCodec.rtcpFeedback!.filter(
-			fb => enableRtx || fb.type !== 'nack' || fb.parameter
-		);
-
-		consumerParams.codecs.push(codec);
-	}
-
-	// Must sanitize the list of matched codecs by removing useless RTX codecs.
+	// Sanitize the matched codec list by removing useless RTX codecs (whose
+	// `apt` does not point to any remaining media codec).
 	for (let idx = consumerParams.codecs.length - 1; idx >= 0; --idx) {
 		const codec = consumerParams.codecs[idx]!;
 
 		if (isRtxCodec(codec)) {
-			// Search for the associated media codec.
 			const associatedMediaCodec = consumerParams.codecs.find(
 				mediaCodec => mediaCodec.payloadType === codec.parameters!['apt']
 			);
@@ -659,7 +795,6 @@ export function getConsumerRtpParameters({
 		}
 	}
 
-	// Ensure there is at least one media codec.
 	if (
 		consumerParams.codecs.length === 0 ||
 		isRtxCodec(consumerParams.codecs[0]!)
@@ -667,29 +802,9 @@ export function getConsumerRtpParameters({
 		throw new UnsupportedError('no compatible media codecs');
 	}
 
-	consumerParams.headerExtensions =
-		consumableRtpParameters.headerExtensions!.filter(ext =>
-			remoteRtpCapabilities.headerExtensions!.some(
-				capExt => capExt.preferredId === ext.id && capExt.uri === ext.uri
-			)
-		);
-
-	// A transport that doesn't run bandwidth estimation must not negotiate it.
-	// Dropping its header extensions is enough, since the RTCP feedback below is
-	// reduced out of them.
-	if (!enableBwe) {
-		consumerParams.headerExtensions = consumerParams.headerExtensions.filter(
-			ext =>
-				ext.uri !==
-					'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
-				ext.uri !==
-					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
-		);
-	}
-
 	// Reduce codecs' RTCP feedback. Use Transport-CC if available, REMB otherwise.
 	if (
-		consumerParams.headerExtensions.some(
+		consumerParams.headerExtensions!.some(
 			ext =>
 				ext.uri ===
 				'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
@@ -701,7 +816,7 @@ export function getConsumerRtpParameters({
 			);
 		}
 	} else if (
-		consumerParams.headerExtensions.some(
+		consumerParams.headerExtensions!.some(
 			ext =>
 				ext.uri === 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time'
 		)
@@ -719,55 +834,7 @@ export function getConsumerRtpParameters({
 		}
 	}
 
-	if (!pipe) {
-		const consumerEncoding: RtpEncodingParameters = {
-			ssrc: utils.generateRandomNumber(),
-		};
-
-		if (rtxSupported) {
-			consumerEncoding.rtx = { ssrc: consumerEncoding.ssrc! + 1 };
-		}
-
-		// If any of the consumableRtpParameters.encodings has scalabilityMode,
-		// process it (assume all encodings have the same value).
-		const encodingWithScalabilityMode = consumableRtpParameters.encodings!.find(
-			encoding => encoding.scalabilityMode
-		);
-
-		let scalabilityMode = encodingWithScalabilityMode
-			? encodingWithScalabilityMode.scalabilityMode
-			: undefined;
-
-		// If there is simulast, mangle spatial layers in scalabilityMode.
-		if (consumableRtpParameters.encodings!.length > 1) {
-			const { temporalLayers } = parseScalabilityMode(scalabilityMode);
-
-			scalabilityMode = `L${
-				consumableRtpParameters.encodings!.length
-			}T${temporalLayers}`;
-		}
-
-		if (scalabilityMode) {
-			consumerEncoding.scalabilityMode = scalabilityMode;
-		}
-
-		// Use the maximum maxBitrate in any encoding and honor it in the Consumer's
-		// encoding.
-		const maxEncodingMaxBitrate = consumableRtpParameters.encodings!.reduce(
-			(maxBitrate, encoding) =>
-				encoding.maxBitrate && encoding.maxBitrate > maxBitrate
-					? encoding.maxBitrate
-					: maxBitrate,
-			0
-		);
-
-		if (maxEncodingMaxBitrate) {
-			consumerEncoding.maxBitrate = maxEncodingMaxBitrate;
-		}
-
-		// Set a single encoding for the Consumer.
-		consumerParams.encodings!.push(consumerEncoding);
-	} else {
+	if (pipe) {
 		const consumableEncodings =
 			utils.clone<RtpEncodingParameters[] | undefined>(
 				consumableRtpParameters.encodings
@@ -788,9 +855,53 @@ export function getConsumerRtpParameters({
 
 			consumerParams.encodings!.push(encoding);
 		}
+	} else {
+		const consumerEncoding: RtpEncodingParameters = {
+			ssrc: utils.generateRandomNumber(),
+		};
+
+		if (rtxSupported) {
+			consumerEncoding.rtx = { ssrc: consumerEncoding.ssrc! + 1 };
+		}
+
+		const encodingWithScalabilityMode = (
+			consumableRtpParameters.encodings ?? []
+		).find(encoding => encoding.scalabilityMode);
+
+		let scalabilityMode = encodingWithScalabilityMode
+			? encodingWithScalabilityMode.scalabilityMode
+			: undefined;
+
+		if ((consumableRtpParameters.encodings ?? []).length > 1) {
+			const { temporalLayers } = parseScalabilityMode(scalabilityMode);
+
+			scalabilityMode = `L${
+				consumableRtpParameters.encodings!.length
+			}T${temporalLayers}`;
+		}
+
+		if (scalabilityMode) {
+			consumerEncoding.scalabilityMode = scalabilityMode;
+		}
+
+		const maxEncodingMaxBitrate = (
+			consumableRtpParameters.encodings ?? []
+		).reduce(
+			(maxBitrate, encoding) =>
+				encoding.maxBitrate && encoding.maxBitrate > maxBitrate
+					? encoding.maxBitrate
+					: maxBitrate,
+			0
+		);
+
+		if (maxEncodingMaxBitrate) {
+			consumerEncoding.maxBitrate = maxEncodingMaxBitrate;
+		}
+
+		consumerParams.encodings!.push(consumerEncoding);
 	}
 
-	return consumerParams;
+	return { rtpParameters: consumerParams, consumerRtpMapping: mapping };
 }
 
 /**
@@ -892,6 +1003,52 @@ export function disableBweInRtpParameters(rtpParameters: RtpParameters): void {
 			fb => fb.type !== 'transport-cc' && fb.type !== 'goog-remb'
 		);
 	}
+}
+
+export function serializeConsumerRtpMapping(
+	builder: flatbuffers.Builder,
+	consumerRtpMapping: ConsumerRtpMapping
+): number {
+	const codecs: number[] = [];
+
+	for (const m of consumerRtpMapping.codecs) {
+		codecs.push(
+			FbsRtpParameters.ConsumerCodecMapping.createConsumerCodecMapping(
+				builder,
+				m.producerPayloadType,
+				m.consumerPayloadType
+			)
+		);
+	}
+
+	const codecsOffset = FbsRtpParameters.ConsumerRtpMapping.createCodecsVector(
+		builder,
+		codecs
+	);
+
+	const headerExtensions: number[] = [];
+
+	for (const m of consumerRtpMapping.headerExtensions) {
+		headerExtensions.push(
+			FbsRtpParameters.ConsumerHeaderExtensionMapping.createConsumerHeaderExtensionMapping(
+				builder,
+				m.producerExtId,
+				m.consumerExtId
+			)
+		);
+	}
+
+	const headerExtensionsOffset =
+		FbsRtpParameters.ConsumerRtpMapping.createHeaderExtensionsVector(
+			builder,
+			headerExtensions
+		);
+
+	return FbsRtpParameters.ConsumerRtpMapping.createConsumerRtpMapping(
+		builder,
+		codecsOffset,
+		headerExtensionsOffset
+	);
 }
 
 function isRtxCodec(codec: RtpCodecCapability | RtpCodecParameters): boolean {

@@ -35,6 +35,9 @@ namespace RTC
 			 */
 			static constexpr size_t FixedHeaderMinLength{ 12 };
 
+			// Reserved id in the one-byte extension namespace, used only in the rewrite table.
+			static constexpr uint8_t PadExtensionId{ 15 };
+
 		public:
 			/**
 			 * RTP Fixed Header.
@@ -521,6 +524,49 @@ namespace RTC
 			 * @see RFC 8285.
 			 */
 			void SetExtensionMapping(const RTP::ExtensionMapping& extensionMapping);
+
+			/**
+			 * Undo token for `ApplyEgressRewrite`. Keeps the minimum state needed
+			 * to revert the in-place Packet mutations done by the egress rewrite
+			 * so that the same underlying packet buffer can be served to the next
+			 * Consumer in the Router fan-out.
+			 */
+			struct EgressRewriteUndo
+			{
+				uint8_t origPayloadType{ 0 };
+				std::array<ssize_t, 14> origOneByteExtensions{};
+				std::map<uint8_t, ssize_t> origTwoByteExtensions;
+				// Complete padded extensions in ascending original id order.
+				std::vector<uint8_t> paddedBytes;
+				RTP::ExtensionMapping origExtensionMapping;
+			};
+
+			/**
+			 * Per-Consumer egress rewrite. Applied in-place on the live packet
+			 * buffer before `RtpStreamSend::ReceivePacket` so that retransmission
+			 * stores observe the wire PT, then reverted after
+			 * `OnConsumerSendRtpPacket` so the next Consumer in the Router
+			 * fan-out sees the pristine packet.
+			 *
+			 * @param newPayloadType The on-wire payload type for this Consumer.
+			 * @param extIdRemap `extIdRemap[oldId] = newId`; 0 keeps the original id and `PadExtensionId` selects padding.
+			 * @param newExtensionMapping The Consumer's `rtpExtensionMapping` (wire
+			 *        ids), so that `UpdateAbsSendTime` / `UpdateTransportWideCc01`
+			 *        called by the Transport observe the wire ids.
+			 * @param undo Out: token for a subsequent `RevertEgressRewrite`.
+			 */
+			void ApplyEgressRewrite(
+			  uint8_t newPayloadType,
+			  const std::array<uint8_t, 15>& extIdRemap,
+			  const RTP::ExtensionMapping& newExtensionMapping,
+			  EgressRewriteUndo& undo);
+
+			/**
+			 * Revert the in-place mutations from a previous
+			 * `ApplyEgressRewrite` call. `undo` must have been initialised by
+			 * a matching `ApplyEgressRewrite` and is consumed by this call.
+			 */
+			void RevertEgressRewrite(EgressRewriteUndo& undo);
 
 			bool ReadMid(std::string& mid) const;
 
@@ -1056,6 +1102,7 @@ namespace RTC
 			 *   the process.
 			 */
 			void SetExtensionLength(uint8_t id, uint8_t len);
+			size_t GetExtensionSize(const uint8_t* header) const;
 
 #ifdef MS_RTC_LOGGER_RTP
 		public:
