@@ -635,8 +635,8 @@ export abstract class TransportImpl<
 			throw new TypeError('missing producerId');
 		} else if (appData && typeof appData !== 'object') {
 			throw new TypeError('if given, appData must be an object');
-		} else if (mid && (typeof mid !== 'string' || mid.length === 0)) {
-			throw new TypeError('if given, mid must be non empty string');
+		} else if (mid && typeof mid !== 'string') {
+			throw new TypeError('if given, mid must be a string');
 		}
 
 		// Clone given RTP capabilities to not modify input data.

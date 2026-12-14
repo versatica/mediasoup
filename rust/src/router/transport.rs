@@ -678,6 +678,7 @@ pub(super) trait TransportImpl: TransportGeneric {
         let rtp_parameters = if transport_type == TransportType::Pipe {
             ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx)
         } else {
+            let mid = mid.filter(|mid| !mid.is_empty());
             let mut rtp_parameters = ortc::get_consumer_rtp_parameters(
                 producer.consumable_rtp_parameters(),
                 &rtp_capabilities,

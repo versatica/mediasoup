@@ -9,6 +9,7 @@
 - `WebRtcTransport`: Force the selected ICE tuple only on authenticated packets ([PR #2109](https://github.com/versatica/mediasoup/pull/2109)).
 - Worker: Changes and fixes for future new stats ([PR #2110](https://github.com/versatica/mediasoup/pull/2110)).
 - `ListenInfo`: Add `tcp_validation_timeout_ms` (default 10000): Time given to an accepted TCP connection to become an ICE tuple before it is closed, 0 disables it, ignored in UDP listen infos ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
+- `Transport::consume()`: Treat an empty `mid` as none instead of giving the consumer an empty MID ([PR #2114](https://github.com/versatica/mediasoup/pull/2114)).
 
 ### 0.36.0
 
