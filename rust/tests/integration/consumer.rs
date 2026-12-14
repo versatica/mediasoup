@@ -3,7 +3,8 @@ use async_io::Timer;
 use futures_lite::future;
 use hash_hasher::{HashedMap, HashedSet};
 use mediasoup::consumer::{
-    ConsumerLayers, ConsumerOptions, ConsumerRtpStreamStat, ConsumerScore, ConsumerType,
+    ConsumerLayers, ConsumerOptions, ConsumerRtpStreamStat, ConsumerScore, ConsumerTraceEventData,
+    ConsumerTraceEventType, ConsumerType,
 };
 use mediasoup::prelude::*;
 use mediasoup::producer::ProducerOptions;
@@ -429,6 +430,45 @@ fn consumer_device_capabilities() -> RtpCapabilities {
                 direction: RtpHeaderExtensionDirection::default(),
             },
         ],
+    }
+}
+
+fn vp8_producer_options() -> ProducerOptions {
+    ProducerOptions::new(
+        MediaKind::Video,
+        RtpParameters {
+            codecs: vec![RtpCodecParameters::Video {
+                mime_type: MimeTypeVideo::Vp8,
+                payload_type: 96,
+                clock_rate: NonZeroU32::new(90000).unwrap(),
+                parameters: RtpCodecParametersParameters::default(),
+                rtcp_feedback: vec![],
+            }],
+            encodings: vec![RtpEncodingParameters {
+                ssrc: Some(5),
+                ..RtpEncodingParameters::default()
+            }],
+            ..RtpParameters::default()
+        },
+    )
+}
+
+fn consumer_device_capabilities_vp8_mid() -> RtpCapabilities {
+    RtpCapabilities {
+        codecs: vec![RtpCodecCapability::Video {
+            mime_type: MimeTypeVideo::Vp8,
+            preferred_payload_type: Some(101),
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::default(),
+            rtcp_feedback: vec![],
+        }],
+        header_extensions: vec![RtpHeaderExtension {
+            kind: MediaKind::Video,
+            uri: RtpHeaderExtensionUri::Mid,
+            preferred_id: 1,
+            preferred_encrypt: false,
+            direction: RtpHeaderExtensionDirection::default(),
+        }],
     }
 }
 
@@ -1017,6 +1057,139 @@ fn consumer_with_user_defined_mid() {
             "Empty MID ignored, MID automatically assigned to next sequential number"
         );
     })
+}
+
+#[test]
+fn pipe_consumer_with_user_defined_mid() {
+    future::block_on(async move {
+        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+
+        let producer_1 = transport_1
+            .produce(video_producer_options())
+            .await
+            .expect("Failed to produce video");
+
+        let consumer_2_1 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+        assert_eq!(consumer_2_1.r#type(), ConsumerType::Pipe);
+        assert_eq!(
+            consumer_2_1.rtp_parameters().mid,
+            None,
+            "No MID automatically assigned to pipe consumer"
+        );
+
+        let consumer_2_2 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+                options.mid = Some("some-mid".to_owned());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+        assert_eq!(consumer_2_2.r#type(), ConsumerType::Pipe);
+        assert_eq!(
+            consumer_2_2.rtp_parameters().mid,
+            Some("some-mid".to_string()),
+            "MID is assigned to user-provided value"
+        );
+        assert_eq!(
+            consumer_2_2
+                .dump()
+                .await
+                .expect("Failed to dump consumer")
+                .rtp_parameters
+                .mid,
+            Some("some-mid".to_string()),
+            "Worker got the user-provided MID"
+        );
+    })
+}
+
+#[test]
+fn pipe_consumer_sends_its_own_mid_in_rtp_packets() {
+    future::block_on(async move {
+        let (_executor_guard, _worker, router, _transport_1, _transport_2) = init().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport");
+
+        let video_producer = direct_transport
+            .produce(vp8_producer_options())
+            .await
+            .expect("Failed to produce video");
+        let direct_video_producer = match &video_producer {
+            Producer::Direct(direct_video_producer) => direct_video_producer,
+            _ => {
+                panic!("Expected direct producer")
+            }
+        };
+
+        let _video_consumer = direct_transport
+            .consume({
+                let mut options = ConsumerOptions::new(
+                    video_producer.id(),
+                    consumer_device_capabilities_vp8_mid(),
+                );
+                options.mid = Some("regular".to_string());
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+
+        let video_pipe_consumer = direct_transport
+            .consume({
+                let mut options = ConsumerOptions::new(
+                    video_producer.id(),
+                    consumer_device_capabilities_vp8_mid(),
+                );
+                options.mid = Some("pipe".to_string());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+
+        video_pipe_consumer
+            .enable_trace_event(vec![ConsumerTraceEventType::Rtp])
+            .await
+            .expect("Failed to enable trace event");
+
+        let (trace_tx, trace_rx) = async_oneshot::oneshot::<ConsumerTraceEventData>();
+        let _handler = video_pipe_consumer.on_trace({
+            let trace_tx = Mutex::new(Some(trace_tx));
+
+            move |trace| {
+                let _ = trace_tx.lock().take().unwrap().send(trace.clone());
+            }
+        });
+
+        // RTP packet with a VP8 key frame.
+        // payloadType: 96, seqNumber: 8, timestamp: 4, ssrc: 5.
+        direct_video_producer
+            .send(vec![
+                0x80, 0x60, 0x00, 0x08, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x05, 0x10, 0x00,
+                0x9d, 0x01, 0x2a,
+            ])
+            .expect("Failed to send RTP packet");
+
+        match trace_rx.await.expect("Failed to receive trace event") {
+            ConsumerTraceEventData::Rtp { info, .. } => {
+                assert_eq!(info.mid, Some("pipe".to_string()));
+            }
+            trace => panic!("Unexpected trace event: {trace:?}"),
+        }
+    });
 }
 
 #[test]

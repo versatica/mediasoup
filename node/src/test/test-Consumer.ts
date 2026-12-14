@@ -679,6 +679,78 @@ test('transport.consume() can be created with user provided mid', async () => {
 	);
 }, 2000);
 
+test('transport.consume() with pipe can be created with user provided mid', async () => {
+	const videoPipeConsumer1 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.videoProducer!.id,
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+		pipe: true,
+	});
+
+	expect(videoPipeConsumer1.type).toBe('pipe');
+	expect(videoPipeConsumer1.rtpParameters.mid).toBeUndefined();
+
+	const videoPipeConsumer2 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.videoProducer!.id,
+		mid: 'some-mid',
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+		pipe: true,
+	});
+
+	expect(videoPipeConsumer2.type).toBe('pipe');
+	expect(videoPipeConsumer2.rtpParameters.mid).toBe('some-mid');
+	expect((await videoPipeConsumer2.dump()).rtpParameters.mid).toBe('some-mid');
+}, 2000);
+
+test('transport.consume() with pipe sends its own mid in RTP packets', async () => {
+	const directTransport = await ctx.router!.createDirectTransport();
+	const videoProducer = await directTransport.produce({
+		kind: 'video',
+		rtpParameters: {
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 96,
+					clockRate: 90000,
+				},
+			],
+			encodings: [{ ssrc: 5 }],
+		},
+	});
+
+	await directTransport.consume({
+		producerId: videoProducer.id,
+		rtpCapabilities: ctx.router!.rtpCapabilities,
+		mid: 'regular',
+	});
+
+	const videoPipeConsumer = await directTransport.consume({
+		producerId: videoProducer.id,
+		rtpCapabilities: ctx.router!.rtpCapabilities,
+		mid: 'pipe',
+		pipe: true,
+	});
+
+	await videoPipeConsumer.enableTraceEvent(['rtp']);
+
+	const onPipeConsumerTrace = enhancedOnce<ConsumerEvents>(
+		videoPipeConsumer,
+		'trace'
+	);
+
+	// RTP packet with a VP8 key frame.
+	// payloadType: 96, seqNumber: 8, timestamp: 4, ssrc: 5.
+	videoProducer.send(
+		Buffer.from([
+			0x80, 0x60, 0x00, 0x08, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x05,
+			0x10, 0x00, 0x9d, 0x01, 0x2a,
+		])
+	);
+
+	const [trace] = await onPipeConsumerTrace;
+
+	expect(trace.info).toMatchObject({ rtpPacket: { mid: 'pipe' } });
+}, 2000);
+
 test('transport.consume() with incompatible rtpCapabilities rejects with UnsupportedError', async () => {
 	let invalidDeviceCapabilities: mediasoup.types.RtpCapabilities;
 
