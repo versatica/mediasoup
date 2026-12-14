@@ -585,9 +585,9 @@ export function canConsume(
 /**
  * Generate RTP parameters for a specific Consumer.
  *
- * It reduces encodings to just one and takes into account given RTP
- * capabilities to reduce codecs, codecs' RTCP feedback and header extensions,
- * and also enables or disables RTX.
+ * It reduces encodings to just one unless `pipe` is set, takes into account
+ * given RTP capabilities to reduce codecs, codecs' RTCP feedback and header
+ * extensions, and also enables or disables MID, RTX and BWE.
  */
 export function getConsumerRtpParameters({
 	consumableRtpParameters,

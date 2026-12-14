@@ -757,8 +757,9 @@ pub(crate) fn can_consume(
 
 /// Generate RTP parameters for a specific Consumer.
 ///
-/// It reduces encodings to just one and takes into account given RTP capabilities to reduce codecs,
-/// codecs' RTCP feedback and header extensions, and also enables or disabled RTX.
+/// It reduces encodings to just one unless `pipe` is set, takes into account given RTP capabilities
+/// to reduce codecs, codecs' RTCP feedback and header extensions, and also enables or disables MID,
+/// RTX and BWE.
 #[allow(clippy::suspicious_operation_groupings)]
 pub(crate) fn get_consumer_rtp_parameters(
     consumable_rtp_parameters: &RtpParameters,
