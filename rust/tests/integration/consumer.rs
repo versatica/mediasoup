@@ -1001,6 +1001,21 @@ fn consumer_with_user_defined_mid() {
             Some("1".to_string()),
             "MID automatically assigned to next sequential number"
         );
+
+        let consumer_2_4 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+                options.mid = Some(String::new());
+                options
+            })
+            .await
+            .expect("Failed to consume audio");
+        assert_eq!(
+            consumer_2_4.rtp_parameters().mid,
+            Some("2".to_string()),
+            "Empty MID ignored, MID automatically assigned to next sequential number"
+        );
     })
 }
 

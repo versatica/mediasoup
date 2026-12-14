@@ -667,6 +667,16 @@ test('transport.consume() can be created with user provided mid', async () => {
 	expect(Number(audioConsumer1.rtpParameters.mid) + 1).toBe(
 		Number(audioConsumer3.rtpParameters.mid)
 	);
+
+	const audioConsumer4 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.audioProducer!.id,
+		mid: '',
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+	});
+
+	expect(Number(audioConsumer3.rtpParameters.mid) + 1).toBe(
+		Number(audioConsumer4.rtpParameters.mid)
+	);
 }, 2000);
 
 test('transport.consume() with incompatible rtpCapabilities rejects with UnsupportedError', async () => {
