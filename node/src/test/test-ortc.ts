@@ -392,6 +392,7 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		pipe: false,
 		enableRtx: true,
 		enableBwe: true,
+		enableMid: true,
 	});
 
 	expect(consumerRtpParameters.codecs.length).toEqual(2);
@@ -446,6 +447,24 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		cname: rtpParameters.rtcp?.cname,
 		reducedSize: true,
 	});
+
+	const consumerRtpParametersWithoutMid = ortc.getConsumerRtpParameters({
+		consumableRtpParameters,
+		remoteRtpCapabilities,
+		pipe: true,
+		enableRtx: true,
+		enableBwe: true,
+		enableMid: false,
+	});
+
+	expect(consumerRtpParametersWithoutMid.headerExtensions).toEqual([
+		{
+			uri: 'urn:3gpp:video-orientation',
+			id: 8,
+			encrypt: false,
+			parameters: {},
+		},
+	]);
 
 	const pipeConsumerRtpParameters = ortc.getPipeConsumerRtpParameters({
 		consumableRtpParameters,

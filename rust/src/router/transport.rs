@@ -679,18 +679,20 @@ pub(super) trait TransportImpl: TransportGeneric {
             ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx)
         } else {
             let mid = mid.filter(|mid| !mid.is_empty());
+            let enable_mid = !pipe || mid.is_some();
             let mut rtp_parameters = ortc::get_consumer_rtp_parameters(
                 producer.consumable_rtp_parameters(),
                 &rtp_capabilities,
                 pipe,
                 enable_rtx,
                 enable_bwe,
+                enable_mid,
             )
             .map_err(ConsumeError::BadConsumerRtpParameters)?;
 
             // Set MID. Pipe consumers only get one if given.
             rtp_parameters.mid = mid.or_else(|| {
-                if pipe {
+                if !enable_mid {
                     return None;
                 }
 

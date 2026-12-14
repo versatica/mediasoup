@@ -595,12 +595,14 @@ export function getConsumerRtpParameters({
 	pipe,
 	enableRtx,
 	enableBwe,
+	enableMid,
 }: {
 	consumableRtpParameters: RtpParameters;
 	remoteRtpCapabilities: RtpCapabilities;
 	pipe: boolean;
 	enableRtx: boolean;
 	enableBwe: boolean;
+	enableMid: boolean;
 }): RtpParameters {
 	const consumerParams: RtpParameters = {
 		codecs: [],
@@ -684,6 +686,13 @@ export function getConsumerRtpParameters({
 					'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
 				ext.uri !==
 					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
+		);
+	}
+
+	// A Consumer without MID must not announce the MID extension.
+	if (!enableMid) {
+		consumerParams.headerExtensions = consumerParams.headerExtensions.filter(
+			ext => ext.uri !== 'urn:ietf:params:rtp-hdrext:sdes:mid'
 		);
 	}
 

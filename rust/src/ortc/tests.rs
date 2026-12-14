@@ -450,9 +450,10 @@ fn get_producer_rtp_parameters_mapping_get_consumable_rtp_parameters_get_consume
     let consumer_rtp_parameters = get_consumer_rtp_parameters(
         &consumable_rtp_parameters,
         &remote_rtp_capabilities,
-        false,
-        true,
-        false,
+        /* pipe */ false,
+        /* enable_rtx */ true,
+        /* enable_bwe */ false,
+        /* enable_mid */ true,
     )
     .expect("Failed to get consumer RTP parameters");
 
@@ -536,6 +537,25 @@ fn get_producer_rtp_parameters_mapping_get_consumable_rtp_parameters_get_consume
             cname: rtp_parameters.rtcp.cname.clone(),
             reduced_size: true,
         },
+    );
+
+    let consumer_rtp_parameters_without_mid = get_consumer_rtp_parameters(
+        &consumable_rtp_parameters,
+        &remote_rtp_capabilities,
+        /* pipe */ true,
+        /* enable_rtx */ true,
+        /* enable_bwe */ false,
+        /* enable_mid */ false,
+    )
+    .expect("Failed to get consumer RTP parameters");
+
+    assert_eq!(
+        consumer_rtp_parameters_without_mid.header_extensions,
+        vec![RtpHeaderExtensionParameters {
+            uri: RtpHeaderExtensionUri::VideoOrientation,
+            id: 8,
+            encrypt: false,
+        }],
     );
 
     let pipe_consumer_rtp_parameters =

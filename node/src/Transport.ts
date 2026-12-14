@@ -656,6 +656,8 @@ export abstract class TransportImpl<
 			enableRtx = producer.kind === 'video';
 		}
 
+		const enableMid = !pipe || Boolean(mid);
+
 		// This may throw.
 		const rtpParameters = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: producer.consumableRtpParameters,
@@ -663,12 +665,13 @@ export abstract class TransportImpl<
 			pipe,
 			enableRtx,
 			enableBwe: this.enableBwe,
+			enableMid,
 		});
 
 		// Set MID. Pipe Consumers only get one if given.
 		if (mid) {
 			rtpParameters.mid = mid;
-		} else if (!pipe) {
+		} else if (enableMid) {
 			rtpParameters.mid = `${this.#nextMidForConsumers++}`;
 
 			// We use up to 8 bytes for MID (string).

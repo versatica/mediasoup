@@ -766,6 +766,7 @@ pub(crate) fn get_consumer_rtp_parameters(
     pipe: bool,
     enable_rtx: bool,
     enable_bwe: bool,
+    enable_mid: bool,
 ) -> Result<RtpParameters, ConsumerRtpParametersError> {
     let mut consumer_params = RtpParameters {
         rtcp: consumable_rtp_parameters.rtcp.clone(),
@@ -851,6 +852,13 @@ pub(crate) fn get_consumer_rtp_parameters(
                 RtpHeaderExtensionUri::AbsSendTime | RtpHeaderExtensionUri::TransportWideCcDraft01
             )
         });
+    }
+
+    // A consumer without MID must not announce the MID extension.
+    if !enable_mid {
+        consumer_params
+            .header_extensions
+            .retain(|ext| ext.uri != RtpHeaderExtensionUri::Mid);
     }
 
     // Reduce codecs' RTCP feedback. Use Transport-CC if available, REMB otherwise.
