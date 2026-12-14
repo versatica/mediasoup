@@ -65,25 +65,7 @@ test('directTransport.getStats() succeeds', async () => {
 
 	const stats = await directTransport.getStats();
 
-	expect(Array.isArray(stats)).toBe(true);
-	expect(stats.length).toBe(1);
-	expect(stats[0]!.type).toBe('direct-transport');
-	expect(stats[0]!.transportId).toBe(directTransport.id);
-	expect(typeof stats[0]!.timestamp).toBe('number');
-	expect(stats[0]!.bytesReceived).toBe(0);
-	expect(stats[0]!.recvBitrate).toBe(0);
-	expect(stats[0]!.bytesSent).toBe(0);
-	expect(stats[0]!.sendBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesReceived).toBe(0);
-	expect(stats[0]!.rtpRecvBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesSent).toBe(0);
-	expect(stats[0]!.rtpSendBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesReceived).toBe(0);
-	expect(stats[0]!.rtxRecvBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesSent).toBe(0);
-	expect(stats[0]!.rtxSendBitrate).toBe(0);
-	expect(stats[0]!.probationBytesSent).toBe(0);
-	expect(stats[0]!.probationSendBitrate).toBe(0);
+	expect(stats).toStrictEqual([]);
 }, 2000);
 
 test('directTransport.connect() succeeds', async () => {
@@ -211,9 +193,11 @@ test('dataProducer.send() succeeds', async () => {
 	expect(numReceivedMessages).toBe(expectedReceivedNumMessages);
 	expect(recvMessageBytes).toBe(effectivelySentMessageBytes);
 
-	await expect(dataProducer.getStats()).resolves.toMatchObject([
+	await expect(dataProducer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-producer',
+			timestamp: expect.any(Number),
 			label: dataProducer.label,
 			protocol: dataProducer.protocol,
 			messagesReceived: numMessages,
@@ -221,13 +205,16 @@ test('dataProducer.send() succeeds', async () => {
 		},
 	]);
 
-	await expect(dataConsumer.getStats()).resolves.toMatchObject([
+	await expect(dataConsumer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: dataConsumer.label,
 			protocol: dataConsumer.protocol,
 			messagesSent: expectedReceivedNumMessages,
 			bytesSent: recvMessageBytes,
+			bufferedAmount: 0,
 		},
 	]);
 }, 5000);

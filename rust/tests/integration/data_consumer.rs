@@ -14,6 +14,7 @@ use mediasoup::worker::{RequestError, Worker, WorkerSettings};
 use mediasoup::worker_manager::WorkerManager;
 use mediasoup_types::data_structures::{AppData, ListenInfo, Protocol};
 use mediasoup_types::sctp_parameters::SctpStreamParameters;
+use mediasoup_types::stats::DataConsumerStats;
 use std::env;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -362,10 +363,25 @@ fn get_stats_succeeds() {
             .expect("Failed to get data consumer stats");
 
         assert_eq!(stats.len(), 1);
-        assert_eq!(&stats[0].label, data_consumer.label());
-        assert_eq!(&stats[0].protocol, data_consumer.protocol());
-        assert_eq!(stats[0].messages_sent, 0);
-        assert_eq!(stats[0].bytes_sent, 0);
+        assert_eq!(
+            stats,
+            vec![DataConsumerStats {
+                id: stats[0].id.clone(),
+                timestamp: stats[0].timestamp,
+                label: data_consumer.label().clone(),
+                protocol: data_consumer.protocol().clone(),
+                sctp_stream_id: Some(
+                    data_consumer
+                        .sctp_stream_parameters()
+                        .expect("No SCTP stream parameters")
+                        .stream_id()
+                ),
+                sctp_state: webrtc_transport.sctp_state(),
+                messages_sent: 0,
+                bytes_sent: 0,
+                buffered_amount: 0,
+            }]
+        );
     });
 }
 
@@ -749,10 +765,20 @@ fn get_stats_on_direct_transport_succeeds() {
             .expect("Failed to get data consumer stats");
 
         assert_eq!(stats.len(), 1);
-        assert_eq!(&stats[0].label, data_consumer.label());
-        assert_eq!(&stats[0].protocol, data_consumer.protocol());
-        assert_eq!(stats[0].messages_sent, 0);
-        assert_eq!(stats[0].bytes_sent, 0);
+        assert_eq!(
+            stats,
+            vec![DataConsumerStats {
+                id: stats[0].id.clone(),
+                timestamp: stats[0].timestamp,
+                label: data_consumer.label().clone(),
+                protocol: data_consumer.protocol().clone(),
+                sctp_stream_id: None,
+                sctp_state: None,
+                messages_sent: 0,
+                bytes_sent: 0,
+                buffered_amount: 0,
+            }]
+        );
     });
 }
 

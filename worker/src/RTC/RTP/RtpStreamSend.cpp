@@ -65,24 +65,6 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Stats> RtpStreamSend::FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder)
-		{
-			MS_TRACE();
-
-			const int64_t nowMs = this->shared->GetTimeMs();
-
-			const auto baseStats = RTP::RtpStream::FillBufferStats(builder);
-			const auto stats     = FBS::RtpStream::CreateSendStats(
-			  builder,
-			  baseStats,
-			  this->transmissionCounter.GetPacketCount(),
-			  this->transmissionCounter.GetBytes(),
-			  static_cast<uint64_t>(this->transmissionCounter.GetBitrate(nowMs).value_or(0)));
-
-			return FBS::RtpStream::CreateStats(builder, FBS::RtpStream::StatsData::SendStats, stats.Union());
-		}
-
 		void RtpStreamSend::SetRtx(uint8_t payloadType, uint32_t ssrc)
 		{
 			MS_TRACE();
@@ -351,6 +333,9 @@ namespace RTC
 			// The remote endpoint cannot have seen a packet that was never sent, so
 			// the report is broken. Taking it would move the mark past what was sent
 			// and make every valid report that follows look reordered.
+			// NOTE: `highestSentSeq` is set and reset together with `lastRrSeq`, which
+			// has a value here.
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 			if (rrSeq > this->highestSentSeq.value())
 			{
 				return std::nullopt;
@@ -485,6 +470,95 @@ namespace RTC
 			MS_TRACE();
 
 			return RTC::RTCP::SdesPacket::ComputeChunkLengthFor({ GetCname().size() });
+		}
+
+		void RtpStreamSend::FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder,
+		  RTC::StatsCollector& statsCollector,
+		  int64_t timestamp,
+		  const std::string& transportStatsId,
+		  const std::string& codecStatsId,
+		  bool active,
+		  const std::string& scalabilityMode)
+		{
+			MS_TRACE();
+
+			const int64_t nowUs = this->shared->GetTimeUs();
+			const int64_t nowMs = Utils::Time::TimeUsToMs(nowUs);
+			const bool isAudio  = GetMimeType().type == RTC::RTP::RtpCodecMimeType::Type::AUDIO;
+			const auto kind =
+			  isAudio ? FBS::RtpParameters::MediaKind::AUDIO : FBS::RtpParameters::MediaKind::VIDEO;
+			const std::string outboundStatsId      = "outbound-rtp-" + std::to_string(GetSsrc());
+			const std::string remoteInboundStatsId = "remote-inbound-rtp-" + std::to_string(GetSsrc());
+			// The remote-inbound-rtp stats object exists since the first Receiver Report.
+			const bool hasRemoteInbound = this->receiverReportsCount > 0;
+
+			flatbuffers::Optional<int64_t> lastPacketSentTimestamp{ flatbuffers::nullopt };
+
+			if (this->lastPacketAtUs.has_value())
+			{
+				lastPacketSentTimestamp =
+				  timestamp - Utils::Time::TimeUsToMs(nowUs - this->lastPacketAtUs.value());
+			}
+
+			const auto outboundOffset = FBS::Stats::CreateOutboundRtpStatsDirect(
+			  builder,
+			  outboundStatsId.c_str(),
+			  timestamp,
+			  transportStatsId.c_str(),
+			  codecStatsId.c_str(),
+			  GetSsrc(),
+			  kind,
+			  hasRemoteInbound ? remoteInboundStatsId.c_str() : nullptr,
+			  !this->mid.empty() ? this->mid.c_str() : nullptr,
+			  !GetRid().empty() ? GetRid().c_str() : nullptr,
+			  HasRtx() ? flatbuffers::Optional<uint32_t>(this->rtx.value().ssrc) : flatbuffers::nullopt,
+			  active,
+			  !isAudio ? scalabilityMode.c_str() : nullptr,
+			  lastPacketSentTimestamp,
+			  this->lastVoiceActivityFlag,
+			  this->transmissionCounter.GetPacketCount() + this->retransmissions.packetsCount,
+			  this->payloadBytes + this->retransmissions.payloadBytes,
+			  this->headerBytes + this->retransmissions.headerBytes,
+			  this->retransmissions.packetsCount,
+			  this->retransmissions.payloadBytes,
+			  this->nackCount,
+			  this->pliCount,
+			  this->firCount,
+			  GetScore(),
+			  static_cast<uint64_t>(GetBitrate(nowMs)));
+
+			statsCollector.Add(builder, FBS::Stats::StatsData::OutboundRtpStats, outboundOffset.Union());
+
+			if (!hasRemoteInbound)
+			{
+				return;
+			}
+
+			const auto remoteInboundOffset = FBS::Stats::CreateRemoteInboundRtpStatsDirect(
+			  builder,
+			  remoteInboundStatsId.c_str(),
+			  timestamp,
+			  transportStatsId.c_str(),
+			  codecStatsId.c_str(),
+			  GetSsrc(),
+			  kind,
+			  outboundStatsId.c_str(),
+			  this->remotePacketsReceived,
+			  this->packetsLost,
+			  static_cast<double>(this->fractionLost) / 256.0,
+			  this->receiverReportsCount,
+			  static_cast<double>(this->jitter) / static_cast<double>(GetClockRate()),
+			  this->rttMs.has_value()
+			    ? flatbuffers::Optional<double>(static_cast<double>(this->rttMs.value()) / 1000.0)
+			    : flatbuffers::nullopt,
+			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<double>(this->totalRttMs / 1000.0)
+				                               : flatbuffers::nullopt,
+			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<uint64_t>(this->rttMeasurementsCount)
+				                               : flatbuffers::nullopt);
+
+			statsCollector.Add(
+			  builder, FBS::Stats::StatsData::RemoteInboundRtpStats, remoteInboundOffset.Union());
 		}
 
 		void RtpStreamSend::Pause()

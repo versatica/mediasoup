@@ -1,5 +1,6 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type { SctpStreamParameters } from './sctpParametersTypes';
+import type { DataConsumerStats } from './statsTypes';
 import type { AppData } from './types';
 
 export type DataConsumerOptions<DataConsumerAppData extends AppData = AppData> =
@@ -66,16 +67,6 @@ export type DataConsumerDump = {
 	protocol: string;
 	bufferedAmount: number;
 	bufferedAmountLowThreshold: number;
-};
-
-export type DataConsumerStat = {
-	type: string;
-	timestamp: number;
-	label: string;
-	protocol: string;
-	messagesSent: number;
-	bytesSent: number;
-	bufferedAmount: number;
 };
 
 export type DataConsumerEvents = {
@@ -188,7 +179,7 @@ export interface DataConsumer<
 	/**
 	 * Get DataConsumer stats.
 	 */
-	getStats(): Promise<DataConsumerStat[]>;
+	getStats(): Promise<DataConsumerStats[]>;
 
 	/**
 	 * Pause the DataConsumer.

@@ -13,6 +13,7 @@ use mediasoup::worker::{RequestError, Worker, WorkerSettings};
 use mediasoup::worker_manager::WorkerManager;
 use mediasoup_types::data_structures::{AppData, ListenInfo, Protocol};
 use mediasoup_types::sctp_parameters::SctpStreamParameters;
+use mediasoup_types::stats::DataProducerStats;
 use std::env;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -485,10 +486,19 @@ fn get_stats_succeeds() {
                 .expect("Failed to get data producer stats");
 
             assert_eq!(stats.len(), 1);
-            assert_eq!(&stats[0].label, data_producer1.label());
-            assert_eq!(&stats[0].protocol, data_producer1.protocol());
-            assert_eq!(stats[0].messages_received, 0);
-            assert_eq!(stats[0].bytes_received, 0);
+            assert_eq!(
+                stats,
+                vec![DataProducerStats {
+                    id: stats[0].id.clone(),
+                    timestamp: stats[0].timestamp,
+                    label: data_producer1.label().clone(),
+                    protocol: data_producer1.protocol().clone(),
+                    sctp_stream_id: Some(666),
+                    sctp_state: transport1.sctp_state(),
+                    messages_received: 0,
+                    bytes_received: 0,
+                }]
+            );
         }
 
         {
@@ -513,10 +523,19 @@ fn get_stats_succeeds() {
                 .expect("Failed to get data producer stats");
 
             assert_eq!(stats.len(), 1);
-            assert_eq!(&stats[0].label, data_producer2.label());
-            assert_eq!(&stats[0].protocol, data_producer2.protocol());
-            assert_eq!(stats[0].messages_received, 0);
-            assert_eq!(stats[0].bytes_received, 0);
+            assert_eq!(
+                stats,
+                vec![DataProducerStats {
+                    id: stats[0].id.clone(),
+                    timestamp: stats[0].timestamp,
+                    label: data_producer2.label().clone(),
+                    protocol: data_producer2.protocol().clone(),
+                    sctp_stream_id: Some(777),
+                    sctp_state: transport2.sctp_state(),
+                    messages_received: 0,
+                    bytes_received: 0,
+                }]
+            );
         }
     });
 }

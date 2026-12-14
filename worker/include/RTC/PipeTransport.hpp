@@ -43,9 +43,6 @@ namespace RTC
 		flatbuffers::Offset<FBS::PipeTransport::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::PipeTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
-
 	public:
 		// Methods inherited from Channel::ChannelSocket::RequestHandler.
 

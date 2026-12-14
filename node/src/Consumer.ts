@@ -11,7 +11,6 @@ import type {
 	SvcConsumerDump,
 	PipeConsumerDump,
 	BaseConsumerDump,
-	ConsumerStat,
 	ConsumerTraceEventType,
 	ConsumerTraceEventData,
 	ConsumerEvents,
@@ -20,14 +19,18 @@ import type {
 } from './ConsumerTypes';
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { ProducerStat } from './ProducerTypes';
 import type { MediaKind, RtpParameters } from './rtpParametersTypes';
 import {
 	parseRtpEncodingParameters,
 	parseRtpParameters,
 } from './rtpParametersFbsUtils';
-import { parseRtpStreamStats } from './rtpStreamStatsFbsUtils';
 import { parseRtpStream } from './rtpStreamFbsUtils';
+import type {
+	OutboundRtpStats,
+	RemoteInboundRtpStats,
+	CodecStats,
+} from './statsTypes';
+import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as fbsUtils from './fbsUtils';
 import * as utils from './utils';
@@ -40,6 +43,7 @@ import * as FbsConsumerTraceInfo from './fbs/consumer/trace-info';
 
 import { Type as FbsRtpParametersType } from './fbs/rtp-parameters';
 import * as FbsRtpParameters from './fbs/rtp-parameters';
+import * as FbsStats from './fbs/stats';
 
 type ConsumerInternal = TransportInternal & {
 	consumerId: string;
@@ -268,7 +272,9 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		return parseConsumerDumpResponse(data);
 	}
 
-	async getStats(): Promise<(ConsumerStat | ProducerStat)[]> {
+	async getStats(): Promise<
+		(OutboundRtpStats | RemoteInboundRtpStats | CodecStats)[]
+	> {
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
@@ -279,11 +285,13 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		);
 
 		/* Decode Response. */
-		const data = new FbsConsumer.GetStatsResponse();
+		const data = new FbsStats.GetStatsResponse();
 
 		response.body(data);
 
-		return parseConsumerStats(data);
+		return parseStats<OutboundRtpStats | RemoteInboundRtpStats | CodecStats>(
+			data
+		);
 	}
 
 	async pause(): Promise<void> {
@@ -827,10 +835,4 @@ function parseConsumerDumpResponse(
 			throw new TypeError(`invalid Consumer type: ${type}`);
 		}
 	}
-}
-
-function parseConsumerStats(
-	binary: FbsConsumer.GetStatsResponse
-): (ConsumerStat | ProducerStat)[] {
-	return fbsUtils.parseVector(binary, 'stats', parseRtpStreamStats);
 }

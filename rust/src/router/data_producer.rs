@@ -6,6 +6,7 @@ use crate::messages::{
     DataProducerCloseRequest, DataProducerDumpRequest, DataProducerGetStatsRequest,
     DataProducerPauseRequest, DataProducerResumeRequest, DataProducerSendNotification,
 };
+use crate::stats::parse_stats;
 use crate::transport::Transport;
 use crate::uuid_based_wrapper_type;
 use crate::worker::{Channel, NotificationError, RequestError};
@@ -15,6 +16,7 @@ use log::{debug, error};
 use mediasoup_sys::fbs::{data_producer, response};
 use mediasoup_types::data_structures::{AppData, WebRtcMessage};
 use mediasoup_types::sctp_parameters::SctpStreamParameters;
+use mediasoup_types::stats::{DataProducerStats, Stats};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -136,34 +138,6 @@ impl<'a> TryFromFbs<'a> for DataProducerDump {
                 .map(|parameters| SctpStreamParameters::from_fbs(parameters.as_ref())),
             paused: dump.paused,
         })
-    }
-}
-
-/// RTC statistics of the data producer.
-#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-#[allow(missing_docs)]
-pub struct DataProducerStat {
-    // `type` field is present in worker, but ignored here
-    pub timestamp: u64,
-    pub label: String,
-    pub protocol: String,
-    pub messages_received: u64,
-    pub bytes_received: u64,
-}
-
-impl FromFbs for DataProducerStat {
-    type FbsType = data_producer::GetStatsResponse;
-
-    fn from_fbs(stats: &Self::FbsType) -> Self {
-        Self {
-            timestamp: stats.timestamp,
-            label: stats.label.to_string(),
-            protocol: stats.protocol.to_string(),
-            messages_received: stats.messages_received,
-            bytes_received: stats.bytes_received,
-        }
     }
 }
 
@@ -449,7 +423,7 @@ impl DataProducer {
     ///
     /// Check the [RTC Statistics](https://mediasoup.org/documentation/v3/mediasoup/rtc-statistics/)
     /// section for more details (TypeScript-oriented, but concepts apply here as well).
-    pub async fn get_stats(&self) -> Result<Vec<DataProducerStat>, RequestError> {
+    pub async fn get_stats(&self) -> Result<Vec<DataProducerStats>, RequestError> {
         debug!("get_stats()");
 
         let response = self
@@ -458,8 +432,14 @@ impl DataProducer {
             .request(self.id(), DataProducerGetStatsRequest {})
             .await?;
 
-        if let response::Body::DataProducerGetStatsResponse(data) = response {
-            Ok(vec![DataProducerStat::from_fbs(&data)])
+        if let response::Body::StatsGetStatsResponse(data) = response {
+            Ok(parse_stats(&data)
+                .into_iter()
+                .map(|stats| match stats {
+                    Stats::DataProducer(stats) => stats,
+                    stats => panic!("Wrong stats from worker: {stats:?}"),
+                })
+                .collect())
         } else {
             panic!("Wrong message from worker: {response:?}");
         }

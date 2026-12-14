@@ -174,32 +174,6 @@ table Dump {
     trace_event_types: [TraceEventType] (required);
 }
 
-table Stats {
-    transport_id: string (required);
-    timestamp: uint64;
-    sctp_state: FBS.SctpAssociation.SctpState = null;
-    bytes_received: uint64;
-    recv_bitrate: uint64;
-    bytes_sent: uint64;
-    send_bitrate: uint64;
-    rtp_bytes_received: uint64;
-    rtp_recv_bitrate: uint64;
-    rtp_bytes_sent: uint64;
-    rtp_send_bitrate: uint64;
-    rtx_bytes_received: uint64;
-    rtx_recv_bitrate: uint64;
-    rtx_bytes_sent: uint64;
-    rtx_send_bitrate: uint64;
-    probation_bytes_sent: uint64;
-    probation_send_bitrate: uint64;
-    available_outgoing_bitrate: uint64 = null;
-    available_incoming_bitrate: uint64 = null;
-    max_incoming_bitrate: uint64 = null;
-    max_outgoing_bitrate: uint64 = null;
-    min_outgoing_bitrate: uint64 = null;
-    round_trip_time: float = null;
-}
-
 table SetMaxIncomingBitrateRequest {
     max_incoming_bitrate: uint64;
 }

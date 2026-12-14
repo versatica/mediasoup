@@ -73,10 +73,6 @@ table ConsumerDump {
     current_temporal_layer: int16 = null;
 }
 
-table GetStatsResponse {
-    stats: [FBS.RtpStream.Stats] (required);
-}
-
 // Notifications from Worker.
 
 table LayersChangeNotification {

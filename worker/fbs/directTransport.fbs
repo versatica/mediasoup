@@ -10,10 +10,6 @@ table DumpResponse {
     base: FBS.Transport.Dump (required);
 }
 
-table GetStatsResponse {
-    base: FBS.Transport.Stats (required);
-}
-
 // Notifications from Worker.
 
 table RtcpNotification {

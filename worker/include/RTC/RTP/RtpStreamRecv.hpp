@@ -14,7 +14,9 @@
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtxStreamRecv.hpp"
 #include "RTC/RateCalculator.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "Utils.hpp"
+#include <string>
 #include <vector>
 
 namespace RTC
@@ -187,8 +189,24 @@ namespace RTC
 			flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const override;
 
-			flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
-			  flatbuffers::FlatBufferBuilder& builder) override;
+			/**
+			 * Adds the inbound-rtp stats object of this stream and, once a Sender
+			 * Report has been received, its remote-outbound-rtp stats object.
+			 *
+			 * @param timestamp - Time of the stats, in milliseconds since the Unix
+			 *   epoch.
+			 * @param transportStatsId - Id of the transport stats object of the
+			 *   Transport the stream is received on.
+			 * @param codecStatsId - Id of the codec stats object of the stream.
+			 * @param mid - MID of the Producer, empty if it has none.
+			 */
+			void FillBufferStats(
+			  flatbuffers::FlatBufferBuilder& builder,
+			  RTC::StatsCollector& statsCollector,
+			  int64_t timestamp,
+			  const std::string& transportStatsId,
+			  const std::string& codecStatsId,
+			  const std::string& mid);
 
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 

@@ -6,6 +6,7 @@
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
+#include <FBS/sctpAssociation.h>
 #include <FBS/sctpParameters.h>
 #include <span>
 #include <vector>
@@ -22,6 +23,37 @@ namespace RTC
 		 */
 		class AssociationInterface
 		{
+		public:
+			static FBS::SctpAssociation::SctpState AssociationStateToFbs(Types::AssociationState state)
+			{
+				// NOTE: There is never permanent FAILED state.
+				switch (state)
+				{
+					case Types::AssociationState::NEW:
+					{
+						return FBS::SctpAssociation::SctpState::NEW;
+					}
+
+					case Types::AssociationState::CONNECTING:
+					{
+						return FBS::SctpAssociation::SctpState::CONNECTING;
+					}
+
+					case Types::AssociationState::CONNECTED:
+					{
+						return FBS::SctpAssociation::SctpState::CONNECTED;
+					}
+
+					case Types::AssociationState::SHUTTING_DOWN:
+					case Types::AssociationState::CLOSED:
+					{
+						return FBS::SctpAssociation::SctpState::CLOSED;
+					}
+
+						NO_DEFAULT();
+				}
+			}
+
 		public:
 			virtual ~AssociationInterface() = default;
 

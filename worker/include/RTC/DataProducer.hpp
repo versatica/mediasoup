@@ -7,6 +7,7 @@
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include "RTC/SCTP/sctpDictionaries.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/dataProducer.h>
 #include <FBS/transport.h>
@@ -69,8 +70,8 @@ namespace RTC
 		flatbuffers::Offset<FBS::DataProducer::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::DataProducer::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder) const;
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
 		Type GetType() const
 		{

@@ -293,16 +293,51 @@ namespace RTC
 			return FBS::RtpStream::CreateDump(builder, params, GetScore(), rtxStream);
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Stats> RtpStreamRecv::FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder)
+		void RtpStreamRecv::FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder,
+		  RTC::StatsCollector& statsCollector,
+		  int64_t timestamp,
+		  const std::string& transportStatsId,
+		  const std::string& codecStatsId,
+		  const std::string& mid)
 		{
 			MS_TRACE();
 
-			const int64_t nowMs = this->shared->GetTimeMs();
+			const int64_t nowUs = this->shared->GetTimeUs();
+			const int64_t nowMs = Utils::Time::TimeUsToMs(nowUs);
+			const auto kind     = GetMimeType().type == RTC::RTP::RtpCodecMimeType::Type::AUDIO
+			                        ? FBS::RtpParameters::MediaKind::AUDIO
+			                        : FBS::RtpParameters::MediaKind::VIDEO;
+			const std::string inboundStatsId        = "inbound-rtp-" + std::to_string(GetSsrc());
+			const std::string remoteOutboundStatsId = "remote-outbound-rtp-" + std::to_string(GetSsrc());
+			// The remote-outbound-rtp stats object exists since the first Sender Report.
+			const bool hasRemoteOutbound = this->senderReportsCount > 0;
 
-			const auto baseStats = RTP::RtpStream::FillBufferStats(builder);
+			uint64_t packetsReceived     = this->mediaTransmissionCounter.GetPacketCount();
+			uint64_t bytesReceived       = this->payloadBytes;
+			uint64_t headerBytesReceived = this->headerBytes;
+			uint64_t packetsDiscarded    = this->packetsDiscarded;
+			flatbuffers::Optional<uint64_t> retransmittedPacketsReceived{ flatbuffers::nullopt };
+			flatbuffers::Optional<uint64_t> retransmittedBytesReceived{ flatbuffers::nullopt };
+			flatbuffers::Optional<int64_t> lastPacketReceivedTimestamp{ flatbuffers::nullopt };
+			std::vector<flatbuffers::Offset<FBS::Stats::BitrateByLayer>> bitrateByLayer;
 
-			std::vector<flatbuffers::Offset<FBS::RtpStream::BitrateByLayer>> bitrateByLayer;
+			// Retransmissions received over RTX count in the stream too.
+			if (HasRtx())
+			{
+				packetsReceived += this->rtxStream->GetPacketsCount();
+				bytesReceived += this->rtxStream->GetPayloadBytes();
+				headerBytesReceived += this->rtxStream->GetHeaderBytes();
+				packetsDiscarded += this->rtxStream->GetPacketsDiscarded();
+				retransmittedPacketsReceived = this->rtxStream->GetPacketsCount();
+				retransmittedBytesReceived   = this->rtxStream->GetPayloadBytes();
+			}
+
+			if (this->lastPacketAtUs.has_value())
+			{
+				lastPacketReceivedTimestamp =
+				  timestamp - Utils::Time::TimeUsToMs(nowUs - this->lastPacketAtUs.value());
+			}
 
 			if (GetSpatialLayers() > 1 || GetTemporalLayers() > 1)
 			{
@@ -319,21 +354,76 @@ namespace RTC
 						                                 : GetCumulativeBitrate(nowMs, sIdx, tIdx);
 
 						bitrateByLayer.emplace_back(
-						  FBS::RtpStream::CreateBitrateByLayerDirect(
+						  FBS::Stats::CreateBitrateByLayerDirect(
 						    builder, layer.c_str(), static_cast<uint64_t>(bitrate)));
 					}
 				}
 			}
 
-			const auto stats = FBS::RtpStream::CreateRecvStatsDirect(
+			const auto inboundOffset = FBS::Stats::CreateInboundRtpStatsDirect(
 			  builder,
-			  baseStats,
-			  this->transmissionCounter.GetPacketCount(),
-			  this->transmissionCounter.GetBytes(),
+			  inboundStatsId.c_str(),
+			  timestamp,
+			  transportStatsId.c_str(),
+			  codecStatsId.c_str(),
+			  GetSsrc(),
+			  kind,
+			  hasRemoteOutbound ? remoteOutboundStatsId.c_str() : nullptr,
+			  !mid.empty() ? mid.c_str() : nullptr,
+			  !GetRid().empty() ? GetRid().c_str() : nullptr,
+			  HasRtx() ? flatbuffers::Optional<uint32_t>(this->rtxStream->GetSsrc()) : flatbuffers::nullopt,
+			  packetsReceived,
+			  bytesReceived,
+			  headerBytesReceived,
+			  this->packetsLost,
+			  static_cast<double>(this->fractionLost) / 256.0,
+			  static_cast<double>(this->jitter) / static_cast<double>(GetClockRate()),
+			  packetsDiscarded,
+			  retransmittedPacketsReceived,
+			  retransmittedBytesReceived,
+			  this->packetsRepaired,
+			  this->nackCount,
+			  this->pliCount,
+			  this->firCount,
+			  lastPacketReceivedTimestamp,
+			  this->lastVoiceActivityFlag,
+			  GetScore(),
 			  static_cast<uint64_t>(this->transmissionCounter.GetBitrate(nowMs)),
-			  std::addressof(bitrateByLayer));
+			  !bitrateByLayer.empty() ? std::addressof(bitrateByLayer) : nullptr);
 
-			return FBS::RtpStream::CreateStats(builder, FBS::RtpStream::StatsData::RecvStats, stats.Union());
+			statsCollector.Add(builder, FBS::Stats::StatsData::InboundRtpStats, inboundOffset.Union());
+
+			if (!hasRemoteOutbound)
+			{
+				return;
+			}
+
+			const auto remoteOutboundOffset = FBS::Stats::CreateRemoteOutboundRtpStatsDirect(
+			  builder,
+			  remoteOutboundStatsId.c_str(),
+			  timestamp,
+			  transportStatsId.c_str(),
+			  codecStatsId.c_str(),
+			  GetSsrc(),
+			  kind,
+			  inboundStatsId.c_str(),
+			  this->lastSenderReportPacketCount,
+			  this->lastSenderReportOctetCount,
+			  this->lastSenderReportMapping.has_value()
+			    ? flatbuffers::Optional<int64_t>(Utils::Time::TimeUsToMs(
+			        Utils::Time::NtpToEpochUs(this->lastSenderReportMapping.value().ntpUs)))
+			    : flatbuffers::nullopt,
+			  this->senderReportsCount,
+			  this->rttMs.has_value()
+			    ? flatbuffers::Optional<double>(static_cast<double>(this->rttMs.value()) / 1000.0)
+			    : flatbuffers::nullopt,
+			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<double>(this->totalRttMs / 1000.0)
+				                               : flatbuffers::nullopt,
+			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<uint64_t>(this->rttMeasurementsCount)
+				                               : flatbuffers::nullopt);
+
+			statsCollector.Add(
+			  builder, FBS::Stats::StatsData::RemoteOutboundRtpStats, remoteOutboundOffset.Union());
 		}
 
 		void RtpStreamRecv::SetRtx(uint8_t payloadType, uint32_t ssrc)

@@ -209,23 +209,53 @@ test('ordered DataProducer delivers all SCTP messages to the DataConsumer', asyn
 	expect(numReceivedMessages).toBe(numMessages);
 	expect(recvMessageBytes).toBe(sentMessageBytes);
 
-	await expect(ctx.dataProducer!.getStats()).resolves.toMatchObject([
+	await expect(ctx.dataProducer!.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-producer',
+			timestamp: expect.any(Number),
 			label: ctx.dataProducer!.label,
 			protocol: ctx.dataProducer!.protocol,
+			sctpStreamId: ctx.dataProducer!.sctpStreamParameters!.streamId,
+			sctpState: 'connected',
 			messagesReceived: numMessages,
 			bytesReceived: sentMessageBytes,
 		},
 	]);
 
-	await expect(ctx.dataConsumer!.getStats()).resolves.toMatchObject([
+	await expect(ctx.dataConsumer!.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: ctx.dataConsumer!.label,
 			protocol: ctx.dataConsumer!.protocol,
+			sctpStreamId: ctx.dataConsumer!.sctpStreamParameters!.streamId,
+			sctpState: 'connected',
 			messagesSent: numMessages,
 			bytesSent: recvMessageBytes,
+			bufferedAmount: 0,
+		},
+	]);
+
+	await expect(ctx.plainTransport!.getStats()).resolves.toStrictEqual([
+		{
+			id: expect.any(String),
+			type: 'sctp-transport',
+			timestamp: expect.any(Number),
+			transportId: expect.any(String),
+			state: 'connected',
+			smoothedRoundTripTime: expect.any(Number),
+			congestionWindow: expect.any(Number),
+			receiverWindow: expect.any(Number),
+			mtu: 1191,
+			unackData: expect.any(Number),
+			packetsSent: expect.any(Number),
+			packetsReceived: expect.any(Number),
+			messagesSent: expect.any(Number),
+			messagesReceived: expect.any(Number),
+			retransmittedPacketsSent: expect.any(Number),
+			retransmittedBytesSent: expect.any(Number),
 		},
 	]);
 

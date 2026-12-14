@@ -27,6 +27,7 @@
 #include "RTC/SubchannelsCodec.hpp"
 #include "Utils.hpp"
 #include <FBS/sctpAssociation.h>
+#include <FBS/stats.h>
 #ifdef MS_RTC_LOGGER_RTP
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #endif
@@ -64,6 +65,7 @@ namespace RTC
 	  const FBS::Transport::Options* options,
 	  bool requireSctpStateCookieAuthentication)
 	  : id(id),
+	    statsId("transport-" + id),
 	    shared(shared),
 	    listener(listener),
 	    rtcpTimer(shared->CreateTimer(this, "transport-rtcp")),
@@ -372,38 +374,9 @@ namespace RTC
 			// Add sctpParameters.
 			sctpParameters = this->sctpAssociation->FillBuffer(builder);
 
-			// NOTE: There is never permanent FAILED state.
-			switch (this->sctpAssociation->GetAssociationState())
-			{
-				case RTC::SCTP::Types::AssociationState::NEW:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::NEW;
-
-					break;
-				}
-
-				case RTC::SCTP::Types::AssociationState::CONNECTING:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::CONNECTING;
-
-					break;
-				}
-
-				case RTC::SCTP::Types::AssociationState::CONNECTED:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::CONNECTED;
-
-					break;
-				}
-
-				case RTC::SCTP::Types::AssociationState::SHUTTING_DOWN:
-				case RTC::SCTP::Types::AssociationState::CLOSED:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::CLOSED;
-
-					break;
-				}
-			}
+			// Add sctpState.
+			sctpState = RTC::SCTP::AssociationInterface::AssociationStateToFbs(
+			  this->sctpAssociation->GetAssociationState());
 
 			// Add sctpNegotiatedCapabilities.
 			sctpNegotiatedCapabilities = FBS::SctpAssociation::CreateSctpNegotiatedCapabilities(
@@ -449,136 +422,47 @@ namespace RTC
 		  std::addressof(traceEventTypes));
 	}
 
-	flatbuffers::Offset<FBS::Transport::Stats> Transport::FillBufferStatsBase(
-	  flatbuffers::FlatBufferBuilder& builder)
+	void Transport::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
 	{
 		MS_TRACE();
 
-		const int64_t nowMs = this->shared->GetTimeMs();
-
-		// Add sctpState.
-		FBS::SctpAssociation::SctpState sctpState{ FBS::SctpAssociation::SctpState::NEW };
-
-		if (this->sctpAssociation)
+		// Add sctp-transport stats, only while the SCTP association is connected.
+		if (this->sctpAssociation && this->sctpAssociation->GetAssociationState() == RTC::SCTP::Types::AssociationState::CONNECTED)
 		{
-			// NOTE: There is never permanent FAILED state.
-			switch (this->sctpAssociation->GetAssociationState())
-			{
-				case RTC::SCTP::Types::AssociationState::NEW:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::NEW;
+			const auto metrics = this->sctpAssociation->MakeMetrics();
 
-					break;
-				}
+			// NOTE: A connected SCTP association always has metrics.
+			MS_ASSERT(metrics.has_value(), "connected SCTP association without metrics");
 
-				case RTC::SCTP::Types::AssociationState::CONNECTING:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::CONNECTING;
+			const auto& metricsValue               = metrics.value();
+			const std::string sctpTransportStatsId = "sctp-transport-" + this->id;
+			const flatbuffers::Optional<double> smoothedRoundTripTime =
+			  metricsValue.srttMs.has_value()
+			    ? flatbuffers::Optional<double>(static_cast<double>(metricsValue.srttMs.value()) / 1000.0)
+			    : flatbuffers::nullopt;
 
-					break;
-				}
+			const auto statsOffset = FBS::Stats::CreateSctpTransportStatsDirect(
+			  builder,
+			  sctpTransportStatsId.c_str(),
+			  this->shared->GetTimeEpochMs(),
+			  this->statsId.c_str(),
+			  RTC::SCTP::AssociationInterface::AssociationStateToFbs(
+			    RTC::SCTP::Types::AssociationState::CONNECTED),
+			  smoothedRoundTripTime,
+			  static_cast<uint64_t>(metricsValue.cwndBytes),
+			  metricsValue.peerRwndBytes,
+			  static_cast<uint32_t>(RTC::Consts::OutgoingSctpPacketMaxSize),
+			  static_cast<uint64_t>(metricsValue.unackDataCount),
+			  metricsValue.txPacketsCount,
+			  metricsValue.rxPacketsCount,
+			  metricsValue.txMessagesCount,
+			  metricsValue.rxMessagesCount,
+			  metricsValue.rtxPacketsCount,
+			  metricsValue.rtxBytesCount);
 
-				case RTC::SCTP::Types::AssociationState::CONNECTED:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::CONNECTED;
-
-					break;
-				}
-
-				case RTC::SCTP::Types::AssociationState::SHUTTING_DOWN:
-				case RTC::SCTP::Types::AssociationState::CLOSED:
-				{
-					sctpState = FBS::SctpAssociation::SctpState::CLOSED;
-
-					break;
-				}
-			}
+			statsCollector.Add(builder, FBS::Stats::StatsData::SctpTransportStats, statsOffset.Union());
 		}
-
-		flatbuffers::Optional<uint64_t> availableOutgoingBitrate{ flatbuffers::nullopt };
-
-		if (this->senderTransportCongestionController)
-		{
-			availableOutgoingBitrate =
-			  static_cast<uint64_t>(this->senderTransportCongestionController->GetAvailableBitrate());
-		}
-
-		flatbuffers::Optional<uint64_t> availableIncomingBitrate{ flatbuffers::nullopt };
-
-		if (this->receiverTransportCongestionController)
-		{
-			const auto bitrate = this->receiverTransportCongestionController->GetAvailableBitrate();
-
-			if (bitrate.has_value())
-			{
-				availableIncomingBitrate = static_cast<uint64_t>(bitrate.value());
-			}
-		}
-
-		// The bitrate bounds only mean something while there is something applying
-		// them, so they are told apart by whether it is there rather than by their
-		// value.
-		const bool outgoingBitratesApply = this->senderTransportCongestionController != nullptr;
-		const bool incomingBitratesApply = this->receiverTransportCongestionController != nullptr;
-
-		const std::optional<int64_t> rttMs = this->rttCalculator.GetLastRttMs();
-
-		return FBS::Transport::CreateStatsDirect(
-		  builder,
-		  // transportId.
-		  this->id.c_str(),
-		  // timestamp.
-		  static_cast<uint64_t>(nowMs),
-		  // sctpState.
-		  this->sctpAssociation ? flatbuffers::Optional<FBS::SctpAssociation::SctpState>(sctpState)
-			                      : flatbuffers::nullopt,
-		  // bytesReceived.
-		  this->recvTransmission.GetBytes(),
-		  // recvBitrate.
-		  static_cast<uint64_t>(this->recvTransmission.GetRate(nowMs).value_or(0)),
-		  // bytesSent.
-		  this->sendTransmission.GetBytes(),
-		  // sendBitrate.
-		  static_cast<uint64_t>(this->sendTransmission.GetRate(nowMs).value_or(0)),
-		  // rtpBytesReceived.
-		  this->recvRtpTransmission.GetBytes(),
-		  // rtpRecvBitrate.
-		  static_cast<uint64_t>(this->recvRtpTransmission.GetBitrate(nowMs).value_or(0)),
-		  // rtpBytesSent.
-		  this->sendRtpTransmission.GetBytes(),
-		  // rtpSendBitrate.
-		  static_cast<uint64_t>(this->sendRtpTransmission.GetBitrate(nowMs).value_or(0)),
-		  // rtxBytesReceived.
-		  this->recvRtxTransmission.GetBytes(),
-		  // rtxRecvBitrate.
-		  static_cast<uint64_t>(this->recvRtxTransmission.GetBitrate(nowMs).value_or(0)),
-		  // rtxBytesSent.
-		  this->sendRtxTransmission.GetBytes(),
-		  // rtxSendBitrate.
-		  static_cast<uint64_t>(this->sendRtxTransmission.GetBitrate(nowMs).value_or(0)),
-		  // probationBytesSent.
-		  this->sendProbationTransmission.GetBytes(),
-		  // probationSendBitrate.
-		  static_cast<uint64_t>(this->sendProbationTransmission.GetBitrate(nowMs).value_or(0)),
-		  // availableOutgoingBitrate.
-		  availableOutgoingBitrate,
-		  // availableIncomingBitrate.
-		  availableIncomingBitrate,
-		  // maxIncomingBitrate.
-		  incomingBitratesApply
-		    ? flatbuffers::Optional<uint64_t>(static_cast<uint64_t>(this->maxIncomingBitrate))
-				: flatbuffers::nullopt,
-		  // maxOutgoingBitrate.
-		  outgoingBitratesApply
-		    ? flatbuffers::Optional<uint64_t>(static_cast<uint64_t>(this->maxOutgoingBitrate))
-				: flatbuffers::nullopt,
-		  // minOutgoingBitrate.
-		  outgoingBitratesApply
-		    ? flatbuffers::Optional<uint64_t>(static_cast<uint64_t>(this->minOutgoingBitrate))
-				: flatbuffers::nullopt,
-		  // roundTripTime.
-		  rttMs.has_value() ? flatbuffers::Optional<float>(static_cast<float>(rttMs.value()))
-			                  : flatbuffers::nullopt);
 	}
 
 	void Transport::HandleRequest(Channel::ChannelRequest* request)
@@ -587,6 +471,19 @@ namespace RTC
 
 		switch (request->method)
 		{
+			case Channel::ChannelRequest::Method::TRANSPORT_GET_STATS:
+			{
+				RTC::StatsCollector statsCollector;
+
+				FillBufferStats(request->GetBufferBuilder(), statsCollector);
+
+				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
+
+				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
+
+				break;
+			}
+
 			case Channel::ChannelRequest::Method::TRANSPORT_SET_MAX_INCOMING_BITRATE:
 			{
 				const auto* const body =
@@ -690,8 +587,8 @@ namespace RTC
 				CheckNoProducer(producerId, request->methodCStr);
 
 				// This may throw.
-				auto producerUniquePtr =
-				  std::make_unique<RTC::Producer>(this->shared, producerId, this, this->rtcpSsrc, body);
+				auto producerUniquePtr = std::make_unique<RTC::Producer>(
+				  this->shared, producerId, this->statsId, this, this->rtcpSsrc, body);
 
 				auto* const producer = producerUniquePtr.get();
 
@@ -828,8 +725,8 @@ namespace RTC
 				CheckNoConsumer(consumerId, request->methodCStr);
 
 				// This may throw.
-				auto consumerUniquePtr =
-				  std::make_unique<RTC::Consumer>(this->shared, consumerId, producerId, this, body);
+				auto consumerUniquePtr = std::make_unique<RTC::Consumer>(
+				  this->shared, consumerId, this->statsId, producerId, this, body);
 
 				auto* const consumer = consumerUniquePtr.get();
 

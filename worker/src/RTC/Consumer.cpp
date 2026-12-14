@@ -64,10 +64,12 @@ namespace RTC
 	Consumer::Consumer(
 	  SharedInterface* shared,
 	  const std::string& id,
+	  const std::string& transportStatsId,
 	  const std::string& producerId,
 	  RTC::Consumer::Listener* listener,
 	  const FBS::Transport::ConsumeRequest* data)
 	  : id(id),
+	    transportStatsId(transportStatsId),
 	    producerId(producerId),
 	    shared(shared),
 	    listener(listener),
@@ -613,30 +615,58 @@ namespace RTC
 		  this->priority);
 	}
 
-	flatbuffers::Offset<FBS::Consumer::GetStatsResponse> Consumer::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder)
+	void Consumer::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
 	{
 		MS_TRACE();
 
-		std::vector<flatbuffers::Offset<FBS::RtpStream::Stats>> rtpStreams;
+		const int64_t nowMs = this->shared->GetTimeEpochMs();
+		const bool active   = IsActive();
 
-		rtpStreams.reserve(this->rtpStreams.size());
+		// Payload type and id of the codec stats object of the codecs already added.
+		std::vector<std::pair<uint8_t, std::string>> codecStatsIds;
 
-		// Add stats of our send streams.
-		for (const auto& rtpStream : this->rtpStreams)
+		// NOTE: `rtpStreams[i]` is the stream of `encodings[i]`.
+		for (size_t i{ 0 }; i < this->rtpStreams.size(); ++i)
 		{
-			rtpStreams.emplace_back(rtpStream->FillBufferStats(builder));
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+			const auto& encoding    = this->rtpParameters.encodings[i];
+			const auto* const codec = this->rtpParameters.GetCodecForEncoding(encoding);
+			const auto it           = std::ranges::find_if(
+			  codecStatsIds,
+			  [codec](const std::pair<uint8_t, std::string>& entry) -> bool
+			  {
+				  const auto& [payloadType, statsId] = entry;
+
+				  return payloadType == codec->payloadType;
+			  });
+
+			std::string codecStatsId;
+
+			if (it != codecStatsIds.end())
+			{
+				const auto& [payloadType, statsId] = *it;
+
+				codecStatsId = statsId;
+			}
+			else
+			{
+				codecStatsId =
+				  codec->FillBufferStats(builder, statsCollector, nowMs, this->transportStatsId, this->id);
+
+				codecStatsIds.emplace_back(codec->payloadType, codecStatsId);
+			}
+
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+			this->rtpStreams[i]->FillBufferStats(
+			  builder,
+			  statsCollector,
+			  nowMs,
+			  this->transportStatsId,
+			  codecStatsId,
+			  active,
+			  encoding.scalabilityMode);
 		}
-
-		// Add stats of the recv streams being forwarded.
-		const auto producerRtpStreams = this->producerStreamManager->GetProducerRtpStreams();
-
-		for (auto* const producerRtpStream : producerRtpStreams)
-		{
-			rtpStreams.emplace_back(producerRtpStream->FillBufferStats(builder));
-		}
-
-		return FBS::Consumer::CreateGetStatsResponseDirect(builder, std::addressof(rtpStreams));
 	}
 
 	flatbuffers::Offset<FBS::Consumer::ConsumerScore> Consumer::FillBufferScore(
@@ -784,9 +814,13 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::CONSUMER_GET_STATS:
 			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
+				RTC::StatsCollector statsCollector;
 
-				request->Accept(FBS::Response::Body::Consumer_GetStatsResponse, responseOffset);
+				FillBufferStats(request->GetBufferBuilder(), statsCollector);
+
+				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
+
+				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
 
 				break;
 			}

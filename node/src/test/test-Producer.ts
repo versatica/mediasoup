@@ -2,10 +2,17 @@ import * as flatbuffers from 'flatbuffers';
 
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, ProducerEvents } from '../types';
+import type {
+	WorkerEvents,
+	ProducerEvents,
+	CodecStats,
+	InboundRtpStats,
+	RemoteOutboundRtpStats,
+} from '../types';
 import type { ProducerImpl } from '../Producer';
 import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
+import { createRtpPacket, createRtcpSenderReportPacket } from './testUtils';
 import {
 	Notification,
 	Body as NotificationBody,
@@ -795,17 +802,13 @@ test('producer.dump() exposes rid in rtpMapping.encodings', async () => {
 }, 2000);
 
 test('producer.dump() exposes rtpStreams once RTP is received', async () => {
-	// RTP packet without extensions or payload.
-	// payloadType: 1, seqNumber: 8, timestamp: 4, ssrc: 5.
-	// prettier-ignore
-	const rtpPacket = Buffer.from([
-		0x80, 0x01, 0x00, 0x08,
-		0x00, 0x00, 0x00, 0x04,
-		0x00, 0x00, 0x00, 0x05,
-	]);
+	const rtpPacket = createRtpPacket({
+		ssrc: 5,
+		payloadType: 1,
+		seq: 8,
+		timestamp: 4,
+	});
 
-	// A DirectTransport is needed since it's the only one that allows injecting
-	// RTP packets via producer.send().
 	const directTransport = await ctx.router!.createDirectTransport();
 	const audioProducer = await directTransport.produce({
 		kind: 'audio',
@@ -829,13 +832,7 @@ test('producer.dump() exposes rtpStreams once RTP is received', async () => {
 		rtpStreams: [],
 	});
 
-	// The worker emits a first 'score' event as soon as it creates the
-	// RtpStreamRecv, which happens upon reception of the first RTP packet.
-	const onScore = enhancedOnce<ProducerEvents>(audioProducer, 'score');
-
 	audioProducer.send(rtpPacket);
-
-	await onScore;
 
 	const dump = await audioProducer.dump();
 
@@ -867,6 +864,138 @@ test('producer.getStats() succeeds', async () => {
 	await expect(audioProducer.getStats()).resolves.toEqual([]);
 
 	await expect(videoProducer.getStats()).resolves.toEqual([]);
+
+	const directTransport = await ctx.router!.createDirectTransport();
+	const directAudioProducer = await directTransport.produce({
+		kind: 'audio',
+		rtpParameters: {
+			mid: 'AUDIO',
+			codecs: [
+				{
+					mimeType: 'audio/opus',
+					payloadType: 1,
+					clockRate: 48000,
+					channels: 2,
+				},
+			],
+			encodings: [{ ssrc: 5 }],
+			rtcp: { cname: 'audio-rtp' },
+		},
+	});
+
+	// The inbound-rtp and codec stats objects only exist once the Producer has
+	// received RTP.
+	directAudioProducer.send(
+		createRtpPacket({
+			ssrc: 5,
+			payloadType: 1,
+			seq: 8,
+			timestamp: 4,
+			body: Buffer.alloc(10),
+		})
+	);
+
+	const stats = await directAudioProducer.getStats();
+
+	expect(stats).toStrictEqual([
+		{
+			id: expect.any(String),
+			type: 'inbound-rtp',
+			timestamp: expect.any(Number),
+			ssrc: 5,
+			kind: 'audio',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			mid: 'AUDIO',
+			packetsReceived: 1,
+			bytesReceived: 10,
+			headerBytesReceived: 12,
+			packetsLost: 0,
+			fractionLost: 0,
+			jitter: 0,
+			packetsDiscarded: 0,
+			packetsRepaired: 0,
+			nackCount: 0,
+			pliCount: 0,
+			firCount: 0,
+			lastPacketReceivedTimestamp: expect.any(Number),
+			score: expect.any(Number),
+			bitrate: expect.any(Number),
+		},
+		{
+			id: expect.any(String),
+			type: 'codec',
+			timestamp: expect.any(Number),
+			transportId: expect.any(String),
+			payloadType: 1,
+			mimeType: 'audio/opus',
+			clockRate: 48000,
+			channels: 2,
+		},
+	]);
+
+	const [inboundRtpStats, codecStats] = stats as [InboundRtpStats, CodecStats];
+
+	expect(inboundRtpStats.codecId).toBe(codecStats.id);
+	expect(inboundRtpStats.transportId).toBe(codecStats.transportId);
+
+	// The remote-outbound-rtp stats object only exists once the Producer has
+	// received a Sender Report.
+	directTransport.sendRtcp(
+		createRtcpSenderReportPacket({
+			ssrc: 5,
+			ntpSeconds: 2208988800 + 1000,
+			ntpFraction: 0,
+			rtpTimestamp: 4,
+			packetCount: 1,
+			octetCount: 10,
+		})
+	);
+
+	const statsAfterSenderReport = await directAudioProducer.getStats();
+
+	expect(statsAfterSenderReport).toStrictEqual([
+		expect.objectContaining({
+			type: 'inbound-rtp',
+			remoteId: expect.any(String),
+		}),
+		{
+			id: expect.any(String),
+			type: 'remote-outbound-rtp',
+			timestamp: expect.any(Number),
+			ssrc: 5,
+			kind: 'audio',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			localId: expect.any(String),
+			packetsSent: 1,
+			bytesSent: 10,
+			remoteTimestamp: 1000000,
+			reportsSent: 1,
+		},
+		expect.objectContaining({ type: 'codec' }),
+	]);
+
+	const [
+		inboundRtpStatsAfterSenderReport,
+		remoteOutboundRtpStats,
+		codecStatsAfterSenderReport,
+	] = statsAfterSenderReport as [
+		InboundRtpStats,
+		RemoteOutboundRtpStats,
+		CodecStats,
+	];
+
+	expect(inboundRtpStatsAfterSenderReport.remoteId).toBe(
+		remoteOutboundRtpStats.id
+	);
+	expect(remoteOutboundRtpStats.localId).toBe(
+		inboundRtpStatsAfterSenderReport.id
+	);
+	expect(remoteOutboundRtpStats.codecId).toBe(codecStatsAfterSenderReport.id);
+	expect(remoteOutboundRtpStats.transportId).toBe(
+		codecStatsAfterSenderReport.transportId
+	);
 }, 2000);
 
 test('producer.pause() and resume() succeed', async () => {

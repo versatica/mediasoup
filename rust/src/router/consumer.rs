@@ -7,7 +7,8 @@ use crate::messages::{
     ConsumerGetStatsRequest, ConsumerPauseRequest, ConsumerRequestKeyFrameRequest,
     ConsumerResumeRequest, ConsumerSetPreferredLayersRequest, ConsumerSetPriorityRequest,
 };
-use crate::producer::{Producer, ProducerId, ProducerStat, ProducerType, WeakProducer};
+use crate::producer::{Producer, ProducerId, ProducerType, WeakProducer};
+use crate::stats::parse_stats;
 use crate::transport::Transport;
 use crate::uuid_based_wrapper_type;
 use crate::worker::{Channel, NotificationParseError, RequestError, SubscriptionHandler};
@@ -23,6 +24,7 @@ use mediasoup_types::data_structures::{
 use mediasoup_types::rtp_parameters::{
     MediaKind, MimeType, RtpCapabilities, RtpEncodingParameters, RtpParameters,
 };
+use mediasoup_types::stats::Stats;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -384,92 +386,6 @@ impl FromFbs for ConsumerType {
             rtp_parameters::Type::Pipe => ConsumerType::Pipe,
         }
     }
-}
-
-/// RTC statistics of the consumer alone.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[allow(missing_docs)]
-#[non_exhaustive]
-pub struct ConsumerStat {
-    // Common to all RtpStreams.
-    // `type` field is present in worker, but ignored here
-    pub timestamp: u64,
-    pub ssrc: u32,
-    pub rtx_ssrc: Option<u32>,
-    pub kind: MediaKind,
-    pub mime_type: MimeType,
-    pub packets_lost: i32,
-    pub fraction_lost: u8,
-    pub jitter: u32,
-    pub packets_discarded: u64,
-    pub packets_retransmitted: u64,
-    pub packets_repaired: u64,
-    pub nack_count: u64,
-    pub nack_packet_count: u64,
-    pub pli_count: u64,
-    pub fir_count: u64,
-    pub packet_count: u64,
-    pub byte_count: u64,
-    pub bitrate: u64,
-    pub round_trip_time: Option<f32>,
-    pub rtx_packets_discarded: Option<u64>,
-    pub score: u8,
-}
-
-impl FromFbs for ConsumerStat {
-    type FbsType = rtp_stream::Stats;
-
-    fn from_fbs(stats: &Self::FbsType) -> Self {
-        let rtp_stream::StatsData::SendStats(ref stats) = stats.data else {
-            panic!("Wrong message from worker: {stats:?}");
-        };
-
-        let rtp_stream::StatsData::BaseStats(ref base) = stats.base.data else {
-            panic!("Wrong message from worker: {stats:?}");
-        };
-
-        Self {
-            timestamp: base.timestamp,
-            ssrc: base.ssrc,
-            rtx_ssrc: base.rtx_ssrc,
-            kind: MediaKind::from_fbs(&base.kind),
-            mime_type: base.mime_type.to_string().parse().unwrap(),
-            packets_lost: base.packets_lost,
-            fraction_lost: base.fraction_lost,
-            jitter: base.jitter,
-            packets_discarded: base.packets_discarded,
-            packets_retransmitted: base.packets_retransmitted,
-            packets_repaired: base.packets_repaired,
-            nack_count: base.nack_count,
-            nack_packet_count: base.nack_packet_count,
-            pli_count: base.pli_count,
-            fir_count: base.fir_count,
-            packet_count: stats.packet_count,
-            byte_count: stats.byte_count,
-            bitrate: stats.bitrate,
-            round_trip_time: base.round_trip_time,
-            rtx_packets_discarded: Some(base.rtx_packets_discarded),
-            score: base.score,
-        }
-    }
-}
-
-/// RTC statistics of a single RTP stream of the consumer.
-//
-// NOTE: `Inbound` must come first because serde tries untagged variants in
-// order and the fields of `ConsumerStat` are a subset of those of
-// `ProducerStat`, so `Outbound` would also match an inbound entry. The other
-// way around cannot happen since `bitrateByLayer` is mandatory and only
-// `ProducerStat` has it.
-#[allow(clippy::large_enum_variant)]
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(untagged)]
-pub enum ConsumerRtpStreamStat {
-    /// RTP stream received by mediasoup from the producing endpoint.
-    Inbound(ProducerStat),
-    /// RTP stream sent by mediasoup to the consuming endpoint.
-    Outbound(ConsumerStat),
 }
 
 /// 'trace' event data.
@@ -1078,7 +994,7 @@ impl Consumer {
     ///
     /// Check the [RTC Statistics](https://mediasoup.org/documentation/v3/mediasoup/rtc-statistics/)
     /// section for more details (TypeScript-oriented, but concepts apply here as well).
-    pub async fn get_stats(&self) -> Result<Vec<ConsumerRtpStreamStat>, RequestError> {
+    pub async fn get_stats(&self) -> Result<Vec<Stats>, RequestError> {
         debug!("get_stats()");
 
         let response = self
@@ -1087,24 +1003,8 @@ impl Consumer {
             .request(self.id(), ConsumerGetStatsRequest {})
             .await?;
 
-        if let response::Body::ConsumerGetStatsResponse(data) = response {
-            let mut stats = Vec::<ConsumerRtpStreamStat>::with_capacity(data.stats.len());
-
-            for stat in &data.stats {
-                match stat.data {
-                    rtp_stream::StatsData::SendStats(_) => {
-                        stats.push(ConsumerRtpStreamStat::Outbound(ConsumerStat::from_fbs(
-                            stat,
-                        )));
-                    }
-                    rtp_stream::StatsData::RecvStats(_) => {
-                        stats.push(ConsumerRtpStreamStat::Inbound(ProducerStat::from_fbs(stat)));
-                    }
-                    _ => panic!("Wrong message from worker: {stat:?}"),
-                }
-            }
-
-            Ok(stats)
+        if let response::Body::StatsGetStatsResponse(data) = response {
+            Ok(parse_stats(&data))
         } else {
             panic!("Wrong message from worker: {response:?}");
         }

@@ -8,7 +8,6 @@ import type {
 	SctpState,
 	SctpZeroChecksum,
 	BaseTransportDump,
-	BaseTransportStats,
 	TransportEvents,
 	TransportObserverEvents,
 } from './TransportTypes';
@@ -234,14 +233,6 @@ export type WebRtcTransportDump = BaseTransportDump & {
 	dtlsRemoteCert?: string;
 };
 
-export type WebRtcTransportStat = BaseTransportStats & {
-	type: string;
-	iceRole: string;
-	iceState: IceState;
-	iceSelectedTuple?: TransportTuple;
-	dtlsState: DtlsState;
-};
-
 export type WebRtcTransportEvents = TransportEvents & {
 	icestatechange: [IceState];
 	iceselectedtuplechange: [TransportTuple];
@@ -344,13 +335,6 @@ export interface WebRtcTransport<
 	 * @override
 	 */
 	dump(): Promise<WebRtcTransportDump>;
-
-	/**
-	 * Get WebRtcTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<WebRtcTransportStat[]>;
 
 	/**
 	 * Provide the WebRtcTransport remote parameters.

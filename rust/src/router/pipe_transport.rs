@@ -25,6 +25,7 @@ use mediasoup_types::sctp_parameters::{
     SctpNegotiatedCapabilities, SctpParameters, SctpZeroChecksum,
 };
 use mediasoup_types::srtp_parameters::SrtpParameters;
+use mediasoup_types::stats::Stats;
 use nohash_hasher::IntMap;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -205,78 +206,6 @@ impl<'a> TryFromFbs<'a> for PipeTransportDump {
             srtp_parameters: dump
                 .srtp_parameters
                 .map(|parameters| SrtpParameters::from_fbs(parameters.as_ref())),
-        })
-    }
-}
-
-/// RTC statistics of the pipe transport.
-#[derive(Debug, Clone, PartialOrd, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-#[allow(missing_docs)]
-pub struct PipeTransportStat {
-    // Common to all Transports.
-    // `type` field is present in worker, but ignored here
-    pub transport_id: TransportId,
-    pub timestamp: u64,
-    pub sctp_state: Option<SctpState>,
-    pub bytes_received: u64,
-    pub recv_bitrate: u64,
-    pub bytes_sent: u64,
-    pub send_bitrate: u64,
-    pub rtp_bytes_received: u64,
-    pub rtp_recv_bitrate: u64,
-    pub rtp_bytes_sent: u64,
-    pub rtp_send_bitrate: u64,
-    pub rtx_bytes_received: u64,
-    pub rtx_recv_bitrate: u64,
-    pub rtx_bytes_sent: u64,
-    pub rtx_send_bitrate: u64,
-    pub probation_bytes_sent: u64,
-    pub probation_send_bitrate: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub available_outgoing_bitrate: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub available_incoming_bitrate: Option<u64>,
-    pub max_incoming_bitrate: Option<u64>,
-    pub max_outgoing_bitrate: Option<u64>,
-    pub min_outgoing_bitrate: Option<u64>,
-    pub round_trip_time: Option<f32>,
-    // PipeTransport specific.
-    pub tuple: TransportTuple,
-}
-
-impl<'a> TryFromFbs<'a> for PipeTransportStat {
-    type FbsType = pipe_transport::GetStatsResponse;
-    type Error = Box<dyn Error + Send + Sync>;
-
-    fn try_from_fbs(stats: Self::FbsType) -> Result<Self, Self::Error> {
-        Ok(Self {
-            transport_id: stats.base.transport_id.parse()?,
-            timestamp: stats.base.timestamp,
-            sctp_state: FromFbs::from_fbs(&stats.base.sctp_state),
-            bytes_received: stats.base.bytes_received,
-            recv_bitrate: stats.base.recv_bitrate,
-            bytes_sent: stats.base.bytes_sent,
-            send_bitrate: stats.base.send_bitrate,
-            rtp_bytes_received: stats.base.rtp_bytes_received,
-            rtp_recv_bitrate: stats.base.rtp_recv_bitrate,
-            rtp_bytes_sent: stats.base.rtp_bytes_sent,
-            rtp_send_bitrate: stats.base.rtp_send_bitrate,
-            rtx_bytes_received: stats.base.rtx_bytes_received,
-            rtx_recv_bitrate: stats.base.rtx_recv_bitrate,
-            rtx_bytes_sent: stats.base.rtx_bytes_sent,
-            rtx_send_bitrate: stats.base.rtx_send_bitrate,
-            probation_bytes_sent: stats.base.probation_bytes_sent,
-            probation_send_bitrate: stats.base.probation_send_bitrate,
-            available_outgoing_bitrate: stats.base.available_outgoing_bitrate,
-            available_incoming_bitrate: stats.base.available_incoming_bitrate,
-            max_incoming_bitrate: stats.base.max_incoming_bitrate,
-            max_outgoing_bitrate: stats.base.max_outgoing_bitrate,
-            min_outgoing_bitrate: stats.base.min_outgoing_bitrate,
-            round_trip_time: stats.base.round_trip_time,
-            // PlainTransport specific.
-            tuple: TransportTuple::from_fbs(stats.tuple.as_ref()),
         })
     }
 }
@@ -480,6 +409,12 @@ impl Transport for PipeTransport {
         self.inner.closed.load(Ordering::SeqCst)
     }
 
+    async fn get_stats(&self) -> Result<Vec<Stats>, RequestError> {
+        debug!("get_stats()");
+
+        self.get_stats_impl().await
+    }
+
     async fn produce(&self, producer_options: ProducerOptions) -> Result<Producer, ProduceError> {
         debug!("produce()");
 
@@ -617,8 +552,6 @@ impl Transport for PipeTransport {
 #[async_trait]
 impl TransportGeneric for PipeTransport {
     type Dump = PipeTransportDump;
-    type Stat = PipeTransportStat;
-
     #[doc(hidden)]
     async fn dump(&self) -> Result<Self::Dump, RequestError> {
         debug!("dump()");
@@ -628,19 +561,6 @@ impl TransportGeneric for PipeTransport {
         if let response::Body::PipeTransportDumpResponse(data) = response {
             Ok(PipeTransportDump::try_from_fbs(*data)
                 .expect("Error parsing dump response: {response:?}"))
-        } else {
-            panic!("Wrong message from worker: {response:?}");
-        }
-    }
-
-    async fn get_stats(&self) -> Result<Vec<Self::Stat>, RequestError> {
-        debug!("get_stats()");
-
-        let response = self.get_stats_impl().await?;
-
-        if let response::Body::PipeTransportGetStatsResponse(data) = response {
-            Ok(vec![PipeTransportStat::try_from_fbs(*data)
-                .expect("Error parsing dump response: {response:?}")])
         } else {
             panic!("Wrong message from worker: {response:?}");
         }

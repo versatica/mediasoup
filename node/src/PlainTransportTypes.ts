@@ -7,7 +7,6 @@ import type {
 	SctpState,
 	SctpZeroChecksum,
 	BaseTransportDump,
-	BaseTransportStats,
 	TransportEvents,
 	TransportObserverEvents,
 } from './TransportTypes';
@@ -168,14 +167,6 @@ export type PlainTransportDump = BaseTransportDump & {
 	srtpParameters?: SrtpParameters;
 };
 
-export type PlainTransportStat = BaseTransportStats & {
-	type: string;
-	rtcpMux: boolean;
-	comedia: boolean;
-	tuple: TransportTuple;
-	rtcpTuple?: TransportTuple;
-};
-
 export type PlainTransportEvents = TransportEvents & {
 	tuple: [TransportTuple];
 	rtcptuple: [TransportTuple];
@@ -251,13 +242,6 @@ export interface PlainTransport<
 	 * @override
 	 */
 	dump(): Promise<PlainTransportDump>;
-
-	/**
-	 * Get PlainTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<PlainTransportStat[]>;
 
 	/**
 	 * Provide the PlainTransport remote parameters.

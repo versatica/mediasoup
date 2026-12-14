@@ -4,6 +4,7 @@
 
 - `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
 - `ListenInfo`: Add `tcp_validation_timeout_ms` field ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
+- **Breaking change:** New stats ([PR #2116](https://github.com/versatica/mediasoup/pull/2116)).
 
 ### 0.10.0
 

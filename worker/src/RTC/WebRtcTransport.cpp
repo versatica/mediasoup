@@ -413,52 +413,12 @@ namespace RTC
 		  dtlsState);
 	}
 
-	flatbuffers::Offset<FBS::WebRtcTransport::GetStatsResponse> WebRtcTransport::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder)
-	{
-		MS_TRACE();
-
-		// Add iceState.
-		const auto iceState = RTC::ICE::IceServer::IceStateToFbs(this->iceServer->GetState());
-
-		// Add iceSelectedTuple.
-		flatbuffers::Offset<FBS::Transport::Tuple> iceSelectedTuple;
-
-		if (this->iceServer->GetSelectedTuple())
-		{
-			iceSelectedTuple = this->iceServer->GetSelectedTuple()->FillBuffer(builder);
-		}
-
-		const auto dtlsState = DtlsTransport::StateToFbs(this->dtlsTransport->GetState());
-
-		// Base Transport stats.
-		const auto base = Transport::FillBufferStatsBase(builder);
-
-		return FBS::WebRtcTransport::CreateGetStatsResponse(
-		  builder,
-		  base,
-		  // iceRole (we are always "controlled").
-		  FBS::WebRtcTransport::IceRole::CONTROLLED,
-		  iceState,
-		  iceSelectedTuple,
-		  dtlsState);
-	}
-
 	void WebRtcTransport::HandleRequest(Channel::ChannelRequest* request)
 	{
 		MS_TRACE();
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_GET_STATS:
-			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
-
-				request->Accept(FBS::Response::Body::WebRtcTransport_GetStatsResponse, responseOffset);
-
-				break;
-			}
-
 			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());

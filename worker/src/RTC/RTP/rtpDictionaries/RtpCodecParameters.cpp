@@ -79,9 +79,41 @@ namespace RTC
 			  this->mimeType.ToString().c_str(),
 			  this->payloadType,
 			  this->clockRate,
-			  this->channels > 1 ? flatbuffers::Optional<uint8_t>(this->channels) : flatbuffers::nullopt,
+			  this->mimeType.type == RtpCodecMimeType::Type::AUDIO
+			    ? flatbuffers::Optional<uint8_t>(this->channels)
+					: flatbuffers::nullopt,
 			  std::addressof(parameters),
 			  std::addressof(rtcpFeedback));
+		}
+
+		std::string RtpCodecParameters::FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder,
+		  RTC::StatsCollector& statsCollector,
+		  int64_t timestamp,
+		  const std::string& transportStatsId,
+		  const std::string& ownerId) const
+		{
+			MS_TRACE();
+
+			const std::string statsId     = "codec-" + std::to_string(this->payloadType) + "-" + ownerId;
+			const std::string sdpFmtpLine = this->parameters.Stringify();
+
+			const auto statsOffset = FBS::Stats::CreateCodecStatsDirect(
+			  builder,
+			  statsId.c_str(),
+			  timestamp,
+			  transportStatsId.c_str(),
+			  this->payloadType,
+			  this->mimeType.ToString().c_str(),
+			  this->clockRate,
+			  this->mimeType.type == RtpCodecMimeType::Type::AUDIO
+			    ? flatbuffers::Optional<uint8_t>(this->channels)
+			    : flatbuffers::nullopt,
+			  sdpFmtpLine.empty() ? nullptr : sdpFmtpLine.c_str());
+
+			statsCollector.Add(builder, FBS::Stats::StatsData::CodecStats, statsOffset.Union());
+
+			return statsId;
 		}
 
 		bool RtpCodecParameters::HasRtcpFeedbackType(std::string_view type) const

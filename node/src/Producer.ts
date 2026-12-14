@@ -6,7 +6,6 @@ import type {
 	ProducerScore,
 	ProducerVideoOrientation,
 	ProducerDump,
-	ProducerStat,
 	ProducerTraceEventType,
 	ProducerTraceEventData,
 	ProducerEvents,
@@ -18,8 +17,13 @@ import type { TransportInternal } from './Transport';
 import type { MediaKind, RtpParameters } from './rtpParametersTypes';
 import { parseRtpParameters } from './rtpParametersFbsUtils';
 import { parseRtpMapping } from './rtpMappingFbsUtils';
-import { parseRtpStreamRecvStats } from './rtpStreamStatsFbsUtils';
 import { parseRtpStream } from './rtpStreamFbsUtils';
+import type {
+	InboundRtpStats,
+	RemoteOutboundRtpStats,
+	CodecStats,
+} from './statsTypes';
+import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as fbsUtils from './fbsUtils';
@@ -31,6 +35,7 @@ import * as FbsTransport from './fbs/transport';
 import * as FbsProducer from './fbs/producer';
 import * as FbsProducerTraceInfo from './fbs/producer/trace-info';
 import * as FbsRtpParameters from './fbs/rtp-parameters';
+import * as FbsStats from './fbs/stats';
 
 type ProducerInternal = TransportInternal & {
 	producerId: string;
@@ -222,7 +227,9 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 		return parseProducerDump(dumpResponse);
 	}
 
-	async getStats(): Promise<ProducerStat[]> {
+	async getStats(): Promise<
+		(InboundRtpStats | RemoteOutboundRtpStats | CodecStats)[]
+	> {
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
@@ -233,11 +240,13 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 		);
 
 		/* Decode Response. */
-		const data = new FbsProducer.GetStatsResponse();
+		const data = new FbsStats.GetStatsResponse();
 
 		response.body(data);
 
-		return parseProducerStats(data);
+		return parseStats<InboundRtpStats | RemoteOutboundRtpStats | CodecStats>(
+			data
+		);
 	}
 
 	async pause(): Promise<void> {
@@ -531,12 +540,6 @@ function parseProducerDump(data: FbsProducer.DumpResponse): ProducerDump {
 		),
 		paused: data.paused(),
 	};
-}
-
-function parseProducerStats(
-	binary: FbsProducer.GetStatsResponse
-): ProducerStat[] {
-	return fbsUtils.parseVector(binary, 'stats', parseRtpStreamRecvStats);
 }
 
 function parseProducerScore(binary: FbsProducer.Score): ProducerScore {

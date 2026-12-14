@@ -13,6 +13,7 @@
 #include "RTC/RTP/RetransmissionBuffer.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RateCalculator.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/rtpStream.h>
@@ -172,9 +173,6 @@ namespace RTC
 			~RtpStreamSend() override;
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
-			  flatbuffers::FlatBufferBuilder& builder) override;
-
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 
 			ReceivePacketResult ReceivePacket(const RTP::Packet* packet);
@@ -239,6 +237,28 @@ namespace RTC
 			 * Length (in bytes) of the SDES chunk `AddRtcpSdesChunk()` adds.
 			 */
 			size_t GetRtcpSdesChunkLength() const;
+
+			/**
+			 * Adds the outbound-rtp stats object of this stream and, once a Receiver
+			 * Report has been received, its remote-inbound-rtp stats object.
+			 *
+			 * @param timestamp - Time of the stats, in milliseconds since the Unix
+			 *   epoch.
+			 * @param transportStatsId - Id of the transport stats object of the
+			 *   Transport the stream is sent on.
+			 * @param codecStatsId - Id of the codec stats object of the stream.
+			 * @param active - Whether the Consumer is sending the stream.
+			 * @param scalabilityMode - Scalability mode of the encoding of the stream,
+			 *   ignored in audio streams.
+			 */
+			void FillBufferStats(
+			  flatbuffers::FlatBufferBuilder& builder,
+			  RTC::StatsCollector& statsCollector,
+			  int64_t timestamp,
+			  const std::string& transportStatsId,
+			  const std::string& codecStatsId,
+			  bool active,
+			  const std::string& scalabilityMode);
 
 			void Pause() override;
 

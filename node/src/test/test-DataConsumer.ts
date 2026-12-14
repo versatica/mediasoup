@@ -169,13 +169,18 @@ test('dataConsumer.getStats() succeeds', async () => {
 		dataProducerId: ctx.sctpDataProducer!.id,
 	});
 
-	await expect(dataConsumer.getStats()).resolves.toMatchObject([
+	await expect(dataConsumer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: dataConsumer.label,
 			protocol: dataConsumer.protocol,
+			sctpStreamId: dataConsumer.sctpStreamParameters!.streamId,
+			sctpState: ctx.webRtcTransport2!.sctpState,
 			messagesSent: 0,
 			bytesSent: 0,
+			bufferedAmount: 0,
 		},
 	]);
 }, 2000);
@@ -381,13 +386,16 @@ test('dataConsumer.getStats() on a DirectTransport succeeds', async () => {
 		dataProducerId: ctx.sctpDataProducer!.id,
 	});
 
-	await expect(dataConsumer.getStats()).resolves.toMatchObject([
+	await expect(dataConsumer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: dataConsumer.label,
 			protocol: dataConsumer.protocol,
 			messagesSent: 0,
 			bytesSent: 0,
+			bufferedAmount: 0,
 		},
 	]);
 }, 2000);

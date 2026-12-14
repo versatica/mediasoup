@@ -2,6 +2,7 @@
 #define MS_RTC_RTP_RTP_DICTIONARIES_HPP
 
 #include "common.hpp"
+#include "RTC/StatsCollector.hpp"
 #include <FBS/rtpParameters.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
@@ -236,6 +237,24 @@ namespace RTC
 
 			flatbuffers::Offset<FBS::RtpParameters::RtpCodecParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
+
+			/**
+			 * Adds the codec stats object of this codec.
+			 *
+			 * @param timestamp - Time of the stats, in milliseconds since the Unix
+			 *   epoch.
+			 * @param transportStatsId - Id of the transport stats object of the
+			 *   Transport the codec is used in.
+			 * @param ownerId - Id of the Producer or Consumer that uses the codec.
+			 *
+			 * @returns The id of the codec stats object.
+			 */
+			std::string FillBufferStats(
+			  flatbuffers::FlatBufferBuilder& builder,
+			  RTC::StatsCollector& statsCollector,
+			  int64_t timestamp,
+			  const std::string& transportStatsId,
+			  const std::string& ownerId) const;
 
 			/**
 			 * Whether this codec was negotiated with the given RTCP feedback type, such

@@ -1,5 +1,6 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type { SctpStreamParameters } from './sctpParametersTypes';
+import type { DataProducerStats } from './statsTypes';
 import type { AppData } from './types';
 
 export type DataProducerOptions<DataProducerAppData extends AppData = AppData> =
@@ -48,15 +49,6 @@ export type DataProducerDump = {
 	sctpStreamParameters?: SctpStreamParameters;
 	label: string;
 	protocol: string;
-};
-
-export type DataProducerStat = {
-	type: string;
-	timestamp: number;
-	label: string;
-	protocol: string;
-	messagesReceived: number;
-	bytesReceived: number;
 };
 
 export type DataProducerEvents = {
@@ -147,7 +139,7 @@ export interface DataProducer<
 	/**
 	 * Get DataProducer stats.
 	 */
-	getStats(): Promise<DataProducerStat[]>;
+	getStats(): Promise<DataProducerStats[]>;
 
 	/**
 	 * Pause the DataProducer.

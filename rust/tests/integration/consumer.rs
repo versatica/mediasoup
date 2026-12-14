@@ -2,9 +2,7 @@ use async_executor::Executor;
 use async_io::Timer;
 use futures_lite::future;
 use hash_hasher::{HashedMap, HashedSet};
-use mediasoup::consumer::{
-    ConsumerLayers, ConsumerOptions, ConsumerRtpStreamStat, ConsumerScore, ConsumerType,
-};
+use mediasoup::consumer::{ConsumerLayers, ConsumerOptions, ConsumerScore, ConsumerType};
 use mediasoup::prelude::*;
 use mediasoup::producer::ProducerOptions;
 use mediasoup::router::{Router, RouterOptions};
@@ -23,6 +21,7 @@ use mediasoup_types::rtp_parameters::{
     RtpParameters,
 };
 use mediasoup_types::scalability_modes::ScalabilityMode;
+use mediasoup_types::stats::{CodecStats, OutboundRtpStats, Stats};
 use parking_lot::Mutex;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU32, NonZeroU8};
@@ -1500,29 +1499,58 @@ fn get_stats_succeeds() {
                 .await
                 .expect("Audio consumer get_stats failed");
 
-            let consumer_stat = stats
-                .iter()
-                .find_map(|stat| match stat {
-                    ConsumerRtpStreamStat::Outbound(consumer_stat) => Some(consumer_stat),
-                    ConsumerRtpStreamStat::Inbound(_) => None,
-                })
-                .expect("Audio consumer stats without outbound entry");
+            let [Stats::OutboundRtp(outbound_rtp_stats), Stats::Codec(codec_stats)] =
+                stats.as_slice()
+            else {
+                panic!("Wrong stats: {stats:?}");
+            };
 
-            assert_eq!(consumer_stat.kind, MediaKind::Audio);
             assert_eq!(
-                consumer_stat.mime_type,
-                MimeType::Audio(MimeTypeAudio::Opus)
+                outbound_rtp_stats,
+                &OutboundRtpStats {
+                    id: outbound_rtp_stats.id.clone(),
+                    timestamp: outbound_rtp_stats.timestamp,
+                    ssrc: audio_consumer.rtp_parameters().encodings[0].ssrc.unwrap(),
+                    kind: MediaKind::Audio,
+                    transport_id: outbound_rtp_stats.transport_id.clone(),
+                    codec_id: outbound_rtp_stats.codec_id.clone(),
+                    remote_id: None,
+                    mid: audio_consumer.rtp_parameters().mid.clone(),
+                    rid: None,
+                    rtx_ssrc: None,
+                    active: false,
+                    scalability_mode: None,
+                    last_packet_sent_timestamp: None,
+                    voice_activity_flag: None,
+                    packets_sent: 0,
+                    bytes_sent: 0,
+                    header_bytes_sent: 0,
+                    retransmitted_packets_sent: 0,
+                    retransmitted_bytes_sent: 0,
+                    nack_count: 0,
+                    pli_count: 0,
+                    fir_count: 0,
+                    score: outbound_rtp_stats.score,
+                    bitrate: 0,
+                }
             );
+
             assert_eq!(
-                consumer_stat.ssrc,
-                audio_consumer
-                    .rtp_parameters()
-                    .encodings
-                    .first()
-                    .unwrap()
-                    .ssrc
-                    .unwrap()
+                codec_stats,
+                &CodecStats {
+                    id: codec_stats.id.clone(),
+                    timestamp: codec_stats.timestamp,
+                    transport_id: codec_stats.transport_id.clone(),
+                    payload_type: 100,
+                    mime_type: MimeType::Audio(MimeTypeAudio::Opus),
+                    clock_rate: 48000,
+                    channels: Some(2),
+                    sdp_fmtp_line: Some("bar=333;foo=222.222;usedtx=1;useinbandfec=1".to_string()),
+                }
             );
+
+            assert_eq!(outbound_rtp_stats.codec_id, codec_stats.id);
+            assert_eq!(outbound_rtp_stats.transport_id, codec_stats.transport_id);
         }
 
         {
@@ -1555,29 +1583,63 @@ fn get_stats_succeeds() {
                 .await
                 .expect("Video consumer get_stats failed");
 
-            let consumer_stat = stats
-                .iter()
-                .find_map(|stat| match stat {
-                    ConsumerRtpStreamStat::Outbound(consumer_stat) => Some(consumer_stat),
-                    ConsumerRtpStreamStat::Inbound(_) => None,
-                })
-                .expect("Video consumer stats without outbound entry");
+            let [Stats::OutboundRtp(outbound_rtp_stats), Stats::Codec(codec_stats)] =
+                stats.as_slice()
+            else {
+                panic!("Wrong stats: {stats:?}");
+            };
 
-            assert_eq!(consumer_stat.kind, MediaKind::Video);
             assert_eq!(
-                consumer_stat.mime_type,
-                MimeType::Video(MimeTypeVideo::H264)
+                outbound_rtp_stats,
+                &OutboundRtpStats {
+                    id: outbound_rtp_stats.id.clone(),
+                    timestamp: outbound_rtp_stats.timestamp,
+                    ssrc: video_consumer.rtp_parameters().encodings[0].ssrc.unwrap(),
+                    kind: MediaKind::Video,
+                    transport_id: outbound_rtp_stats.transport_id.clone(),
+                    codec_id: outbound_rtp_stats.codec_id.clone(),
+                    remote_id: None,
+                    mid: video_consumer.rtp_parameters().mid.clone(),
+                    rid: None,
+                    rtx_ssrc: video_consumer.rtp_parameters().encodings[0]
+                        .rtx
+                        .map(|rtx| rtx.ssrc),
+                    active: false,
+                    scalability_mode: outbound_rtp_stats.scalability_mode.clone(),
+                    last_packet_sent_timestamp: None,
+                    voice_activity_flag: None,
+                    packets_sent: 0,
+                    bytes_sent: 0,
+                    header_bytes_sent: 0,
+                    retransmitted_packets_sent: 0,
+                    retransmitted_bytes_sent: 0,
+                    nack_count: 0,
+                    pli_count: 0,
+                    fir_count: 0,
+                    score: outbound_rtp_stats.score,
+                    bitrate: 0,
+                }
             );
+
+            assert!(outbound_rtp_stats.rtx_ssrc.is_some());
+            assert!(outbound_rtp_stats.scalability_mode.is_some());
+
             assert_eq!(
-                consumer_stat.ssrc,
-                video_consumer
-                    .rtp_parameters()
-                    .encodings
-                    .first()
-                    .unwrap()
-                    .ssrc
-                    .unwrap()
+                codec_stats,
+                &CodecStats {
+                    id: codec_stats.id.clone(),
+                    timestamp: codec_stats.timestamp,
+                    transport_id: codec_stats.transport_id.clone(),
+                    payload_type: 103,
+                    mime_type: MimeType::Video(MimeTypeVideo::H264),
+                    clock_rate: 90000,
+                    channels: None,
+                    sdp_fmtp_line: Some("packetization-mode=1;profile-level-id=4d0032".to_string()),
+                }
             );
+
+            assert_eq!(outbound_rtp_stats.codec_id, codec_stats.id);
+            assert_eq!(outbound_rtp_stats.transport_id, codec_stats.transport_id);
         }
     });
 }

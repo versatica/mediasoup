@@ -42,45 +42,6 @@ namespace RTC
 			return FBS::RtpStream::CreateDump(builder, params, this->score);
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Stats> RtpStream::FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder)
-		{
-			MS_TRACE();
-
-			const int64_t nowMs  = this->shared->GetTimeMs();
-			const auto mediaKind = this->params.mimeType.type == RTC::RTP::RtpCodecMimeType::Type::AUDIO
-			                         ? FBS::RtpParameters::MediaKind::AUDIO
-			                         : FBS::RtpParameters::MediaKind::VIDEO;
-
-			const auto baseStats = FBS::RtpStream::CreateBaseStatsDirect(
-			  builder,
-			  static_cast<uint64_t>(nowMs),
-			  this->params.ssrc,
-			  mediaKind,
-			  this->params.mimeType.ToString().c_str(),
-			  this->packetsLost,
-			  this->fractionLost,
-			  static_cast<uint32_t>(this->jitter),
-			  this->packetsDiscarded,
-			  this->packetsRetransmitted,
-			  this->packetsRepaired,
-			  this->nackCount,
-			  this->nackPacketCount,
-			  this->pliCount,
-			  this->firCount,
-			  !this->params.rid.empty() ? this->params.rid.c_str() : nullptr,
-			  this->rtx.has_value() ? flatbuffers::Optional<uint32_t>(this->rtx.value().ssrc)
-				                      : flatbuffers::nullopt,
-			  // TODO: Remove when new stats are done. RTX packets discarded are not
-			  // known here anymore.
-			  0,
-			  this->rttMs,
-			  this->score);
-
-			return FBS::RtpStream::CreateStats(
-			  builder, FBS::RtpStream::StatsData::BaseStats, baseStats.Union());
-		}
-
 		void RtpStream::SetRtx(uint8_t payloadType, uint32_t ssrc)
 		{
 			MS_TRACE();

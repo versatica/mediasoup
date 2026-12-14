@@ -56,32 +56,14 @@ namespace RTC
 		return FBS::DirectTransport::CreateDumpResponse(builder, base);
 	}
 
-	flatbuffers::Offset<FBS::DirectTransport::GetStatsResponse> DirectTransport::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder)
-	{
-		MS_TRACE();
-
-		// Base Transport stats.
-		const auto base = Transport::FillBufferStatsBase(builder);
-
-		return FBS::DirectTransport::CreateGetStatsResponse(builder, base);
-	}
-
 	void DirectTransport::HandleRequest(Channel::ChannelRequest* request)
 	{
 		MS_TRACE();
 
+		// NOTE: We want a switch here, as in every other request handler.
+		// NOLINTNEXTLINE(readability-trivial-switch)
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_GET_STATS:
-			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
-
-				request->Accept(FBS::Response::Body::DirectTransport_GetStatsResponse, responseOffset);
-
-				break;
-			}
-
 			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());

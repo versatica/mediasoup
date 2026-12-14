@@ -1,12 +1,15 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { ProducerStat } from './ProducerTypes';
 import type {
 	MediaKind,
 	RtpCapabilities,
 	RtpEncodingParameters,
 	RtpParameters,
 } from './rtpParametersTypes';
-import type { RtpStreamSendStats } from './rtpStreamStatsTypes';
+import type {
+	OutboundRtpStats,
+	RemoteInboundRtpStats,
+	CodecStats,
+} from './statsTypes';
 import type { AppData } from './types';
 
 export type ConsumerOptions<ConsumerAppData extends AppData = AppData> = {
@@ -192,8 +195,6 @@ export type RtxStreamParameters = {
 	cname: string;
 };
 
-export type ConsumerStat = RtpStreamSendStats;
-
 /**
  * Valid types for 'trace' event.
  */
@@ -348,7 +349,9 @@ export interface Consumer<
 	/**
 	 * Get Consumer stats.
 	 */
-	getStats(): Promise<(ConsumerStat | ProducerStat)[]>;
+	getStats(): Promise<
+		(OutboundRtpStats | RemoteInboundRtpStats | CodecStats)[]
+	>;
 
 	/**
 	 * Pause the Consumer.

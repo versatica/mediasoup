@@ -23,6 +23,7 @@ flatbuffers_schemas = [
   'sctpAssociation.fbs',
   'sctpParameters.fbs',
   'srtpParameters.fbs',
+  'stats.fbs',
   'transport.fbs',
   'webRtcServer.fbs',
   'webRtcTransport.fbs',

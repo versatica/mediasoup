@@ -15,7 +15,6 @@ import type {
 	SctpListenerDump,
 	RecvRtpHeaderExtensions,
 	BaseTransportDump,
-	BaseTransportStats,
 	TransportTraceEventType,
 	TransportTraceEventData,
 	TransportEvents,
@@ -79,6 +78,8 @@ import {
 	parseSctpParameters,
 	serializeSctpStreamParameters,
 } from './sctpParametersFbsUtils';
+import type { SctpTransportStats } from './statsTypes';
+import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import { NotFoundError } from './errors';
 import * as utils from './utils';
@@ -93,6 +94,7 @@ import * as FbsDataProducer from './fbs/data-producer';
 import * as FbsTransport from './fbs/transport';
 import * as FbsRouter from './fbs/router';
 import * as FbsRtpParameters from './fbs/rtp-parameters';
+import * as FbsStats from './fbs/stats';
 import { SctpState as FbsSctpState } from './fbs/sctp-association/sctp-state';
 import { SctpNegotiatedCapabilities as FbsSctpNegotiatedCapabilities } from './fbs/sctp-association/sctp-negotiated-capabilities';
 
@@ -412,7 +414,23 @@ export abstract class TransportImpl<
 
 	abstract dump(): Promise<BaseTransportDump>;
 
-	abstract getStats(): Promise<BaseTransportStats[]>;
+	async getStats(): Promise<SctpTransportStats[]> {
+		logger.debug('getStats()');
+
+		const response = await this.channel.request(
+			FbsRequest.Method.TRANSPORT_GET_STATS,
+			undefined,
+			undefined,
+			this.internal.transportId
+		);
+
+		/* Decode Response. */
+		const data = new FbsStats.GetStatsResponse();
+
+		response.body(data);
+
+		return parseStats<SctpTransportStats>(data);
+	}
 
 	abstract connect(params: unknown): Promise<void>;
 
@@ -1283,56 +1301,6 @@ export function parseBaseTransportDump(
 		sctpNegotiatedCapabilities: sctpNegotiatedCapabilities,
 		sctpListener: sctpListener,
 		traceEventTypes: traceEventTypes,
-	};
-}
-
-export function parseBaseTransportStats(
-	binary: FbsTransport.Stats
-): BaseTransportStats {
-	const sctpState =
-		binary.sctpState() === null
-			? undefined
-			: parseSctpState(binary.sctpState()!);
-
-	return {
-		transportId: binary.transportId()!,
-		timestamp: Number(binary.timestamp()),
-		sctpState,
-		bytesReceived: Number(binary.bytesReceived()),
-		recvBitrate: Number(binary.recvBitrate()),
-		bytesSent: Number(binary.bytesSent()),
-		sendBitrate: Number(binary.sendBitrate()),
-		rtpBytesReceived: Number(binary.rtpBytesReceived()),
-		rtpRecvBitrate: Number(binary.rtpRecvBitrate()),
-		rtpBytesSent: Number(binary.rtpBytesSent()),
-		rtpSendBitrate: Number(binary.rtpSendBitrate()),
-		rtxBytesReceived: Number(binary.rtxBytesReceived()),
-		rtxRecvBitrate: Number(binary.rtxRecvBitrate()),
-		rtxBytesSent: Number(binary.rtxBytesSent()),
-		rtxSendBitrate: Number(binary.rtxSendBitrate()),
-		probationBytesSent: Number(binary.probationBytesSent()),
-		probationSendBitrate: Number(binary.probationSendBitrate()),
-		availableOutgoingBitrate:
-			binary.availableOutgoingBitrate() !== null
-				? Number(binary.availableOutgoingBitrate())
-				: undefined,
-		availableIncomingBitrate:
-			binary.availableIncomingBitrate() !== null
-				? Number(binary.availableIncomingBitrate())
-				: undefined,
-		maxIncomingBitrate:
-			binary.maxIncomingBitrate() !== null
-				? Number(binary.maxIncomingBitrate())
-				: undefined,
-		maxOutgoingBitrate:
-			binary.maxOutgoingBitrate() !== null
-				? Number(binary.maxOutgoingBitrate())
-				: undefined,
-		minOutgoingBitrate:
-			binary.minOutgoingBitrate() !== null
-				? Number(binary.minOutgoingBitrate())
-				: undefined,
-		roundTripTime: binary.roundTripTime() ?? undefined,
 	};
 }
 

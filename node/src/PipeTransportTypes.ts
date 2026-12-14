@@ -7,7 +7,6 @@ import type {
 	SctpState,
 	SctpZeroChecksum,
 	BaseTransportDump,
-	BaseTransportStats,
 	TransportEvents,
 	TransportObserverEvents,
 } from './TransportTypes';
@@ -137,11 +136,6 @@ export type PipeTransportDump = BaseTransportDump & {
 	srtpParameters?: SrtpParameters;
 };
 
-export type PipeTransportStat = BaseTransportStats & {
-	type: string;
-	tuple: TransportTuple;
-};
-
 export type PipeTransportEvents = TransportEvents & {
 	sctpstatechange: [SctpState];
 };
@@ -208,13 +202,6 @@ export interface PipeTransport<
 	 * @override
 	 */
 	dump(): Promise<PipeTransportDump>;
-
-	/**
-	 * Get PipeTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<PipeTransportStat[]>;
 
 	/**
 	 * Provide the PipeTransport remote parameters.

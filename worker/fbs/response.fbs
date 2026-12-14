@@ -6,6 +6,7 @@ include "producer.fbs";
 include "consumer.fbs";
 include "dataProducer.fbs";
 include "dataConsumer.fbs";
+include "stats.fbs";
 
 namespace FBS.Response;
 
@@ -19,30 +20,23 @@ union Body {
     Transport_RestartIceResponse: FBS.Transport.RestartIceResponse,
     PlainTransport_ConnectResponse: FBS.PlainTransport.ConnectResponse,
     PlainTransport_DumpResponse: FBS.PlainTransport.DumpResponse,
-    PlainTransport_GetStatsResponse: FBS.PlainTransport.GetStatsResponse,
     PipeTransport_ConnectResponse: FBS.PipeTransport.ConnectResponse,
     PipeTransport_DumpResponse: FBS.PipeTransport.DumpResponse,
-    PipeTransport_GetStatsResponse: FBS.PipeTransport.GetStatsResponse,
     DirectTransport_DumpResponse: FBS.DirectTransport.DumpResponse,
-    DirectTransport_GetStatsResponse: FBS.DirectTransport.GetStatsResponse,
     WebRtcTransport_ConnectResponse: FBS.WebRtcTransport.ConnectResponse,
     WebRtcTransport_DumpResponse: FBS.WebRtcTransport.DumpResponse,
-    WebRtcTransport_GetStatsResponse: FBS.WebRtcTransport.GetStatsResponse,
     Producer_DumpResponse: FBS.Producer.DumpResponse,
-    Producer_GetStatsResponse: FBS.Producer.GetStatsResponse,
     Consumer_DumpResponse: FBS.Consumer.DumpResponse,
-    Consumer_GetStatsResponse: FBS.Consumer.GetStatsResponse,
     Consumer_SetPreferredLayersResponse: FBS.Consumer.SetPreferredLayersResponse,
     Consumer_SetPriorityResponse: FBS.Consumer.SetPriorityResponse,
     DataProducer_DumpResponse: FBS.DataProducer.DumpResponse,
-    DataProducer_GetStatsResponse: FBS.DataProducer.GetStatsResponse,
     DataConsumer_GetBufferedAmountResponse: FBS.DataConsumer.GetBufferedAmountResponse,
     DataConsumer_DumpResponse: FBS.DataConsumer.DumpResponse,
-    DataConsumer_GetStatsResponse: FBS.DataConsumer.GetStatsResponse,
     DataConsumer_SendResponse: FBS.DataConsumer.SendResponse,
     DataConsumer_SetSubchannelsResponse: FBS.DataConsumer.SetSubchannelsResponse,
     DataConsumer_AddSubchannelResponse: FBS.DataConsumer.AddSubchannelResponse,
-    DataConsumer_RemoveSubchannelResponse: FBS.DataConsumer.RemoveSubchannelResponse
+    DataConsumer_RemoveSubchannelResponse: FBS.DataConsumer.RemoveSubchannelResponse,
+    Stats_GetStatsResponse: FBS.Stats.GetStatsResponse
 }
 
 table Response {

@@ -7,6 +7,7 @@ import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 } from './sctpParametersTypes';
+import type { SctpTransportStats } from './statsTypes';
 import type { AppData } from './types';
 
 /**
@@ -193,32 +194,6 @@ export type BaseTransportDump = {
 	traceEventTypes?: string[];
 };
 
-export type BaseTransportStats = {
-	transportId: string;
-	timestamp: number;
-	sctpState?: SctpState;
-	bytesReceived: number;
-	recvBitrate: number;
-	bytesSent: number;
-	sendBitrate: number;
-	rtpBytesReceived: number;
-	rtpRecvBitrate: number;
-	rtpBytesSent: number;
-	rtpSendBitrate: number;
-	rtxBytesReceived: number;
-	rtxRecvBitrate: number;
-	rtxBytesSent: number;
-	rtxSendBitrate: number;
-	probationBytesSent: number;
-	probationSendBitrate: number;
-	availableOutgoingBitrate?: number;
-	availableIncomingBitrate?: number;
-	maxIncomingBitrate?: number;
-	maxOutgoingBitrate?: number;
-	minOutgoingBitrate?: number;
-	roundTripTime?: number;
-};
-
 /**
  * Valid types for 'trace' event.
  */
@@ -347,10 +322,8 @@ export interface Transport<
 
 	/**
 	 * Get Transport stats.
-	 *
-	 * @abstract
 	 */
-	getStats(): Promise<unknown[]>;
+	getStats(): Promise<SctpTransportStats[]>;
 
 	/**
 	 * Provide the Transport remote parameters.

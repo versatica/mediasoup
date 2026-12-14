@@ -5,7 +5,6 @@ const config = {
 	ignore: [
 		'node/src/fbsUtils.ts',
 		'node/src/rtpParametersFbsUtils.ts',
-		'node/src/rtpStreamStatsFbsUtils.ts',
 		'node/src/srtpParametersFbsUtils.ts',
 	],
 	ignoreDependencies: ['open-cli', 'supports-color'],

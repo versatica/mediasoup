@@ -16,6 +16,7 @@
 #include "RTC/RTP/RtpStreamSend.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/SeqManager.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/consumer.h>
@@ -75,6 +76,7 @@ namespace RTC
 		Consumer(
 		  SharedInterface* shared,
 		  const std::string& id,
+		  const std::string& transportStatsId,
 		  const std::string& producerId,
 		  RTC::Consumer::Listener* listener,
 		  const FBS::Transport::ConsumeRequest* data);
@@ -87,8 +89,8 @@ namespace RTC
 		flatbuffers::Offset<FBS::Consumer::BaseConsumerDump> FillBufferBase(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::Consumer::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
 		flatbuffers::Offset<FBS::Consumer::ConsumerScore> FillBufferScore(
 		  flatbuffers::FlatBufferBuilder& builder) const;
@@ -335,6 +337,10 @@ namespace RTC
 
 	public:
 		const std::string id;
+		/**
+		 * Id of the transport stats object of the Transport this Consumer belongs to.
+		 */
+		const std::string transportStatsId;
 		const std::string producerId;
 
 	private:

@@ -29,6 +29,7 @@
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include "RTC/SctpListener.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/transport.h>
 #ifdef MS_RTC_LOGGER_SEND_BURST
@@ -225,9 +226,6 @@ namespace RTC
 		flatbuffers::Offset<FBS::Transport::Dump> FillBufferBase(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStatsBase(
-		  flatbuffers::FlatBufferBuilder& builder);
-
 	public:
 		// Methods inherited from Channel::ChannelSocket::RequestHandler.
 
@@ -283,6 +281,9 @@ namespace RTC
 		virtual bool IsCongestionControlSupported() const = 0;
 
 		virtual bool IsPipe() const = 0;
+
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
 		virtual RTC::Producer* AssertAndGetProducerById(
 		  const std::string& producerId, const std::string& method) const final;
@@ -570,6 +571,10 @@ namespace RTC
 
 	public:
 		const std::string id;
+		/**
+		 * Id of the transport stats object.
+		 */
+		const std::string statsId;
 
 	protected:
 		SharedInterface* const shared;

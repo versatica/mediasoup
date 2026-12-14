@@ -3,7 +3,6 @@ import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
 	DirectTransport,
 	DirectTransportDump,
-	DirectTransportStat,
 	DirectTransportEvents,
 	DirectTransportObserver,
 	DirectTransportObserverEvents,
@@ -13,7 +12,6 @@ import {
 	TransportImpl,
 	TransportConstructorOptions,
 	parseBaseTransportDump,
-	parseBaseTransportStats,
 	parseTransportTraceEventData,
 } from './Transport';
 import type { SctpParameters } from './sctpParametersTypes';
@@ -108,24 +106,6 @@ export class DirectTransportImpl<
 		response.body(data);
 
 		return parseDirectTransportDumpResponse(data);
-	}
-
-	async getStats(): Promise<DirectTransportStat[]> {
-		logger.debug('getStats()');
-
-		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_GET_STATS,
-			undefined,
-			undefined,
-			this.internal.transportId
-		);
-
-		/* Decode Response. */
-		const data = new FbsDirectTransport.GetStatsResponse();
-
-		response.body(data);
-
-		return [parseGetStatsResponse(data)];
 	}
 
 	// eslint-disable-next-line @typescript-eslint/require-await
@@ -234,15 +214,4 @@ export function parseDirectTransportDumpResponse(
 	binary: FbsDirectTransport.DumpResponse
 ): BaseTransportDump {
 	return parseBaseTransportDump(binary.base()!);
-}
-
-function parseGetStatsResponse(
-	binary: FbsDirectTransport.GetStatsResponse
-): DirectTransportStat {
-	const base = parseBaseTransportStats(binary.base()!);
-
-	return {
-		...base,
-		type: 'direct-transport',
-	};
 }

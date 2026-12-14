@@ -28,10 +28,12 @@ namespace RTC
 	Producer::Producer(
 	  SharedInterface* shared,
 	  const std::string& id,
+	  const std::string& transportStatsId,
 	  RTC::Producer::Listener* listener,
 	  uint32_t rtcpSsrc,
 	  const FBS::Transport::ProduceRequest* data)
 	  : id(id),
+	    transportStatsId(transportStatsId),
 	    shared(shared),
 	    listener(listener),
 	    rtcpSsrc(rtcpSsrc),
@@ -307,24 +309,57 @@ namespace RTC
 		  this->paused);
 	}
 
-	flatbuffers::Offset<FBS::Producer::GetStatsResponse> Producer::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder)
+	void Producer::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
 	{
 		MS_TRACE();
 
-		std::vector<flatbuffers::Offset<FBS::RtpStream::Stats>> rtpStreams;
+		const int64_t nowMs = this->shared->GetTimeEpochMs();
 
-		for (auto* const rtpStream : this->rtpStreamByEncodingIdx)
+		// Payload type and id of the codec stats object of the codecs already added.
+		std::vector<std::pair<uint8_t, std::string>> codecStatsIds;
+
+		for (size_t i{ 0 }; i < this->rtpParameters.encodings.size(); ++i)
 		{
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+			auto* const rtpStream = this->rtpStreamByEncodingIdx[i];
+
 			if (!rtpStream)
 			{
 				continue;
 			}
 
-			rtpStreams.emplace_back(rtpStream->FillBufferStats(builder));
-		}
+			const auto* const codec =
+			  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+			  this->rtpParameters.GetCodecForEncoding(this->rtpParameters.encodings[i]);
+			const auto it = std::ranges::find_if(
+			  codecStatsIds,
+			  [codec](const std::pair<uint8_t, std::string>& entry) -> bool
+			  {
+				  const auto& [payloadType, statsId] = entry;
 
-		return FBS::Producer::CreateGetStatsResponseDirect(builder, std::addressof(rtpStreams));
+				  return payloadType == codec->payloadType;
+			  });
+
+			std::string codecStatsId;
+
+			if (it != codecStatsIds.end())
+			{
+				const auto& [payloadType, statsId] = *it;
+
+				codecStatsId = statsId;
+			}
+			else
+			{
+				codecStatsId =
+				  codec->FillBufferStats(builder, statsCollector, nowMs, this->transportStatsId, this->id);
+
+				codecStatsIds.emplace_back(codec->payloadType, codecStatsId);
+			}
+
+			rtpStream->FillBufferStats(
+			  builder, statsCollector, nowMs, this->transportStatsId, codecStatsId, this->rtpParameters.mid);
+		}
 	}
 
 	void Producer::HandleRequest(Channel::ChannelRequest* request)
@@ -344,9 +379,13 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::PRODUCER_GET_STATS:
 			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
+				RTC::StatsCollector statsCollector;
 
-				request->Accept(FBS::Response::Body::Producer_GetStatsResponse, responseOffset);
+				FillBufferStats(request->GetBufferBuilder(), statsCollector);
+
+				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
+
+				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
 
 				break;
 			}

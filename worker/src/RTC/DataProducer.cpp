@@ -4,6 +4,8 @@
 #include "RTC/DataProducer.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include "RTC/SCTP/public/AssociationInterface.hpp"
+#include <FBS/stats.h>
 
 namespace RTC
 {
@@ -97,23 +99,43 @@ namespace RTC
 		  this->paused);
 	}
 
-	flatbuffers::Offset<FBS::DataProducer::GetStatsResponse> DataProducer::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder) const
+	void DataProducer::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
 	{
 		MS_TRACE();
 
-		return FBS::DataProducer::CreateGetStatsResponseDirect(
+		const std::string statsId = "data-producer-" + this->id;
+
+		flatbuffers::Optional<uint16_t> sctpStreamId{ flatbuffers::nullopt };
+		flatbuffers::Optional<FBS::SctpAssociation::SctpState> sctpState{ flatbuffers::nullopt };
+
+		if (this->type == DataProducer::Type::SCTP)
+		{
+			sctpStreamId = this->sctpStreamParameters.streamId;
+			sctpState    = RTC::SCTP::AssociationInterface::AssociationStateToFbs(
+			  this->listener->OnDataProducerNeedSctpState(this));
+		}
+
+		const auto statsOffset = FBS::Stats::CreateDataProducerStatsDirect(
 		  builder,
+		  // id.
+		  statsId.c_str(),
 		  // timestamp.
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
+		  this->shared->GetTimeEpochMs(),
 		  // label.
 		  this->label.c_str(),
 		  // protocol.
 		  this->protocol.c_str(),
+		  // sctpStreamId.
+		  sctpStreamId,
+		  // sctpState.
+		  sctpState,
 		  // messagesReceived.
 		  this->messagesReceived,
 		  // bytesReceived.
 		  this->bytesReceived);
+
+		statsCollector.Add(builder, FBS::Stats::StatsData::DataProducerStats, statsOffset.Union());
 	}
 
 	void DataProducer::HandleRequest(Channel::ChannelRequest* request)
@@ -133,9 +155,13 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DATAPRODUCER_GET_STATS:
 			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
+				RTC::StatsCollector statsCollector;
 
-				request->Accept(FBS::Response::Body::DataProducer_GetStatsResponse, responseOffset);
+				FillBufferStats(request->GetBufferBuilder(), statsCollector);
+
+				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
+
+				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
 
 				break;
 			}

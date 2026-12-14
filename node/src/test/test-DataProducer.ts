@@ -266,11 +266,15 @@ test('dataProducer.getStats() succeeds', async () => {
 		ctx.dataProducerOptions1
 	);
 
-	await expect(dataProducer1.getStats()).resolves.toMatchObject([
+	await expect(dataProducer1.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-producer',
+			timestamp: expect.any(Number),
 			label: dataProducer1.label,
 			protocol: dataProducer1.protocol,
+			sctpStreamId: dataProducer1.sctpStreamParameters!.streamId,
+			sctpState: ctx.webRtcTransport1!.sctpState,
 			messagesReceived: 0,
 			bytesReceived: 0,
 		},
@@ -280,11 +284,15 @@ test('dataProducer.getStats() succeeds', async () => {
 		ctx.dataProducerOptions2
 	);
 
-	await expect(dataProducer2.getStats()).resolves.toMatchObject([
+	await expect(dataProducer2.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-producer',
+			timestamp: expect.any(Number),
 			label: dataProducer2.label,
 			protocol: dataProducer2.protocol,
+			sctpStreamId: dataProducer2.sctpStreamParameters!.streamId,
+			sctpState: ctx.webRtcTransport2!.sctpState,
 			messagesReceived: 0,
 			bytesReceived: 0,
 		},

@@ -4,7 +4,6 @@ import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
 	PlainTransport,
 	PlainTransportDump,
-	PlainTransportStat,
 	PlainTransportEvents,
 	PlainTransportObserver,
 	PlainTransportObserverEvents,
@@ -16,7 +15,6 @@ import {
 	parseSctpState,
 	parseTuple,
 	parseBaseTransportDump,
-	parseBaseTransportStats,
 	parseTransportTraceEventData,
 } from './Transport';
 import type {
@@ -162,24 +160,6 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 		response.body(data);
 
 		return parsePlainTransportDumpResponse(data);
-	}
-
-	async getStats(): Promise<PlainTransportStat[]> {
-		logger.debug('getStats()');
-
-		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_GET_STATS,
-			undefined,
-			undefined,
-			this.internal.transportId
-		);
-
-		/* Decode Response. */
-		const data = new FbsPlainTransport.GetStatsResponse();
-
-		response.body(data);
-
-		return [parseGetStatsResponse(data)];
 	}
 
 	async connect({
@@ -370,21 +350,6 @@ export function parsePlainTransportDumpResponse(
 		tuple: tuple,
 		rtcpTuple: rtcpTuple,
 		srtpParameters: srtpParameters,
-	};
-}
-
-function parseGetStatsResponse(
-	binary: FbsPlainTransport.GetStatsResponse
-): PlainTransportStat {
-	const base = parseBaseTransportStats(binary.base()!);
-
-	return {
-		...base,
-		type: 'plain-rtp-transport',
-		rtcpMux: binary.rtcpMux(),
-		comedia: binary.comedia(),
-		tuple: parseTuple(binary.tuple()!),
-		rtcpTuple: binary.rtcpTuple() ? parseTuple(binary.rtcpTuple()!) : undefined,
 	};
 }
 

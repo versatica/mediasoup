@@ -2,7 +2,6 @@ import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
 	Transport,
 	BaseTransportDump,
-	BaseTransportStats,
 	TransportEvents,
 	TransportObserverEvents,
 } from './TransportTypes';
@@ -30,10 +29,6 @@ export type DirectTransportOptions<
 };
 
 export type DirectTransportDump = BaseTransportDump;
-
-export type DirectTransportStat = BaseTransportStats & {
-	type: string;
-};
 
 export type DirectTransportEvents = TransportEvents & {
 	rtcp: [Buffer];
@@ -73,13 +68,6 @@ export interface DirectTransport<
 	 * @override
 	 */
 	dump(): Promise<DirectTransportDump>;
-
-	/**
-	 * Get DirectTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<DirectTransportStat[]>;
 
 	/**
 	 * NO-OP method in DirectTransport.

@@ -4,7 +4,6 @@ import type {
 	DataProducer,
 	DataProducerType,
 	DataProducerDump,
-	DataProducerStat,
 	DataProducerEvents,
 	DataProducerObserver,
 	DataProducerObserverEvents,
@@ -13,12 +12,15 @@ import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpParametersTypes';
 import { parseSctpStreamParameters } from './sctpParametersFbsUtils';
+import type { DataProducerStats } from './statsTypes';
+import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as FbsTransport from './fbs/transport';
 import * as FbsNotification from './fbs/notification';
 import * as FbsRequest from './fbs/request';
 import * as FbsDataProducer from './fbs/data-producer';
+import * as FbsStats from './fbs/stats';
 
 type DataProducerInternal = TransportInternal & {
 	dataProducerId: string;
@@ -194,7 +196,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		return parseDataProducerDumpResponse(produceResponse);
 	}
 
-	async getStats(): Promise<DataProducerStat[]> {
+	async getStats(): Promise<DataProducerStats[]> {
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
@@ -205,11 +207,11 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		);
 
 		/* Decode Response. */
-		const data = new FbsDataProducer.GetStatsResponse();
+		const data = new FbsStats.GetStatsResponse();
 
 		response.body(data);
 
-		return [parseDataProducerStats(data)];
+		return parseStats<DataProducerStats>(data);
 	}
 
 	async pause(): Promise<void> {
@@ -389,18 +391,5 @@ export function parseDataProducerDumpResponse(
 		label: data.label()!,
 		protocol: data.protocol()!,
 		paused: data.paused(),
-	};
-}
-
-function parseDataProducerStats(
-	binary: FbsDataProducer.GetStatsResponse
-): DataProducerStat {
-	return {
-		type: 'data-producer',
-		timestamp: Number(binary.timestamp()),
-		label: binary.label()!,
-		protocol: binary.protocol()!,
-		messagesReceived: Number(binary.messagesReceived()),
-		bytesReceived: Number(binary.bytesReceived()),
 	};
 }

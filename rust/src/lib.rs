@@ -60,6 +60,7 @@ pub mod router;
 mod rtp_parameters;
 mod sctp_parameters;
 mod srtp_parameters;
+mod stats;
 pub mod supported_rtp_capabilities;
 pub mod webrtc_server;
 pub mod worker;

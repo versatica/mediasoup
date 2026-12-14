@@ -13,6 +13,7 @@ pub use crate::ortc::{
 };
 use crate::producer::{Producer, ProducerId, ProducerOptions};
 use crate::router::Router;
+use crate::stats::parse_stats;
 use crate::worker::{Channel, RequestError};
 use crate::{ortc, uuid_based_wrapper_type};
 use async_executor::Executor;
@@ -25,6 +26,7 @@ use mediasoup_types::data_structures::{
 };
 use mediasoup_types::rtp_parameters::{MediaKind, RtpEncodingParameters};
 use mediasoup_types::sctp_parameters::SctpStreamParameters;
+use mediasoup_types::stats::Stats;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -246,6 +248,9 @@ pub trait Transport: Debug + Send + Sync {
     #[must_use]
     fn closed(&self) -> bool;
 
+    /// Returns current stats of the transport.
+    async fn get_stats(&self) -> Result<Vec<Stats>, RequestError>;
+
     /// Instructs the router to receive audio or video RTP (or SRTP depending on the transport).
     /// This is the way to inject media into mediasoup.
     ///
@@ -360,15 +365,9 @@ pub trait TransportGeneric: Transport + Clone + 'static {
     /// Dump data structure specific to each transport.
     #[doc(hidden)]
     type Dump: Debug + 'static;
-    /// Stats data structure specific to each transport.
-    type Stat: Debug + 'static;
 
     /// Dump Transport.
     async fn dump(&self) -> Result<Self::Dump, RequestError>;
-
-    /// Returns current RTC statistics of the transport. Each transport class produces a different
-    /// set of statistics.
-    async fn get_stats(&self) -> Result<Vec<Self::Stat>, RequestError>;
 }
 
 /// Error that caused [`Transport::produce`] to fail.
@@ -498,10 +497,17 @@ pub(super) trait TransportImpl: TransportGeneric {
             .await
     }
 
-    async fn get_stats_impl(&self) -> Result<response::Body, RequestError> {
-        self.channel()
+    async fn get_stats_impl(&self) -> Result<Vec<Stats>, RequestError> {
+        let response = self
+            .channel()
             .request(self.id(), TransportGetStatsRequest {})
-            .await
+            .await?;
+
+        if let response::Body::StatsGetStatsResponse(data) = response {
+            Ok(parse_stats(&data))
+        } else {
+            panic!("Wrong message from worker: {response:?}");
+        }
     }
 
     async fn set_max_incoming_bitrate_impl(&self, bitrate: u64) -> Result<(), RequestError> {

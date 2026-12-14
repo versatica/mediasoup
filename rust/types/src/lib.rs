@@ -8,3 +8,4 @@ pub mod rtp_parameters;
 pub mod scalability_modes;
 pub mod sctp_parameters;
 pub mod srtp_parameters;
+pub mod stats;

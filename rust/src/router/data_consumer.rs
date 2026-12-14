@@ -9,6 +9,7 @@ use crate::messages::{
     DataConsumerRemoveSubchannelRequest, DataConsumerResumeRequest, DataConsumerSendRequest,
     DataConsumerSetBufferedAmountLowThresholdRequest, DataConsumerSetSubchannelsRequest,
 };
+use crate::stats::parse_stats;
 use crate::transport::Transport;
 use crate::uuid_based_wrapper_type;
 use crate::worker::{Channel, NotificationParseError, RequestError, SubscriptionHandler};
@@ -18,6 +19,7 @@ use log::{debug, error};
 use mediasoup_sys::fbs::{data_consumer, notification, response};
 use mediasoup_types::data_structures::{AppData, WebRtcMessage};
 use mediasoup_types::sctp_parameters::SctpStreamParameters;
+use mediasoup_types::stats::{DataConsumerStats, Stats};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -187,36 +189,6 @@ impl<'a> TryFromFbs<'a> for DataConsumerDump {
             subchannels: dump.subchannels.clone(),
             data_producer_paused: dump.data_producer_paused,
         })
-    }
-}
-
-/// RTC statistics of the data consumer.
-#[derive(Debug, Clone, PartialOrd, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-#[allow(missing_docs)]
-pub struct DataConsumerStat {
-    // `type` field is present in worker, but ignored here
-    pub timestamp: u64,
-    pub label: String,
-    pub protocol: String,
-    pub messages_sent: u64,
-    pub bytes_sent: u64,
-    pub buffered_amount: u32,
-}
-
-impl FromFbs for DataConsumerStat {
-    type FbsType = data_consumer::GetStatsResponse;
-
-    fn from_fbs(stats: &Self::FbsType) -> Self {
-        Self {
-            timestamp: stats.timestamp,
-            label: stats.label.to_string(),
-            protocol: stats.protocol.to_string(),
-            messages_sent: stats.messages_sent,
-            bytes_sent: stats.bytes_sent,
-            buffered_amount: stats.buffered_amount,
-        }
     }
 }
 
@@ -709,7 +681,7 @@ impl DataConsumer {
     ///
     /// Check the [RTC Statistics](https://mediasoup.org/documentation/v3/mediasoup/rtc-statistics/)
     /// section for more details (TypeScript-oriented, but concepts apply here as well).
-    pub async fn get_stats(&self) -> Result<Vec<DataConsumerStat>, RequestError> {
+    pub async fn get_stats(&self) -> Result<Vec<DataConsumerStats>, RequestError> {
         debug!("get_stats()");
 
         let response = self
@@ -718,8 +690,14 @@ impl DataConsumer {
             .request(self.id(), DataConsumerGetStatsRequest {})
             .await?;
 
-        if let response::Body::DataConsumerGetStatsResponse(data) = response {
-            Ok(vec![DataConsumerStat::from_fbs(&data)])
+        if let response::Body::StatsGetStatsResponse(data) = response {
+            Ok(parse_stats(&data)
+                .into_iter()
+                .map(|stats| match stats {
+                    Stats::DataConsumer(stats) => stats,
+                    stats => panic!("Wrong stats from worker: {stats:?}"),
+                })
+                .collect())
         } else {
             panic!("Wrong message from worker: {response:?}");
         }

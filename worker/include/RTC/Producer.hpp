@@ -12,6 +12,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/producer.h>
@@ -143,6 +144,7 @@ namespace RTC
 		Producer(
 		  SharedInterface* shared,
 		  const std::string& id,
+		  const std::string& transportStatsId,
 		  RTC::Producer::Listener* listener,
 		  uint32_t rtcpSsrc,
 		  const FBS::Transport::ProduceRequest* data);
@@ -153,8 +155,8 @@ namespace RTC
 		flatbuffers::Offset<FBS::Producer::DumpResponse> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::Producer::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
 		RTC::RTP::Media::Kind GetKind() const
 		{
@@ -338,6 +340,10 @@ namespace RTC
 
 	public:
 		const std::string id;
+		/**
+		 * Id of the transport stats object of the Transport this Producer belongs to.
+		 */
+		const std::string transportStatsId;
 
 	private:
 		SharedInterface* const shared;

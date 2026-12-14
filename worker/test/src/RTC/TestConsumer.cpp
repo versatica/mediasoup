@@ -171,6 +171,7 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 		return std::make_unique<RTC::Consumer>(
 		  std::addressof(shared),
 		  consumeRequest->consumerId()->str(),
+		  "transportId",
 		  consumeRequest->producerId()->str(),
 		  listener,
 		  consumeRequest);
@@ -496,6 +497,7 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 	const auto consumer = std::make_unique<RTC::Consumer>(
 	  std::addressof(mockShared),
 	  consumeRequest->consumerId()->str(),
+	  "transportId",
 	  consumeRequest->producerId()->str(),
 	  std::addressof(listener),
 	  consumeRequest);

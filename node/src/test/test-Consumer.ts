@@ -946,13 +946,39 @@ test('consumer.getStats() succeeds', async () => {
 		rtpCapabilities: ctx.consumerDeviceCapabilities,
 	});
 
-	await expect(audioConsumer.getStats()).resolves.toEqual([
-		expect.objectContaining({
+	await expect(audioConsumer.getStats()).resolves.toStrictEqual([
+		{
+			id: expect.any(String),
 			type: 'outbound-rtp',
-			kind: 'audio',
-			mimeType: 'audio/opus',
+			timestamp: expect.any(Number),
 			ssrc: audioConsumer.rtpParameters.encodings![0]!.ssrc,
-		}),
+			kind: 'audio',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			mid: audioConsumer.rtpParameters.mid,
+			active: false,
+			packetsSent: 0,
+			bytesSent: 0,
+			headerBytesSent: 0,
+			retransmittedPacketsSent: 0,
+			retransmittedBytesSent: 0,
+			nackCount: 0,
+			pliCount: 0,
+			firCount: 0,
+			score: expect.any(Number),
+			bitrate: 0,
+		},
+		{
+			id: expect.any(String),
+			type: 'codec',
+			timestamp: expect.any(Number),
+			transportId: expect.any(String),
+			payloadType: 100,
+			mimeType: 'audio/opus',
+			clockRate: 48000,
+			channels: 2,
+			sdpFmtpLine: 'useinbandfec=1;usedtx=1;foo=222.222;bar=333',
+		},
 	]);
 
 	const videoConsumer = await ctx.webRtcTransport2!.consume({
@@ -960,13 +986,40 @@ test('consumer.getStats() succeeds', async () => {
 		rtpCapabilities: ctx.consumerDeviceCapabilities,
 	});
 
-	await expect(videoConsumer.getStats()).resolves.toEqual([
-		expect.objectContaining({
+	await expect(videoConsumer.getStats()).resolves.toStrictEqual([
+		{
+			id: expect.any(String),
 			type: 'outbound-rtp',
-			kind: 'video',
-			mimeType: 'video/H264',
+			timestamp: expect.any(Number),
 			ssrc: videoConsumer.rtpParameters.encodings![0]!.ssrc,
-		}),
+			kind: 'video',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			mid: videoConsumer.rtpParameters.mid,
+			rtxSsrc: videoConsumer.rtpParameters.encodings![0]!.rtx!.ssrc,
+			active: false,
+			scalabilityMode: expect.any(String),
+			packetsSent: 0,
+			bytesSent: 0,
+			headerBytesSent: 0,
+			retransmittedPacketsSent: 0,
+			retransmittedBytesSent: 0,
+			nackCount: 0,
+			pliCount: 0,
+			firCount: 0,
+			score: expect.any(Number),
+			bitrate: 0,
+		},
+		{
+			id: expect.any(String),
+			type: 'codec',
+			timestamp: expect.any(Number),
+			transportId: expect.any(String),
+			payloadType: 103,
+			mimeType: 'video/H264',
+			clockRate: 90000,
+			sdpFmtpLine: 'packetization-mode=1;profile-level-id=4d0032',
+		},
 	]);
 }, 2000);
 

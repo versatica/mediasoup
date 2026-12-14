@@ -6,7 +6,6 @@ import type {
 	PipeTransport,
 	PipeConsumerOptions,
 	PipeTransportDump,
-	PipeTransportStat,
 	PipeTransportEvents,
 	PipeTransportObserver,
 	PipeTransportObserverEvents,
@@ -16,7 +15,6 @@ import {
 	TransportImpl,
 	TransportConstructorOptions,
 	parseBaseTransportDump,
-	parseBaseTransportStats,
 	parseSctpState,
 	parseTuple,
 	parseTransportTraceEventData,
@@ -166,24 +164,6 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 		response.body(data);
 
 		return parsePipeTransportDumpResponse(data);
-	}
-
-	async getStats(): Promise<PipeTransportStat[]> {
-		logger.debug('getStats()');
-
-		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_GET_STATS,
-			undefined,
-			undefined,
-			this.internal.transportId
-		);
-
-		/* Decode Response. */
-		const data = new FbsPipeTransport.GetStatsResponse();
-
-		response.body(data);
-
-		return [parseGetStatsResponse(data)];
 	}
 
 	async connect({
@@ -400,18 +380,6 @@ export function parsePipeTransportDumpResponse(
 		tuple: tuple,
 		rtx: binary.rtx(),
 		srtpParameters: srtpParameters,
-	};
-}
-
-function parseGetStatsResponse(
-	binary: FbsPipeTransport.GetStatsResponse
-): PipeTransportStat {
-	const base = parseBaseTransportStats(binary.base()!);
-
-	return {
-		...base,
-		type: 'pipe-transport',
-		tuple: parseTuple(binary.tuple()!),
 	};
 }
 

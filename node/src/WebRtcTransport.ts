@@ -8,14 +8,12 @@ import type {
 	DtlsParameters,
 	FingerprintAlgorithm,
 	DtlsFingerprint,
-	IceRole,
 	IceState,
 	IceCandidateType,
 	IceCandidateTcpType,
 	DtlsRole,
 	DtlsState,
 	WebRtcTransportDump,
-	WebRtcTransportStat,
 	WebRtcTransportEvents,
 	WebRtcTransportObserver,
 	WebRtcTransportObserverEvents,
@@ -26,7 +24,6 @@ import {
 	TransportConstructorOptions,
 	parseSctpState,
 	parseBaseTransportDump,
-	parseBaseTransportStats,
 	parseProtocol,
 	parseTransportTraceEventData,
 	parseTuple,
@@ -46,7 +43,6 @@ import { DtlsState as FbsDtlsState } from './fbs/web-rtc-transport/dtls-state';
 import { DtlsRole as FbsDtlsRole } from './fbs/web-rtc-transport/dtls-role';
 import { FingerprintAlgorithm as FbsFingerprintAlgorithm } from './fbs/web-rtc-transport/fingerprint-algorithm';
 import { IceState as FbsIceState } from './fbs/web-rtc-transport/ice-state';
-import { IceRole as FbsIceRole } from './fbs/web-rtc-transport/ice-role';
 import { IceCandidateType as FbsIceCandidateType } from './fbs/web-rtc-transport/ice-candidate-type';
 import { IceCandidateTcpType as FbsIceCandidateTcpType } from './fbs/web-rtc-transport/ice-candidate-tcp-type';
 
@@ -229,24 +225,6 @@ export class WebRtcTransportImpl<
 		response.body(data);
 
 		return parseWebRtcTransportDumpResponse(data);
-	}
-
-	async getStats(): Promise<WebRtcTransportStat[]> {
-		logger.debug('getStats()');
-
-		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_GET_STATS,
-			undefined,
-			undefined,
-			this.internal.transportId
-		);
-
-		/* Decode Response. */
-		const data = new FbsWebRtcTransport.GetStatsResponse();
-
-		response.body(data);
-
-		return [parseGetStatsResponse(data)];
 	}
 
 	async connect({
@@ -459,18 +437,6 @@ function iceStateFromFbs(fbsIceState: FbsIceState): IceState {
 	}
 }
 
-function iceRoleFromFbs(role: FbsIceRole): IceRole {
-	switch (role) {
-		case FbsIceRole.CONTROLLED: {
-			return 'controlled';
-		}
-
-		case FbsIceRole.CONTROLLING: {
-			return 'controlling';
-		}
-	}
-}
-
 function iceCandidateTypeFromFbs(type: FbsIceCandidateType): IceCandidateType {
 	switch (type) {
 		case FbsIceCandidateType.HOST: {
@@ -648,23 +614,6 @@ function createConnectRequest({
 		builder,
 		dtlsParametersOffset
 	);
-}
-
-function parseGetStatsResponse(
-	binary: FbsWebRtcTransport.GetStatsResponse
-): WebRtcTransportStat {
-	const base = parseBaseTransportStats(binary.base()!);
-
-	return {
-		...base,
-		type: 'webrtc-transport',
-		iceRole: iceRoleFromFbs(binary.iceRole()),
-		iceState: iceStateFromFbs(binary.iceState()),
-		iceSelectedTuple: binary.iceSelectedTuple()
-			? parseTuple(binary.iceSelectedTuple()!)
-			: undefined,
-		dtlsState: dtlsStateFromFbs(binary.dtlsState()),
-	};
 }
 
 function parseIceCandidate(

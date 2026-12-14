@@ -181,59 +181,12 @@ namespace RTC
 		return FBS::PipeTransport::CreateDumpResponse(builder, base, tuple, this->rtx, srtpParameters);
 	}
 
-	flatbuffers::Offset<FBS::PipeTransport::GetStatsResponse> PipeTransport::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder)
-	{
-		MS_TRACE();
-
-		// Add tuple.
-		flatbuffers::Offset<FBS::Transport::Tuple> tuple;
-
-		if (this->tuple)
-		{
-			tuple = this->tuple->FillBuffer(builder);
-		}
-		else
-		{
-			const std::string& localIp = this->listenInfo.announcedAddress.empty()
-			                               ? this->udpSocket->GetLocalIp()
-			                               : this->listenInfo.announcedAddress;
-
-			tuple = FBS::Transport::CreateTupleDirect(
-			  builder,
-			  // localIp.
-			  localIp.c_str(),
-			  // localPort.
-			  this->udpSocket->GetLocalPort(),
-			  // remoteIp.
-			  nullptr,
-			  // remotePort.
-			  0,
-			  // protocol.
-			  FBS::Transport::Protocol::UDP);
-		}
-
-		// Base Transport stats.
-		const auto base = Transport::FillBufferStatsBase(builder);
-
-		return FBS::PipeTransport::CreateGetStatsResponse(builder, base, tuple);
-	}
-
 	void PipeTransport::HandleRequest(Channel::ChannelRequest* request)
 	{
 		MS_TRACE();
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_GET_STATS:
-			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
-
-				request->Accept(FBS::Response::Body::PipeTransport_GetStatsResponse, responseOffset);
-
-				break;
-			}
-
 			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());

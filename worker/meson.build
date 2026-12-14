@@ -195,6 +195,7 @@ common_sources = [
   'src/RTC/SimpleProducerStreamManager.cpp',
   'src/RTC/SimulcastProducerStreamManager.cpp',
   'src/RTC/SrtpSession.cpp',
+  'src/RTC/StatsCollector.cpp',
   'src/RTC/SubchannelsCodec.cpp',
   'src/RTC/SvcProducerStreamManager.cpp',
   'src/RTC/TcpConnection.cpp',

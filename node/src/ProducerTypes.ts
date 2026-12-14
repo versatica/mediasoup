@@ -2,7 +2,11 @@ import type { EnhancedEventEmitter } from './enhancedEvents';
 import type { MediaKind, RtpParameters } from './rtpParametersTypes';
 import type { RtpCodecsEncodingsMapping } from './ortc';
 import type { RtpStreamDump } from './ConsumerTypes';
-import type { RtpStreamRecvStats } from './rtpStreamStatsTypes';
+import type {
+	InboundRtpStats,
+	RemoteOutboundRtpStats,
+	CodecStats,
+} from './statsTypes';
 import type { AppData } from './types';
 
 export type ProducerOptions<ProducerAppData extends AppData = AppData> = {
@@ -98,8 +102,6 @@ export type ProducerDump = {
 	traceEventTypes: string[];
 	paused: boolean;
 };
-
-export type ProducerStat = RtpStreamRecvStats;
 
 /**
  * Valid types for 'trace' event.
@@ -232,7 +234,9 @@ export interface Producer<
 	/**
 	 * Get Producer stats.
 	 */
-	getStats(): Promise<ProducerStat[]>;
+	getStats(): Promise<
+		(InboundRtpStats | RemoteOutboundRtpStats | CodecStats)[]
+	>;
 
 	/**
 	 * Pause the Producer.

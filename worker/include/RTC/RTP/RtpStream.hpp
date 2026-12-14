@@ -124,9 +124,6 @@ namespace RTC
 			virtual flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
-			virtual flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
-			  flatbuffers::FlatBufferBuilder& builder);
-
 			uint32_t GetEncodingIdx() const
 			{
 				return this->params.encodingIdx;

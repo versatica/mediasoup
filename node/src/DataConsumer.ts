@@ -4,7 +4,6 @@ import type {
 	DataConsumer,
 	DataConsumerType,
 	DataConsumerDump,
-	DataConsumerStat,
 	DataConsumerEvents,
 	DataConsumerObserver,
 	DataConsumerObserverEvents,
@@ -13,6 +12,8 @@ import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpParametersTypes';
 import { parseSctpStreamParameters } from './sctpParametersFbsUtils';
+import type { DataConsumerStats } from './statsTypes';
+import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as fbsUtils from './fbsUtils';
@@ -20,6 +21,7 @@ import { Event, Notification } from './fbs/notification';
 import * as FbsTransport from './fbs/transport';
 import * as FbsRequest from './fbs/request';
 import * as FbsDataConsumer from './fbs/data-consumer';
+import * as FbsStats from './fbs/stats';
 
 type DataConsumerInternal = TransportInternal & {
 	dataConsumerId: string;
@@ -221,7 +223,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		return parseDataConsumerDumpResponse(dumpResponse);
 	}
 
-	async getStats(): Promise<DataConsumerStat[]> {
+	async getStats(): Promise<DataConsumerStats[]> {
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
@@ -232,11 +234,11 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		);
 
 		/* Decode Response. */
-		const data = new FbsDataConsumer.GetStatsResponse();
+		const data = new FbsStats.GetStatsResponse();
 
 		response.body(data);
 
-		return [parseDataConsumerStats(data)];
+		return parseStats<DataConsumerStats>(data);
 	}
 
 	async pause(): Promise<void> {
@@ -621,19 +623,5 @@ export function parseDataConsumerDumpResponse(
 		paused: data.paused(),
 		dataProducerPaused: data.dataProducerPaused(),
 		subchannels: fbsUtils.parseVector(data, 'subchannels'),
-	};
-}
-
-function parseDataConsumerStats(
-	binary: FbsDataConsumer.GetStatsResponse
-): DataConsumerStat {
-	return {
-		type: 'data-consumer',
-		timestamp: Number(binary.timestamp()),
-		label: binary.label()!,
-		protocol: binary.protocol()!,
-		messagesSent: Number(binary.messagesSent()),
-		bytesSent: Number(binary.bytesSent()),
-		bufferedAmount: binary.bufferedAmount(),
 	};
 }

@@ -113,14 +113,6 @@ table DumpResponse {
     dtls_state: DtlsState;
 }
 
-table GetStatsResponse {
-    base: FBS.Transport.Stats (required);
-    ice_role: IceRole;
-    ice_state: IceState;
-    ice_selected_tuple: FBS.Transport.Tuple;
-    dtls_state: DtlsState;
-}
-
 // Notifications from Worker.
 
 table IceSelectedTupleChangeNotification {

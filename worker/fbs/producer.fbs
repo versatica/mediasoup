@@ -29,10 +29,6 @@ table DumpResponse {
     paused: bool;
 }
 
-table GetStatsResponse {
-    stats: [FBS.RtpStream.Stats] (required);
-}
-
 table SendNotification {
     data: [uint8] (required);
 }
