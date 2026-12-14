@@ -678,26 +678,31 @@ pub(super) trait TransportImpl: TransportGeneric {
         let rtp_parameters = if transport_type == TransportType::Pipe {
             ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx)
         } else {
+            let mid = mid.filter(|mid| !mid.is_empty());
+            let enable_mid = !pipe || mid.is_some();
             let mut rtp_parameters = ortc::get_consumer_rtp_parameters(
                 producer.consumable_rtp_parameters(),
                 &rtp_capabilities,
                 pipe,
+                enable_mid,
                 enable_rtx,
                 enable_bwe,
             )
             .map_err(ConsumeError::BadConsumerRtpParameters)?;
 
-            if !pipe {
-                // Set MID.
-                rtp_parameters.mid = mid.or_else(|| {
-                    // We use up to 8 bytes for MID (string).
-                    let next_mid_for_consumers = self
-                        .next_mid_for_consumers()
-                        .fetch_add(1, Ordering::Relaxed);
-                    let mid = next_mid_for_consumers % 100_000_000;
-                    Some(format!("{mid}"))
-                })
-            }
+            // Set MID. A pipe consumer only gets one if given.
+            rtp_parameters.mid = mid.or_else(|| {
+                if !enable_mid {
+                    return None;
+                }
+
+                // We use up to 8 bytes for MID (string).
+                let next_mid_for_consumers = self
+                    .next_mid_for_consumers()
+                    .fetch_add(1, Ordering::Relaxed);
+                let mid = next_mid_for_consumers % 100_000_000;
+                Some(format!("{mid}"))
+            });
 
             rtp_parameters
         };

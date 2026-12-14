@@ -585,20 +585,22 @@ export function canConsume(
 /**
  * Generate RTP parameters for a specific Consumer.
  *
- * It reduces encodings to just one and takes into account given RTP
- * capabilities to reduce codecs, codecs' RTCP feedback and header extensions,
- * and also enables or disables RTX.
+ * It reduces encodings to just one unless `pipe` is set, takes into account
+ * given RTP capabilities to reduce codecs, codecs' RTCP feedback and header
+ * extensions, and also enables or disables MID, RTX and BWE.
  */
 export function getConsumerRtpParameters({
 	consumableRtpParameters,
 	remoteRtpCapabilities,
 	pipe,
+	enableMid,
 	enableRtx,
 	enableBwe,
 }: {
 	consumableRtpParameters: RtpParameters;
 	remoteRtpCapabilities: RtpCapabilities;
 	pipe: boolean;
+	enableMid: boolean;
 	enableRtx: boolean;
 	enableBwe: boolean;
 }): RtpParameters {
@@ -673,6 +675,13 @@ export function getConsumerRtpParameters({
 				capExt => capExt.preferredId === ext.id && capExt.uri === ext.uri
 			)
 		);
+
+	// A Consumer without MID must not announce the MID header extension.
+	if (!enableMid) {
+		consumerParams.headerExtensions = consumerParams.headerExtensions.filter(
+			ext => ext.uri !== 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		);
+	}
 
 	// A transport that doesn't run bandwidth estimation must not negotiate it.
 	// Dropping its header extensions is enough, since the RTCP feedback below is
