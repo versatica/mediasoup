@@ -665,21 +665,19 @@ export abstract class TransportImpl<
 			enableBwe: this.enableBwe,
 		});
 
-		// Set MID.
-		if (!pipe) {
-			if (mid) {
-				rtpParameters.mid = mid;
-			} else {
-				rtpParameters.mid = `${this.#nextMidForConsumers++}`;
+		// Set MID. Pipe Consumers only get one if given.
+		if (mid) {
+			rtpParameters.mid = mid;
+		} else if (!pipe) {
+			rtpParameters.mid = `${this.#nextMidForConsumers++}`;
 
-				// We use up to 8 bytes for MID (string).
-				if (this.#nextMidForConsumers === 100000000) {
-					logger.error(
-						`consume() | reaching max MID value "${this.#nextMidForConsumers}"`
-					);
+			// We use up to 8 bytes for MID (string).
+			if (this.#nextMidForConsumers === 100000000) {
+				logger.error(
+					`consume() | reaching max MID value "${this.#nextMidForConsumers}"`
+				);
 
-					this.#nextMidForConsumers = 0;
-				}
+				this.#nextMidForConsumers = 0;
 			}
 		}
 

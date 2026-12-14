@@ -688,17 +688,19 @@ pub(super) trait TransportImpl: TransportGeneric {
             )
             .map_err(ConsumeError::BadConsumerRtpParameters)?;
 
-            if !pipe {
-                // Set MID.
-                rtp_parameters.mid = mid.or_else(|| {
-                    // We use up to 8 bytes for MID (string).
-                    let next_mid_for_consumers = self
-                        .next_mid_for_consumers()
-                        .fetch_add(1, Ordering::Relaxed);
-                    let mid = next_mid_for_consumers % 100_000_000;
-                    Some(format!("{mid}"))
-                })
-            }
+            // Set MID. Pipe consumers only get one if given.
+            rtp_parameters.mid = mid.or_else(|| {
+                if pipe {
+                    return None;
+                }
+
+                // We use up to 8 bytes for MID (string).
+                let next_mid_for_consumers = self
+                    .next_mid_for_consumers()
+                    .fetch_add(1, Ordering::Relaxed);
+                let mid = next_mid_for_consumers % 100_000_000;
+                Some(format!("{mid}"))
+            });
 
             rtp_parameters
         };

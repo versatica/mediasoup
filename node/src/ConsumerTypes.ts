@@ -38,7 +38,7 @@ export type ConsumerOptions<ConsumerAppData extends AppData = AppData> = {
 
 	/**
 	 * The MID for the Consumer. If not specified or empty, a sequentially
-	 * growing number will be assigned.
+	 * growing number will be assigned, unless `pipe` is set.
 	 */
 	mid?: string;
 
