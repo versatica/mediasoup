@@ -390,6 +390,7 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 		consumableRtpParameters,
 		remoteRtpCapabilities,
 		pipe: false,
+		enableMid: true,
 		enableRtx: true,
 		enableBwe: true,
 	});

@@ -764,6 +764,7 @@ pub(crate) fn get_consumer_rtp_parameters(
     consumable_rtp_parameters: &RtpParameters,
     remote_rtp_capabilities: &RtpCapabilities,
     pipe: bool,
+    enable_mid: bool,
     enable_rtx: bool,
     enable_bwe: bool,
 ) -> Result<RtpParameters, ConsumerRtpParametersError> {
@@ -841,6 +842,13 @@ pub(crate) fn get_consumer_rtp_parameters(
         })
         .cloned()
         .collect();
+
+    // A consumer without MID must not announce the MID header extension.
+    if !enable_mid {
+        consumer_params
+            .header_extensions
+            .retain(|ext| ext.uri != RtpHeaderExtensionUri::Mid);
+    }
 
     // A transport that doesn't run bandwidth estimation must not negotiate it. Dropping its header
     // extensions is enough, since the RTCP feedback below is reduced out of them.
