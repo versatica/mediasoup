@@ -668,6 +668,8 @@ namespace RTC
 				// Update MID RTP extension value.
 				const auto& mid = consumer->GetRtpParameters().mid;
 
+				// TODO: Don't send the MID extension for Consumers without MID, which
+				// send whatever MID the shared packet holds.
 				if (!mid.empty())
 				{
 					packet->UpdateMid(mid);

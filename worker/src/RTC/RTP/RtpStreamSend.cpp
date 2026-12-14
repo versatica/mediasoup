@@ -658,6 +658,8 @@ namespace RTC
 				}
 
 				// Update MID RTP extension value.
+				// TODO: Don't send the MID extension for Consumers without MID, which
+				// retransmit whatever MID the stored packet holds.
 				if (!this->mid.empty())
 				{
 					packet->ReadMid(origMid);
