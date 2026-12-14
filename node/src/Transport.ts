@@ -5,18 +5,10 @@ import * as ortc from './ortc';
 import type {
 	Transport,
 	TransportType,
-	TransportProtocol,
-	TransportPortRange,
-	TransportSocketFlags,
-	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
 	RtpListenerDump,
 	SctpListenerDump,
-	RecvRtpHeaderExtensions,
 	BaseTransportDump,
 	TransportTraceEventType,
-	TransportTraceEventData,
 	TransportEvents,
 	TransportObserver,
 } from './TransportTypes';
@@ -27,11 +19,7 @@ import type { PlainTransportData } from './PlainTransport';
 import type { PipeTransportData } from './PipeTransport';
 import type { DirectTransportData } from './DirectTransport';
 import type { Producer, ProducerOptions } from './ProducerTypes';
-import {
-	ProducerImpl,
-	producerTypeFromFbs,
-	producerTypeToFbs,
-} from './Producer';
+import { ProducerImpl } from './Producer';
 import type {
 	Consumer,
 	ConsumerOptions,
@@ -64,27 +52,16 @@ import type {
 	RtpCapabilities,
 	RtpParameters,
 } from './rtpParametersTypes';
-import {
-	serializeRtpEncodingParameters,
-	serializeRtpParameters,
-} from './rtpParametersFbsUtils';
-import { serializeRtpMapping } from './rtpMappingFbsUtils';
 import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 	SctpStreamParameters,
 } from './sctpParametersTypes';
-import {
-	parseSctpParameters,
-	serializeSctpStreamParameters,
-} from './sctpParametersFbsUtils';
-import type { SctpTransportStats } from './statsTypes';
-import { parseStats } from './statsFbsUtils';
+import type { CertificateStats, SctpTransportStats } from './statsTypes';
 import type { AppData } from './types';
 import { NotFoundError } from './errors';
 import * as utils from './utils';
-import * as fbsUtils from './fbsUtils';
-import { TraceDirection as FbsTraceDirection } from './fbs/common';
+import * as fbsConversions from './fbsConversions';
 import * as FbsRequest from './fbs/request';
 import type { Response as FbsResponse } from './fbs/response';
 import { MediaKind as FbsMediaKind } from './fbs/rtp-parameters/media-kind';
@@ -95,7 +72,6 @@ import * as FbsTransport from './fbs/transport';
 import * as FbsRouter from './fbs/router';
 import * as FbsRtpParameters from './fbs/rtp-parameters';
 import * as FbsStats from './fbs/stats';
-import { SctpState as FbsSctpState } from './fbs/sctp-association/sctp-state';
 import { SctpNegotiatedCapabilities as FbsSctpNegotiatedCapabilities } from './fbs/sctp-association/sctp-negotiated-capabilities';
 
 export type TransportConstructorOptions<TransportAppData> = {
@@ -414,7 +390,7 @@ export abstract class TransportImpl<
 
 	abstract dump(): Promise<BaseTransportDump>;
 
-	async getStats(): Promise<SctpTransportStats[]> {
+	async getStats(): Promise<(CertificateStats | SctpTransportStats)[]> {
 		logger.debug('getStats()');
 
 		const response = await this.channel.request(
@@ -429,7 +405,9 @@ export abstract class TransportImpl<
 
 		response.body(data);
 
-		return parseStats<SctpTransportStats>(data);
+		return fbsConversions.statsFromFbs<CertificateStats | SctpTransportStats>(
+			data
+		);
 	}
 
 	abstract connect(params: unknown): Promise<void>;
@@ -607,7 +585,7 @@ export abstract class TransportImpl<
 		const data = {
 			kind,
 			rtpParameters: clonedRtpParameters,
-			type: producerTypeFromFbs(status.type),
+			type: fbsConversions.producerTypeFromFbs(status.type),
 			consumableRtpParameters,
 		};
 
@@ -1047,7 +1025,9 @@ export abstract class TransportImpl<
 
 		for (const eventType of types) {
 			try {
-				fbsEventTypes.push(transportTraceEventTypeToFbs(eventType));
+				fbsEventTypes.push(
+					fbsConversions.transportTraceEventTypeToFbs(eventType)
+				);
 			} catch (error) {
 				// Ignore invalid event types.
 			}
@@ -1118,136 +1098,41 @@ export abstract class TransportImpl<
 	}
 }
 
-export function portRangeToFbs(
-	portRange: TransportPortRange = { min: 0, max: 0 }
-): FbsTransport.PortRangeT {
-	return new FbsTransport.PortRangeT(portRange.min, portRange.max);
-}
-
-export function socketFlagsToFbs(
-	flags: TransportSocketFlags = {}
-): FbsTransport.SocketFlagsT {
-	return new FbsTransport.SocketFlagsT(
-		Boolean(flags.ipv6Only),
-		Boolean(flags.udpReusePort)
-	);
-}
-
-export function parseSctpState(fbsSctpState: FbsSctpState): SctpState {
-	switch (fbsSctpState) {
-		case FbsSctpState.NEW: {
-			return 'new';
-		}
-
-		case FbsSctpState.CONNECTING: {
-			return 'connecting';
-		}
-
-		case FbsSctpState.CONNECTED: {
-			return 'connected';
-		}
-
-		case FbsSctpState.FAILED: {
-			return 'failed';
-		}
-
-		case FbsSctpState.CLOSED: {
-			return 'closed';
-		}
-	}
-}
-
-export function parseProtocol(
-	protocol: FbsTransport.Protocol
-): TransportProtocol {
-	switch (protocol) {
-		case FbsTransport.Protocol.UDP: {
-			return 'udp';
-		}
-
-		case FbsTransport.Protocol.TCP: {
-			return 'tcp';
-		}
-	}
-}
-
-export function serializeProtocol(
-	protocol: TransportProtocol
-): FbsTransport.Protocol {
-	switch (protocol) {
-		case 'udp': {
-			return FbsTransport.Protocol.UDP;
-		}
-
-		case 'tcp': {
-			return FbsTransport.Protocol.TCP;
-		}
-	}
-}
-
-export function serializeSctpZeroChecksum(
-	sctpZeroChecksum: SctpZeroChecksum
-): FbsTransport.SctpZeroChecksum {
-	switch (sctpZeroChecksum) {
-		case 'sctp-over-dtls': {
-			return FbsTransport.SctpZeroChecksum.SCTP_OVER_DTLS;
-		}
-
-		case 'trusted-network': {
-			return FbsTransport.SctpZeroChecksum.TRUSTED_NETWORK;
-		}
-
-		case 'none': {
-			return FbsTransport.SctpZeroChecksum.NONE;
-		}
-
-		default: {
-			throw new TypeError(`invalid sctpZeroChecksum: ${sctpZeroChecksum}`);
-		}
-	}
-}
-
-export function parseTuple(binary: FbsTransport.Tuple): TransportTuple {
-	return {
-		// @deprecated Use localAddress instead.
-		localIp: binary.localAddress()!,
-		localAddress: binary.localAddress()!,
-		localPort: binary.localPort(),
-		remoteIp: binary.remoteIp() ?? undefined,
-		remotePort: binary.remotePort(),
-		protocol: parseProtocol(binary.protocol()),
-	};
-}
-
 export function parseBaseTransportDump(
 	binary: FbsTransport.Dump
 ): BaseTransportDump {
 	// Retrieve producerIds.
-	const producerIds = fbsUtils.parseVector<string>(binary, 'producerIds');
+	const producerIds = fbsConversions.vectorFromFbs<string>(
+		binary,
+		'producerIds'
+	);
 	// Retrieve consumerIds.
-	const consumerIds = fbsUtils.parseVector<string>(binary, 'consumerIds');
+	const consumerIds = fbsConversions.vectorFromFbs<string>(
+		binary,
+		'consumerIds'
+	);
 	// Retrieve map SSRC consumerId.
-	const mapSsrcConsumerId = fbsUtils.parseUint32StringVector(
+	const mapSsrcConsumerId = fbsConversions.uint32StringVectorFromFbs(
 		binary,
 		'mapSsrcConsumerId'
 	);
 	// Retrieve map RTX SSRC consumerId.
-	const mapRtxSsrcConsumerId = fbsUtils.parseUint32StringVector(
+	const mapRtxSsrcConsumerId = fbsConversions.uint32StringVectorFromFbs(
 		binary,
 		'mapRtxSsrcConsumerId'
 	);
 	// Retrieve dataProducerIds.
-	const dataProducerIds = fbsUtils.parseVector<string>(
+	const dataProducerIds = fbsConversions.vectorFromFbs<string>(
 		binary,
 		'dataProducerIds'
 	);
 	// Retrieve dataConsumerIds.
-	const dataConsumerIds = fbsUtils.parseVector<string>(
+	const dataConsumerIds = fbsConversions.vectorFromFbs<string>(
 		binary,
 		'dataConsumerIds'
 	);
 	// Retrieve recvRtpHeaderExtesions.
-	const recvRtpHeaderExtensions = parseRecvRtpHeaderExtensions(
+	const recvRtpHeaderExtensions = fbsConversions.recvRtpHeaderExtensionsFromFbs(
 		binary.recvRtpHeaderExtensions()!
 	);
 	// Retrieve RtpListener.
@@ -1258,14 +1143,14 @@ export function parseBaseTransportDump(
 	let sctpParameters: SctpParameters | undefined;
 
 	if (fbsSctpParameters) {
-		sctpParameters = parseSctpParameters(fbsSctpParameters);
+		sctpParameters = fbsConversions.sctpParametersFromFbs(fbsSctpParameters);
 	}
 
 	// Retrieve sctpState.
 	const sctpState =
 		binary.sctpState() === null
 			? undefined
-			: parseSctpState(binary.sctpState()!);
+			: fbsConversions.sctpStateFromFbs(binary.sctpState()!);
 
 	// Retrieve sctpNegotiatedCapabilities.
 	const sctpNegotiatedCapabilities = binary.sctpNegotiatedCapabilities()
@@ -1278,10 +1163,10 @@ export function parseBaseTransportDump(
 		: undefined;
 
 	// Retrieve traceEventTypes.
-	const traceEventTypes = fbsUtils.parseVector<TransportTraceEventType>(
+	const traceEventTypes = fbsConversions.vectorFromFbs<TransportTraceEventType>(
 		binary,
 		'traceEventTypes',
-		transportTraceEventTypeFromFbs
+		fbsConversions.transportTraceEventTypeFromFbs
 	);
 
 	return {
@@ -1304,98 +1189,51 @@ export function parseBaseTransportDump(
 	};
 }
 
-export function parseTransportTraceEventData(
-	trace: FbsTransport.TraceNotification
-): TransportTraceEventData {
-	switch (trace.type()) {
-		case FbsTransport.TraceEventType.BWE: {
-			const direction =
-				trace.direction() === FbsTraceDirection.DIRECTION_IN ? 'in' : 'out';
+function createProduceRequest({
+	builder,
+	producerId,
+	kind,
+	rtpParameters,
+	rtpMapping,
+	paused,
+	keyFrameRequestDelay,
+	enableMediasoupPacketIdHeaderExtension,
+}: {
+	builder: flatbuffers.Builder;
+	producerId: string;
+	kind: MediaKind;
+	rtpParameters: RtpParameters;
+	rtpMapping: ortc.RtpCodecsEncodingsMapping;
+	paused: boolean;
+	keyFrameRequestDelay?: number;
+	enableMediasoupPacketIdHeaderExtension?: boolean;
+}): number {
+	const producerIdOffset = builder.createString(producerId);
+	const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
+		builder,
+		rtpParameters
+	);
+	const rtpMappingOffset = fbsConversions.rtpMappingToFbs(builder, rtpMapping);
 
-			const info = new FbsTransport.BweTraceInfo();
+	FbsTransport.ProduceRequest.startProduceRequest(builder);
+	FbsTransport.ProduceRequest.addProducerId(builder, producerIdOffset);
+	FbsTransport.ProduceRequest.addKind(
+		builder,
+		kind === 'audio' ? FbsMediaKind.AUDIO : FbsMediaKind.VIDEO
+	);
+	FbsTransport.ProduceRequest.addRtpParameters(builder, rtpParametersOffset);
+	FbsTransport.ProduceRequest.addRtpMapping(builder, rtpMappingOffset);
+	FbsTransport.ProduceRequest.addPaused(builder, paused);
+	FbsTransport.ProduceRequest.addKeyFrameRequestDelay(
+		builder,
+		keyFrameRequestDelay ?? 0
+	);
+	FbsTransport.ProduceRequest.addEnableMediasoupPacketIdHeaderExtension(
+		builder,
+		enableMediasoupPacketIdHeaderExtension ?? false
+	);
 
-			trace.info(info);
-
-			return {
-				type: 'bwe',
-				timestamp: Number(trace.timestamp()),
-				direction,
-				info: parseBweTraceInfo(info),
-			};
-		}
-
-		case FbsTransport.TraceEventType.PROBATION: {
-			const info = new FbsTransport.ProbationTraceInfo();
-
-			trace.info(info);
-
-			return {
-				type: 'probation',
-				timestamp: Number(trace.timestamp()),
-				direction:
-					trace.direction() === FbsTraceDirection.DIRECTION_IN ? 'in' : 'out',
-				info: info.rtpPacket()!.unpack(),
-			};
-		}
-	}
-}
-
-function parseRecvRtpHeaderExtensions(
-	binary: FbsTransport.RecvRtpHeaderExtensions
-): RecvRtpHeaderExtensions {
-	return {
-		mid: binary.mid() !== null ? binary.mid()! : undefined,
-		rid: binary.rid() !== null ? binary.rid()! : undefined,
-		rrid: binary.rrid() !== null ? binary.rrid()! : undefined,
-		absSendTime:
-			binary.absSendTime() !== null ? binary.absSendTime()! : undefined,
-		transportWideCc01:
-			binary.transportWideCc01() !== null
-				? binary.transportWideCc01()!
-				: undefined,
-	};
-}
-
-function transportTraceEventTypeToFbs(
-	eventType: TransportTraceEventType
-): FbsTransport.TraceEventType {
-	switch (eventType) {
-		case 'probation': {
-			return FbsTransport.TraceEventType.PROBATION;
-		}
-
-		case 'bwe': {
-			return FbsTransport.TraceEventType.BWE;
-		}
-	}
-}
-
-function transportTraceEventTypeFromFbs(
-	eventType: FbsTransport.TraceEventType
-): TransportTraceEventType {
-	switch (eventType) {
-		case FbsTransport.TraceEventType.PROBATION: {
-			return 'probation';
-		}
-
-		case FbsTransport.TraceEventType.BWE: {
-			return 'bwe';
-		}
-	}
-}
-
-function parseBweTraceInfo(binary: FbsTransport.BweTraceInfo): {
-	desiredBitrate: number;
-	minBitrate: number;
-	maxBitrate: number;
-	availableBitrate: number;
-} {
-	return {
-		desiredBitrate: Number(binary.desiredBitrate()),
-		minBitrate: Number(binary.minBitrate()),
-		maxBitrate: Number(binary.maxBitrate()),
-		availableBitrate: Number(binary.availableBitrate()),
-	};
+	return FbsTransport.ProduceRequest.endProduceRequest(builder);
 }
 
 function createConsumeRequest({
@@ -1417,14 +1255,17 @@ function createConsumeRequest({
 	ignoreDtx?: boolean;
 	pipe: boolean;
 }): number {
-	const rtpParametersOffset = serializeRtpParameters(builder, rtpParameters);
+	const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
+		builder,
+		rtpParameters
+	);
 	const consumerIdOffset = builder.createString(consumerId);
 	const producerIdOffset = builder.createString(producer.id);
 	let consumableRtpEncodingsOffset: number | undefined;
 	let preferredLayersOffset: number | undefined;
 
 	if (producer.consumableRtpParameters.encodings) {
-		consumableRtpEncodingsOffset = serializeRtpEncodingParameters(
+		consumableRtpEncodingsOffset = fbsConversions.rtpEncodingParametersToFbs(
 			builder,
 			producer.consumableRtpParameters.encodings
 		);
@@ -1461,7 +1302,9 @@ function createConsumeRequest({
 	ConsumeRequest.addRtpParameters(builder, rtpParametersOffset);
 	ConsumeRequest.addType(
 		builder,
-		pipe ? FbsRtpParameters.Type.PIPE : producerTypeToFbs(producer.type)
+		pipe
+			? FbsRtpParameters.Type.PIPE
+			: fbsConversions.producerTypeToFbs(producer.type)
 	);
 
 	if (consumableRtpEncodingsOffset) {
@@ -1480,50 +1323,6 @@ function createConsumeRequest({
 	ConsumeRequest.addIgnoreDtx(builder, Boolean(ignoreDtx));
 
 	return ConsumeRequest.endConsumeRequest(builder);
-}
-
-function createProduceRequest({
-	builder,
-	producerId,
-	kind,
-	rtpParameters,
-	rtpMapping,
-	paused,
-	keyFrameRequestDelay,
-	enableMediasoupPacketIdHeaderExtension,
-}: {
-	builder: flatbuffers.Builder;
-	producerId: string;
-	kind: MediaKind;
-	rtpParameters: RtpParameters;
-	rtpMapping: ortc.RtpCodecsEncodingsMapping;
-	paused: boolean;
-	keyFrameRequestDelay?: number;
-	enableMediasoupPacketIdHeaderExtension?: boolean;
-}): number {
-	const producerIdOffset = builder.createString(producerId);
-	const rtpParametersOffset = serializeRtpParameters(builder, rtpParameters);
-	const rtpMappingOffset = serializeRtpMapping(builder, rtpMapping);
-
-	FbsTransport.ProduceRequest.startProduceRequest(builder);
-	FbsTransport.ProduceRequest.addProducerId(builder, producerIdOffset);
-	FbsTransport.ProduceRequest.addKind(
-		builder,
-		kind === 'audio' ? FbsMediaKind.AUDIO : FbsMediaKind.VIDEO
-	);
-	FbsTransport.ProduceRequest.addRtpParameters(builder, rtpParametersOffset);
-	FbsTransport.ProduceRequest.addRtpMapping(builder, rtpMappingOffset);
-	FbsTransport.ProduceRequest.addPaused(builder, paused);
-	FbsTransport.ProduceRequest.addKeyFrameRequestDelay(
-		builder,
-		keyFrameRequestDelay ?? 0
-	);
-	FbsTransport.ProduceRequest.addEnableMediasoupPacketIdHeaderExtension(
-		builder,
-		enableMediasoupPacketIdHeaderExtension ?? false
-	);
-
-	return FbsTransport.ProduceRequest.endProduceRequest(builder);
 }
 
 function createProduceDataRequest({
@@ -1550,7 +1349,7 @@ function createProduceDataRequest({
 	let sctpStreamParametersOffset = 0;
 
 	if (sctpStreamParameters) {
-		sctpStreamParametersOffset = serializeSctpStreamParameters(
+		sctpStreamParametersOffset = fbsConversions.sctpStreamParametersToFbs(
 			builder,
 			sctpStreamParameters
 		);
@@ -1606,7 +1405,7 @@ function createConsumeDataRequest({
 	let sctpStreamParametersOffset = 0;
 
 	if (sctpStreamParameters) {
-		sctpStreamParametersOffset = serializeSctpStreamParameters(
+		sctpStreamParametersOffset = fbsConversions.sctpStreamParametersToFbs(
 			builder,
 			sctpStreamParameters
 		);
@@ -1648,11 +1447,14 @@ function parseRtpListenerDump(
 	binary: FbsTransport.RtpListener
 ): RtpListenerDump {
 	// Retrieve ssrcTable.
-	const ssrcTable = fbsUtils.parseUint32StringVector(binary, 'ssrcTable');
+	const ssrcTable = fbsConversions.uint32StringVectorFromFbs(
+		binary,
+		'ssrcTable'
+	);
 	// Retrieve midTable.
-	const midTable = fbsUtils.parseUint32StringVector(binary, 'midTable');
+	const midTable = fbsConversions.uint32StringVectorFromFbs(binary, 'midTable');
 	// Retrieve ridTable.
-	const ridTable = fbsUtils.parseUint32StringVector(binary, 'ridTable');
+	const ridTable = fbsConversions.uint32StringVectorFromFbs(binary, 'ridTable');
 
 	return {
 		ssrcTable,
@@ -1665,7 +1467,7 @@ function parseSctpListenerDump(
 	binary: FbsTransport.SctpListener
 ): SctpListenerDump {
 	// Retrieve streamIdTable.
-	const streamIdTable = fbsUtils.parseUint32StringVector(
+	const streamIdTable = fbsConversions.uint32StringVectorFromFbs(
 		binary,
 		'streamIdTable'
 	);

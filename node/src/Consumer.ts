@@ -20,19 +20,13 @@ import type {
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { MediaKind, RtpParameters } from './rtpParametersTypes';
-import {
-	parseRtpEncodingParameters,
-	parseRtpParameters,
-} from './rtpParametersFbsUtils';
-import { parseRtpStream } from './rtpStreamFbsUtils';
 import type {
 	OutboundRtpStats,
 	RemoteInboundRtpStats,
 	CodecStats,
 } from './statsTypes';
-import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import * as utils from './utils';
 import { Event, Notification } from './fbs/notification';
 import { TraceDirection as FbsTraceDirection } from './fbs/common';
@@ -289,9 +283,9 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 
 		response.body(data);
 
-		return parseStats<OutboundRtpStats | RemoteInboundRtpStats | CodecStats>(
-			data
-		);
+		return fbsConversions.statsFromFbs<
+			OutboundRtpStats | RemoteInboundRtpStats | CodecStats
+		>(data);
 	}
 
 	async pause(): Promise<void> {
@@ -716,21 +710,21 @@ function parseBaseConsumerDump(
 		id: data.id()!,
 		producerId: data.producerId()!,
 		kind: data.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		rtpParameters: parseRtpParameters(data.rtpParameters()!),
+		rtpParameters: fbsConversions.rtpParametersFromFbs(data.rtpParameters()!),
 		consumableRtpEncodings:
 			data.consumableRtpEncodingsLength() > 0
-				? fbsUtils.parseVector(
+				? fbsConversions.vectorFromFbs(
 						data,
 						'consumableRtpEncodings',
-						parseRtpEncodingParameters
+						fbsConversions.rtpEncodingParametersFromFbs
 					)
 				: undefined,
-		traceEventTypes: fbsUtils.parseVector(
+		traceEventTypes: fbsConversions.vectorFromFbs(
 			data,
 			'traceEventTypes',
 			consumerTraceEventTypeFromFbs
 		),
-		supportedCodecPayloadTypes: fbsUtils.parseVector(
+		supportedCodecPayloadTypes: fbsConversions.vectorFromFbs(
 			data,
 			'supportedCodecPayloadTypes'
 		),
@@ -744,7 +738,7 @@ function parseSimpleConsumerDump(
 	data: FbsConsumer.ConsumerDump
 ): SimpleConsumerDump {
 	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStream = parseRtpStream(data.rtpStreams(0)!);
+	const rtpStream = fbsConversions.rtpStreamFromFbs(data.rtpStreams(0)!);
 
 	return {
 		...base,
@@ -757,7 +751,7 @@ function parseSimulcastConsumerDump(
 	data: FbsConsumer.ConsumerDump
 ): SimulcastConsumerDump {
 	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStream = parseRtpStream(data.rtpStreams(0)!);
+	const rtpStream = fbsConversions.rtpStreamFromFbs(data.rtpStreams(0)!);
 
 	return {
 		...base,
@@ -784,7 +778,11 @@ function parsePipeConsumerDump(
 	data: FbsConsumer.ConsumerDump
 ): PipeConsumerDump {
 	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStreams = fbsUtils.parseVector(data, 'rtpStreams', parseRtpStream);
+	const rtpStreams = fbsConversions.vectorFromFbs(
+		data,
+		'rtpStreams',
+		fbsConversions.rtpStreamFromFbs
+	);
 
 	return {
 		...base,

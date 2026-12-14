@@ -6,12 +6,7 @@ import type {
 	IceParameters,
 	IceCandidate,
 	DtlsParameters,
-	FingerprintAlgorithm,
-	DtlsFingerprint,
 	IceState,
-	IceCandidateType,
-	IceCandidateTcpType,
-	DtlsRole,
 	DtlsState,
 	WebRtcTransportDump,
 	WebRtcTransportEvents,
@@ -22,11 +17,7 @@ import type { Transport, TransportTuple, SctpState } from './TransportTypes';
 import {
 	TransportImpl,
 	TransportConstructorOptions,
-	parseSctpState,
 	parseBaseTransportDump,
-	parseProtocol,
-	parseTransportTraceEventData,
-	parseTuple,
 } from './Transport';
 import type {
 	SctpParameters,
@@ -34,17 +25,11 @@ import type {
 } from './sctpParametersTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import { Event, Notification } from './fbs/notification';
 import * as FbsRequest from './fbs/request';
 import * as FbsTransport from './fbs/transport';
 import * as FbsWebRtcTransport from './fbs/web-rtc-transport';
-import { DtlsState as FbsDtlsState } from './fbs/web-rtc-transport/dtls-state';
-import { DtlsRole as FbsDtlsRole } from './fbs/web-rtc-transport/dtls-role';
-import { FingerprintAlgorithm as FbsFingerprintAlgorithm } from './fbs/web-rtc-transport/fingerprint-algorithm';
-import { IceState as FbsIceState } from './fbs/web-rtc-transport/ice-state';
-import { IceCandidateType as FbsIceCandidateType } from './fbs/web-rtc-transport/ice-candidate-type';
-import { IceCandidateTcpType as FbsIceCandidateTcpType } from './fbs/web-rtc-transport/ice-candidate-tcp-type';
 
 type WebRtcTransportConstructorOptions<WebRtcTransportAppData> =
 	TransportConstructorOptions<WebRtcTransportAppData> & {
@@ -253,7 +238,9 @@ export class WebRtcTransportImpl<
 		response.body(data);
 
 		// Update data.
-		this.#data.dtlsParameters.role = dtlsRoleFromFbs(data.dtlsLocalRole());
+		this.#data.dtlsParameters.role = fbsConversions.dtlsRoleFromFbs(
+			data.dtlsLocalRole()
+		);
 	}
 
 	async restartIce(): Promise<IceParameters> {
@@ -293,7 +280,9 @@ export class WebRtcTransportImpl<
 
 						data!.body(notification);
 
-						const iceState = iceStateFromFbs(notification.iceState());
+						const iceState = fbsConversions.iceStateFromFbs(
+							notification.iceState()
+						);
 
 						this.#data.iceState = iceState;
 
@@ -311,7 +300,9 @@ export class WebRtcTransportImpl<
 
 						data!.body(notification);
 
-						const iceSelectedTuple = parseTuple(notification.tuple()!);
+						const iceSelectedTuple = fbsConversions.tupleFromFbs(
+							notification.tuple()!
+						);
 
 						this.#data.iceSelectedTuple = iceSelectedTuple;
 
@@ -329,7 +320,9 @@ export class WebRtcTransportImpl<
 
 						data!.body(notification);
 
-						const dtlsState = dtlsStateFromFbs(notification.dtlsState());
+						const dtlsState = fbsConversions.dtlsStateFromFbs(
+							notification.dtlsState()
+						);
 
 						this.#data.dtlsState = dtlsState;
 
@@ -350,7 +343,9 @@ export class WebRtcTransportImpl<
 
 						data!.body(notification);
 
-						const sctpState = parseSctpState(notification.sctpState());
+						const sctpState = fbsConversions.sctpStateFromFbs(
+							notification.sctpState()
+						);
 
 						this.#data.sctpState = sctpState;
 
@@ -389,7 +384,8 @@ export class WebRtcTransportImpl<
 
 						data!.body(notification);
 
-						const trace = parseTransportTraceEventData(notification);
+						const trace =
+							fbsConversions.transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -417,175 +413,25 @@ export class WebRtcTransportImpl<
 	}
 }
 
-function iceStateFromFbs(fbsIceState: FbsIceState): IceState {
-	switch (fbsIceState) {
-		case FbsIceState.NEW: {
-			return 'new';
-		}
-
-		case FbsIceState.CONNECTED: {
-			return 'connected';
-		}
-
-		case FbsIceState.COMPLETED: {
-			return 'completed';
-		}
-
-		case FbsIceState.DISCONNECTED: {
-			return 'disconnected';
-		}
-	}
-}
-
-function iceCandidateTypeFromFbs(type: FbsIceCandidateType): IceCandidateType {
-	switch (type) {
-		case FbsIceCandidateType.HOST: {
-			return 'host';
-		}
-	}
-}
-
-function iceCandidateTcpTypeFromFbs(
-	type: FbsIceCandidateTcpType
-): IceCandidateTcpType {
-	switch (type) {
-		case FbsIceCandidateTcpType.PASSIVE: {
-			return 'passive';
-		}
-	}
-}
-
-function dtlsStateFromFbs(fbsDtlsState: FbsDtlsState): DtlsState {
-	switch (fbsDtlsState) {
-		case FbsDtlsState.NEW: {
-			return 'new';
-		}
-
-		case FbsDtlsState.CONNECTING: {
-			return 'connecting';
-		}
-
-		case FbsDtlsState.CONNECTED: {
-			return 'connected';
-		}
-
-		case FbsDtlsState.FAILED: {
-			return 'failed';
-		}
-
-		case FbsDtlsState.CLOSED: {
-			return 'closed';
-		}
-	}
-}
-
-function dtlsRoleFromFbs(role: FbsDtlsRole): DtlsRole {
-	switch (role) {
-		case FbsDtlsRole.AUTO: {
-			return 'auto';
-		}
-
-		case FbsDtlsRole.CLIENT: {
-			return 'client';
-		}
-
-		case FbsDtlsRole.SERVER: {
-			return 'server';
-		}
-	}
-}
-
-function fingerprintAlgorithmsFromFbs(
-	algorithm: FbsFingerprintAlgorithm
-): FingerprintAlgorithm {
-	switch (algorithm) {
-		case FbsFingerprintAlgorithm.SHA1: {
-			return 'sha-1';
-		}
-
-		case FbsFingerprintAlgorithm.SHA224: {
-			return 'sha-224';
-		}
-
-		case FbsFingerprintAlgorithm.SHA256: {
-			return 'sha-256';
-		}
-
-		case FbsFingerprintAlgorithm.SHA384: {
-			return 'sha-384';
-		}
-
-		case FbsFingerprintAlgorithm.SHA512: {
-			return 'sha-512';
-		}
-	}
-}
-
-function fingerprintAlgorithmToFbs(
-	algorithm: FingerprintAlgorithm
-): FbsFingerprintAlgorithm {
-	switch (algorithm) {
-		case 'sha-1': {
-			return FbsFingerprintAlgorithm.SHA1;
-		}
-
-		case 'sha-224': {
-			return FbsFingerprintAlgorithm.SHA224;
-		}
-
-		case 'sha-256': {
-			return FbsFingerprintAlgorithm.SHA256;
-		}
-
-		case 'sha-384': {
-			return FbsFingerprintAlgorithm.SHA384;
-		}
-
-		case 'sha-512': {
-			return FbsFingerprintAlgorithm.SHA512;
-		}
-
-		default: {
-			throw new TypeError(`invalid FingerprintAlgorithm: ${algorithm}`);
-		}
-	}
-}
-
-function dtlsRoleToFbs(role: DtlsRole): FbsDtlsRole {
-	switch (role) {
-		case 'auto': {
-			return FbsDtlsRole.AUTO;
-		}
-
-		case 'client': {
-			return FbsDtlsRole.CLIENT;
-		}
-
-		case 'server': {
-			return FbsDtlsRole.SERVER;
-		}
-
-		default: {
-			throw new TypeError(`invalid DtlsRole: ${role}`);
-		}
-	}
-}
-
 export function parseWebRtcTransportDumpResponse(
 	binary: FbsWebRtcTransport.DumpResponse
 ): WebRtcTransportDump {
 	// Retrieve BaseTransportDump.
 	const baseTransportDump = parseBaseTransportDump(binary.base()!);
 	// Retrieve ICE candidates.
-	const iceCandidates = fbsUtils.parseVector<IceCandidate>(
+	const iceCandidates = fbsConversions.vectorFromFbs<IceCandidate>(
 		binary,
 		'iceCandidates',
-		parseIceCandidate
+		fbsConversions.iceCandidateFromFbs
 	);
 	// Retrieve ICE parameters.
-	const iceParameters = parseIceParameters(binary.iceParameters()!);
+	const iceParameters = fbsConversions.iceParametersFromFbs(
+		binary.iceParameters()!
+	);
 	// Retrieve DTLS parameters.
-	const dtlsParameters = parseDtlsParameters(binary.dtlsParameters()!);
+	const dtlsParameters = fbsConversions.dtlsParametersFromFbs(
+		binary.dtlsParameters()!
+	);
 
 	return {
 		...baseTransportDump,
@@ -594,9 +440,9 @@ export function parseWebRtcTransportDumpResponse(
 		iceRole: 'controlled',
 		iceParameters: iceParameters,
 		iceCandidates: iceCandidates,
-		iceState: iceStateFromFbs(binary.iceState()),
+		iceState: fbsConversions.iceStateFromFbs(binary.iceState()),
 		dtlsParameters: dtlsParameters,
-		dtlsState: dtlsStateFromFbs(binary.dtlsState()),
+		dtlsState: fbsConversions.dtlsStateFromFbs(binary.dtlsState()),
 	};
 }
 
@@ -608,95 +454,13 @@ function createConnectRequest({
 	dtlsParameters: DtlsParameters;
 }): number {
 	// Serialize DtlsParameters. This can throw.
-	const dtlsParametersOffset = serializeDtlsParameters(builder, dtlsParameters);
+	const dtlsParametersOffset = fbsConversions.dtlsParametersToFbs(
+		builder,
+		dtlsParameters
+	);
 
 	return FbsWebRtcTransport.ConnectRequest.createConnectRequest(
 		builder,
 		dtlsParametersOffset
-	);
-}
-
-function parseIceCandidate(
-	binary: FbsWebRtcTransport.IceCandidate
-): IceCandidate {
-	return {
-		foundation: binary.foundation()!,
-		priority: binary.priority(),
-		ip: binary.address()!,
-		address: binary.address()!,
-		protocol: parseProtocol(binary.protocol()),
-		port: binary.port(),
-		type: iceCandidateTypeFromFbs(binary.type()),
-		tcpType:
-			binary.tcpType() === null
-				? undefined
-				: iceCandidateTcpTypeFromFbs(binary.tcpType()!),
-	};
-}
-
-function parseIceParameters(
-	binary: FbsWebRtcTransport.IceParameters
-): IceParameters {
-	return {
-		usernameFragment: binary.usernameFragment()!,
-		password: binary.password()!,
-		iceLite: binary.iceLite(),
-	};
-}
-
-function parseDtlsParameters(
-	binary: FbsWebRtcTransport.DtlsParameters
-): DtlsParameters {
-	const fingerprints: DtlsFingerprint[] = [];
-
-	for (let i = 0; i < binary.fingerprintsLength(); ++i) {
-		const fbsFingerprint = binary.fingerprints(i)!;
-		const fingerPrint: DtlsFingerprint = {
-			algorithm: fingerprintAlgorithmsFromFbs(fbsFingerprint.algorithm()),
-			value: fbsFingerprint.value()!,
-		};
-
-		fingerprints.push(fingerPrint);
-	}
-
-	return {
-		fingerprints: fingerprints,
-		role: binary.role() === null ? undefined : dtlsRoleFromFbs(binary.role()),
-	};
-}
-
-function serializeDtlsParameters(
-	builder: flatbuffers.Builder,
-	dtlsParameters: DtlsParameters
-): number {
-	const fingerprints: number[] = [];
-
-	for (const fingerprint of dtlsParameters.fingerprints) {
-		const algorithm = fingerprintAlgorithmToFbs(fingerprint.algorithm);
-		const valueOffset = builder.createString(fingerprint.value);
-		const fingerprintOffset = FbsWebRtcTransport.Fingerprint.createFingerprint(
-			builder,
-			algorithm,
-			valueOffset
-		);
-
-		fingerprints.push(fingerprintOffset);
-	}
-
-	const fingerprintsOffset =
-		FbsWebRtcTransport.DtlsParameters.createFingerprintsVector(
-			builder,
-			fingerprints
-		);
-
-	const role =
-		dtlsParameters.role !== undefined
-			? dtlsRoleToFbs(dtlsParameters.role)
-			: FbsWebRtcTransport.DtlsRole.AUTO;
-
-	return FbsWebRtcTransport.DtlsParameters.createDtlsParameters(
-		builder,
-		fingerprintsOffset,
-		role
 	);
 }

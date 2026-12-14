@@ -23,10 +23,9 @@ import type { WebRtcServer, WebRtcServerOptions } from './WebRtcServerTypes';
 import { WebRtcServerImpl } from './WebRtcServer';
 import type { Router, RouterOptions } from './RouterTypes';
 import { RouterImpl } from './Router';
-import { portRangeToFbs, socketFlagsToFbs } from './Transport';
 import type { RouterRtpCodecCapability } from './rtpParametersTypes';
 import * as utils from './utils';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import type { AppData } from './types';
 import { Event } from './fbs/notification';
 import * as FbsNotification from './fbs/notification';
@@ -459,8 +458,8 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 					listenInfo.announcedAddress ?? listenInfo.announcedIp,
 					Boolean(listenInfo.exposeInternalIp),
 					listenInfo.port,
-					portRangeToFbs(listenInfo.portRange),
-					socketFlagsToFbs(listenInfo.flags),
+					fbsConversions.portRangeToFbs(listenInfo.portRange),
+					fbsConversions.socketFlagsToFbs(listenInfo.flags),
 					listenInfo.sendBufferSize,
 					listenInfo.recvBufferSize,
 					listenInfo.tcpValidationTimeoutMs
@@ -606,14 +605,14 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 function parseWorkerDumpResponse(binary: FbsWorker.DumpResponse): WorkerDump {
 	const dump: WorkerDump = {
 		pid: binary.pid(),
-		webRtcServerIds: fbsUtils.parseVector(binary, 'webRtcServerIds'),
-		routerIds: fbsUtils.parseVector(binary, 'routerIds'),
+		webRtcServerIds: fbsConversions.vectorFromFbs(binary, 'webRtcServerIds'),
+		routerIds: fbsConversions.vectorFromFbs(binary, 'routerIds'),
 		channelMessageHandlers: {
-			channelRequestHandlers: fbsUtils.parseVector(
+			channelRequestHandlers: fbsConversions.vectorFromFbs(
 				binary.channelMessageHandlers()!,
 				'channelRequestHandlers'
 			),
-			channelNotificationHandlers: fbsUtils.parseVector(
+			channelNotificationHandlers: fbsConversions.vectorFromFbs(
 				binary.channelMessageHandlers()!,
 				'channelNotificationHandlers'
 			),

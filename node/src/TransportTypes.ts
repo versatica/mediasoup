@@ -7,7 +7,7 @@ import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 } from './sctpParametersTypes';
-import type { SctpTransportStats } from './statsTypes';
+import type { CertificateStats, SctpTransportStats } from './statsTypes';
 import type { AppData } from './types';
 
 /**
@@ -323,7 +323,7 @@ export interface Transport<
 	/**
 	 * Get Transport stats.
 	 */
-	getStats(): Promise<SctpTransportStats[]>;
+	getStats(): Promise<(CertificateStats | SctpTransportStats)[]>;
 
 	/**
 	 * Provide the Transport remote parameters.

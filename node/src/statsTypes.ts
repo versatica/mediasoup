@@ -1,5 +1,6 @@
 import type { SctpState } from './TransportTypes';
 import type { MediaKind } from './rtpParametersTypes';
+import type { FingerprintAlgorithm } from './WebRtcTransportTypes';
 
 /**
  * Fields common to every stats object.
@@ -18,6 +19,31 @@ export type BaseStats = {
 	 * Unix epoch.
 	 */
 	timestamp: number;
+};
+
+/**
+ * Stats of a DTLS certificate of a WebRtcTransport, the local one or the one of
+ * the remote endpoint.
+ *
+ * @see https://www.w3.org/TR/webrtc-stats/#certificatestats-dict*
+ */
+export type CertificateStats = BaseStats & {
+	/**
+	 * Type of the stats object.
+	 */
+	type: 'certificate';
+	/**
+	 * Fingerprint of the certificate.
+	 */
+	fingerprint: string;
+	/**
+	 * Hash function used to compute the fingerprint.
+	 */
+	fingerprintAlgorithm: FingerprintAlgorithm;
+	/**
+	 * Certificate in DER format, encoded in base64.
+	 */
+	base64Certificate: string;
 };
 
 /**
@@ -605,6 +631,7 @@ export type DataConsumerStats = BaseStats & {
  * Any stats object.
  */
 export type Stats =
+	| CertificateStats
 	| SctpTransportStats
 	| InboundRtpStats
 	| RemoteOutboundRtpStats

@@ -11,9 +11,8 @@ import type {
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpParametersTypes';
-import { parseSctpStreamParameters } from './sctpParametersFbsUtils';
+import { sctpStreamParametersFromFbs, statsFromFbs } from './fbsConversions';
 import type { DataProducerStats } from './statsTypes';
-import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as FbsTransport from './fbs/transport';
@@ -211,7 +210,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 
 		response.body(data);
 
-		return parseStats<DataProducerStats>(data);
+		return statsFromFbs<DataProducerStats>(data);
 	}
 
 	async pause(): Promise<void> {
@@ -386,7 +385,7 @@ export function parseDataProducerDumpResponse(
 		type: dataProducerTypeFromFbs(data.type()),
 		sctpStreamParameters:
 			data.sctpStreamParameters() !== null
-				? parseSctpStreamParameters(data.sctpStreamParameters()!)
+				? sctpStreamParametersFromFbs(data.sctpStreamParameters()!)
 				: undefined,
 		label: data.label()!,
 		protocol: data.protocol()!,

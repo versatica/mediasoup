@@ -12,7 +12,7 @@ import type {
 } from './WebRtcServerTypes';
 import type { WebRtcTransport } from './WebRtcTransportTypes';
 import type { AppData } from './types';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import { Body as RequestBody, Method } from './fbs/request';
 import * as FbsWorker from './fbs/worker';
 import * as FbsWebRtcServer from './fbs/web-rtc-server';
@@ -212,10 +212,13 @@ function parseWebRtcServerDump(
 ): WebRtcServerDump {
 	return {
 		id: data.id()!,
-		udpSockets: fbsUtils.parseVector(data, 'udpSockets', parseIpPort),
-		tcpServers: fbsUtils.parseVector(data, 'tcpServers', parseIpPort),
-		webRtcTransportIds: fbsUtils.parseVector(data, 'webRtcTransportIds'),
-		localIceUsernameFragments: fbsUtils.parseVector(
+		udpSockets: fbsConversions.vectorFromFbs(data, 'udpSockets', parseIpPort),
+		tcpServers: fbsConversions.vectorFromFbs(data, 'tcpServers', parseIpPort),
+		webRtcTransportIds: fbsConversions.vectorFromFbs(
+			data,
+			'webRtcTransportIds'
+		),
+		localIceUsernameFragments: fbsConversions.vectorFromFbs(
 			data,
 			'localIceUsernameFragments',
 			parseIceUserNameFragment

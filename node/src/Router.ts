@@ -17,11 +17,6 @@ import type {
 	TransportListenIp,
 	TransportProtocol,
 } from './TransportTypes';
-import {
-	portRangeToFbs,
-	socketFlagsToFbs,
-	serializeSctpZeroChecksum,
-} from './Transport';
 import type {
 	WebRtcTransport,
 	WebRtcTransportOptions,
@@ -70,11 +65,10 @@ import type {
 	RtpCapabilities,
 	RouterRtpCodecCapability,
 } from './rtpParametersTypes';
-import { cryptoSuiteToFbs } from './srtpParametersFbsUtils';
 import { NotFoundError } from './errors';
 import type { AppData } from './types';
 import * as utils from './utils';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import * as FbsActiveSpeakerObserver from './fbs/active-speaker-observer';
 import * as FbsAudioLevelObserver from './fbs/audio-level-observer';
 import * as FbsRequest from './fbs/request';
@@ -443,8 +437,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 						listenInfo.announcedAddress ?? listenInfo.announcedIp,
 						Boolean(listenInfo.exposeInternalIp),
 						listenInfo.port,
-						portRangeToFbs(listenInfo.portRange),
-						socketFlagsToFbs(listenInfo.flags),
+						fbsConversions.portRangeToFbs(listenInfo.portRange),
+						fbsConversions.socketFlagsToFbs(listenInfo.flags),
 						listenInfo.sendBufferSize,
 						listenInfo.recvBufferSize,
 						listenInfo.tcpValidationTimeoutMs
@@ -472,7 +466,7 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 			sctpPerStreamSendQueueLimit,
 			sctpMaxReceiverWindowBufferSize,
 			sctpDefaultStreamBufferedAmountLowThreshold,
-			serializeSctpZeroChecksum(sctpZeroChecksum),
+			fbsConversions.sctpZeroChecksumToFbs(sctpZeroChecksum),
 			/* isDataChannel */ true
 		);
 
@@ -669,7 +663,7 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 			sctpPerStreamSendQueueLimit,
 			sctpMaxReceiverWindowBufferSize,
 			sctpDefaultStreamBufferedAmountLowThreshold,
-			serializeSctpZeroChecksum(sctpZeroChecksum),
+			fbsConversions.sctpZeroChecksumToFbs(sctpZeroChecksum),
 			/* isDataChannel */ false
 		);
 
@@ -683,8 +677,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 				listenInfo!.announcedAddress ?? listenInfo!.announcedIp,
 				Boolean(listenInfo!.exposeInternalIp),
 				listenInfo!.port,
-				portRangeToFbs(listenInfo!.portRange),
-				socketFlagsToFbs(listenInfo!.flags),
+				fbsConversions.portRangeToFbs(listenInfo!.portRange),
+				fbsConversions.socketFlagsToFbs(listenInfo!.flags),
 				listenInfo!.sendBufferSize,
 				listenInfo!.recvBufferSize,
 				/* tcpValidationTimeoutMs */ 0
@@ -698,8 +692,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 						rtcpListenInfo.announcedAddress ?? rtcpListenInfo.announcedIp,
 						Boolean(rtcpListenInfo.exposeInternalIp),
 						rtcpListenInfo.port,
-						portRangeToFbs(rtcpListenInfo.portRange),
-						socketFlagsToFbs(rtcpListenInfo.flags),
+						fbsConversions.portRangeToFbs(rtcpListenInfo.portRange),
+						fbsConversions.socketFlagsToFbs(rtcpListenInfo.flags),
 						rtcpListenInfo.sendBufferSize,
 						rtcpListenInfo.recvBufferSize,
 						/* tcpValidationTimeoutMs */ 0
@@ -708,7 +702,7 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 			rtcpMux,
 			comedia,
 			enableSrtp,
-			cryptoSuiteToFbs(srtpCryptoSuite)
+			fbsConversions.cryptoSuiteToFbs(srtpCryptoSuite)
 		);
 
 		const requestOffset = new FbsRouter.CreatePlainTransportRequestT(
@@ -835,7 +829,7 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 			sctpPerStreamSendQueueLimit,
 			sctpMaxReceiverWindowBufferSize,
 			sctpDefaultStreamBufferedAmountLowThreshold,
-			serializeSctpZeroChecksum(sctpZeroChecksum),
+			fbsConversions.sctpZeroChecksumToFbs(sctpZeroChecksum),
 			/* isDataChannel */ false
 		);
 
@@ -849,8 +843,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 				listenInfo!.announcedAddress ?? listenInfo!.announcedIp,
 				Boolean(listenInfo!.exposeInternalIp),
 				listenInfo!.port,
-				portRangeToFbs(listenInfo!.portRange),
-				socketFlagsToFbs(listenInfo!.flags),
+				fbsConversions.portRangeToFbs(listenInfo!.portRange),
+				fbsConversions.socketFlagsToFbs(listenInfo!.flags),
 				listenInfo!.sendBufferSize,
 				listenInfo!.recvBufferSize,
 				/* tcpValidationTimeoutMs */ 0
@@ -1537,25 +1531,26 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 function parseRouterDumpResponse(binary: FbsRouter.DumpResponse): RouterDump {
 	return {
 		id: binary.id()!,
-		transportIds: fbsUtils.parseVector(binary, 'transportIds'),
-		rtpObserverIds: fbsUtils.parseVector(binary, 'rtpObserverIds'),
-		mapProducerIdConsumerIds: fbsUtils.parseStringStringArrayVector(
+		transportIds: fbsConversions.vectorFromFbs(binary, 'transportIds'),
+		rtpObserverIds: fbsConversions.vectorFromFbs(binary, 'rtpObserverIds'),
+		mapProducerIdConsumerIds: fbsConversions.stringStringArrayVectorFromFbs(
 			binary,
 			'mapProducerIdConsumerIds'
 		),
-		mapConsumerIdProducerId: fbsUtils.parseStringStringVector(
+		mapConsumerIdProducerId: fbsConversions.stringStringVectorFromFbs(
 			binary,
 			'mapConsumerIdProducerId'
 		),
-		mapProducerIdObserverIds: fbsUtils.parseStringStringArrayVector(
+		mapProducerIdObserverIds: fbsConversions.stringStringArrayVectorFromFbs(
 			binary,
 			'mapProducerIdObserverIds'
 		),
-		mapDataProducerIdDataConsumerIds: fbsUtils.parseStringStringArrayVector(
-			binary,
-			'mapDataProducerIdDataConsumerIds'
-		),
-		mapDataConsumerIdDataProducerId: fbsUtils.parseStringStringVector(
+		mapDataProducerIdDataConsumerIds:
+			fbsConversions.stringStringArrayVectorFromFbs(
+				binary,
+				'mapDataProducerIdDataConsumerIds'
+			),
+		mapDataConsumerIdDataProducerId: fbsConversions.stringStringVectorFromFbs(
 			binary,
 			'mapDataConsumerIdDataProducerId'
 		),

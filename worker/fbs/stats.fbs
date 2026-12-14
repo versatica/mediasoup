@@ -1,7 +1,16 @@
 include "rtpParameters.fbs";
 include "sctpAssociation.fbs";
+include "webRtcTransport.fbs";
 
 namespace FBS.Stats;
+
+table CertificateStats {
+    id: string (required);
+    timestamp: int64;
+    fingerprint: string (required);
+    fingerprint_algorithm: FBS.WebRtcTransport.FingerprintAlgorithm;
+    base64_certificate: string (required);
+}
 
 table SctpTransportStats {
     id: string (required);
@@ -154,6 +163,7 @@ table DataConsumerStats {
 }
 
 union StatsData {
+    CertificateStats,
     SctpTransportStats,
     InboundRtpStats,
     RemoteOutboundRtpStats,

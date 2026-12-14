@@ -15,27 +15,25 @@ import {
 	TransportImpl,
 	TransportConstructorOptions,
 	parseBaseTransportDump,
-	parseSctpState,
-	parseTuple,
-	parseTransportTraceEventData,
 } from './Transport';
 import type { Producer } from './ProducerTypes';
 import type { Consumer, ConsumerType } from './ConsumerTypes';
 import { ConsumerImpl } from './Consumer';
 import type { RtpParameters } from './rtpParametersTypes';
-import {
-	serializeRtpEncodingParameters,
-	serializeRtpParameters,
-} from './rtpParametersFbsUtils';
 import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 } from './sctpParametersTypes';
 import type { SrtpParameters } from './srtpParametersTypes';
 import {
-	parseSrtpParameters,
-	serializeSrtpParameters,
-} from './srtpParametersFbsUtils';
+	rtpEncodingParametersToFbs,
+	rtpParametersToFbs,
+	sctpStateFromFbs,
+	srtpParametersFromFbs,
+	srtpParametersToFbs,
+	transportTraceEventDataFromFbs,
+	tupleFromFbs,
+} from './fbsConversions';
 import type { AppData } from './types';
 import { NotFoundError } from './errors';
 import * as utils from './utils';
@@ -199,7 +197,7 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 
 		// Update data.
 		if (data.tuple()) {
-			this.#data.tuple = parseTuple(data.tuple()!);
+			this.#data.tuple = tupleFromFbs(data.tuple()!);
 		}
 	}
 
@@ -289,7 +287,7 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const sctpState = parseSctpState(notification.sctpState());
+						const sctpState = sctpStateFromFbs(notification.sctpState());
 
 						this.#data.sctpState = sctpState;
 
@@ -328,7 +326,7 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const trace = parseTransportTraceEventData(notification);
+						const trace = transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -366,13 +364,13 @@ export function parsePipeTransportDumpResponse(
 	// Retrieve BaseTransportDump.
 	const baseTransportDump = parseBaseTransportDump(binary.base()!);
 	// Retrieve RTP Tuple.
-	const tuple = parseTuple(binary.tuple()!);
+	const tuple = tupleFromFbs(binary.tuple()!);
 
 	// Retrieve SRTP Parameters.
 	let srtpParameters: SrtpParameters | undefined;
 
 	if (binary.srtpParameters()) {
-		srtpParameters = parseSrtpParameters(binary.srtpParameters()!);
+		srtpParameters = srtpParametersFromFbs(binary.srtpParameters()!);
 	}
 
 	return {
@@ -397,11 +395,11 @@ function createConsumeRequest({
 	// Build the request.
 	const producerIdOffset = builder.createString(producer.id);
 	const consumerIdOffset = builder.createString(consumerId);
-	const rtpParametersOffset = serializeRtpParameters(builder, rtpParameters);
+	const rtpParametersOffset = rtpParametersToFbs(builder, rtpParameters);
 	let consumableRtpEncodingsOffset: number | undefined;
 
 	if (producer.consumableRtpParameters.encodings) {
-		consumableRtpEncodingsOffset = serializeRtpEncodingParameters(
+		consumableRtpEncodingsOffset = rtpEncodingParametersToFbs(
 			builder,
 			producer.consumableRtpParameters.encodings
 		);
@@ -450,7 +448,7 @@ function createConnectRequest({
 
 	// Serialize SrtpParameters.
 	if (srtpParameters) {
-		srtpParametersOffset = serializeSrtpParameters(builder, srtpParameters);
+		srtpParametersOffset = srtpParametersToFbs(builder, srtpParameters);
 	}
 
 	// Create PlainTransportConnectData.

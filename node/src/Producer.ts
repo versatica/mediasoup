@@ -15,25 +15,19 @@ import type {
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { MediaKind, RtpParameters } from './rtpParametersTypes';
-import { parseRtpParameters } from './rtpParametersFbsUtils';
-import { parseRtpMapping } from './rtpMappingFbsUtils';
-import { parseRtpStream } from './rtpStreamFbsUtils';
 import type {
 	InboundRtpStats,
 	RemoteOutboundRtpStats,
 	CodecStats,
 } from './statsTypes';
-import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import { Event, Notification } from './fbs/notification';
-import { TraceDirection as FbsTraceDirection } from './fbs/common';
 import * as FbsNotification from './fbs/notification';
 import * as FbsRequest from './fbs/request';
 import * as FbsTransport from './fbs/transport';
 import * as FbsProducer from './fbs/producer';
-import * as FbsProducerTraceInfo from './fbs/producer/trace-info';
 import * as FbsRtpParameters from './fbs/rtp-parameters';
 import * as FbsStats from './fbs/stats';
 
@@ -244,9 +238,9 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 
 		response.body(data);
 
-		return parseStats<InboundRtpStats | RemoteOutboundRtpStats | CodecStats>(
-			data
-		);
+		return fbsConversions.statsFromFbs<
+			InboundRtpStats | RemoteOutboundRtpStats | CodecStats
+		>(data);
 	}
 
 	async pause(): Promise<void> {
@@ -304,7 +298,9 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 
 		for (const eventType of types) {
 			try {
-				fbsEventTypes.push(producerTraceEventTypeToFbs(eventType));
+				fbsEventTypes.push(
+					fbsConversions.producerTraceEventTypeToFbs(eventType)
+				);
 			} catch (error) {
 				logger.warn('enableTraceEvent() | [error:${error}]');
 			}
@@ -354,10 +350,10 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const score: ProducerScore[] = fbsUtils.parseVector(
+						const score: ProducerScore[] = fbsConversions.vectorFromFbs(
 							notification,
 							'scores',
-							parseProducerScore
+							fbsConversions.producerScoreFromFbs
 						);
 
 						this.#score = score;
@@ -393,7 +389,7 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 						data!.body(notification);
 
 						const trace: ProducerTraceEventData =
-							parseTraceEventData(notification);
+							fbsConversions.producerTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -421,155 +417,23 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 	}
 }
 
-export function producerTypeFromFbs(type: FbsRtpParameters.Type): ProducerType {
-	switch (type) {
-		case FbsRtpParameters.Type.SIMPLE: {
-			return 'simple';
-		}
-
-		case FbsRtpParameters.Type.SIMULCAST: {
-			return 'simulcast';
-		}
-
-		case FbsRtpParameters.Type.SVC: {
-			return 'svc';
-		}
-
-		default: {
-			throw new TypeError(`invalid FbsRtpParameters.Type: ${type}`);
-		}
-	}
-}
-
-export function producerTypeToFbs(type: ProducerType): FbsRtpParameters.Type {
-	switch (type) {
-		case 'simple': {
-			return FbsRtpParameters.Type.SIMPLE;
-		}
-
-		case 'simulcast': {
-			return FbsRtpParameters.Type.SIMULCAST;
-		}
-
-		case 'svc': {
-			return FbsRtpParameters.Type.SVC;
-		}
-
-		default: {
-			throw new TypeError(`invalid ProducerType: ${type}`);
-		}
-	}
-}
-
-function producerTraceEventTypeToFbs(
-	eventType: ProducerTraceEventType
-): FbsProducer.TraceEventType {
-	switch (eventType) {
-		case 'keyframe': {
-			return FbsProducer.TraceEventType.KEYFRAME;
-		}
-
-		case 'fir': {
-			return FbsProducer.TraceEventType.FIR;
-		}
-
-		case 'nack': {
-			return FbsProducer.TraceEventType.NACK;
-		}
-
-		case 'pli': {
-			return FbsProducer.TraceEventType.PLI;
-		}
-
-		case 'rtp': {
-			return FbsProducer.TraceEventType.RTP;
-		}
-
-		case 'sr': {
-			return FbsProducer.TraceEventType.SR;
-		}
-
-		default: {
-			throw new TypeError(`invalid ProducerTraceEventType: ${eventType}`);
-		}
-	}
-}
-
-function producerTraceEventTypeFromFbs(
-	eventType: FbsProducer.TraceEventType
-): ProducerTraceEventType {
-	switch (eventType) {
-		case FbsProducer.TraceEventType.KEYFRAME: {
-			return 'keyframe';
-		}
-
-		case FbsProducer.TraceEventType.FIR: {
-			return 'fir';
-		}
-
-		case FbsProducer.TraceEventType.NACK: {
-			return 'nack';
-		}
-
-		case FbsProducer.TraceEventType.PLI: {
-			return 'pli';
-		}
-
-		case FbsProducer.TraceEventType.RTP: {
-			return 'rtp';
-		}
-
-		case FbsProducer.TraceEventType.SR: {
-			return 'sr';
-		}
-	}
-}
-
 function parseProducerDump(data: FbsProducer.DumpResponse): ProducerDump {
 	return {
 		id: data.id()!,
 		kind: data.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		type: producerTypeFromFbs(data.type()),
-		rtpParameters: parseRtpParameters(data.rtpParameters()!),
-		rtpMapping: parseRtpMapping(data.rtpMapping()!),
-		rtpStreams: fbsUtils.parseVector(data, 'rtpStreams', parseRtpStream),
-		traceEventTypes: fbsUtils.parseVector<ProducerTraceEventType>(
+		type: fbsConversions.producerTypeFromFbs(data.type()),
+		rtpParameters: fbsConversions.rtpParametersFromFbs(data.rtpParameters()!),
+		rtpMapping: fbsConversions.rtpMappingFromFbs(data.rtpMapping()!),
+		rtpStreams: fbsConversions.vectorFromFbs(
+			data,
+			'rtpStreams',
+			fbsConversions.rtpStreamFromFbs
+		),
+		traceEventTypes: fbsConversions.vectorFromFbs<ProducerTraceEventType>(
 			data,
 			'traceEventTypes',
-			producerTraceEventTypeFromFbs
+			fbsConversions.producerTraceEventTypeFromFbs
 		),
 		paused: data.paused(),
-	};
-}
-
-function parseProducerScore(binary: FbsProducer.Score): ProducerScore {
-	return {
-		encodingIdx: binary.encodingIdx(),
-		ssrc: binary.ssrc(),
-		rid: binary.rid() ?? undefined,
-		score: binary.score(),
-	};
-}
-
-function parseTraceEventData(
-	trace: FbsProducer.TraceNotification
-): ProducerTraceEventData {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let info: any;
-
-	if (trace.infoType() !== FbsProducer.TraceInfo.NONE) {
-		const accessor = trace.info.bind(trace);
-
-		info = FbsProducerTraceInfo.unionToTraceInfo(trace.infoType(), accessor);
-
-		trace.info(info);
-	}
-
-	return {
-		type: producerTraceEventTypeFromFbs(trace.type()),
-		timestamp: Number(trace.timestamp()),
-		direction:
-			trace.direction() === FbsTraceDirection.DIRECTION_IN ? 'in' : 'out',
-		info: info?.unpack(),
 	};
 }

@@ -6,7 +6,7 @@ import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerEvents, WebRtcTransportEvents } from '../types';
 import type { WebRtcTransportImpl } from '../WebRtcTransport';
 import type { TransportTuple } from '../TransportTypes';
-import { serializeProtocol } from '../Transport';
+import { protocolToFbs } from '../fbsConversions';
 import { WorkerClosedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 import {
@@ -415,7 +415,19 @@ test('webRtcTransport.getStats() succeeds', async () => {
 
 	const stats = await webRtcTransport.getStats();
 
-	expect(stats).toStrictEqual([]);
+	expect(stats).toStrictEqual([
+		{
+			id: expect.any(String),
+			type: 'certificate',
+			timestamp: expect.any(Number),
+			// NOTE: The worker identifies its certificate by its SHA-256 fingerprint.
+			fingerprint: webRtcTransport.dtlsParameters.fingerprints.find(
+				fingerprint => fingerprint.algorithm === 'sha-256'
+			)!.value,
+			fingerprintAlgorithm: 'sha-256',
+			base64Certificate: expect.any(String),
+		},
+	]);
 }, 2000);
 
 test('webRtcTransport.connect() succeeds', async () => {
@@ -907,7 +919,7 @@ test('WebRtcTransport events succeed', async () => {
 				iceSelectedTuple.localPort,
 				iceSelectedTuple.remoteIp,
 				iceSelectedTuple.remotePort,
-				serializeProtocol(iceSelectedTuple.protocol)
+				protocolToFbs(iceSelectedTuple.protocol)
 			)
 		);
 

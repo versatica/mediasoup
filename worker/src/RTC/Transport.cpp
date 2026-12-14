@@ -422,49 +422,6 @@ namespace RTC
 		  std::addressof(traceEventTypes));
 	}
 
-	void Transport::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
-	{
-		MS_TRACE();
-
-		// Add sctp-transport stats, only while the SCTP association is connected.
-		if (this->sctpAssociation && this->sctpAssociation->GetAssociationState() == RTC::SCTP::Types::AssociationState::CONNECTED)
-		{
-			const auto metrics = this->sctpAssociation->MakeMetrics();
-
-			// NOTE: A connected SCTP association always has metrics.
-			MS_ASSERT(metrics.has_value(), "connected SCTP association without metrics");
-
-			const auto& metricsValue               = metrics.value();
-			const std::string sctpTransportStatsId = "sctp-transport-" + this->id;
-			const flatbuffers::Optional<double> smoothedRoundTripTime =
-			  metricsValue.srttMs.has_value()
-			    ? flatbuffers::Optional<double>(static_cast<double>(metricsValue.srttMs.value()) / 1000.0)
-			    : flatbuffers::nullopt;
-
-			const auto statsOffset = FBS::Stats::CreateSctpTransportStatsDirect(
-			  builder,
-			  sctpTransportStatsId.c_str(),
-			  this->shared->GetTimeEpochMs(),
-			  this->statsId.c_str(),
-			  RTC::SCTP::AssociationInterface::AssociationStateToFbs(
-			    RTC::SCTP::Types::AssociationState::CONNECTED),
-			  smoothedRoundTripTime,
-			  static_cast<uint64_t>(metricsValue.cwndBytes),
-			  metricsValue.peerRwndBytes,
-			  static_cast<uint32_t>(RTC::Consts::OutgoingSctpPacketMaxSize),
-			  static_cast<uint64_t>(metricsValue.unackDataCount),
-			  metricsValue.txPacketsCount,
-			  metricsValue.rxPacketsCount,
-			  metricsValue.txMessagesCount,
-			  metricsValue.rxMessagesCount,
-			  metricsValue.rtxPacketsCount,
-			  metricsValue.rtxBytesCount);
-
-			statsCollector.Add(builder, FBS::Stats::StatsData::SctpTransportStats, statsOffset.Union());
-		}
-	}
-
 	void Transport::HandleRequest(Channel::ChannelRequest* request)
 	{
 		MS_TRACE();
@@ -1230,6 +1187,49 @@ namespace RTC
 		MS_TRACE();
 
 		MS_ERROR("unknown event '%s'", notification->eventCStr);
+	}
+
+	void Transport::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
+	{
+		MS_TRACE();
+
+		// Add sctp-transport stats, only while the SCTP association is connected.
+		if (this->sctpAssociation && this->sctpAssociation->GetAssociationState() == RTC::SCTP::Types::AssociationState::CONNECTED)
+		{
+			const auto metrics = this->sctpAssociation->MakeMetrics();
+
+			// NOTE: A connected SCTP association always has metrics.
+			MS_ASSERT(metrics.has_value(), "connected SCTP association without metrics");
+
+			const auto& metricsValue               = metrics.value();
+			const std::string sctpTransportStatsId = "sctp-transport-" + this->id;
+			const flatbuffers::Optional<double> smoothedRoundTripTime =
+			  metricsValue.srttMs.has_value()
+			    ? flatbuffers::Optional<double>(static_cast<double>(metricsValue.srttMs.value()) / 1000.0)
+			    : flatbuffers::nullopt;
+
+			const auto statsOffset = FBS::Stats::CreateSctpTransportStatsDirect(
+			  builder,
+			  sctpTransportStatsId.c_str(),
+			  this->shared->GetTimeEpochMs(),
+			  this->statsId.c_str(),
+			  RTC::SCTP::AssociationInterface::AssociationStateToFbs(
+			    RTC::SCTP::Types::AssociationState::CONNECTED),
+			  smoothedRoundTripTime,
+			  static_cast<uint64_t>(metricsValue.cwndBytes),
+			  metricsValue.peerRwndBytes,
+			  static_cast<uint32_t>(RTC::Consts::OutgoingSctpPacketMaxSize),
+			  static_cast<uint64_t>(metricsValue.unackDataCount),
+			  metricsValue.txPacketsCount,
+			  metricsValue.rxPacketsCount,
+			  metricsValue.txMessagesCount,
+			  metricsValue.rxMessagesCount,
+			  metricsValue.rtxPacketsCount,
+			  metricsValue.rtxBytesCount);
+
+			statsCollector.Add(builder, FBS::Stats::StatsData::SctpTransportStats, statsOffset.Union());
+		}
 	}
 
 	void Transport::SetDestroying()

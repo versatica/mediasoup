@@ -11,12 +11,10 @@ import type {
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpParametersTypes';
-import { parseSctpStreamParameters } from './sctpParametersFbsUtils';
 import type { DataConsumerStats } from './statsTypes';
-import { parseStats } from './statsFbsUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import { Event, Notification } from './fbs/notification';
 import * as FbsTransport from './fbs/transport';
 import * as FbsRequest from './fbs/request';
@@ -238,7 +236,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 
 		response.body(data);
 
-		return parseStats<DataConsumerStats>(data);
+		return fbsConversions.statsFromFbs<DataConsumerStats>(data);
 	}
 
 	async pause(): Promise<void> {
@@ -407,7 +405,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		response.body(data);
 
 		// Update subchannels.
-		this.#subchannels = fbsUtils.parseVector(data, 'subchannels');
+		this.#subchannels = fbsConversions.vectorFromFbs(data, 'subchannels');
 	}
 
 	async addSubchannel(subchannel: number): Promise<void> {
@@ -433,7 +431,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		response.body(data);
 
 		// Update subchannels.
-		this.#subchannels = fbsUtils.parseVector(data, 'subchannels');
+		this.#subchannels = fbsConversions.vectorFromFbs(data, 'subchannels');
 	}
 
 	async removeSubchannel(subchannel: number): Promise<void> {
@@ -459,7 +457,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		response.body(data);
 
 		// Update subchannels.
-		this.#subchannels = fbsUtils.parseVector(data, 'subchannels');
+		this.#subchannels = fbsConversions.vectorFromFbs(data, 'subchannels');
 	}
 
 	private handleWorkerNotifications(): void {
@@ -614,7 +612,9 @@ export function parseDataConsumerDumpResponse(
 		type: dataConsumerTypeFromFbs(data.type()),
 		sctpStreamParameters:
 			data.sctpStreamParameters() !== null
-				? parseSctpStreamParameters(data.sctpStreamParameters()!)
+				? fbsConversions.sctpStreamParametersFromFbs(
+						data.sctpStreamParameters()!
+					)
 				: undefined,
 		label: data.label()!,
 		protocol: data.protocol()!,
@@ -622,6 +622,6 @@ export function parseDataConsumerDumpResponse(
 		bufferedAmountLowThreshold: data.bufferedAmountLowThreshold(),
 		paused: data.paused(),
 		dataProducerPaused: data.dataProducerPaused(),
-		subchannels: fbsUtils.parseVector(data, 'subchannels'),
+		subchannels: fbsConversions.vectorFromFbs(data, 'subchannels'),
 	};
 }

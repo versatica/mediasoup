@@ -851,6 +851,28 @@ namespace RTC
 		return pem;
 	}
 
+	/* Certificate instance methods. */
+
+	std::string DtlsTransport::Certificate::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector, int64_t timestamp) const
+	{
+		MS_TRACE();
+
+		const std::string statsId = "certificate-" + this->fingerprint.value;
+
+		const auto statsOffset = FBS::Stats::CreateCertificateStatsDirect(
+		  builder,
+		  statsId.c_str(),
+		  timestamp,
+		  this->fingerprint.value.c_str(),
+		  DtlsTransport::AlgorithmToFbs(this->fingerprint.algorithm),
+		  this->base64.c_str());
+
+		statsCollector.Add(builder, FBS::Stats::StatsData::CertificateStats, statsOffset.Union());
+
+		return statsId;
+	}
+
 	/* Instance methods. */
 
 	DtlsTransport::DtlsTransport(Listener* listener, SharedInterface* shared)

@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
 #include "RTC/SrtpSession.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/webRtcTransport.h>
 #include <openssl/bio.h>
@@ -67,6 +68,18 @@ namespace RTC
 	public:
 		struct Certificate
 		{
+			/**
+			 * Adds the certificate stats object of this certificate.
+			 *
+			 * @param timestamp - Time of the stats, in milliseconds since the Unix
+			 *   epoch.
+			 * @returns The id of the certificate stats object.
+			 */
+			std::string FillBufferStats(
+			  flatbuffers::FlatBufferBuilder& builder,
+			  RTC::StatsCollector& statsCollector,
+			  int64_t timestamp) const;
+
 			/**
 			 * SHA-256 fingerprint of the certificate.
 			 */

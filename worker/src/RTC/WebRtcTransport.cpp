@@ -413,6 +413,51 @@ namespace RTC
 		  dtlsState);
 	}
 
+	void WebRtcTransport::ProcessStunPacketFromWebRtcServer(
+	  RTC::TransportTuple* tuple, const RTC::ICE::StunPacket* packet, int64_t /*receivedAtUs*/)
+	{
+		MS_TRACE();
+
+		// Pass it to the IceServer.
+		this->iceServer->ProcessStunPacket(packet, tuple);
+	}
+
+	void WebRtcTransport::ProcessNonStunPacketFromWebRtcServer(
+	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
+	{
+		MS_TRACE();
+
+		// Increase receive transmission.
+		RTC::Transport::DataReceived(len);
+
+		// Check if it's RTCP.
+		if (RTC::RTCP::Packet::IsRtcp(data, len))
+		{
+			OnRtcpDataReceived(tuple, data, len, receivedAtUs);
+		}
+		// Check if it's RTP.
+		else if (RTC::RTP::Packet::IsRtp(data, len))
+		{
+			OnRtpDataReceived(tuple, data, len, bufferLen, receivedAtUs);
+		}
+		// Check if it's DTLS.
+		else if (RTC::DtlsTransport::IsDtls(data, len))
+		{
+			OnDtlsDataReceived(tuple, data, len, receivedAtUs);
+		}
+		else
+		{
+			MS_WARN_DEV("ignoring received packet of unknown type");
+		}
+	}
+
+	void WebRtcTransport::RemoveTuple(RTC::TransportTuple* tuple)
+	{
+		MS_TRACE();
+
+		this->iceServer->RemoveTuple(tuple);
+	}
+
 	void WebRtcTransport::HandleRequest(Channel::ChannelRequest* request)
 	{
 		MS_TRACE();
@@ -531,49 +576,27 @@ namespace RTC
 		RTC::Transport::HandleNotification(notification);
 	}
 
-	void WebRtcTransport::ProcessStunPacketFromWebRtcServer(
-	  RTC::TransportTuple* tuple, const RTC::ICE::StunPacket* packet, int64_t /*receivedAtUs*/)
+	void WebRtcTransport::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
 	{
 		MS_TRACE();
 
-		// Pass it to the IceServer.
-		this->iceServer->ProcessStunPacket(packet, tuple);
-	}
+		// Call the parent method.
+		RTC::Transport::FillBufferStats(builder, statsCollector);
 
-	void WebRtcTransport::ProcessNonStunPacketFromWebRtcServer(
-	  RTC::TransportTuple* tuple, const uint8_t* data, size_t len, size_t bufferLen, int64_t receivedAtUs)
-	{
-		MS_TRACE();
+		const int64_t nowMs           = this->shared->GetTimeEpochMs();
+		const auto& localCertificate  = this->dtlsTransport->GetLocalCertificate();
+		const auto& remoteCertificate = this->dtlsTransport->GetRemoteCertificate();
 
-		// Increase receive transmission.
-		RTC::Transport::DataReceived(len);
+		localCertificate.FillBufferStats(builder, statsCollector, nowMs);
 
-		// Check if it's RTCP.
-		if (RTC::RTCP::Packet::IsRtcp(data, len))
+		// NOTE: A remote certificate equal to the local one is the same stats object.
+		if (
+		  remoteCertificate.has_value() &&
+		  remoteCertificate.value().fingerprint.value != localCertificate.fingerprint.value)
 		{
-			OnRtcpDataReceived(tuple, data, len, receivedAtUs);
+			remoteCertificate.value().FillBufferStats(builder, statsCollector, nowMs);
 		}
-		// Check if it's RTP.
-		else if (RTC::RTP::Packet::IsRtp(data, len))
-		{
-			OnRtpDataReceived(tuple, data, len, bufferLen, receivedAtUs);
-		}
-		// Check if it's DTLS.
-		else if (RTC::DtlsTransport::IsDtls(data, len))
-		{
-			OnDtlsDataReceived(tuple, data, len, receivedAtUs);
-		}
-		else
-		{
-			MS_WARN_DEV("ignoring received packet of unknown type");
-		}
-	}
-
-	void WebRtcTransport::RemoveTuple(RTC::TransportTuple* tuple)
-	{
-		MS_TRACE();
-
-		this->iceServer->RemoveTuple(tuple);
 	}
 
 	bool WebRtcTransport::IsConnected() const

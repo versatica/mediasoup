@@ -11,7 +11,7 @@ import type { RtpObserver } from './RtpObserverTypes';
 import { RtpObserverImpl, RtpObserverConstructorOptions } from './RtpObserver';
 import type { Producer } from './ProducerTypes';
 import type { AppData } from './types';
-import * as fbsUtils from './fbsUtils';
+import * as fbsConversions from './fbsConversions';
 import { Event, Notification } from './fbs/notification';
 import * as FbsAudioLevelObserver from './fbs/audio-level-observer';
 
@@ -63,8 +63,8 @@ export class AudioLevelObserverImpl<
 
 						// Get the corresponding Producer instance and remove entries with
 						// no Producer (it may have been closed in the meanwhile).
-						const volumes: AudioLevelObserverVolume[] = fbsUtils
-							.parseVector(notification, 'volumes', parseVolume)
+						const volumes: AudioLevelObserverVolume[] = fbsConversions
+							.vectorFromFbs(notification, 'volumes', parseVolume)
 							.map(
 								({
 									producerId,

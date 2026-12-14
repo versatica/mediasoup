@@ -12,10 +12,7 @@ import type { Transport, TransportTuple, SctpState } from './TransportTypes';
 import {
 	TransportImpl,
 	TransportConstructorOptions,
-	parseSctpState,
-	parseTuple,
 	parseBaseTransportDump,
-	parseTransportTraceEventData,
 } from './Transport';
 import type {
 	SctpParameters,
@@ -23,9 +20,12 @@ import type {
 } from './sctpParametersTypes';
 import type { SrtpParameters } from './srtpParametersTypes';
 import {
-	parseSrtpParameters,
-	serializeSrtpParameters,
-} from './srtpParametersFbsUtils';
+	sctpStateFromFbs,
+	srtpParametersFromFbs,
+	srtpParametersToFbs,
+	transportTraceEventDataFromFbs,
+	tupleFromFbs,
+} from './fbsConversions';
 import type { AppData } from './types';
 import * as utils from './utils';
 import { Event, Notification } from './fbs/notification';
@@ -198,15 +198,15 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 		// Update data.
 		if (data.tuple()) {
-			this.#data.tuple = parseTuple(data.tuple()!);
+			this.#data.tuple = tupleFromFbs(data.tuple()!);
 		}
 
 		if (data.rtcpTuple()) {
-			this.#data.rtcpTuple = parseTuple(data.rtcpTuple()!);
+			this.#data.rtcpTuple = tupleFromFbs(data.rtcpTuple()!);
 		}
 
 		if (data.srtpParameters()) {
-			this.#data.srtpParameters = parseSrtpParameters(data.srtpParameters()!);
+			this.#data.srtpParameters = srtpParametersFromFbs(data.srtpParameters()!);
 		}
 	}
 
@@ -220,7 +220,7 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const tuple = parseTuple(notification.tuple()!);
+						const tuple = tupleFromFbs(notification.tuple()!);
 
 						this.#data.tuple = tuple;
 
@@ -237,7 +237,7 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const rtcpTuple = parseTuple(notification.tuple()!);
+						const rtcpTuple = tupleFromFbs(notification.tuple()!);
 
 						this.#data.rtcpTuple = rtcpTuple;
 
@@ -254,7 +254,7 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const sctpState = parseSctpState(notification.sctpState());
+						const sctpState = sctpStateFromFbs(notification.sctpState());
 
 						this.#data.sctpState = sctpState;
 
@@ -293,7 +293,7 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const trace = parseTransportTraceEventData(notification);
+						const trace = transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -327,20 +327,20 @@ export function parsePlainTransportDumpResponse(
 	// Retrieve BaseTransportDump.
 	const baseTransportDump = parseBaseTransportDump(binary.base()!);
 	// Retrieve RTP Tuple.
-	const tuple = parseTuple(binary.tuple()!);
+	const tuple = tupleFromFbs(binary.tuple()!);
 
 	// Retrieve RTCP Tuple.
 	let rtcpTuple: TransportTuple | undefined;
 
 	if (binary.rtcpTuple()) {
-		rtcpTuple = parseTuple(binary.rtcpTuple()!);
+		rtcpTuple = tupleFromFbs(binary.rtcpTuple()!);
 	}
 
 	// Retrieve SRTP Parameters.
 	let srtpParameters: SrtpParameters | undefined;
 
 	if (binary.srtpParameters()) {
-		srtpParameters = parseSrtpParameters(binary.srtpParameters()!);
+		srtpParameters = srtpParametersFromFbs(binary.srtpParameters()!);
 	}
 
 	return {
@@ -375,7 +375,7 @@ function createConnectRequest({
 
 	// Serialize SrtpParameters.
 	if (srtpParameters) {
-		srtpParametersOffset = serializeSrtpParameters(builder, srtpParameters);
+		srtpParametersOffset = srtpParametersToFbs(builder, srtpParameters);
 	}
 
 	// Create PlainTransportConnectData.

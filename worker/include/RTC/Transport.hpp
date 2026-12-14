@@ -238,6 +238,13 @@ namespace RTC
 
 	protected:
 		/**
+		 * Adds the stats objects common to every transport. A subclass with stats
+		 * objects of its own overrides it, calls this one and adds them.
+		 */
+		virtual void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
+
+		/**
 		 * Must be called from the subclass.
 		 */
 		virtual void SetDestroying() final;
@@ -281,9 +288,6 @@ namespace RTC
 		virtual bool IsCongestionControlSupported() const = 0;
 
 		virtual bool IsPipe() const = 0;
-
-		void FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
 		virtual RTC::Producer* AssertAndGetProducerById(
 		  const std::string& producerId, const std::string& method) const final;

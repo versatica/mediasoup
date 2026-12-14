@@ -12,8 +12,8 @@ import {
 	TransportImpl,
 	TransportConstructorOptions,
 	parseBaseTransportDump,
-	parseTransportTraceEventData,
 } from './Transport';
+import { transportTraceEventDataFromFbs } from './fbsConversions';
 import type { SctpParameters } from './sctpParametersTypes';
 import type { AppData } from './types';
 import { UnsupportedError } from './errors';
@@ -168,7 +168,7 @@ export class DirectTransportImpl<
 
 						data!.body(notification);
 
-						const trace = parseTransportTraceEventData(notification);
+						const trace = transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 

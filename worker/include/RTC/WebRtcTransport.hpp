@@ -104,6 +104,14 @@ namespace RTC
 
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
+	protected:
+		/**
+		 * Adds the stats objects common to every transport and the ones of this
+		 * transport.
+		 */
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const override;
+
 	private:
 		bool IsCongestionControlSupported() const override
 		{
