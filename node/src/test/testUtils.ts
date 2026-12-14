@@ -62,3 +62,42 @@ export function createRtcpSenderReportPacket({
 
 	return packet;
 }
+
+/**
+ * Creates an RTCP Receiver Report packet with a single report block.
+ */
+export function createRtcpReceiverReportPacket({
+	ssrc,
+	reportedSsrc,
+	fractionLost,
+	totalLost,
+	extendedHighestSeq,
+	jitter,
+	lastSenderReport,
+	delaySinceLastSenderReport,
+}: {
+	ssrc: number;
+	reportedSsrc: number;
+	fractionLost: number;
+	totalLost: number;
+	extendedHighestSeq: number;
+	jitter: number;
+	lastSenderReport: number;
+	delaySinceLastSenderReport: number;
+}): Buffer {
+	const packet = Buffer.alloc(32);
+
+	packet.writeUInt8(0x81, 0);
+	packet.writeUInt8(201, 1);
+	packet.writeUInt16BE(packet.length / 4 - 1, 2);
+	packet.writeUInt32BE(ssrc, 4);
+	packet.writeUInt32BE(reportedSsrc, 8);
+	packet.writeUInt8(fractionLost, 12);
+	packet.writeIntBE(totalLost, 13, 3);
+	packet.writeUInt32BE(extendedHighestSeq, 16);
+	packet.writeUInt32BE(jitter, 20);
+	packet.writeUInt32BE(lastSenderReport, 24);
+	packet.writeUInt32BE(delaySinceLastSenderReport, 28);
+
+	return packet;
+}

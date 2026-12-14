@@ -512,7 +512,8 @@ namespace RTC
 			  hasRemoteInbound ? remoteInboundStatsId.c_str() : nullptr,
 			  !this->mid.empty() ? this->mid.c_str() : nullptr,
 			  !GetRid().empty() ? GetRid().c_str() : nullptr,
-			  HasRtx() ? flatbuffers::Optional<uint32_t>(this->rtx.value().ssrc) : flatbuffers::nullopt,
+			  this->rtx.has_value() ? flatbuffers::Optional<uint32_t>(this->rtx.value().ssrc)
+				                      : flatbuffers::nullopt,
 			  active,
 			  !isAudio ? scalabilityMode.c_str() : nullptr,
 			  lastPacketSentTimestamp,

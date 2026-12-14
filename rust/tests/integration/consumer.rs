@@ -1,3 +1,4 @@
+use crate::test_utils::{create_rtcp_receiver_report_packet, create_rtp_packet};
 use async_executor::Executor;
 use async_io::Timer;
 use futures_lite::future;
@@ -21,7 +22,7 @@ use mediasoup_types::rtp_parameters::{
     RtpParameters,
 };
 use mediasoup_types::scalability_modes::ScalabilityMode;
-use mediasoup_types::stats::{CodecStats, OutboundRtpStats, Stats};
+use mediasoup_types::stats::{CodecStats, OutboundRtpStats, RemoteInboundRtpStats, Stats};
 use parking_lot::Mutex;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU32, NonZeroU8};
@@ -1476,7 +1477,7 @@ fn dump_succeeds() {
 #[test]
 fn get_stats_succeeds() {
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let (_executor_guard, _worker, router, transport_1, transport_2) = init().await;
 
         let consumer_device_capabilities = consumer_device_capabilities();
 
@@ -1566,8 +1567,10 @@ fn get_stats_succeeds() {
 
             let video_consumer = transport_2
                 .consume({
-                    let mut options =
-                        ConsumerOptions::new(video_producer.id(), consumer_device_capabilities);
+                    let mut options = ConsumerOptions::new(
+                        video_producer.id(),
+                        consumer_device_capabilities.clone(),
+                    );
                     options.paused = true;
                     options.preferred_layers = Some(ConsumerLayers {
                         spatial_layer: 12,
@@ -1640,6 +1643,142 @@ fn get_stats_succeeds() {
 
             assert_eq!(outbound_rtp_stats.codec_id, codec_stats.id);
             assert_eq!(outbound_rtp_stats.transport_id, codec_stats.transport_id);
+        }
+
+        {
+            let direct_transport = router
+                .create_direct_transport(DirectTransportOptions::default())
+                .await
+                .expect("Failed to create Direct transport");
+
+            let direct_audio_producer = direct_transport
+                .produce(ProducerOptions::new(
+                    MediaKind::Audio,
+                    RtpParameters {
+                        mid: None,
+                        codecs: vec![RtpCodecParameters::Audio {
+                            mime_type: MimeTypeAudio::Opus,
+                            payload_type: 1,
+                            clock_rate: NonZeroU32::new(48000).unwrap(),
+                            channels: NonZeroU8::new(2).unwrap(),
+                            parameters: RtpCodecParametersParameters::default(),
+                            rtcp_feedback: vec![],
+                        }],
+                        header_extensions: vec![],
+                        encodings: vec![RtpEncodingParameters {
+                            ssrc: Some(5),
+                            ..RtpEncodingParameters::default()
+                        }],
+                        rtcp: RtcpParameters {
+                            cname: Some("audio-rtp".to_string()),
+                            ..RtcpParameters::default()
+                        },
+                        msid: None,
+                    },
+                ))
+                .await
+                .expect("Failed to produce audio");
+
+            let direct_audio_consumer = direct_transport
+                .consume(ConsumerOptions::new(
+                    direct_audio_producer.id(),
+                    consumer_device_capabilities,
+                ))
+                .await
+                .expect("Failed to consume audio");
+
+            let consumer_ssrc = direct_audio_consumer.rtp_parameters().encodings[0]
+                .ssrc
+                .unwrap();
+
+            let (tx, rx) = async_oneshot::oneshot::<Vec<u8>>();
+            let _handler = direct_audio_consumer.on_rtp({
+                let tx = Mutex::new(Some(tx));
+
+                move |packet| {
+                    if let Some(mut tx) = tx.lock().take() {
+                        let _ = tx.send(packet.to_vec());
+                    }
+                }
+            });
+
+            let Producer::Direct(direct_producer) = &direct_audio_producer else {
+                panic!("Expected a direct producer");
+            };
+
+            direct_producer
+                .send(create_rtp_packet(5, 1, 8, 4, Some(&[0; 10])))
+                .expect("Failed to send RTP packet");
+
+            let sent_rtp_packet = rx.await.expect("Failed to receive RTP packet");
+
+            // The remote-inbound-rtp stats object only exists once the Consumer
+            // has received a Receiver Report.
+            direct_transport
+                .send_rtcp(create_rtcp_receiver_report_packet(
+                    1234,
+                    consumer_ssrc,
+                    0,
+                    0,
+                    u32::from(u16::from_be_bytes([sent_rtp_packet[2], sent_rtp_packet[3]])),
+                    10,
+                    0,
+                    0,
+                ))
+                .expect("Failed to send RTCP packet");
+
+            let stats = direct_audio_consumer
+                .get_stats()
+                .await
+                .expect("Direct audio consumer get_stats failed");
+
+            let [Stats::OutboundRtp(outbound_rtp_stats), Stats::RemoteInboundRtp(remote_inbound_rtp_stats), Stats::Codec(codec_stats)] =
+                stats.as_slice()
+            else {
+                panic!("Wrong stats: {stats:?}");
+            };
+
+            assert_eq!(outbound_rtp_stats.ssrc, consumer_ssrc);
+            assert_eq!(
+                outbound_rtp_stats.remote_id.as_ref(),
+                Some(&remote_inbound_rtp_stats.id)
+            );
+            assert!(outbound_rtp_stats.active);
+            assert_eq!(outbound_rtp_stats.packets_sent, 1);
+            assert_eq!(outbound_rtp_stats.bytes_sent, 10);
+            assert_eq!(
+                outbound_rtp_stats.header_bytes_sent,
+                sent_rtp_packet.len() as u64 - 10
+            );
+            assert!(outbound_rtp_stats.last_packet_sent_timestamp.is_some());
+
+            assert_eq!(
+                remote_inbound_rtp_stats,
+                &RemoteInboundRtpStats {
+                    id: remote_inbound_rtp_stats.id.clone(),
+                    timestamp: remote_inbound_rtp_stats.timestamp,
+                    ssrc: consumer_ssrc,
+                    kind: MediaKind::Audio,
+                    transport_id: remote_inbound_rtp_stats.transport_id.clone(),
+                    codec_id: remote_inbound_rtp_stats.codec_id.clone(),
+                    local_id: remote_inbound_rtp_stats.local_id.clone(),
+                    packets_received: 1,
+                    packets_lost: 0,
+                    fraction_lost: 0.0,
+                    reports_received: 1,
+                    jitter: 10.0 / 48000.0,
+                    round_trip_time: None,
+                    total_round_trip_time: None,
+                    round_trip_time_measurements: None,
+                }
+            );
+
+            assert_eq!(remote_inbound_rtp_stats.local_id, outbound_rtp_stats.id);
+            assert_eq!(remote_inbound_rtp_stats.codec_id, codec_stats.id);
+            assert_eq!(
+                remote_inbound_rtp_stats.transport_id,
+                codec_stats.transport_id
+            );
         }
     });
 }

@@ -1,10 +1,17 @@
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, ConsumerEvents } from '../types';
+import type {
+	WorkerEvents,
+	ConsumerEvents,
+	OutboundRtpStats,
+	RemoteInboundRtpStats,
+	CodecStats,
+} from '../types';
 import type { ConsumerImpl } from '../Consumer';
 import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
+import { createRtpPacket, createRtcpReceiverReportPacket } from './testUtils';
 import {
 	Notification,
 	Body as NotificationBody,
@@ -1021,6 +1028,99 @@ test('consumer.getStats() succeeds', async () => {
 			sdpFmtpLine: 'packetization-mode=1;profile-level-id=4d0032',
 		},
 	]);
+
+	const directTransport = await ctx.router!.createDirectTransport();
+	const directAudioProducer = await directTransport.produce({
+		kind: 'audio',
+		rtpParameters: {
+			codecs: [
+				{
+					mimeType: 'audio/opus',
+					payloadType: 1,
+					clockRate: 48000,
+					channels: 2,
+				},
+			],
+			encodings: [{ ssrc: 5 }],
+			rtcp: { cname: 'audio-rtp' },
+		},
+	});
+	const directAudioConsumer = await directTransport.consume({
+		producerId: directAudioProducer.id,
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+	});
+	const consumerSsrc = directAudioConsumer.rtpParameters.encodings![0]!.ssrc!;
+
+	const onRtp = enhancedOnce<ConsumerEvents>(directAudioConsumer, 'rtp');
+
+	directAudioProducer.send(
+		createRtpPacket({
+			ssrc: 5,
+			payloadType: 1,
+			seq: 8,
+			timestamp: 4,
+			body: Buffer.alloc(10),
+		})
+	);
+
+	const [sentRtpPacket] = await onRtp;
+
+	// The remote-inbound-rtp stats object only exists once the Consumer has
+	// received a Receiver Report.
+	directTransport.sendRtcp(
+		createRtcpReceiverReportPacket({
+			ssrc: 1234,
+			reportedSsrc: consumerSsrc,
+			fractionLost: 0,
+			totalLost: 0,
+			extendedHighestSeq: sentRtpPacket.readUInt16BE(2),
+			jitter: 10,
+			lastSenderReport: 0,
+			delaySinceLastSenderReport: 0,
+		})
+	);
+
+	const stats = await directAudioConsumer.getStats();
+
+	expect(stats).toStrictEqual([
+		expect.objectContaining({
+			type: 'outbound-rtp',
+			ssrc: consumerSsrc,
+			remoteId: expect.any(String),
+			active: true,
+			packetsSent: 1,
+			bytesSent: 10,
+			headerBytesSent: sentRtpPacket.length - 10,
+			lastPacketSentTimestamp: expect.any(Number),
+		}),
+		{
+			id: expect.any(String),
+			type: 'remote-inbound-rtp',
+			timestamp: expect.any(Number),
+			ssrc: consumerSsrc,
+			kind: 'audio',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			localId: expect.any(String),
+			packetsReceived: 1,
+			packetsLost: 0,
+			fractionLost: 0,
+			reportsReceived: 1,
+			jitter: 10 / 48000,
+		},
+		expect.objectContaining({ type: 'codec' }),
+	]);
+
+	const [outboundRtpStats, remoteInboundRtpStats, codecStats] = stats as [
+		OutboundRtpStats,
+		RemoteInboundRtpStats,
+		CodecStats,
+	];
+
+	expect(outboundRtpStats.remoteId).toBe(remoteInboundRtpStats.id);
+	expect(remoteInboundRtpStats.localId).toBe(outboundRtpStats.id);
+	expect(remoteInboundRtpStats.codecId).toBe(codecStats.id);
+	expect(remoteInboundRtpStats.transportId).toBe(codecStats.transportId);
 }, 2000);
 
 test('consumer.pause() and resume() succeed', async () => {

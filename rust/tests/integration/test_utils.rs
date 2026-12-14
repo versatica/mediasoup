@@ -45,3 +45,33 @@ pub fn create_rtcp_sender_report_packet(
 
     packet
 }
+
+/// Creates an RTCP Receiver Report packet with a single report block.
+#[allow(clippy::too_many_arguments)]
+pub fn create_rtcp_receiver_report_packet(
+    ssrc: u32,
+    reported_ssrc: u32,
+    fraction_lost: u8,
+    total_lost: i32,
+    extended_highest_seq: u32,
+    jitter: u32,
+    last_sender_report: u32,
+    delay_since_last_sender_report: u32,
+) -> Vec<u8> {
+    let mut packet = Vec::with_capacity(32);
+
+    packet.push(0x81);
+    packet.push(201);
+    packet.extend_from_slice(&7_u16.to_be_bytes());
+    packet.extend_from_slice(&ssrc.to_be_bytes());
+    packet.extend_from_slice(&reported_ssrc.to_be_bytes());
+    packet.push(fraction_lost);
+    // Cumulative number of packets lost, as a signed 24 bits integer.
+    packet.extend_from_slice(&total_lost.to_be_bytes()[1..]);
+    packet.extend_from_slice(&extended_highest_seq.to_be_bytes());
+    packet.extend_from_slice(&jitter.to_be_bytes());
+    packet.extend_from_slice(&last_sender_report.to_be_bytes());
+    packet.extend_from_slice(&delay_since_last_sender_report.to_be_bytes());
+
+    packet
+}
