@@ -7,7 +7,7 @@ use mediasoup::consumer::{
     ConsumerTraceEventType, ConsumerType,
 };
 use mediasoup::prelude::*;
-use mediasoup::producer::ProducerOptions;
+use mediasoup::producer::{ProducerOptions, ProducerTraceEventData, ProducerTraceEventType};
 use mediasoup::router::{Router, RouterOptions};
 use mediasoup::transport::ConsumeError;
 use mediasoup::webrtc_transport::{
@@ -1084,6 +1084,14 @@ fn pipe_consumer_with_user_defined_mid() {
             None,
             "No MID automatically assigned to pipe consumer"
         );
+        assert!(
+            !consumer_2_1
+                .rtp_parameters()
+                .header_extensions
+                .iter()
+                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
+            "Pipe consumer without MID does not announce the MID extension"
+        );
 
         let consumer_2_2 = transport_2
             .consume({
@@ -1101,6 +1109,14 @@ fn pipe_consumer_with_user_defined_mid() {
             Some("some-mid".to_string()),
             "MID is assigned to user-provided value"
         );
+        assert!(
+            consumer_2_2
+                .rtp_parameters()
+                .header_extensions
+                .iter()
+                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
+            "Pipe consumer with MID announces the MID extension"
+        );
         assert_eq!(
             consumer_2_2
                 .dump()
@@ -1110,6 +1126,30 @@ fn pipe_consumer_with_user_defined_mid() {
                 .mid,
             Some("some-mid".to_string()),
             "Worker got the user-provided MID"
+        );
+
+        let consumer_2_3 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+                options.mid = Some(String::new());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+        assert_eq!(
+            consumer_2_3.rtp_parameters().mid,
+            None,
+            "Empty MID counts as none for pipe consumer"
+        );
+        assert!(
+            !consumer_2_3
+                .rtp_parameters()
+                .header_extensions
+                .iter()
+                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
+            "Pipe consumer with empty MID does not announce the MID extension"
         );
     })
 }
@@ -1186,6 +1226,110 @@ fn pipe_consumer_sends_its_own_mid_in_rtp_packets() {
         match trace_rx.await.expect("Failed to receive trace event") {
             ConsumerTraceEventData::Rtp { info, .. } => {
                 assert_eq!(info.mid, Some("pipe".to_string()));
+            }
+            trace => panic!("Unexpected trace event: {trace:?}"),
+        }
+    });
+}
+
+#[test]
+fn pipe_consumer_without_mid_gives_no_mid_to_producer_created_from_its_rtp_parameters() {
+    future::block_on(async move {
+        let (_executor_guard, worker, router, _transport_1, _transport_2) = init().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport");
+
+        let video_producer = direct_transport
+            .produce(vp8_producer_options())
+            .await
+            .expect("Failed to produce video");
+        let direct_video_producer = match &video_producer {
+            Producer::Direct(direct_video_producer) => direct_video_producer,
+            _ => {
+                panic!("Expected direct producer")
+            }
+        };
+
+        let _video_consumer = direct_transport
+            .consume({
+                let mut options = ConsumerOptions::new(
+                    video_producer.id(),
+                    consumer_device_capabilities_vp8_mid(),
+                );
+                options.mid = Some("regular".to_string());
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+
+        let video_pipe_consumer = direct_transport
+            .consume({
+                let mut options = ConsumerOptions::new(
+                    video_producer.id(),
+                    consumer_device_capabilities_vp8_mid(),
+                );
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+
+        let router_2 = worker
+            .create_router(RouterOptions::new(media_codecs()))
+            .await
+            .expect("Failed to create router");
+        let direct_transport_2 = router_2
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport");
+        let relayed_video_producer = direct_transport_2
+            .produce(ProducerOptions::new(
+                MediaKind::Video,
+                video_pipe_consumer.rtp_parameters().clone(),
+            ))
+            .await
+            .expect("Failed to produce relayed video");
+        let direct_relayed_video_producer = match &relayed_video_producer {
+            Producer::Direct(direct_relayed_video_producer) => {
+                direct_relayed_video_producer.clone()
+            }
+            _ => {
+                panic!("Expected direct producer")
+            }
+        };
+
+        relayed_video_producer
+            .enable_trace_event(vec![ProducerTraceEventType::Rtp])
+            .await
+            .expect("Failed to enable trace event");
+
+        let (trace_tx, trace_rx) = async_oneshot::oneshot::<ProducerTraceEventData>();
+        let _trace_handler = relayed_video_producer.on_trace({
+            let trace_tx = Mutex::new(Some(trace_tx));
+
+            move |trace| {
+                let _ = trace_tx.lock().take().unwrap().send(trace.clone());
+            }
+        });
+        let _rtp_handler = video_pipe_consumer.on_rtp(move |packet| {
+            let _ = direct_relayed_video_producer.send(packet.to_vec());
+        });
+
+        // RTP packet with a VP8 key frame.
+        // payloadType: 96, seqNumber: 8, timestamp: 4, ssrc: 5.
+        direct_video_producer
+            .send(vec![
+                0x80, 0x60, 0x00, 0x08, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x05, 0x10, 0x00,
+                0x9d, 0x01, 0x2a,
+            ])
+            .expect("Failed to send RTP packet");
+
+        match trace_rx.await.expect("Failed to receive trace event") {
+            ProducerTraceEventData::Rtp { info, .. } => {
+                assert_eq!(info.mid, None);
             }
             trace => panic!("Unexpected trace event: {trace:?}"),
         }

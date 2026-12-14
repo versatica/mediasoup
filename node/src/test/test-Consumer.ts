@@ -1,7 +1,7 @@
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, ConsumerEvents } from '../types';
+import type { WorkerEvents, ConsumerEvents, ProducerEvents } from '../types';
 import type { ConsumerImpl } from '../Consumer';
 import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
@@ -688,6 +688,11 @@ test('transport.consume() with pipe can be created with user provided mid', asyn
 
 	expect(videoPipeConsumer1.type).toBe('pipe');
 	expect(videoPipeConsumer1.rtpParameters.mid).toBeUndefined();
+	expect(
+		videoPipeConsumer1.rtpParameters.headerExtensions!.some(
+			ext => ext.uri === 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		)
+	).toBe(false);
 
 	const videoPipeConsumer2 = await ctx.webRtcTransport2!.consume({
 		producerId: ctx.videoProducer!.id,
@@ -698,7 +703,26 @@ test('transport.consume() with pipe can be created with user provided mid', asyn
 
 	expect(videoPipeConsumer2.type).toBe('pipe');
 	expect(videoPipeConsumer2.rtpParameters.mid).toBe('some-mid');
+	expect(
+		videoPipeConsumer2.rtpParameters.headerExtensions!.some(
+			ext => ext.uri === 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		)
+	).toBe(true);
 	expect((await videoPipeConsumer2.dump()).rtpParameters.mid).toBe('some-mid');
+
+	const videoPipeConsumer3 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.videoProducer!.id,
+		mid: '',
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+		pipe: true,
+	});
+
+	expect(videoPipeConsumer3.rtpParameters.mid).toBeUndefined();
+	expect(
+		videoPipeConsumer3.rtpParameters.headerExtensions!.some(
+			ext => ext.uri === 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		)
+	).toBe(false);
 }, 2000);
 
 test('transport.consume() with pipe sends its own mid in RTP packets', async () => {
@@ -749,6 +773,68 @@ test('transport.consume() with pipe sends its own mid in RTP packets', async () 
 	const [trace] = await onPipeConsumerTrace;
 
 	expect(trace.info).toMatchObject({ rtpPacket: { mid: 'pipe' } });
+}, 2000);
+
+test('transport.consume() with pipe and no mid gives no mid to a Producer created from its rtpParameters', async () => {
+	const directTransport = await ctx.router!.createDirectTransport();
+	const videoProducer = await directTransport.produce({
+		kind: 'video',
+		rtpParameters: {
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 96,
+					clockRate: 90000,
+				},
+			],
+			encodings: [{ ssrc: 5 }],
+		},
+	});
+
+	await directTransport.consume({
+		producerId: videoProducer.id,
+		rtpCapabilities: ctx.router!.rtpCapabilities,
+		mid: 'regular',
+	});
+
+	const videoPipeConsumer = await directTransport.consume({
+		producerId: videoProducer.id,
+		rtpCapabilities: ctx.router!.rtpCapabilities,
+		pipe: true,
+	});
+
+	const router2 = await ctx.worker!.createRouter({
+		mediaCodecs: ctx.mediaCodecs,
+	});
+	const directTransport2 = await router2.createDirectTransport();
+	const relayedVideoProducer = await directTransport2.produce({
+		kind: 'video',
+		rtpParameters: videoPipeConsumer.rtpParameters,
+	});
+
+	await relayedVideoProducer.enableTraceEvent(['rtp']);
+
+	const onRelayedVideoProducerTrace = enhancedOnce<ProducerEvents>(
+		relayedVideoProducer,
+		'trace'
+	);
+
+	videoPipeConsumer.on('rtp', packet => relayedVideoProducer.send(packet));
+
+	// RTP packet with a VP8 key frame.
+	// payloadType: 96, seqNumber: 8, timestamp: 4, ssrc: 5.
+	videoProducer.send(
+		Buffer.from([
+			0x80, 0x60, 0x00, 0x08, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x05,
+			0x10, 0x00, 0x9d, 0x01, 0x2a,
+		])
+	);
+
+	const [trace] = await onRelayedVideoProducerTrace;
+
+	expect(trace.info).toMatchObject({ rtpPacket: { mid: null } });
+
+	router2.close();
 }, 2000);
 
 test('transport.consume() with incompatible rtpCapabilities rejects with UnsupportedError', async () => {
