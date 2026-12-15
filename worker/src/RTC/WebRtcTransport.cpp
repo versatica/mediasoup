@@ -41,7 +41,12 @@ namespace RTC
 	  // SCTP over WebRtcTransport runs within a DTLS session, so State Cookie
 	  // authentication is not needed.
 	  : RTC::Transport::Transport(
-	      shared, id, listener, options->base(), /*requireSctpStateCookieAuthentication*/ false)
+	      shared,
+	      id,
+	      listener,
+	      options->base(),
+	      /*requireSctpStateCookieAuthentication*/ false,
+	      /*maxSubchannelsHeaderLen*/ 0)
 	{
 		MS_TRACE();
 
@@ -284,7 +289,12 @@ namespace RTC
 	  // SCTP over WebRtcTransport runs within a DTLS session, so State Cookie
 	  // authentication is not needed.
 	  : RTC::Transport::Transport(
-	      shared, id, listener, options->base(), /*requireSctpStateCookieAuthentication*/ false),
+	      shared,
+	      id,
+	      listener,
+	      options->base(),
+	      /*requireSctpStateCookieAuthentication*/ false,
+	      /*maxSubchannelsHeaderLen*/ 0),
 	    webRtcTransportListener(webRtcTransportListener),
 	    iceCandidates(iceCandidates)
 	{

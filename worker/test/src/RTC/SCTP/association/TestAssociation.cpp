@@ -961,6 +961,27 @@ SCENARIO("SCTP Association", "[sctp][association]")
 		REQUIRE(messageValue.GetPayloadProtocolId() == 53);
 	}
 
+	SECTION("doesn't send a message larger than the max send message size plus the message overhead")
+	{
+		auto sctpOptions = MakeSctpOptions();
+
+		sctpOptions.maxSendMessageSize = 100;
+		sctpOptions.maxMessageOverhead = 10;
+
+		AssociationUnderTest a(sctpOptions);
+		AssociationUnderTest z;
+
+		connectAssociations(a, z);
+
+		REQUIRE(
+		  sendMessage(a, /*streamId*/ 1, /*ppid*/ 53, std::vector<uint8_t>(110)) ==
+		  RTC::SCTP::Types::SendMessageStatus::SUCCESS);
+
+		REQUIRE(
+		  sendMessage(a, /*streamId*/ 1, /*ppid*/ 53, std::vector<uint8_t>(111)) ==
+		  RTC::SCTP::Types::SendMessageStatus::ERROR_MESSAGE_TOO_LARGE);
+	}
+
 	SECTION("resends a packet when the T3-RTX timer expires")
 	{
 		AssociationUnderTest a;
@@ -2895,6 +2916,52 @@ SCENARIO("SCTP Association", "[sctp][association]")
 
 		// The too large message is dropped, but the next one must be delivered.
 		REQUIRE(getReceivedMessagePpids(a) == std::vector<uint32_t>{ 52 });
+	}
+
+	SECTION(
+	  "delivers a received message as large as the max receive message size plus the message overhead")
+	{
+		auto sctpOptions = MakeSctpOptions();
+
+		sctpOptions.maxReceiveMessageSize = 100;
+		sctpOptions.maxMessageOverhead    = 10;
+
+		AssociationUnderTest a(sctpOptions);
+		AssociationUnderTest z;
+
+		connectAssociations(a, z);
+
+		// Each message is sent in its own packet.
+		sendMessage(z, /*streamId*/ 1, /*ppid*/ 51, std::vector<uint8_t>(110));
+		sendMessage(z, /*streamId*/ 1, /*ppid*/ 52, std::vector<uint8_t>(111));
+
+		exchangeMessages(a, z);
+
+		// Only the message that exceeds both values together is dropped.
+		REQUIRE(getReceivedMessagePpids(a) == std::vector<uint32_t>{ 51 });
+	}
+
+	SECTION("raises the max receiver window buffer size to fit the largest message")
+	{
+		auto sctpOptions = MakeSctpOptions();
+
+		sctpOptions.maxReceiveMessageSize = 100000;
+		sctpOptions.maxMessageOverhead    = 1000;
+		// Too small to hold a message of 101000 bytes.
+		sctpOptions.maxReceiverWindowBufferSize = 65536;
+
+		AssociationUnderTest a;
+		AssociationUnderTest z(sctpOptions);
+
+		connectAssociations(a, z);
+
+		// `peerRwndBytes` is the receiver window that Z announces, which is the high
+		// watermark of its reassembly queue while that queue is empty. The largest
+		// message that Z can receive must fit below it.
+		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+		REQUIRE(
+		  a.association.MakeMetrics()->peerRwndBytes >
+		  sctpOptions.maxReceiveMessageSize + sctpOptions.maxMessageOverhead);
 	}
 
 	SECTION("COOKIE-ECHO matching both tags while shutting down doesn't establish the association")

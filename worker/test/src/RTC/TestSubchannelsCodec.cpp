@@ -365,4 +365,57 @@ SCENARIO("SubchannelsCodec", "[subchannels]")
 		REQUIRE(decodedIgnoredSubchannel == ignoredSubchannel);
 		REQUIRE(message.GetPayloadLength() == 0);
 	}
+
+	SECTION(
+	  "SubchannelsCodec::MaxHeaderLen matches the largest header that SubchannelsCodec::EncodeSubchannels() can produce")
+	{
+		const std::vector<uint8_t> originalPayload       = { 0x01, 0x02, 0x03, 0x04 };
+		const std::optional<uint16_t> requiredSubchannel = 1;
+		const std::optional<uint16_t> ignoredSubchannel  = 2;
+
+		std::vector<uint16_t> subchannels(0xFFFF);
+		uint16_t subchannel{ 0 };
+
+		for (auto& entry : subchannels)
+		{
+			entry = subchannel++;
+		}
+
+		auto message = makeMessage(originalPayload);
+
+		REQUIRE(
+		  RTC::SubchannelsCodec::EncodeSubchannels(
+		    message, subchannels, requiredSubchannel, ignoredSubchannel) == true);
+
+		REQUIRE(
+		  message.GetPayloadLength() == originalPayload.size() + RTC::SubchannelsCodec::MaxHeaderLen);
+
+		std::vector<uint16_t> decodedSubchannels;
+		std::optional<uint16_t> decodedRequiredSubchannel;
+		std::optional<uint16_t> decodedIgnoredSubchannel;
+
+		REQUIRE(
+		  RTC::SubchannelsCodec::DecodeSubchannels(
+		    message, decodedSubchannels, decodedRequiredSubchannel, decodedIgnoredSubchannel) == true);
+
+		REQUIRE(decodedSubchannels == subchannels);
+		REQUIRE(decodedRequiredSubchannel == requiredSubchannel);
+		REQUIRE(decodedIgnoredSubchannel == ignoredSubchannel);
+		REQUIRE(payloadToVector(message) == originalPayload);
+	}
+
+	SECTION("SubchannelsCodec::EncodeSubchannels() refuses to encode more than 0xFFFF subchannels")
+	{
+		const std::vector<uint8_t> originalPayload = { 0x01, 0x02 };
+		const std::vector<uint16_t> subchannels(0xFFFF + 1);
+
+		auto message = makeMessage(originalPayload);
+
+		REQUIRE(
+		  RTC::SubchannelsCodec::EncodeSubchannels(message, subchannels, std::nullopt, std::nullopt) ==
+		  false);
+
+		// The message must remain untouched.
+		REQUIRE(payloadToVector(message) == originalPayload);
+	}
 }

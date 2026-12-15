@@ -62,7 +62,8 @@ namespace RTC
 	  const std::string& id,
 	  RTC::Transport::Listener* listener,
 	  const FBS::Transport::Options* options,
-	  bool requireSctpStateCookieAuthentication)
+	  bool requireSctpStateCookieAuthentication,
+	  size_t maxSubchannelsHeaderLen)
 	  : id(id),
 	    shared(shared),
 	    listener(listener),
@@ -199,6 +200,7 @@ namespace RTC
 				.maxSendBufferSize           = options->sctpSendBufferSize(),
 				.perStreamSendQueueLimit     = options->sctpPerStreamSendQueueLimit(),
 				.maxReceiveMessageSize       = this->maxReceiveMessageSize,
+				.maxMessageOverhead          = maxSubchannelsHeaderLen,
 				.maxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize(),
 				.defaultStreamBufferedAmountLowThreshold =
 				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
@@ -3598,6 +3600,21 @@ namespace RTC
 			{
 				RTC::SubchannelsCodec::DecodeSubchannels(
 				  message, subchannels, requiredSubchannel, ignoredSubchannel);
+
+				// The SCTP association accepted the message with the encoded subchannels
+				// header included. Now that the header (if any) has been removed, apply
+				// the configured limit to the message payload itself.
+				if (message.GetPayloadLength() > this->maxReceiveMessageSize)
+				{
+					MS_WARN_2TAGS(
+					  sctp,
+					  message,
+					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu]",
+					  message.GetPayloadLength(),
+					  this->maxReceiveMessageSize);
+
+					return;
+				}
 			}
 
 			dataProducer->ReceiveMessage(

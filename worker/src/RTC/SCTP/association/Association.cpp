@@ -16,6 +16,7 @@
 #include "RTC/SCTP/packet/parameters/SupportedExtensionsParameter.hpp"
 #include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "Utils.hpp"
+#include <cmath>  // std::ceil()
 #include <limits> // std::numeric_limits
 #include <string>
 #include <type_traits> // std::is_same_v
@@ -84,6 +85,24 @@ namespace RTC
 		    mayConnectOnReceivedSctpData(mayConnectOnReceivedSctpData)
 		{
 			MS_TRACE();
+
+			// The reassembly queue must be able to hold the largest message that can be
+			// received, framing included, below its high watermark.
+			const size_t maxReceiveMessageSize =
+			  this->sctpOptions.maxReceiveMessageSize + this->sctpOptions.maxMessageOverhead;
+			const auto minReceiverWindowBufferSize = static_cast<size_t>(std::ceil(
+			  static_cast<double>(maxReceiveMessageSize + 1) / ReassemblyQueue::HighWatermarkLimit));
+
+			if (this->sctpOptions.maxReceiverWindowBufferSize < minReceiverWindowBufferSize)
+			{
+				MS_DEBUG_TAG(
+				  sctp,
+				  "raising maxReceiverWindowBufferSize %zu to %zu",
+				  this->sctpOptions.maxReceiverWindowBufferSize,
+				  minReceiverWindowBufferSize);
+
+				this->sctpOptions.maxReceiverWindowBufferSize = minReceiverWindowBufferSize;
+			}
 
 			// Generate the per-association secret used to authenticate the State
 			// Cookies we generate.
@@ -1035,14 +1054,17 @@ namespace RTC
 
 				this->privateMetrics.rxMessagesCount++;
 
-				if (messageValue.GetPayloadLength() > this->sctpOptions.maxReceiveMessageSize)
+				if (
+				  messageValue.GetPayloadLength() >
+				  this->sctpOptions.maxReceiveMessageSize + this->sctpOptions.maxMessageOverhead)
 				{
 					MS_WARN_2TAGS(
 					  sctp,
 					  message,
-					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu]",
+					  "dropping too large received message [messageByteLength:%zu, maxReceiveMessageSize:%zu, maxMessageOverhead:%zu]",
 					  messageValue.GetPayloadLength(),
-					  this->sctpOptions.maxReceiveMessageSize);
+					  this->sctpOptions.maxReceiveMessageSize,
+					  this->sctpOptions.maxMessageOverhead);
 
 					continue;
 				}
@@ -1070,7 +1092,7 @@ namespace RTC
 
 				return Types::SendMessageStatus::ERROR_MESSAGE_EMPTY;
 			}
-			else if (message.GetPayloadLength() > this->sctpOptions.maxSendMessageSize)
+			else if (message.GetPayloadLength() > this->sctpOptions.maxSendMessageSize + this->sctpOptions.maxMessageOverhead)
 			{
 				if (lifecycleId.has_value())
 				{

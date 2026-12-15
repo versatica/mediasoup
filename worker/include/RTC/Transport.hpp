@@ -207,13 +207,19 @@ namespace RTC
 		 *   (if enabled) must authenticate received State Cookies. This must be
 		 *   `true` for transports whose SCTP traffic is not protected by DTLS
 		 *   (`PlainTransport` and `PipeTransport`).
+		 * @param maxSubchannelsHeaderLen - Maximum length of the subchannels header
+		 *   that this Transport prepends to the payload of the messages its
+		 *   DataConsumers send, and removes from the payload of the messages its
+		 *   DataProducers receive. That header is internal, so the SCTP association
+		 *   must allow for it on top of the configured message size limits.
 		 */
 		Transport(
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
 		  const FBS::Transport::Options* options,
-		  bool requireSctpStateCookieAuthentication);
+		  bool requireSctpStateCookieAuthentication,
+		  size_t maxSubchannelsHeaderLen);
 
 		~Transport() override;
 
