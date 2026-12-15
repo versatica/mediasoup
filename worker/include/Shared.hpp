@@ -43,6 +43,11 @@ public:
 		return DepLibUV::GetTimeUs();
 	}
 
+	int64_t GetTimeEpochMs() override
+	{
+		return DepLibUV::GetTimeEpochMs();
+	}
+
 	uint64_t GetLoopTimeMs() override
 	{
 		return DepLibUV::GetLoopTimeMs();

@@ -46,6 +46,7 @@ async fn init() -> (Router, DataProducer) {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }));
 
             transport_options.enable_sctp = true;
@@ -82,6 +83,7 @@ fn data_producer_close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 transport_options.enable_sctp = true;
@@ -138,6 +140,7 @@ fn transport_close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 transport_options.enable_sctp = true;

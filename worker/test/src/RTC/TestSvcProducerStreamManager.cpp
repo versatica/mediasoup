@@ -316,7 +316,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	                          RTC::RTP::RtpStreamRecv* rtpStream,
 	                          const std::vector<RTC::ConsumerTypes::VideoLayers>& layers) -> void
 	{
-		auto ownedHandler   = std::make_unique<MockPayloadDescriptorHandler>();
+		auto ownedHandler = std::make_unique<MockPayloadDescriptorHandler>();
+
 		auto* const handler = ownedHandler.get();
 
 		packet->SetPayloadDescriptorHandler(std::move(ownedHandler));
@@ -526,7 +527,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
 	}
 
-	SECTION("SvcProducerStreamManager::ProcessRtpPacket() returns DROP when ProcessPayload fails")
+	SECTION(
+	  "SvcProducerStreamManager::ProcessRtpPacket() returns DROP when Packet::ProcessPayload() fails")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>();

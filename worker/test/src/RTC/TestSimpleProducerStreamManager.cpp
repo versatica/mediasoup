@@ -247,7 +247,8 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	packet->SetSsrc(MappedSsrc);
 	packet->SetPayloadLength(40);
 
-	SECTION("returns BUFFER when sync required and packet is not a keyframe")
+	SECTION(
+	  "SimpleProducerStreamManager::ProcessRtpPacket() returns BUFFER when sync required and packet is not a keyframe")
 	{
 		MockListener listener;
 
@@ -263,7 +264,8 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		REQUIRE(result.type == RtpPacketProcessResult::Type::BUFFER);
 	}
 
-	SECTION("returns FORWARD with sendBufferedPackets when syncing with a keyframe")
+	SECTION(
+	  "SimpleProducerStreamManager::ProcessRtpPacket() returns FORWARD with sendBufferedPackets when syncing with a keyframe")
 	{
 		MockListener listener;
 
@@ -292,7 +294,7 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		REQUIRE(result.sendBufferedPackets == true);
 	}
 
-	SECTION("returns DROP for empty payload packets")
+	SECTION("SimpleProducerStreamManager::ProcessRtpPacket() returns DROP for empty payload packets")
 	{
 		MockListener listener;
 
@@ -311,7 +313,8 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
 	}
 
-	SECTION("returns DROP when ProcessPayload fails")
+	SECTION(
+	  "SimpleProducerStreamManager::ProcessRtpPacket() returns DROP when Packet::ProcessPayload() fails")
 	{
 		MockListener listener;
 		auto encodingContext = std::make_unique<MockEncodingContext>();
@@ -341,7 +344,8 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		REQUIRE(result.type == RtpPacketProcessResult::Type::DROP);
 	}
 
-	SECTION("returns FORWARD and completes sync when keyFrameSupported is false for the first packet")
+	SECTION(
+	  "SimpleProducerStreamManager::ProcessRtpPacket() returns FORWARD and completes sync when keyFrameSupported is false for the first packet")
 	{
 		MockListener listener;
 
@@ -365,7 +369,8 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		REQUIRE(result.tsOffset == 0);
 	}
 
-	SECTION("returns FORWARD for normal packets after sync")
+	SECTION(
+	  "SimpleProducerStreamManager::ProcessRtpPacket() returns FORWARD for normal packets after sync")
 	{
 		MockListener listener;
 

@@ -33,6 +33,7 @@ impl ToFbs for ListenInfo {
             flags: Box::new(self.flags.unwrap_or_default().to_fbs()),
             send_buffer_size: self.send_buffer_size.unwrap_or(0),
             recv_buffer_size: self.recv_buffer_size.unwrap_or(0),
+            tcp_validation_timeout_ms: self.tcp_validation_timeout_ms.unwrap_or(10000),
         }
     }
 }

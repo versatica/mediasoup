@@ -71,6 +71,7 @@ fn create_webrtc_server_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 let listen_infos = listen_infos.insert(ListenInfo {
                     protocol: Protocol::Tcp,
@@ -82,6 +83,7 @@ fn create_webrtc_server_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 let mut webrtc_server_options = WebRtcServerOptions::new(listen_infos);
 
@@ -165,6 +167,7 @@ fn create_webrtc_server_without_specifying_port_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 let listen_infos = listen_infos.insert(ListenInfo {
                     protocol: Protocol::Tcp,
@@ -176,6 +179,7 @@ fn create_webrtc_server_without_specifying_port_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 let mut webrtc_server_options = WebRtcServerOptions::new(listen_infos);
 
@@ -246,6 +250,7 @@ fn unavailable_infos_fails() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
                     let listen_infos = listen_infos.insert(ListenInfo {
                         protocol: Protocol::Udp,
@@ -257,6 +262,7 @@ fn unavailable_infos_fails() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
 
                     WebRtcServerOptions::new(listen_infos)
@@ -283,6 +289,7 @@ fn unavailable_infos_fails() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
                     let listen_infos = listen_infos.insert(ListenInfo {
                         protocol: Protocol::Udp,
@@ -294,6 +301,7 @@ fn unavailable_infos_fails() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     });
 
                     WebRtcServerOptions::new(listen_infos)
@@ -320,6 +328,7 @@ fn unavailable_infos_fails() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     },
                 )))
                 .await
@@ -337,6 +346,7 @@ fn unavailable_infos_fails() {
                         flags: None,
                         send_buffer_size: None,
                         recv_buffer_size: None,
+                        tcp_validation_timeout_ms: None,
                     },
                 )))
                 .await;
@@ -368,6 +378,7 @@ fn close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 },
             )))
             .await
@@ -402,6 +413,7 @@ fn closes_tcp_connections_that_do_not_become_ice_tuples() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: Some(2000),
                 },
             )))
             .await
@@ -434,7 +446,7 @@ fn closes_tcp_connections_that_do_not_become_ice_tuples() {
                 .expect("Failed to connect to WebRTC server");
 
             stream
-                .set_read_timeout(Some(Duration::from_secs(15)))
+                .set_read_timeout(Some(Duration::from_secs(4)))
                 .expect("Failed to set read timeout");
 
             if let Some(data) = data {

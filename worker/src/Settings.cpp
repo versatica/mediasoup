@@ -8,9 +8,7 @@
 #include <flatbuffers/flatbuffers.h>
 #include <cctype> // std::isprint()
 #include <exception>
-#include <iterator> // std::ostream_iterator
 #include <mutex>
-#include <sstream> // std::ostringstream
 extern "C"
 {
 #include <getopt.h>
@@ -291,7 +289,7 @@ void Settings::PrintConfiguration()
 	MS_TRACE();
 
 	std::vector<std::string> logTags;
-	std::ostringstream logTagsStream;
+	std::string logTagsStr;
 
 	if (Settings::configuration.logTags.info)
 	{
@@ -350,18 +348,21 @@ void Settings::PrintConfiguration()
 		logTags.emplace_back("message");
 	}
 
-	if (!logTags.empty())
+	for (const auto& logTag : logTags)
 	{
-		std::ranges::copy(
-		  logTags.begin(), logTags.end() - 1, std::ostream_iterator<std::string>(logTagsStream, ","));
-		logTagsStream << logTags.back();
+		if (!logTagsStr.empty())
+		{
+			logTagsStr += ',';
+		}
+
+		logTagsStr += logTag;
 	}
 
 	MS_DEBUG_TAG(info, "<configuration>");
 
 	MS_DEBUG_TAG(
 	  info, "  logLevel: %s", Settings::LogLevel2String.at(Settings::configuration.logLevel).c_str());
-	MS_DEBUG_TAG(info, "  logTags: %s", logTagsStream.str().c_str());
+	MS_DEBUG_TAG(info, "  logTags: %s", logTagsStr.c_str());
 	MS_DEBUG_TAG(info, "  rtcMinPort: %" PRIu16, Settings::configuration.rtcMinPort);
 	MS_DEBUG_TAG(info, "  rtcMaxPort: %" PRIu16, Settings::configuration.rtcMaxPort);
 

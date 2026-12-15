@@ -115,6 +115,14 @@ pub enum RtpParametersError {
     /// Invalid codec apt parameter.
     #[error("Invalid codec apt parameter {0}")]
     InvalidAptParameter(Cow<'static, str>),
+    /// Codec parameter whose integer value does not fit in 32 bits.
+    #[error("Codec parameter {key} does not fit in 32 bits [value:{value}]")]
+    IntegerParameterOutOfRange {
+        /// Parameter name
+        key: Cow<'static, str>,
+        /// Parameter value
+        value: u32,
+    },
 }
 
 /// Error caused by invalid RTP capabilities.
@@ -132,6 +140,14 @@ pub enum RtpCapabilitiesError {
     /// Invalid codec apt parameter.
     #[error("Invalid codec apt parameter {0}")]
     InvalidAptParameter(Cow<'static, str>),
+    /// Codec parameter whose integer value does not fit in 32 bits.
+    #[error("Codec parameter {key} does not fit in 32 bits [value:{value}]")]
+    IntegerParameterOutOfRange {
+        /// Parameter name
+        key: Cow<'static, str>,
+        /// Parameter value
+        value: u32,
+    },
     /// Duplicated preferred payload type
     #[error("Duplicated preferred payload type {0}")]
     DuplicatedPreferredPayloadType(u8),
@@ -191,6 +207,16 @@ pub(crate) fn validate_rtp_parameters(
 /// Validates [`RtpCodecParameters`].
 fn validate_rtp_codec_parameters(codec: &RtpCodecParameters) -> Result<(), RtpParametersError> {
     for (key, value) in codec.parameters().iter() {
+        // The worker stores integer values in 32 bit signed integers.
+        if let RtpCodecParametersParametersValue::Number(number) = value {
+            if i32::try_from(*number).is_err() {
+                return Err(RtpParametersError::IntegerParameterOutOfRange {
+                    key: key.clone(),
+                    value: *number,
+                });
+            }
+        }
+
         // Specific parameters validation.
         if key.as_ref() == "apt" {
             match value {
@@ -210,6 +236,16 @@ fn validate_rtp_codec_parameters(codec: &RtpCodecParameters) -> Result<(), RtpPa
 // Validates [`RtpCodecCapability`].
 fn validate_rtp_codec_capability(codec: &RtpCodecCapability) -> Result<(), RtpCapabilitiesError> {
     for (key, value) in codec.parameters().iter() {
+        // The worker stores integer values in 32 bit signed integers.
+        if let RtpCodecParametersParametersValue::Number(number) = value {
+            if i32::try_from(*number).is_err() {
+                return Err(RtpCapabilitiesError::IntegerParameterOutOfRange {
+                    key: key.clone(),
+                    value: *number,
+                });
+            }
+        }
+
         // Specific parameters validation.
         if key.as_ref() == "apt" {
             match value {
@@ -721,13 +757,15 @@ pub(crate) fn can_consume(
 
 /// Generate RTP parameters for a specific Consumer.
 ///
-/// It reduces encodings to just one and takes into account given RTP capabilities to reduce codecs,
-/// codecs' RTCP feedback and header extensions, and also enables or disabled RTX.
+/// It reduces encodings to just one unless `pipe` is set, takes into account given RTP capabilities
+/// to reduce codecs, codecs' RTCP feedback and header extensions, and also enables or disables MID,
+/// RTX and BWE.
 #[allow(clippy::suspicious_operation_groupings)]
 pub(crate) fn get_consumer_rtp_parameters(
     consumable_rtp_parameters: &RtpParameters,
     remote_rtp_capabilities: &RtpCapabilities,
     pipe: bool,
+    enable_mid: bool,
     enable_rtx: bool,
     enable_bwe: bool,
 ) -> Result<RtpParameters, ConsumerRtpParametersError> {
@@ -805,6 +843,13 @@ pub(crate) fn get_consumer_rtp_parameters(
         })
         .cloned()
         .collect();
+
+    // A consumer without MID must not announce the MID header extension.
+    if !enable_mid {
+        consumer_params
+            .header_extensions
+            .retain(|ext| ext.uri != RtpHeaderExtensionUri::Mid);
+    }
 
     // A transport that doesn't run bandwidth estimation must not negotiate it. Dropping its header
     // extensions is enough, since the RTCP feedback below is reduced out of them.

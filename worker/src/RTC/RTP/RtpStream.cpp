@@ -37,17 +37,9 @@ namespace RTC
 			MS_TRACE();
 
 			// Add params.
-			const auto params = this->params.FillBuffer(builder);
+			const auto params = this->params.FillBuffer(builder, this->rtx);
 
-			// Add rtxStream.
-			flatbuffers::Offset<FBS::RtxStream::RtxDump> rtxStream;
-
-			if (HasRtx())
-			{
-				rtxStream = this->rtxStream->FillBuffer(builder);
-			}
-
-			return FBS::RtpStream::CreateDump(builder, params, this->score, rtxStream);
+			return FBS::RtpStream::CreateDump(builder, params, this->score);
 		}
 
 		flatbuffers::Offset<FBS::RtpStream::Stats> RtpStream::FillBufferStats(
@@ -77,9 +69,11 @@ namespace RTC
 			  this->pliCount,
 			  this->firCount,
 			  !this->params.rid.empty() ? this->params.rid.c_str() : nullptr,
-			  this->params.rtxSsrc ? flatbuffers::Optional<uint32_t>(this->params.rtxSsrc)
-				                     : flatbuffers::nullopt,
-			  this->rtxStream ? this->rtxStream->GetPacketsDiscarded() : 0,
+			  this->rtx.has_value() ? flatbuffers::Optional<uint32_t>(this->rtx.value().ssrc)
+				                      : flatbuffers::nullopt,
+			  // TODO: Remove when new stats are done. RTX packets discarded are not
+			  // known here anymore.
+			  0,
 			  this->rttMs,
 			  this->score);
 
@@ -91,36 +85,21 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			this->params.rtxPayloadType = payloadType;
-			this->params.rtxSsrc        = ssrc;
+			MS_ASSERT(!this->rtx.has_value(), "RTX already set");
 
-			if (HasRtx())
-			{
-				this->rtxStream.reset();
-			}
-
-			// Set RTX stream params.
-			RTP::RtxStream::Params params;
-
-			params.ssrc             = ssrc;
-			params.payloadType      = payloadType;
-			params.mimeType.type    = GetMimeType().type;
-			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::RTX;
-			params.clockRate        = GetClockRate();
-			params.rrid             = GetRid();
-			params.cname            = GetCname();
-
-			// Tell the `RtpCodecMimeType` to update its string based on current type and subtype.
-			params.mimeType.UpdateMimeType();
-
-			this->rtxStream = std::make_unique<RTP::RtxStream>(this->shared, params);
+			this->rtx = Rtx{ .ssrc = ssrc, .payloadType = payloadType };
 		}
 
-		bool RtpStream::ReceiveStreamPacket(const RTP::Packet* packet)
+		RtpStream::ReceiveStreamPacketResult RtpStream::ReceiveStreamPacket(const RTP::Packet* packet)
 		{
 			MS_TRACE();
 
 			const uint16_t seq = packet->GetSequenceNumber();
+
+			// Whether this is the first packet of the stream, and the extended highest
+			// sequence number before it, to tell whether it moves the stream forward.
+			const bool isFirstPacket          = !this->started;
+			const uint32_t prevExtendedMaxSeq = this->cycles + this->maxSeq;
 
 			// If this is the first packet seen, initialize stuff.
 			if (!this->started)
@@ -146,7 +125,7 @@ namespace RTC
 				  packet->GetSsrc(),
 				  packet->GetSequenceNumber());
 
-				return false;
+				return { .accepted = false };
 			}
 
 			// Update highest seen RTP timestamp.
@@ -157,7 +136,24 @@ namespace RTC
 				this->maxPacketCaptureAtUs = packet->GetCaptureAtUs();
 			}
 
-			return true;
+			// Late packets (reordered or retransmitted) say nothing about the current
+			// state of the stream.
+			const bool movesStreamForward =
+			  isFirstPacket || this->cycles + this->maxSeq != prevExtendedMaxSeq;
+
+			// Store the voice activity just with packets that move the stream forward.
+			if (movesStreamForward)
+			{
+				uint8_t volume{ 0 };
+				bool voice{ false };
+
+				if (packet->ReadSsrcAudioLevel(volume, voice))
+				{
+					this->lastVoiceActivityFlag = voice;
+				}
+			}
+
+			return { .accepted = true, .movesStreamForward = movesStreamForward };
 		}
 
 		void RtpStream::ResetScore(uint8_t score, bool notify)
@@ -281,11 +277,12 @@ namespace RTC
 			const uint16_t seq    = packet->GetSequenceNumber();
 			const uint16_t udelta = seq - this->maxSeq;
 
-			// Ahead of the highest sequence number seen but not "so much bigger", so it
-			// moves the stream forward as any other packet would.
+			// Ahead of the highest sequence number seen but not "so much bigger". It
+			// leaves the sequence number state as it is, since that state only tells
+			// about the packets received in the SSRC of the stream.
 			if (udelta < RtpStream::MaxDropout)
 			{
-				return UpdateSeq(packet);
+				return true;
 			}
 
 			// Behind the highest sequence number seen, however far. It leaves the
@@ -397,7 +394,7 @@ namespace RTC
 		}
 
 		flatbuffers::Offset<FBS::RtpStream::Params> RtpStream::Params::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
+		  flatbuffers::FlatBufferBuilder& builder, const std::optional<Rtx>& rtx) const
 		{
 			MS_TRACE();
 
@@ -410,9 +407,9 @@ namespace RTC
 			  this->clockRate,
 			  this->rid.c_str(),
 			  this->cname.c_str(),
-			  this->rtxSsrc != 0 ? flatbuffers::Optional<uint32_t>(this->rtxSsrc) : flatbuffers::nullopt,
-			  this->rtxSsrc != 0 ? flatbuffers::Optional<uint8_t>(this->rtxPayloadType)
-				                   : flatbuffers::nullopt,
+			  rtx.has_value() ? flatbuffers::Optional<uint32_t>(rtx.value().ssrc) : flatbuffers::nullopt,
+			  rtx.has_value() ? flatbuffers::Optional<uint8_t>(rtx.value().payloadType)
+				                : flatbuffers::nullopt,
 			  this->useNack,
 			  this->usePli,
 			  this->useFir,

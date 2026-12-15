@@ -25,7 +25,16 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "  rtx packets count: %" PRIu64, this->rtxPacketsCount);
 			MS_DUMP_CLEAN(indentation, "  rtx bytes count: %" PRIu64, this->rtxBytesCount);
 			MS_DUMP_CLEAN(indentation, "  current congestion window (bytes): %zu", this->cwndBytes);
-			MS_DUMP_CLEAN(indentation, "  smoothed round trip time (ms): %" PRIi64, this->srttMs);
+
+			if (this->srttMs.has_value())
+			{
+				MS_DUMP_CLEAN(indentation, "  smoothed round trip time (ms): %" PRIi64, this->srttMs.value());
+			}
+			else
+			{
+				MS_DUMP_CLEAN(indentation, "  smoothed round trip time (ms): none");
+			}
+
 			MS_DUMP_CLEAN(indentation, "  unacked data count: %zu", this->unackDataCount);
 			MS_DUMP_CLEAN(
 			  indentation, "  peer's last announced receiver window size: %" PRIu32, this->peerRwndBytes);

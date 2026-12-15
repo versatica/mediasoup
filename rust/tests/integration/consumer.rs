@@ -524,6 +524,7 @@ async fn init_with_media_codecs(
             flags: None,
             send_buffer_size: None,
             recv_buffer_size: None,
+            tcp_validation_timeout_ms: None,
         }));
 
     let transport_1 = router
@@ -999,6 +1000,164 @@ fn consumer_with_user_defined_mid() {
             consumer_2_3.rtp_parameters().mid,
             Some("1".to_string()),
             "MID automatically assigned to next sequential number"
+        );
+    })
+}
+
+#[test]
+fn consumer_with_pipe_uses_given_mid_and_without_it_has_no_mid_nor_mid_header_extension() {
+    future::block_on(async move {
+        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+
+        let producer_1 = transport_1
+            .produce(video_producer_options())
+            .await
+            .expect("Failed to produce video");
+
+        let consumer_2_1 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+                options.mid = Some("some-mid".to_owned());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+        assert_eq!(
+            consumer_2_1.rtp_parameters().mid,
+            Some("some-mid".to_string()),
+            "MID is assigned to user-provided value"
+        );
+        assert!(
+            consumer_2_1
+                .rtp_parameters()
+                .header_extensions
+                .iter()
+                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
+            "MID header extension is announced"
+        );
+        assert_eq!(
+            consumer_2_1
+                .dump()
+                .await
+                .expect("Failed to dump consumer")
+                .rtp_parameters
+                .mid,
+            Some("some-mid".to_string()),
+            "Worker got the user-provided MID"
+        );
+
+        let consumer_2_2 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+        assert_eq!(
+            consumer_2_2.rtp_parameters().mid,
+            None,
+            "No MID automatically assigned"
+        );
+        assert!(
+            !consumer_2_2
+                .rtp_parameters()
+                .header_extensions
+                .iter()
+                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
+            "MID header extension is not announced"
+        );
+        assert_eq!(
+            consumer_2_2
+                .dump()
+                .await
+                .expect("Failed to dump consumer")
+                .rtp_parameters
+                .mid,
+            None,
+            "Worker got no MID"
+        );
+    })
+}
+
+#[test]
+fn consume_treats_empty_mid_as_no_mid() {
+    future::block_on(async move {
+        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+
+        let audio_producer = transport_1
+            .produce(audio_producer_options())
+            .await
+            .expect("Failed to produce audio");
+
+        let video_producer = transport_1
+            .produce(video_producer_options())
+            .await
+            .expect("Failed to produce video");
+
+        let audio_consumer_1 = transport_2
+            .consume(ConsumerOptions::new(
+                audio_producer.id(),
+                consumer_device_capabilities(),
+            ))
+            .await
+            .expect("Failed to consume audio");
+        assert_eq!(
+            audio_consumer_1.rtp_parameters().mid,
+            Some("0".to_string()),
+            "MID automatically assigned to sequential number"
+        );
+
+        let audio_consumer_2 = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(audio_producer.id(), consumer_device_capabilities());
+                options.mid = Some(String::new());
+                options
+            })
+            .await
+            .expect("Failed to consume audio");
+        assert_eq!(
+            audio_consumer_2.rtp_parameters().mid,
+            Some("1".to_string()),
+            "MID automatically assigned to next sequential number"
+        );
+
+        let video_pipe_consumer = transport_2
+            .consume({
+                let mut options =
+                    ConsumerOptions::new(video_producer.id(), consumer_device_capabilities());
+                options.mid = Some(String::new());
+                options.pipe = true;
+                options
+            })
+            .await
+            .expect("Failed to consume video");
+        assert_eq!(
+            video_pipe_consumer.rtp_parameters().mid,
+            None,
+            "No MID assigned"
+        );
+        assert!(
+            !video_pipe_consumer
+                .rtp_parameters()
+                .header_extensions
+                .iter()
+                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
+            "MID header extension is not announced"
+        );
+        assert_eq!(
+            video_pipe_consumer
+                .dump()
+                .await
+                .expect("Failed to dump consumer")
+                .rtp_parameters
+                .mid,
+            None,
+            "Worker got no MID"
         );
     })
 }

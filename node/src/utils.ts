@@ -35,8 +35,21 @@ export function generateRandomNumber(): number {
  * field in FlatBuffers: an integer, not negative and not bigger than
  * Number.MAX_SAFE_INTEGER (which always fits in an uint64).
  */
-export function isUnsignedSafeInteger(value: unknown): value is number {
+export function isSafeUnsignedInteger(value: unknown): value is number {
 	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * Whether the given value is a number that can be safely given to an int32
+ * field in FlatBuffers: an integer between -2^31 and 2^31 - 1.
+ */
+export function isSafeInt32(value: unknown): value is number {
+	return (
+		typeof value === 'number' &&
+		Number.isInteger(value) &&
+		value >= -(2 ** 31) &&
+		value <= 2 ** 31 - 1
+	);
 }
 
 /**

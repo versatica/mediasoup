@@ -669,6 +669,69 @@ test('transport.consume() can be created with user provided mid', async () => {
 	);
 }, 2000);
 
+test('transport.consume() with pipe uses the given mid, and without it has no mid nor MID header extension', async () => {
+	const videoPipeConsumer1 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.videoProducer!.id,
+		mid: 'some-mid',
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+		pipe: true,
+	});
+
+	expect(videoPipeConsumer1.rtpParameters.mid).toBe('some-mid');
+	expect(
+		videoPipeConsumer1.rtpParameters.headerExtensions!.some(
+			ext => ext.uri === 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		)
+	).toBe(true);
+	expect((await videoPipeConsumer1.dump()).rtpParameters.mid).toBe('some-mid');
+
+	const videoPipeConsumer2 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.videoProducer!.id,
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+		pipe: true,
+	});
+
+	expect(videoPipeConsumer2.rtpParameters.mid).toBeUndefined();
+	expect(
+		videoPipeConsumer2.rtpParameters.headerExtensions!.some(
+			ext => ext.uri === 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		)
+	).toBe(false);
+	expect((await videoPipeConsumer2.dump()).rtpParameters.mid).toBeUndefined();
+}, 2000);
+
+test('transport.consume() treats an empty mid as no mid', async () => {
+	const audioConsumer1 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.audioProducer!.id,
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+	});
+
+	const audioConsumer2 = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.audioProducer!.id,
+		mid: '',
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+	});
+
+	expect(Number(audioConsumer2.rtpParameters.mid)).toBe(
+		Number(audioConsumer1.rtpParameters.mid) + 1
+	);
+
+	const videoPipeConsumer = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.videoProducer!.id,
+		mid: '',
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+		pipe: true,
+	});
+
+	expect(videoPipeConsumer.rtpParameters.mid).toBeUndefined();
+	expect(
+		videoPipeConsumer.rtpParameters.headerExtensions!.some(
+			ext => ext.uri === 'urn:ietf:params:rtp-hdrext:sdes:mid'
+		)
+	).toBe(false);
+	expect((await videoPipeConsumer.dump()).rtpParameters.mid).toBeUndefined();
+}, 2000);
+
 test('transport.consume() with incompatible rtpCapabilities rejects with UnsupportedError', async () => {
 	let invalidDeviceCapabilities: mediasoup.types.RtpCapabilities;
 

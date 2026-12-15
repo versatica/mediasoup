@@ -62,6 +62,7 @@ fn create_with_webrtc_server_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 let listen_infos = listen_infos.insert(ListenInfo {
                     protocol: Protocol::Tcp,
@@ -73,6 +74,7 @@ fn create_with_webrtc_server_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 WebRtcServerOptions::new(listen_infos)
             })
@@ -242,6 +244,7 @@ fn router_close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }),
             ))
             .await
@@ -286,6 +289,7 @@ fn webrtc_server_close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 let listen_infos = listen_infos.insert(ListenInfo {
                     protocol: Protocol::Tcp,
@@ -297,6 +301,7 @@ fn webrtc_server_close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
                 WebRtcServerOptions::new(listen_infos)
             })

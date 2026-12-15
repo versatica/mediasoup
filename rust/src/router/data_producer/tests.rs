@@ -46,6 +46,7 @@ async fn init() -> (Router, WebRtcTransport) {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }));
 
             transport_options.enable_sctp = true;

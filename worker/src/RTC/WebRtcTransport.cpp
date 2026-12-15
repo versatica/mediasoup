@@ -21,10 +21,6 @@ namespace RTC
 	// We do not support non rtcp-mux so component is always 1.
 	static constexpr uint16_t IceComponent{ 1 };
 
-	// Time given to an accepted TCP connection to become an ICE tuple before it
-	// is closed.
-	static constexpr int64_t TcpConnectionValidationTimeoutMs{ 10000 };
-
 	static uint32_t generateIceCandidatePriority(uint16_t localPreference)
 	{
 		MS_TRACE();
@@ -187,7 +183,7 @@ namespace RTC
 					  listenInfo->portRange()->min(),
 					  listenInfo->portRange()->max(),
 					  flags,
-					  TcpConnectionValidationTimeoutMs,
+					  listenInfo->tcpValidationTimeoutMs(),
 					  portRangeKey);
 				}
 				else if (listenInfo->port() != 0)
@@ -200,7 +196,7 @@ namespace RTC
 					  announcedAddress,
 					  listenInfo->port(),
 					  flags,
-					  TcpConnectionValidationTimeoutMs);
+					  listenInfo->tcpValidationTimeoutMs());
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
 				// In the future this should throw since `port` or `portRange` will be
@@ -218,7 +214,7 @@ namespace RTC
 					  Settings::configuration.rtcMinPort,
 					  Settings::configuration.rtcMaxPort,
 					  flags,
-					  TcpConnectionValidationTimeoutMs,
+					  listenInfo->tcpValidationTimeoutMs(),
 					  portRangeKey);
 				}
 
@@ -1357,17 +1353,20 @@ namespace RTC
 	}
 
 	void WebRtcTransport::OnDtlsTransportConnected(
-	  RTC::DtlsTransport* /*dtlsTransport*/,
+	  RTC::DtlsTransport* dtlsTransport,
 	  RTC::SrtpSession::CryptoSuite srtpCryptoSuite,
 	  const uint8_t* srtpLocalKey,
 	  size_t srtpLocalKeyLen,
 	  const uint8_t* srtpRemoteKey,
-	  size_t srtpRemoteKeyLen,
-	  const std::string& remoteCert)
+	  size_t srtpRemoteKeyLen)
 	{
 		MS_TRACE();
 
 		MS_DEBUG_TAG(dtls, "DTLS connected");
+
+		const auto& remoteCertificate = dtlsTransport->GetRemoteCertificate();
+
+		MS_ASSERT(remoteCertificate.has_value(), "remote certificate not set");
 
 		// Close it if it was already set and update it.
 		this->srtpSendSession.reset();
@@ -1392,7 +1391,7 @@ namespace RTC
 			  FBS::WebRtcTransport::CreateDtlsStateChangeNotificationDirect(
 			    this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			    FBS::WebRtcTransport::DtlsState::CONNECTED,
-			    remoteCert.c_str());
+			    remoteCertificate.value().pem.c_str());
 
 			this->shared->GetChannelNotifier()->Emit(
 			  this->id,

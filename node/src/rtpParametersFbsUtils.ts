@@ -10,10 +10,8 @@ import type {
 } from './rtpParametersTypes';
 import * as fbsUtils from './fbsUtils';
 import {
-	Boolean as FbsBoolean,
 	Double as FbsDouble,
 	Integer32 as FbsInteger32,
-	Integer32Array as FbsInteger32Array,
 	String as FbsString,
 	Parameter as FbsParameter,
 	RtcpFeedback as FbsRtcpFeedback,
@@ -219,14 +217,7 @@ export function serializeParameters(
 		const keyOffset = builder.createString(key);
 		let parameterOffset: number;
 
-		if (typeof value === 'boolean') {
-			parameterOffset = FbsParameter.createParameter(
-				builder,
-				keyOffset,
-				FbsValue.Boolean,
-				value === true ? 1 : 0
-			);
-		} else if (typeof value === 'number') {
+		if (typeof value === 'number') {
 			// Integer.
 			if (value % 1 === 0) {
 				const valueOffset = FbsInteger32.createInteger32(builder, value);
@@ -261,15 +252,6 @@ export function serializeParameters(
 				FbsValue.String,
 				valueOffset
 			);
-		} else if (Array.isArray(value)) {
-			const valueOffset = FbsInteger32Array.createValueVector(builder, value);
-
-			parameterOffset = FbsParameter.createParameter(
-				builder,
-				keyOffset,
-				FbsValue.Integer32Array,
-				valueOffset
-			);
 		} else {
 			throw new Error(`invalid parameter type [key:'${key}', value:${value}]`);
 		}
@@ -295,15 +277,6 @@ export function parseParameters(data: any): Record<string, unknown> {
 		const fbsParameter = data.parameters(i)!;
 
 		switch (fbsParameter.valueType()) {
-			case FbsValue.Boolean: {
-				const value = new FbsBoolean();
-
-				fbsParameter.value(value);
-				parameters[String(fbsParameter.name())] = value.value();
-
-				break;
-			}
-
 			case FbsValue.Integer32: {
 				const value = new FbsInteger32();
 
@@ -327,15 +300,6 @@ export function parseParameters(data: any): Record<string, unknown> {
 
 				fbsParameter.value(value);
 				parameters[String(fbsParameter.name())] = value.value();
-
-				break;
-			}
-
-			case FbsValue.Integer32Array: {
-				const value = new FbsInteger32Array();
-
-				fbsParameter.value(value);
-				parameters[String(fbsParameter.name())] = value.valueArray();
 
 				break;
 			}

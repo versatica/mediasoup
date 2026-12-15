@@ -419,7 +419,7 @@ export abstract class TransportImpl<
 	async setMaxIncomingBitrate(bitrate: number): Promise<void> {
 		logger.debug(`setMaxIncomingBitrate() [bitrate:${bitrate}]`);
 
-		if (!utils.isUnsignedSafeInteger(bitrate)) {
+		if (!utils.isSafeUnsignedInteger(bitrate)) {
 			throw new TypeError('bitrate must be an unsigned integer');
 		}
 
@@ -441,7 +441,7 @@ export abstract class TransportImpl<
 	async setMaxOutgoingBitrate(bitrate: number): Promise<void> {
 		logger.debug(`setMaxOutgoingBitrate() [bitrate:${bitrate}]`);
 
-		if (!utils.isUnsignedSafeInteger(bitrate)) {
+		if (!utils.isSafeUnsignedInteger(bitrate)) {
 			throw new TypeError('bitrate must be an unsigned integer');
 		}
 
@@ -461,7 +461,7 @@ export abstract class TransportImpl<
 	async setMinOutgoingBitrate(bitrate: number): Promise<void> {
 		logger.debug(`setMinOutgoingBitrate() [bitrate:${bitrate}]`);
 
-		if (!utils.isUnsignedSafeInteger(bitrate)) {
+		if (!utils.isSafeUnsignedInteger(bitrate)) {
 			throw new TypeError('bitrate must be an unsigned integer');
 		}
 
@@ -633,10 +633,10 @@ export abstract class TransportImpl<
 
 		if (!producerId || typeof producerId !== 'string') {
 			throw new TypeError('missing producerId');
+		} else if (mid && typeof mid !== 'string') {
+			throw new TypeError('if given, mid must be a string');
 		} else if (appData && typeof appData !== 'object') {
 			throw new TypeError('if given, appData must be an object');
-		} else if (mid && (typeof mid !== 'string' || mid.length === 0)) {
-			throw new TypeError('if given, mid must be non empty string');
 		}
 
 		// Clone given RTP capabilities to not modify input data.
@@ -656,30 +656,31 @@ export abstract class TransportImpl<
 			enableRtx = producer.kind === 'video';
 		}
 
+		const enableMid = !pipe || Boolean(mid);
+
 		// This may throw.
 		const rtpParameters = ortc.getConsumerRtpParameters({
 			consumableRtpParameters: producer.consumableRtpParameters,
 			remoteRtpCapabilities: clonedRtpCapabilities,
 			pipe,
+			enableMid,
 			enableRtx,
 			enableBwe: this.enableBwe,
 		});
 
-		// Set MID.
-		if (!pipe) {
-			if (mid) {
-				rtpParameters.mid = mid;
-			} else {
-				rtpParameters.mid = `${this.#nextMidForConsumers++}`;
+		// Set MID. A pipe Consumer only gets one if given.
+		if (mid) {
+			rtpParameters.mid = mid;
+		} else if (enableMid) {
+			rtpParameters.mid = `${this.#nextMidForConsumers++}`;
 
-				// We use up to 8 bytes for MID (string).
-				if (this.#nextMidForConsumers === 100000000) {
-					logger.error(
-						`consume() | reaching max MID value "${this.#nextMidForConsumers}"`
-					);
+			// We use up to 8 bytes for MID (string).
+			if (this.#nextMidForConsumers === 100000000) {
+				logger.error(
+					`consume() | reaching max MID value "${this.#nextMidForConsumers}"`
+				);
 
-					this.#nextMidForConsumers = 0;
-				}
+				this.#nextMidForConsumers = 0;
 			}
 		}
 

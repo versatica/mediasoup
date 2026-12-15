@@ -75,13 +75,13 @@ namespace RTC
 					// packet, so without it the packet is forwarded as it comes. The
 					// aggregation header still tells whether the packet starts a key frame,
 					// which is what a Consumer waits for before forwarding anything.
-					auto* const payloadDescriptor =
-					  AV1::Parse(packet->GetPayload(), packet->GetPayloadLength());
+					std::unique_ptr<PayloadDescriptor> payloadDescriptor{ AV1::Parse(
+						packet->GetPayload(), packet->GetPayloadLength()) };
 
 					if (payloadDescriptor)
 					{
 						packet->SetPayloadDescriptorHandler(
-						  std::make_unique<PayloadDescriptorHandler>(payloadDescriptor));
+						  std::make_unique<PayloadDescriptorHandler>(std::move(payloadDescriptor)));
 					}
 				}
 
@@ -106,8 +106,9 @@ namespace RTC
 				MS_DUMP_CLEAN(indentation, "</AV1::PayloadDescriptor>");
 			}
 
-			AV1::PayloadDescriptorHandler::PayloadDescriptorHandler(AV1::PayloadDescriptor* payloadDescriptor)
-			  : payloadDescriptor(payloadDescriptor)
+			AV1::PayloadDescriptorHandler::PayloadDescriptorHandler(
+			  std::unique_ptr<AV1::PayloadDescriptor> payloadDescriptor)
+			  : payloadDescriptor(std::move(payloadDescriptor))
 			{
 				MS_TRACE();
 			}

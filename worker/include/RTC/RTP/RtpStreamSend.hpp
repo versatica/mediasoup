@@ -130,6 +130,31 @@ namespace RTC
 			};
 
 		public:
+			/**
+			 * Retransmissions sent, whether in the RTX stream or in this stream when
+			 * there is no RTX.
+			 *
+			 * @remarks
+			 * - Unlike on reception, W3C counts retransmissions sent also when RTX is
+			 *   not used, so they are counted here in both cases.
+			 * - A retransmission sent in the RTX stream is counted as it goes out, so
+			 *   its payload includes the original sequence number that RTX prepends
+			 *   to it.
+			 */
+			struct Retransmissions
+			{
+				uint64_t packetsCount{ 0 };
+				/**
+				 * Payload bytes, leaving out RTP headers and padding.
+				 */
+				uint64_t payloadBytes{ 0 };
+				/**
+				 * RTP header and padding bytes.
+				 */
+				uint64_t headerBytes{ 0 };
+			};
+
+		public:
 			class Listener : public RTP::RtpStream::Listener
 			{
 			public:
@@ -293,10 +318,19 @@ namespace RTC
 			uint16_t rtxSeq{ 0 };
 			RTC::RtpDataCounter transmissionCounter;
 			/**
-			 * Payload bytes of everything sent, leaving out RTP headers and padding,
-			 * which is what the octet count of a Sender Report tells.
+			 * Payload bytes of the packets sent, leaving out RTP headers, padding and
+			 * retransmissions.
 			 */
-			uint64_t sentPayloadBytes{ 0 };
+			uint64_t payloadBytes{ 0 };
+			/**
+			 * RTP header and padding bytes of the same packets as `payloadBytes`.
+			 */
+			uint64_t headerBytes{ 0 };
+			Retransmissions retransmissions;
+			/**
+			 * When the last packet was sent, whether a retransmission or not.
+			 */
+			std::optional<int64_t> lastPacketAtUs;
 			/**
 			 * Only created if NACK is enabled.
 			 */
@@ -344,6 +378,16 @@ namespace RTC
 			 * report can only be taken as a new mark.
 			 */
 			std::optional<int32_t> lastRrTotalLost{ 0 };
+			/**
+			 * Packets the remote endpoint received, computed out of each Receiver Report
+			 * as the packets expected minus the packets lost in its interval, both as
+			 * `UpdateSendLoss()` counts them, so that it adds up with `packetsLost`.
+			 */
+			uint64_t remotePacketsReceived{ 0 };
+			/**
+			 * Report blocks about this stream received in Receiver Reports.
+			 */
+			uint64_t receiverReportsCount{ 0 };
 			/**
 			 * Same as `seqUnwrapper`, for the RTX packets sent.
 			 */

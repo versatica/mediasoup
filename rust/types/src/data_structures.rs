@@ -79,6 +79,11 @@ pub struct ListenInfo {
     /// Recv buffer size (bytes).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recv_buffer_size: Option<u32>,
+    /// Time (in milliseconds) given to an accepted TCP connection to become an
+    /// ICE tuple before it is closed. If 0, it is never closed for that reason.
+    /// Ignored if `protocol` is [`Protocol::Udp`]. Default 10000.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tcp_validation_timeout_ms: Option<u32>,
 }
 
 /// UDP/TCP socket flags.

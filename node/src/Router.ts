@@ -337,28 +337,28 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 			);
 		} else if (
 			initialAvailableOutgoingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(initialAvailableOutgoingBitrate)
+			!utils.isSafeUnsignedInteger(initialAvailableOutgoingBitrate)
 		) {
 			throw new TypeError(
 				'if given, initialAvailableOutgoingBitrate must be an unsigned integer'
 			);
 		} else if (
 			maxIncomingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(maxIncomingBitrate)
+			!utils.isSafeUnsignedInteger(maxIncomingBitrate)
 		) {
 			throw new TypeError(
 				'if given, maxIncomingBitrate must be an unsigned integer'
 			);
 		} else if (
 			maxOutgoingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(maxOutgoingBitrate)
+			!utils.isSafeUnsignedInteger(maxOutgoingBitrate)
 		) {
 			throw new TypeError(
 				'if given, maxOutgoingBitrate must be an unsigned integer'
 			);
 		} else if (
 			minOutgoingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(minOutgoingBitrate)
+			!utils.isSafeUnsignedInteger(minOutgoingBitrate)
 		) {
 			throw new TypeError(
 				'if given, minOutgoingBitrate must be an unsigned integer'
@@ -446,7 +446,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 						portRangeToFbs(listenInfo.portRange),
 						socketFlagsToFbs(listenInfo.flags),
 						listenInfo.sendBufferSize,
-						listenInfo.recvBufferSize
+						listenInfo.recvBufferSize,
+						listenInfo.tcpValidationTimeoutMs
 					)
 				);
 			}
@@ -595,28 +596,28 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 			throw new TypeError('only one of listenInfo and listenIp must be given');
 		} else if (
 			initialAvailableOutgoingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(initialAvailableOutgoingBitrate)
+			!utils.isSafeUnsignedInteger(initialAvailableOutgoingBitrate)
 		) {
 			throw new TypeError(
 				'if given, initialAvailableOutgoingBitrate must be an unsigned integer'
 			);
 		} else if (
 			maxIncomingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(maxIncomingBitrate)
+			!utils.isSafeUnsignedInteger(maxIncomingBitrate)
 		) {
 			throw new TypeError(
 				'if given, maxIncomingBitrate must be an unsigned integer'
 			);
 		} else if (
 			maxOutgoingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(maxOutgoingBitrate)
+			!utils.isSafeUnsignedInteger(maxOutgoingBitrate)
 		) {
 			throw new TypeError(
 				'if given, maxOutgoingBitrate must be an unsigned integer'
 			);
 		} else if (
 			minOutgoingBitrate !== undefined &&
-			!utils.isUnsignedSafeInteger(minOutgoingBitrate)
+			!utils.isSafeUnsignedInteger(minOutgoingBitrate)
 		) {
 			throw new TypeError(
 				'if given, minOutgoingBitrate must be an unsigned integer'
@@ -685,7 +686,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 				portRangeToFbs(listenInfo!.portRange),
 				socketFlagsToFbs(listenInfo!.flags),
 				listenInfo!.sendBufferSize,
-				listenInfo!.recvBufferSize
+				listenInfo!.recvBufferSize,
+				/* tcpValidationTimeoutMs */ 0
 			),
 			rtcpListenInfo
 				? new FbsTransport.ListenInfoT(
@@ -699,7 +701,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 						portRangeToFbs(rtcpListenInfo.portRange),
 						socketFlagsToFbs(rtcpListenInfo.flags),
 						rtcpListenInfo.sendBufferSize,
-						rtcpListenInfo.recvBufferSize
+						rtcpListenInfo.recvBufferSize,
+						/* tcpValidationTimeoutMs */ 0
 					)
 				: undefined,
 			rtcpMux,
@@ -849,7 +852,8 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 				portRangeToFbs(listenInfo!.portRange),
 				socketFlagsToFbs(listenInfo!.flags),
 				listenInfo!.sendBufferSize,
-				listenInfo!.recvBufferSize
+				listenInfo!.recvBufferSize,
+				/* tcpValidationTimeoutMs */ 0
 			),
 			enableRtx,
 			enableSrtp

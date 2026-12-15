@@ -148,7 +148,7 @@ namespace RTC
 				class PayloadDescriptorHandler : public Codecs::PayloadDescriptorHandler
 				{
 				public:
-					explicit PayloadDescriptorHandler(PayloadDescriptor* payloadDescriptor);
+					explicit PayloadDescriptorHandler(std::unique_ptr<PayloadDescriptor> payloadDescriptor);
 
 					~PayloadDescriptorHandler() override = default;
 

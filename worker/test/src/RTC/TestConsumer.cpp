@@ -508,7 +508,8 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 	packet->SetTimestamp(1000);
 	packet->SetPayloadLength(40);
 
-	auto ownedHandler   = std::make_unique<MockPayloadDescriptorHandler>();
+	auto ownedHandler = std::make_unique<MockPayloadDescriptorHandler>();
+
 	auto* const handler = ownedHandler.get();
 
 	packet->SetPayloadDescriptorHandler(std::move(ownedHandler));

@@ -92,6 +92,7 @@ async fn init() -> (Router, WebRtcTransport, WebRtcTransport) {
             flags: None,
             send_buffer_size: None,
             recv_buffer_size: None,
+            tcp_validation_timeout_ms: None,
         }));
 
     let transport_1 = router

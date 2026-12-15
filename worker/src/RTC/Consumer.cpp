@@ -1443,6 +1443,7 @@ namespace RTC
 				for (auto& kv : *targetLayerRetransmissionBuffer)
 				{
 					auto& bufferedSharedPacket = kv.second;
+
 					auto* const bufferedPacket = bufferedSharedPacket.get();
 
 					if (RTC::SeqManager<uint16_t>::IsSeqHigherThan(bufferedPacket->GetSequenceNumber(), origSeq))
@@ -1606,7 +1607,7 @@ namespace RTC
 
 		for (const auto& rtpStream : this->rtpStreams)
 		{
-			if (rtpStream->HasRtx() && rtpStream->GetRtxSsrc() == reportBlock.ssrc)
+			if (rtpStream->GetRtxSsrc() == reportBlock.ssrc)
 			{
 				return rtpStream->ReceiveRtxRtcpReportBlock(reportBlock);
 			}

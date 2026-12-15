@@ -73,6 +73,7 @@ async fn init() -> (Worker, Router, WebRtcTransport, DataProducer) {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 }));
 
             transport_options.enable_sctp = true;
@@ -107,6 +108,7 @@ fn consume_data_succeeds() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 transport_options.enable_sctp = true;
@@ -258,6 +260,7 @@ fn weak() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 transport_options.enable_sctp = true;
@@ -770,6 +773,7 @@ fn close_event() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 transport_options.enable_sctp = true;

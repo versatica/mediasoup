@@ -1,5 +1,5 @@
-#ifndef MS_RTC_RTP_RTX_STREAM_HPP
-#define MS_RTC_RTP_RTX_STREAM_HPP
+#ifndef MS_RTC_RTP_RTX_STREAM_RECV_HPP
+#define MS_RTC_RTP_RTX_STREAM_RECV_HPP
 
 #include "common.hpp"
 #include "RTC/Consts.hpp"
@@ -16,7 +16,7 @@ namespace RTC
 {
 	namespace RTP
 	{
-		class RtxStream
+		class RtxStreamRecv
 		{
 		public:
 			struct Params
@@ -50,9 +50,9 @@ namespace RTC
 			};
 
 		public:
-			RtxStream(SharedInterface* shared, const RTP::RtxStream::Params& params);
+			RtxStreamRecv(SharedInterface* shared, const RTP::RtxStreamRecv::Params& params);
 
-			virtual ~RtxStream();
+			virtual ~RtxStreamRecv();
 
 		public:
 			flatbuffers::Offset<FBS::RtxStream::RtxDump> FillBuffer(
@@ -98,6 +98,21 @@ namespace RTC
 				return static_cast<float>(this->fractionLost) * 100 / 256;
 			}
 
+			uint64_t GetPacketsCount() const
+			{
+				return this->packetsCount;
+			}
+
+			uint64_t GetPayloadBytes() const
+			{
+				return this->payloadBytes;
+			}
+
+			uint64_t GetHeaderBytes() const
+			{
+				return this->headerBytes;
+			}
+
 			uint64_t GetPacketsDiscarded() const
 			{
 				return this->packetsDiscarded;
@@ -113,8 +128,8 @@ namespace RTC
 			{
 				// Nothing to report about if no RTP packet has been received yet, or if
 				// none has been received for too long.
-				return this->lastPacketReceivedAtUs.has_value() &&
-				       Utils::Time::TimeUsToMs(nowUs - this->lastPacketReceivedAtUs.value()) <
+				return this->lastPacketAtUs.has_value() &&
+				       Utils::Time::TimeUsToMs(nowUs - this->lastPacketAtUs.value()) <
 				         RTC::Consts::RtcpReportBlockTimeoutMs;
 			}
 
@@ -198,8 +213,18 @@ namespace RTC
 
 			// Counters never reset nor bounded, so as wide as their stats fields.
 
-			uint64_t packetsDiscarded{ 0 };
 			uint64_t packetsCount{ 0 };
+			/**
+			 * Payload bytes of the same packets as `packetsCount`, leaving out RTP
+			 * headers and padding, and including the original sequence number that
+			 * RTX prepends to the payload.
+			 */
+			uint64_t payloadBytes{ 0 };
+			/**
+			 * RTP header and padding bytes of the same packets as `packetsCount`.
+			 */
+			uint64_t headerBytes{ 0 };
+			uint64_t packetsDiscarded{ 0 };
 
 		private:
 			/**
@@ -228,7 +253,7 @@ namespace RTC
 			/**
 			 * Local time at which the last valid RTP packet arrived.
 			 */
-			std::optional<int64_t> lastPacketReceivedAtUs;
+			std::optional<int64_t> lastPacketAtUs;
 		};
 	} // namespace RTP
 } // namespace RTC

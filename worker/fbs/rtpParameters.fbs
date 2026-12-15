@@ -12,17 +12,8 @@ enum Type: uint8 {
     PIPE
 }
 
-// Boolean is a uint8/byte type.
-table Boolean {
-    value: uint8;
-}
-
 table Integer32 {
     value: int32;
-}
-
-table Integer32Array {
-    value: [int32];
 }
 
 table Double {
@@ -34,11 +25,9 @@ table String {
 }
 
 union Value {
-    Boolean,
     Integer32,
     Double,
     String,
-    Integer32Array,
 }
 
 table Parameter {

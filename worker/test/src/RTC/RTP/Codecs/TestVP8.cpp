@@ -463,11 +463,13 @@ SCENARIO("process VP8 payload descriptor", "[rtp][codecs][vp8]")
 			packet->SetPayload(payload, sizeof(payload));
 		}
 
-		auto* const payloadDescriptor = createVP8PayloadDescriptor(
-		  packet->GetPayload(), packet->GetPayloadLength(), pictureId, tl0PictureIndex, tlIndex, layerSync);
+		std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor> payloadDescriptor{
+			createVP8PayloadDescriptor(
+			  packet->GetPayload(), packet->GetPayloadLength(), pictureId, tl0PictureIndex, tlIndex, layerSync)
+		};
 
 		const auto payloadDescriptorHandler =
-		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(payloadDescriptor);
+		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(std::move(payloadDescriptor));
 
 		bool marker;
 
@@ -819,7 +821,11 @@ SCENARIO("encode VP8 payload descriptor", "[rtp][codecs][vp8]")
 
 	SECTION("encode based on specific encoder")
 	{
-		auto* const payloadDescriptor = RTC::RTP::Codecs::VP8::Parse(payload, sizeof(payload));
+		std::unique_ptr<RTC::RTP::Codecs::VP8::PayloadDescriptor> ownedPayloadDescriptor{
+			RTC::RTP::Codecs::VP8::Parse(payload, sizeof(payload))
+		};
+
+		auto* const payloadDescriptor = ownedPayloadDescriptor.get();
 
 		REQUIRE(payloadDescriptor);
 
@@ -833,7 +839,8 @@ SCENARIO("encode VP8 payload descriptor", "[rtp][codecs][vp8]")
 		REQUIRE(payloadDescriptor->pictureId == 1);
 
 		const auto payloadDescriptorHandler =
-		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(payloadDescriptor);
+		  std::make_unique<RTC::RTP::Codecs::VP8::PayloadDescriptorHandler>(
+		    std::move(ownedPayloadDescriptor));
 
 		std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Factory(
 			rtpCommon::FactoryBuffer, sizeof(rtpCommon::FactoryBuffer)) };

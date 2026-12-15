@@ -18,7 +18,6 @@
 #include "Utils.hpp"
 #include <cmath>   // std::ceil()
 #include <limits>  // std::numeric_limits
-#include <sstream> // std::ostringstream
 #include <string>
 #include <type_traits> // std::is_same_v
 
@@ -383,7 +382,9 @@ namespace RTC
 				.cwndBytes       = this->tcb->GetCwnd(),
 				// NOTE: The metric mirrors RFC 6458's `spinfo_srtt`, which is in
 				// milliseconds.
-				.srttMs         = this->tcb->GetCurrentSrttUs() / 1000,
+				.srttMs = this->tcb->HasRttMeasurement()
+				            ? std::optional<int64_t>(Utils::Time::TimeUsToMs(this->tcb->GetCurrentSrttUs()))
+				            : std::nullopt,
 				.unackDataCount = this->tcb->GetRetransmissionQueue().GetUnackedItems() +
 				                  ((this->sendQueue.GetTotalBufferedAmount() + packetPayloadLength - 1) /
 				                   packetPayloadLength),
@@ -2902,53 +2903,18 @@ namespace RTC
 
 			const auto currentStateStringView = Association::StateToString(this->state);
 
-			std::ostringstream expectedStatesOss;
-			bool firstExpectedState = true;
+			std::string expectedStatesStr;
 
 			// NOTE: Using fold expression operator.
-			((expectedStatesOss << (firstExpectedState ? "" : ", ")
-			                    << Association::StateToString(expectedStates),
-			  firstExpectedState = false),
+			((expectedStatesStr += (expectedStatesStr.empty() ? "" : ", "),
+			  expectedStatesStr += Association::StateToString(expectedStates)),
 			 ...);
-
-			const auto expectedStatesString = expectedStatesOss.str();
 
 			MS_ABORT(
 			  "current internal state %.*s does not match any of the given expected states (%s)",
 			  static_cast<int>(currentStateStringView.size()),
 			  currentStateStringView.data(),
-			  expectedStatesString.c_str());
-		}
-
-		template<typename... States>
-		void Association::AssertNotState(States... unexpectedStates) const
-		{
-			MS_TRACE();
-
-			static_assert((std::is_same_v<States, State> && ...), "all arguments must be of type State");
-
-			// NOTE: Using fold expression operator.
-			if ((... || (this->state == unexpectedStates)))
-			{
-				const auto currentStateStringView = Association::StateToString(this->state);
-
-				std::ostringstream unexpectedStatesOss;
-				bool firstUnexpectedState = true;
-
-				// NOTE: Using fold expression operator.
-				((unexpectedStatesOss << (firstUnexpectedState ? "" : ", ")
-				                      << Association::StateToString(unexpectedStates),
-				  firstUnexpectedState = false),
-				 ...);
-
-				const auto unexpectedStatesString = unexpectedStatesOss.str();
-
-				MS_ABORT(
-				  "current internal state %.*s matches one of the given unexpected states (%s)",
-				  static_cast<int>(currentStateStringView.size()),
-				  currentStateStringView.data(),
-				  unexpectedStatesString.c_str());
-			}
+			  expectedStatesStr.c_str());
 		}
 
 		bool Association::ValidateHasTcb()

@@ -103,9 +103,23 @@ namespace RTC
 				return this->state;
 			}
 
+			const std::list<RTC::TransportTuple>& GetTuples() const
+			{
+				return this->tuples;
+			}
+
 			RTC::TransportTuple* GetSelectedTuple() const
 			{
 				return this->selectedTuple;
+			}
+
+			/**
+			 * Number of times the selected tuple has changed, counting also going from
+			 * having none to having one and the other way around.
+			 */
+			uint32_t GetSelectedTupleChanges() const
+			{
+				return this->selectedTupleChanges;
 			}
 
 			void RestartIce(const std::string& usernameFragment, const std::string& password);
@@ -187,6 +201,7 @@ namespace RTC
 			uint32_t remoteNomination{ 0 };
 			std::list<RTC::TransportTuple> tuples;
 			RTC::TransportTuple* selectedTuple{ nullptr };
+			uint32_t selectedTupleChanges{ 0 };
 			std::unique_ptr<TimerHandleInterface> consentCheckTimer;
 			bool isRemovingTuples{ false };
 		};

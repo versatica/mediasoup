@@ -5,6 +5,7 @@
 #include "channel/ChannelRequest.hpp"
 #include "channel/ChannelSocket.hpp"
 #include "RTC/SCTP/public/Message.hpp"
+#include "RTC/SCTP/public/SctpTypes.hpp"
 #include "RTC/SCTP/sctpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/dataProducer.h>
@@ -32,6 +33,15 @@ namespace RTC
 			  const std::vector<uint16_t>& subchannels,
 			  std::optional<uint16_t> requiredSubchannel,
 			  std::optional<uint16_t> ignoredSubchannel) = 0;
+
+			/**
+			 * Obtains the current state of the SCTP association.
+			 *
+			 * @remarks
+			 * - Only called for DataProducers of type SCTP.
+			 */
+			virtual RTC::SCTP::Types::AssociationState OnDataProducerNeedSctpState(
+			  const RTC::DataProducer* dataProducer) const = 0;
 
 			virtual void OnDataProducerPaused(RTC::DataProducer* dataProducer) = 0;
 

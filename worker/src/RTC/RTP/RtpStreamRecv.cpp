@@ -8,7 +8,8 @@
 #include "RTC/RTCP/packet/NackPacket.hpp"
 #include "RTC/RTCP/packet/PliPacket.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
-#include <cmath> // std::pow(), std::round()
+#include <cmath>  // std::pow(), std::round()
+#include <limits> // std::numeric_limits
 
 namespace RTC
 {
@@ -273,6 +274,25 @@ namespace RTC
 			MS_TRACE();
 		}
 
+		flatbuffers::Offset<FBS::RtpStream::Dump> RtpStreamRecv::FillBuffer(
+		  flatbuffers::FlatBufferBuilder& builder) const
+		{
+			MS_TRACE();
+
+			// Add params.
+			const auto params = this->params.FillBuffer(builder, this->rtx);
+
+			// Add rtxStream.
+			flatbuffers::Offset<FBS::RtxStream::RtxDump> rtxStream;
+
+			if (this->rtxStream)
+			{
+				rtxStream = this->rtxStream->FillBuffer(builder);
+			}
+
+			return FBS::RtpStream::CreateDump(builder, params, GetScore(), rtxStream);
+		}
+
 		flatbuffers::Offset<FBS::RtpStream::Stats> RtpStreamRecv::FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder)
 		{
@@ -316,31 +336,70 @@ namespace RTC
 			return FBS::RtpStream::CreateStats(builder, FBS::RtpStream::StatsData::RecvStats, stats.Union());
 		}
 
+		void RtpStreamRecv::SetRtx(uint8_t payloadType, uint32_t ssrc)
+		{
+			MS_TRACE();
+
+			RTP::RtpStream::SetRtx(payloadType, ssrc);
+
+			// Set RTX stream params.
+			RTP::RtxStreamRecv::Params params;
+
+			params.ssrc             = ssrc;
+			params.payloadType      = payloadType;
+			params.mimeType.type    = GetMimeType().type;
+			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::RTX;
+			params.clockRate        = GetClockRate();
+			params.rrid             = GetRid();
+			params.cname            = GetCname();
+
+			// Tell the `RtpCodecMimeType` to update its string based on current type and subtype.
+			params.mimeType.UpdateMimeType();
+
+			this->rtxStream = std::make_unique<RTP::RtxStreamRecv>(this->shared, params);
+		}
+
 		bool RtpStreamRecv::ReceivePacket(RTP::Packet* packet, int64_t receivedAtUs)
 		{
 			MS_TRACE();
 
-			// Whether this is the first packet of the stream, and the extended highest
-			// sequence number before it, to tell whether it moves the stream forward.
-			const bool isFirstPacket          = !IsStarted();
-			const uint32_t prevExtendedMaxSeq = this->cycles + this->maxSeq;
-
 			// Call the parent method.
-			if (!RTP::RtpStream::ReceiveStreamPacket(packet))
+			const auto result = RTP::RtpStream::ReceiveStreamPacket(packet);
+
+			if (!result.accepted)
 			{
 				MS_WARN_TAG(rtp, "packet discarded");
 
 				return false;
 			}
 
+			// The packet is counted as received whether it is forwarded or not.
+			this->payloadBytes += packet->GetPayloadLength();
+			this->headerBytes += packet->GetLength() - packet->GetPayloadLength();
+			this->lastPacketAtUs = receivedAtUs;
+
 			// A requested retransmission that arrives this late is not forwarded, since
 			// the streams of the Consumers would take it as invalid, but the
 			// `NackGenerator` is told so that it stops requesting it.
 			if (IsTooOldToForward(packet))
 			{
+				// A copy of a packet that already arrived is a duplicate, not one
+				// discarded for arriving late.
+				const bool isDuplicate =
+				  this->params.useNack &&
+				  this->nackGenerator->IsRequestedAndReceived(packet->GetSequenceNumber());
+
 				if (this->params.useNack)
 				{
 					this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false);
+				}
+
+				// It did arrive, so it is not reported as lost.
+				this->mediaTransmissionCounter.Update(packet);
+
+				if (!isDuplicate)
+				{
+					this->packetsDiscarded++;
 				}
 
 				return false;
@@ -365,6 +424,9 @@ namespace RTC
 					{
 						this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false);
 					}
+
+					// It did arrive, so it is not reported as lost.
+					this->mediaTransmissionCounter.Update(packet);
 
 					return false;
 				}
@@ -399,8 +461,7 @@ namespace RTC
 
 			// Late packets (reordered or retransmitted) say nothing about the current
 			// state of the stream.
-			const bool movesStreamForward =
-			  isFirstPacket || this->cycles + this->maxSeq != prevExtendedMaxSeq;
+			const bool movesStreamForward = result.movesStreamForward;
 
 			// Calculate jitter, just with packets that move the stream forward, since
 			// late ones would inflate it.
@@ -447,8 +508,6 @@ namespace RTC
 			// Increase media transmission counter.
 			this->mediaTransmissionCounter.Update(packet);
 
-			this->lastPacketReceivedAtUs = receivedAtUs;
-
 			// Padding only packet, do not consider it for stream activation.
 			if (packet->GetPayloadLength() == 0)
 			{
@@ -483,10 +542,17 @@ namespace RTC
 				return false;
 			}
 
-			MS_ASSERT(packet->GetSsrc() == this->params.rtxSsrc, "invalid ssrc on RTX packet");
+			if (!this->rtx.has_value())
+			{
+				MS_WARN_TAG(rtx, "RTX not enabled");
+
+				return false;
+			}
+
+			MS_ASSERT(packet->GetSsrc() == this->rtx.value().ssrc, "invalid ssrc on RTX packet");
 
 			// Check that the payload type corresponds to the one negotiated.
-			if (packet->GetPayloadType() != this->params.rtxPayloadType)
+			if (packet->GetPayloadType() != this->rtx.value().payloadType)
 			{
 				MS_WARN_TAG(
 				  rtx,
@@ -499,14 +565,11 @@ namespace RTC
 				return false;
 			}
 
-			if (HasRtx())
+			if (!this->rtxStream->ReceivePacket(packet, receivedAtUs))
 			{
-				if (!this->rtxStream->ReceivePacket(packet, receivedAtUs))
-				{
-					MS_WARN_TAG(rtx, "RTX packet discarded");
+				MS_WARN_TAG(rtx, "RTX packet discarded");
 
-					return false;
-				}
+				return false;
 			}
 
 #if MS_LOG_DEV_LEVEL == 3
@@ -529,7 +592,7 @@ namespace RTC
 			MS_DEBUG_DEV(
 			  "received RTX packet [ssrc:%" PRIu32 ", seq:%" PRIu16 "] recovering original [ssrc:%" PRIu32
 			  ", seq:%" PRIu16 "]",
-			  this->params.rtxSsrc,
+			  this->rtx.value().ssrc,
 			  rtxSeq,
 			  packet->GetSsrc(),
 			  packet->GetSequenceNumber());
@@ -551,7 +614,17 @@ namespace RTC
 			// `NackGenerator` is told so that it stops requesting it.
 			if (IsTooOldToForward(packet))
 			{
+				// A copy of a packet that already arrived is a duplicate, not one
+				// discarded for arriving late.
+				const bool isDuplicate =
+				  this->nackGenerator->IsRequestedAndReceived(packet->GetSequenceNumber());
+
 				this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ true);
+
+				if (!isDuplicate)
+				{
+					this->packetsDiscarded++;
+				}
 
 				return false;
 			}
@@ -655,9 +728,13 @@ namespace RTC
 			const auto receivedPackets =
 			  static_cast<uint32_t>(this->mediaTransmissionCounter.GetPacketCount());
 
+			// NOTE: Only a sender that skips sequence numbers on purpose can make it go
+			// beyond the maximum of its type, so it is capped there rather than let
+			// wrap to a negative value.
 			if (expectedPackets > receivedPackets)
 			{
-				this->packetsLost = static_cast<int32_t>(expectedPackets - receivedPackets);
+				this->packetsLost = static_cast<int32_t>(std::min<uint32_t>(
+				  expectedPackets - receivedPackets, std::numeric_limits<int32_t>::max()));
 			}
 			else
 			{
@@ -696,7 +773,6 @@ namespace RTC
 			{
 				this->reportedPacketsLost += (this->packetsLost - prevPacketsLost);
 
-				reportBlock.totalLost    = this->reportedPacketsLost;
 				reportBlock.fractionLost = this->fractionLost;
 			}
 			else
@@ -712,9 +788,13 @@ namespace RTC
 
 				this->reportedPacketsLost += newLostInterval;
 
-				reportBlock.totalLost    = this->reportedPacketsLost;
 				reportBlock.fractionLost = worstRemoteFractionLost;
 			}
+
+			reportBlock.totalLost = static_cast<int32_t>(std::clamp<int64_t>(
+			  this->reportedPacketsLost,
+			  std::numeric_limits<int32_t>::min(),
+			  std::numeric_limits<int32_t>::max()));
 
 			// Fill the rest of the report block.
 			reportBlock.extendedHighestSeq = static_cast<uint32_t>(this->maxSeq) + this->cycles;
@@ -766,6 +846,10 @@ namespace RTC
 
 			const Utils::Time::Ntp ntp = senderReportPacket->GetNtp();
 
+			this->lastSenderReportPacketCount = senderReportPacket->GetPacketCount();
+			this->lastSenderReportOctetCount  = senderReportPacket->GetOctetCount();
+			this->senderReportsCount++;
+
 			// Update info about last Sender Report.
 			//
 			// NOTE: A sender with no wall clock may report a zeroed NTP timestamp, which
@@ -801,7 +885,7 @@ namespace RTC
 			MS_TRACE();
 
 			// Stop reporting about it (RFC 3550 section 6.3.7).
-			this->lastPacketReceivedAtUs.reset();
+			this->lastPacketAtUs.reset();
 
 			// The last Sender Report belongs to a source that left, so it neither maps
 			// RTP timestamps to its wall clock nor is answered anymore.
@@ -861,6 +945,8 @@ namespace RTC
 			  static_cast<float>(Utils::Time::CompactNtpRttToTimeUs(compactNtp - dlrr - lastRr)) / 1000;
 
 			this->rttMs = measuredRttMs;
+			this->totalRttMs += measuredRttMs;
+			this->rttMeasurementsCount++;
 
 			return measuredRttMs;
 		}
