@@ -16,8 +16,8 @@
 #include "RTC/SCTP/packet/parameters/SupportedExtensionsParameter.hpp"
 #include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "Utils.hpp"
-#include <cmath>   // std::ceil()
-#include <limits>  // std::numeric_limits
+#include <cmath>  // std::ceil()
+#include <limits> // std::numeric_limits
 #include <string>
 #include <type_traits> // std::is_same_v
 
@@ -88,10 +88,10 @@ namespace RTC
 
 			// The reassembly queue must be able to hold the largest message that can be
 			// received, framing included, below its high watermark.
-			const size_t maxMessageLen =
+			const size_t maxReceiveMessageSize =
 			  this->sctpOptions.maxReceiveMessageSize + this->sctpOptions.maxMessageOverhead;
-			const auto minReceiverWindowBufferSize = static_cast<size_t>(
-			  std::ceil(static_cast<double>(maxMessageLen + 1) / ReassemblyQueue::HighWatermarkLimit));
+			const auto minReceiverWindowBufferSize = static_cast<size_t>(std::ceil(
+			  static_cast<double>(maxReceiveMessageSize + 1) / ReassemblyQueue::HighWatermarkLimit));
 
 			if (this->sctpOptions.maxReceiverWindowBufferSize < minReceiverWindowBufferSize)
 			{
