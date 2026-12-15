@@ -254,19 +254,28 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 }, 2000);
 
 test('router.createPlainTransport() raises sctpMaxReceiverWindowBufferSize if too low', async () => {
+	const maxReceiveMessageSize = 131072;
+
 	// A message larger than the receiver window buffer could never be reassembled,
 	// so the given sctpMaxReceiverWindowBufferSize must be raised.
 	const plainTransport = await ctx.router!.createPlainTransport({
 		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 		enableSctp: true,
-		maxReceiveMessageSize: 131072,
+		maxReceiveMessageSize,
 		sctpMaxReceiverWindowBufferSize: 65536,
 	});
 
-	expect(plainTransport.sctpParameters?.maxReceiveMessageSize).toBe(131072);
-	expect(plainTransport.sctpParameters?.maxReceiverWindowBufferSize).toBe(
-		131072
+	expect(plainTransport.sctpParameters?.maxReceiveMessageSize).toBe(
+		maxReceiveMessageSize
 	);
+	// Raised above the largest message that can be received.
+	// The exact value is asserted in the worker SCTP association tests.
+	expect(
+		plainTransport.sctpParameters?.maxReceiverWindowBufferSize
+	).toBeGreaterThan(maxReceiveMessageSize);
+	expect(
+		plainTransport.sctpParameters?.maxReceiverWindowBufferSize
+	).toBeLessThan(maxReceiveMessageSize * 1.5);
 }, 2000);
 
 test('router.createPlainTransport() with enableSrtp succeeds', async () => {

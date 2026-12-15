@@ -69,8 +69,11 @@ namespace RTC
 
 			/**
 			 * The largest allowed message payload to be received, not counting
-			 * `maxMessageOverhead`. Both values together should be smaller than
-			 * `maxReceiverWindowBufferSize`.
+			 * `maxMessageOverhead`.
+			 *
+			 * @remarks
+			 * - `maxReceiverWindowBufferSize` is raised if it's too small to hold a
+			 *   message of this size plus `maxMessageOverhead`.
 			 */
 			size_t maxReceiveMessageSize{ 256 * 1024 };
 			/**
@@ -94,6 +97,12 @@ namespace RTC
 			 * of buffered data. The actual memory usage of the library will be
 			 * smaller in normal operation, and will be larger than this due to other
 			 * allocations and overhead if the buffer is fully utilized.
+			 *
+			 * @remarks
+			 * - It is raised if it's too small to hold a message of
+			 *   `maxReceiveMessageSize` plus `maxMessageOverhead` bytes below the
+			 *   reassembly queue high watermark. Otherwise such a message would only
+			 *   be reassembled.
 			 */
 			size_t maxReceiverWindowBufferSize{ 5 * 1024 * 1024 };
 

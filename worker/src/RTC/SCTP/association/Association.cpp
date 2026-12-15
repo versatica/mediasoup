@@ -16,6 +16,7 @@
 #include "RTC/SCTP/packet/parameters/SupportedExtensionsParameter.hpp"
 #include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "Utils.hpp"
+#include <cmath>   // std::ceil()
 #include <limits>  // std::numeric_limits
 #include <sstream> // std::ostringstream
 #include <string>
@@ -85,6 +86,24 @@ namespace RTC
 		    mayConnectOnReceivedSctpData(mayConnectOnReceivedSctpData)
 		{
 			MS_TRACE();
+
+			// The reassembly queue must be able to hold the largest message that can be
+			// received, framing included, below its high watermark.
+			const size_t maxMessageLen =
+			  this->sctpOptions.maxReceiveMessageSize + this->sctpOptions.maxMessageOverhead;
+			const auto minReceiverWindowBufferSize = static_cast<size_t>(
+			  std::ceil(static_cast<double>(maxMessageLen + 1) / ReassemblyQueue::HighWatermarkLimit));
+
+			if (this->sctpOptions.maxReceiverWindowBufferSize < minReceiverWindowBufferSize)
+			{
+				MS_DEBUG_TAG(
+				  sctp,
+				  "raising maxReceiverWindowBufferSize %zu to %zu",
+				  this->sctpOptions.maxReceiverWindowBufferSize,
+				  minReceiverWindowBufferSize);
+
+				this->sctpOptions.maxReceiverWindowBufferSize = minReceiverWindowBufferSize;
+			}
 
 			// Generate the per-association secret used to authenticate the State
 			// Cookies we generate.
