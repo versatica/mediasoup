@@ -21,9 +21,17 @@ table Params {
     temporal_layers: uint8;
 }
 
-table Dump {
+table BaseDump {
     params: Params (required);
     score: uint8;
+}
+
+table RecvDump {
+    base: BaseDump (required);
     rtx_stream: FBS.RtxStream.RtxDump;
+}
+
+table SendDump {
+    base: BaseDump (required);
 }
 

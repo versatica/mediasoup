@@ -1,0 +1,33 @@
+include "DataConsumer.fbs";
+include "DataProducer.fbs";
+include "DtlsTransport.fbs";
+include "Transport.fbs";
+include "RTP/rtpDictionaries.fbs";
+include "RTP/RtpStreamRecv.fbs";
+include "RTP/RtpStreamSend.fbs";
+
+namespace FBS.RTC;
+
+union StatsCollectorStatsData {
+    CertificateStats: CertificateStats,
+    SctpTransportStats: SctpTransportStats,
+    InboundRtpStats: FBS.RTC.RTP.InboundRtpStats,
+    RemoteOutboundRtpStats: FBS.RTC.RTP.RemoteOutboundRtpStats,
+    OutboundRtpStats: FBS.RTC.RTP.OutboundRtpStats,
+    RemoteInboundRtpStats: FBS.RTC.RTP.RemoteInboundRtpStats,
+    CodecStats: FBS.RTC.RTP.CodecStats,
+    DataProducerStats: DataProducerStats,
+    DataConsumerStats: DataConsumerStats
+}
+
+// TODO: Remove the `StatsCollectorStats` table, rename `StatsCollectorStatsData`
+// to `StatsCollectorStats` and make `stats` in `StatsCollectorGetStatsResponse`
+// a vector of it when this issue in flatbuffers is fixed:
+// https://github.com/google/flatbuffers/issues/9589
+table StatsCollectorStats {
+    data: StatsCollectorStatsData (required);
+}
+
+table StatsCollectorGetStatsResponse {
+    stats: [StatsCollectorStats] (required);
+}

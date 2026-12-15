@@ -1,0 +1,48 @@
+include "SCTP/sctpDictionaries.fbs";
+
+namespace FBS.RTC;
+
+enum DataProducerType: uint8 {
+    SCTP = 0,
+    DIRECT
+}
+
+table DataProducerDump {
+    id: string (required);
+    type: DataProducerType;
+    sctp_stream_parameters: FBS.RTC.SCTP.SctpStreamParameters;
+    label: string (required);
+    protocol: string (required);
+    paused: bool;
+}
+
+table DataProducerStats {
+    id: string (required);
+    timestamp: int64;
+    label: string (required);
+    protocol: string (required);
+    sctp_stream_id: uint16 = null;
+    sctp_state: FBS.RTC.SCTP.SctpState = null;
+    messages_received: uint64;
+    bytes_received: uint64;
+}
+
+// Requests to Worker.
+
+table DataProducerDumpRequest {}
+
+table DataProducerGetStatsRequest {}
+
+table DataProducerPauseRequest {}
+
+table DataProducerResumeRequest {}
+
+// Notifications to Worker.
+
+table DataProducerSendNotification {
+    ppid: uint32;
+    data: [uint8] (required);
+    subchannels: [uint16];
+    required_subchannel: uint16 = null;
+    ignored_subchannel: uint16 = null;
+}

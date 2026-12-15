@@ -1,0 +1,10 @@
+namespace FBS.RTC;
+
+table SctpListenerStreamIdEntry {
+    stream_id: uint16;
+    data_producer_id: string (required);
+}
+
+table SctpListenerDump {
+    stream_id_table: [SctpListenerStreamIdEntry] (required);
+}

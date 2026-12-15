@@ -521,7 +521,7 @@ namespace RTC
 		const auto base = FillBufferBase(builder);
 
 		// Add rtpStreams.
-		std::vector<flatbuffers::Offset<FBS::RtpStream::Dump>> rtpStreams;
+		std::vector<flatbuffers::Offset<FBS::RtpStream::SendDump>> rtpStreams;
 
 		rtpStreams.reserve(this->rtpStreams.size());
 
@@ -531,7 +531,8 @@ namespace RTC
 		}
 
 		const auto targetLayers = this->producerStreamManager->GetTargetLayers();
-		const auto dump         = FBS::Consumer::CreateConsumerDumpDirect(
+
+		return FBS::Consumer::CreateDumpResponseDirect(
 		  builder,
 		  base,
 		  std::addressof(rtpStreams),
@@ -541,8 +542,6 @@ namespace RTC
 		  this->producerStreamManager->GetPreferredLayers().temporal,
 		  targetLayers.temporal,
 		  this->producerStreamManager->GetCurrentTemporalLayer());
-
-		return FBS::Consumer::CreateDumpResponse(builder, dump);
 	}
 
 	flatbuffers::Offset<FBS::Consumer::BaseConsumerDump> Consumer::FillBufferBase(

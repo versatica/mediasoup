@@ -315,8 +315,11 @@ export function sctpStreamParametersFromFbs(
 	};
 }
 
-export function rtpStreamFromFbs(data: FbsRtpStream.Dump): RtpStreamDump {
-	const params = rtpStreamParametersFromFbs(data.params()!);
+export function rtpStreamRecvFromFbs(
+	data: FbsRtpStream.RecvDump
+): RtpStreamDump {
+	const base = data.base()!;
+	const params = rtpStreamParametersFromFbs(base.params()!);
 
 	let rtxStream: RtxStreamDump | undefined;
 
@@ -326,8 +329,20 @@ export function rtpStreamFromFbs(data: FbsRtpStream.Dump): RtpStreamDump {
 
 	return {
 		params,
-		score: data.score(),
+		score: base.score(),
 		rtxStream,
+	};
+}
+
+export function rtpStreamSendFromFbs(
+	data: FbsRtpStream.SendDump
+): RtpStreamDump {
+	const base = data.base()!;
+	const params = rtpStreamParametersFromFbs(base.params()!);
+
+	return {
+		params,
+		score: base.score(),
 	};
 }
 

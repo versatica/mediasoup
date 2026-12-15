@@ -116,13 +116,13 @@ pub struct RtpStreamRecv {
 }
 
 impl<'a> TryFromFbs<'a> for RtpStreamRecv {
-    type FbsType = rtp_stream::DumpRef<'a>;
+    type FbsType = rtp_stream::RecvDumpRef<'a>;
     type Error = Box<dyn Error + Send + Sync>;
 
     fn try_from_fbs(dump: Self::FbsType) -> Result<Self, Self::Error> {
         Ok(Self {
-            params: RtpStreamParams::try_from_fbs(dump.params()?)?,
-            score: dump.score()?,
+            params: RtpStreamParams::try_from_fbs(dump.base()?.params()?)?,
+            score: dump.base()?.score()?,
             rtx_stream: if let Some(rtx_stream) = dump.rtx_stream()? {
                 Some(RtxStream {
                     params: RtxStreamParams::try_from_fbs(rtx_stream.params()?)?,

@@ -173,6 +173,9 @@ namespace RTC
 			~RtpStreamSend() override;
 
 		public:
+			flatbuffers::Offset<FBS::RtpStream::SendDump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const;
+
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 
 			ReceivePacketResult ReceivePacket(const RTP::Packet* packet);

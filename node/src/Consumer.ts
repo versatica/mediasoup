@@ -735,10 +735,10 @@ function parseBaseConsumerDump(
 }
 
 function parseSimpleConsumerDump(
-	data: FbsConsumer.ConsumerDump
+	data: FbsConsumer.DumpResponse
 ): SimpleConsumerDump {
 	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStream = fbsConversions.rtpStreamFromFbs(data.rtpStreams(0)!);
+	const rtpStream = fbsConversions.rtpStreamSendFromFbs(data.rtpStreams(0)!);
 
 	return {
 		...base,
@@ -748,10 +748,10 @@ function parseSimpleConsumerDump(
 }
 
 function parseSimulcastConsumerDump(
-	data: FbsConsumer.ConsumerDump
+	data: FbsConsumer.DumpResponse
 ): SimulcastConsumerDump {
 	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStream = fbsConversions.rtpStreamFromFbs(data.rtpStreams(0)!);
+	const rtpStream = fbsConversions.rtpStreamSendFromFbs(data.rtpStreams(0)!);
 
 	return {
 		...base,
@@ -766,7 +766,7 @@ function parseSimulcastConsumerDump(
 	};
 }
 
-function parseSvcConsumerDump(data: FbsConsumer.ConsumerDump): SvcConsumerDump {
+function parseSvcConsumerDump(data: FbsConsumer.DumpResponse): SvcConsumerDump {
 	const dump = parseSimulcastConsumerDump(data);
 
 	dump.type = 'svc';
@@ -775,13 +775,13 @@ function parseSvcConsumerDump(data: FbsConsumer.ConsumerDump): SvcConsumerDump {
 }
 
 function parsePipeConsumerDump(
-	data: FbsConsumer.ConsumerDump
+	data: FbsConsumer.DumpResponse
 ): PipeConsumerDump {
 	const base = parseBaseConsumerDump(data.base()!);
 	const rtpStreams = fbsConversions.vectorFromFbs(
 		data,
 		'rtpStreams',
-		fbsConversions.rtpStreamFromFbs
+		fbsConversions.rtpStreamSendFromFbs
 	);
 
 	return {
@@ -794,39 +794,23 @@ function parsePipeConsumerDump(
 function parseConsumerDumpResponse(
 	data: FbsConsumer.DumpResponse
 ): ConsumerDump {
-	const type = data.data()!.base()!.type();
+	const type = data.base()!.type();
 
 	switch (type) {
 		case FbsRtpParametersType.SIMPLE: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parseSimpleConsumerDump(dump);
+			return parseSimpleConsumerDump(data);
 		}
 
 		case FbsRtpParametersType.SIMULCAST: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parseSimulcastConsumerDump(dump);
+			return parseSimulcastConsumerDump(data);
 		}
 
 		case FbsRtpParametersType.SVC: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parseSvcConsumerDump(dump);
+			return parseSvcConsumerDump(data);
 		}
 
 		case FbsRtpParametersType.PIPE: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parsePipeConsumerDump(dump);
+			return parsePipeConsumerDump(data);
 		}
 
 		default: {

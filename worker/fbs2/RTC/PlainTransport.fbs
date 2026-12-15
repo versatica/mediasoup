@@ -1,0 +1,49 @@
+include "SrtpSession.fbs";
+include "Transport.fbs";
+include "TransportTuple.fbs";
+
+namespace FBS.RTC;
+
+table PlainTransportOptions {
+    base: TransportOptions (required);
+    listen_info: TransportListenInfo (required);
+    rtcp_listen_info: TransportListenInfo;
+    rtcp_mux: bool;
+    comedia: bool;
+    enable_srtp: bool;
+    srtp_crypto_suite: SrtpCryptoSuite = null;
+}
+
+table PlainTransportDump {
+    base: TransportBaseDump (required);
+    rtcp_mux: bool;
+    comedia: bool;
+    tuple: TransportTuple (required);
+    rtcp_tuple: TransportTuple;
+    srtp_parameters: SrtpParameters;
+}
+
+// Requests to Worker.
+
+table PlainTransportConnectRequest {
+    ip: string;
+    port: uint16 = null;
+    rtcp_port: uint16 = null;
+    srtp_parameters: SrtpParameters;
+}
+
+table PlainTransportConnectResponse {
+    tuple: TransportTuple;
+    rtcp_tuple: TransportTuple;
+    srtp_parameters: SrtpParameters;
+}
+
+// Notifications from Worker.
+
+table PlainTransportTupleNotification {
+    tuple: TransportTuple (required);
+}
+
+table PlainTransportRtcpTupleNotification {
+    tuple: TransportTuple (required);
+}

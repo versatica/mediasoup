@@ -1,0 +1,245 @@
+include "Consumer.fbs";
+include "DataConsumer.fbs";
+include "DataProducer.fbs";
+include "Producer.fbs";
+include "RtpListener.fbs";
+include "SctpListener.fbs";
+include "TransportTuple.fbs";
+include "RTP/Packet.fbs";
+include "RTP/rtpDictionaries.fbs";
+include "SCTP/sctpDictionaries.fbs";
+
+namespace FBS.RTC;
+
+table TransportPortRange {
+    min: uint16 = 0;
+    max: uint16 = 0;
+}
+
+table TransportSocketFlags {
+    ipv6_only: bool = false;
+    udp_reuse_port: bool = false;
+}
+
+table TransportListenInfo {
+    protocol: TransportProtocol = UDP;
+    ip: string (required);
+    announced_address: string;
+    expose_internal_ip: bool;
+    port: uint16 = 0;
+    port_range: TransportPortRange (required);
+    flags: TransportSocketFlags (required);
+    send_buffer_size: uint32 = 0;
+    recv_buffer_size: uint32 = 0;
+    tcp_validation_timeout_ms: uint32 = 10000;
+}
+
+table TransportOptions {
+    direct: bool = false;
+    enable_bwe: bool = true;
+    initial_available_outgoing_bitrate: uint64 = null;
+    max_incoming_bitrate: uint64 = null;
+    max_outgoing_bitrate: uint64 = null;
+    min_outgoing_bitrate: uint64 = null;
+    enable_sctp: bool = false;
+    max_send_message_size: uint32;
+    max_receive_message_size: uint32;
+    sctp_send_buffer_size: uint32;
+    sctp_per_stream_send_queue_limit: uint32;
+    sctp_max_receiver_window_buffer_size: uint32;
+    sctp_default_stream_buffered_amount_low_threshold: uint32;
+    sctp_zero_checksum: FBS.RTC.SCTP.SctpZeroChecksum = NONE;
+    is_data_channel: bool = false;
+}
+
+enum TransportTraceEventType: uint8 {
+    PROBATION = 0,
+    BWE
+}
+
+// NOTE (windows): IN|OUT are macros defined in windef.h.
+enum TransportTraceDirection: uint8 {
+    DIRECTION_IN = 0,
+    DIRECTION_OUT
+}
+
+table TransportRecvRtpHeaderExtensions {
+    mid: uint8 = null;
+    rid: uint8 = null;
+    rrid: uint8 = null;
+    abs_send_time: uint8 = null;
+    transport_wide_cc01: uint8 = null;
+}
+
+table TransportSsrcConsumerEntry {
+    ssrc: uint32;
+    consumer_id: string (required);
+}
+
+table TransportBaseDump {
+    id: string (required);
+    direct: bool = false;
+    producer_ids: [string] (required);
+    consumer_ids: [string] (required);
+    map_ssrc_consumer_id: [TransportSsrcConsumerEntry] (required);
+    map_rtx_ssrc_consumer_id: [TransportSsrcConsumerEntry] (required);
+    data_producer_ids: [string] (required);
+    data_consumer_ids: [string] (required);
+    recv_rtp_header_extensions: TransportRecvRtpHeaderExtensions (required);
+    rtp_listener: RtpListenerDump (required);
+    max_send_message_size: uint32;
+    max_receive_message_size: uint32;
+    sctp_parameters: FBS.RTC.SCTP.SctpParameters;
+    sctp_state: FBS.RTC.SCTP.SctpState = null;
+    sctp_negotiated_capabilities: FBS.RTC.SCTP.SctpNegotiatedCapabilities;
+    sctp_listener: SctpListenerDump;
+    trace_event_types: [TransportTraceEventType] (required);
+}
+
+table SctpTransportStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    state: FBS.RTC.SCTP.SctpState;
+    smoothed_round_trip_time: double = null;
+    congestion_window: uint64;
+    receiver_window: uint32;
+    mtu: uint32;
+    unack_data: uint64;
+    packets_sent: uint64;
+    packets_received: uint64;
+    messages_sent: uint64;
+    messages_received: uint64;
+    retransmitted_packets_sent: uint64;
+    retransmitted_bytes_sent: uint64;
+}
+
+// Requests to Worker.
+
+table TransportDumpRequest {}
+
+table TransportGetStatsRequest {}
+
+table TransportSetMaxIncomingBitrateRequest {
+    max_incoming_bitrate: uint64;
+}
+
+table TransportSetMaxOutgoingBitrateRequest {
+    max_outgoing_bitrate: uint64;
+}
+
+table TransportSetMinOutgoingBitrateRequest {
+    min_outgoing_bitrate: uint64;
+}
+
+table TransportProduceRequest {
+    producer_id: string (required);
+    kind: FBS.RTC.RTP.MediaKind;
+    rtp_parameters: FBS.RTC.RTP.RtpParameters (required);
+    rtp_mapping: ProducerRtpMapping (required);
+    paused: bool = false;
+    key_frame_request_delay: uint32;
+    enable_mediasoup_packet_id_header_extension: bool = false;
+}
+
+table TransportProduceResponse {
+    type: FBS.RTC.RTP.RtpParametersType;
+}
+
+table TransportConsumeRequest {
+    consumer_id: string (required);
+    producer_id: string (required);
+    kind: FBS.RTC.RTP.MediaKind;
+    rtp_parameters: FBS.RTC.RTP.RtpParameters (required);
+    type: FBS.RTC.RTP.RtpParametersType;
+    consumable_rtp_encodings: [FBS.RTC.RTP.RtpEncodingParameters] (required);
+    paused: bool = false;
+    preferred_layers: ConsumerLayers;
+    ignore_dtx: bool = false;
+}
+
+table TransportConsumeResponse {
+    paused: bool;
+    producer_paused: bool;
+    score: ConsumerScore (required);
+    preferred_layers: ConsumerLayers;
+}
+
+table TransportProduceDataRequest {
+    data_producer_id: string (required);
+    type: DataProducerType;
+    sctp_stream_parameters: FBS.RTC.SCTP.SctpStreamParameters;
+    label: string;
+    protocol: string;
+    paused: bool = false;
+}
+
+table TransportConsumeDataRequest {
+    data_consumer_id: string (required);
+    data_producer_id: string (required);
+    type: DataConsumerType;
+    sctp_stream_parameters: FBS.RTC.SCTP.SctpStreamParameters;
+    label: string;
+    protocol: string;
+    paused: bool = false;
+    subchannels: [uint16];
+}
+
+table TransportEnableTraceEventRequest {
+    events: [TransportTraceEventType] (required);
+}
+
+table TransportCloseProducerRequest {
+    producer_id: string (required);
+}
+
+table TransportCloseConsumerRequest {
+    consumer_id: string (required);
+}
+
+table TransportCloseDataProducerRequest {
+    data_producer_id: string (required);
+}
+
+table TransportCloseDataConsumerRequest {
+    data_consumer_id: string (required);
+}
+
+// Notifications to Worker.
+
+table TransportSendRtcpNotification {
+    data: [uint8] (required);
+}
+
+// Notifications from Worker.
+
+table TransportSctpStateChangeNotification {
+    sctp_state: FBS.RTC.SCTP.SctpState;
+}
+
+table TransportSctpNegotiatedCapabilitiesNotification {
+    negotiated_capabilities: FBS.RTC.SCTP.SctpNegotiatedCapabilities (required);
+}
+
+table TransportProbationTraceInfo {
+    rtp_packet: FBS.RTC.RTP.PacketDump (required);
+}
+
+table TransportBweTraceInfo {
+    desired_bitrate: uint64;
+    min_bitrate: uint64;
+    max_bitrate: uint64;
+    available_bitrate: uint64;
+}
+
+union TransportTraceInfo {
+    TransportProbationTraceInfo,
+    TransportBweTraceInfo,
+}
+
+table TransportTraceNotification {
+    type: TransportTraceEventType;
+    timestamp: uint64;
+    direction: TransportTraceDirection;
+    info: TransportTraceInfo;
+}

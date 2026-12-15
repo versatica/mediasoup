@@ -1,0 +1,19 @@
+namespace FBS.RTC.ICE;
+
+enum IceState: uint8 {
+    NEW = 0,
+    CONNECTED,
+    COMPLETED,
+    DISCONNECTED
+}
+
+enum IceRole: uint8 {
+    CONTROLLED = 0,
+    CONTROLLING
+}
+
+table IceParameters {
+    username_fragment: string (required);
+    password: string (required);
+    ice_lite: bool = true;
+}

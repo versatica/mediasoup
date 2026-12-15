@@ -240,13 +240,13 @@ pub struct RtpStream {
 }
 
 impl<'a> TryFromFbs<'a> for RtpStream {
-    type FbsType = rtp_stream::DumpRef<'a>;
+    type FbsType = rtp_stream::SendDumpRef<'a>;
     type Error = Box<dyn Error + Send + Sync>;
 
     fn try_from_fbs(dump: Self::FbsType) -> Result<Self, Self::Error> {
         Ok(Self {
-            params: RtpStreamParams::try_from_fbs(dump.params()?)?,
-            score: dump.score()?,
+            params: RtpStreamParams::try_from_fbs(dump.base()?.params()?)?,
+            score: dump.base()?.score()?,
         })
     }
 }
@@ -294,27 +294,25 @@ impl<'a> TryFromFbs<'a> for ConsumerDump {
     type Error = Box<dyn Error + Send + Sync>;
 
     fn try_from_fbs(dump: Self::FbsType) -> Result<Self, Self::Error> {
-        let dump = dump.data();
-
         Ok(Self {
-            id: dump?.base()?.id()?.parse()?,
-            kind: MediaKind::from_fbs(&dump?.base()?.kind()?),
-            paused: dump?.base()?.paused()?,
-            priority: dump?.base()?.priority()?,
-            producer_id: dump?.base()?.producer_id()?.parse()?,
-            producer_paused: dump?.base()?.producer_paused()?,
-            rtp_parameters: RtpParameters::try_from_fbs(dump?.base()?.rtp_parameters()?)?,
+            id: dump.base()?.id()?.parse()?,
+            kind: MediaKind::from_fbs(&dump.base()?.kind()?),
+            paused: dump.base()?.paused()?,
+            priority: dump.base()?.priority()?,
+            producer_id: dump.base()?.producer_id()?.parse()?,
+            producer_paused: dump.base()?.producer_paused()?,
+            rtp_parameters: RtpParameters::try_from_fbs(dump.base()?.rtp_parameters()?)?,
             supported_codec_payload_types: Vec::from(
-                dump?.base()?.supported_codec_payload_types()?,
+                dump.base()?.supported_codec_payload_types()?,
             ),
-            trace_event_types: dump?
+            trace_event_types: dump
                 .base()?
                 .trace_event_types()?
                 .iter()
                 .map(|trace_event_type| Ok(ConsumerTraceEventType::from_fbs(&trace_event_type?)))
                 .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
-            r#type: ConsumerType::from_fbs(&dump?.base()?.type_()?),
-            consumable_rtp_encodings: dump?
+            r#type: ConsumerType::from_fbs(&dump.base()?.type_()?),
+            consumable_rtp_encodings: dump
                 .base()?
                 .consumable_rtp_encodings()?
                 .iter()
@@ -322,17 +320,17 @@ impl<'a> TryFromFbs<'a> for ConsumerDump {
                     RtpEncodingParameters::try_from_fbs(encoding_parameters?)
                 })
                 .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
-            rtp_streams: dump?
+            rtp_streams: dump
                 .rtp_streams()?
                 .iter()
                 .map(|stream| RtpStream::try_from_fbs(stream?))
                 .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
-            preferred_spatial_layer: dump?.preferred_spatial_layer()?,
-            target_spatial_layer: dump?.target_spatial_layer()?,
-            current_spatial_layer: dump?.current_spatial_layer()?,
-            preferred_temporal_layer: dump?.preferred_temporal_layer()?,
-            target_temporal_layer: dump?.target_temporal_layer()?,
-            current_temporal_layer: dump?.current_temporal_layer()?,
+            preferred_spatial_layer: dump.preferred_spatial_layer()?,
+            target_spatial_layer: dump.target_spatial_layer()?,
+            current_spatial_layer: dump.current_spatial_layer()?,
+            preferred_temporal_layer: dump.preferred_temporal_layer()?,
+            target_temporal_layer: dump.target_temporal_layer()?,
+            current_temporal_layer: dump.current_temporal_layer()?,
         })
     }
 }

@@ -1,0 +1,21 @@
+include "../TransportTuple.fbs";
+
+namespace FBS.RTC.ICE;
+
+enum IceCandidateType: uint8 {
+    HOST = 0
+}
+
+enum IceCandidateTcpType: uint8 {
+    PASSIVE = 0
+}
+
+table IceCandidate {
+    foundation: string (required);
+    priority: uint32;
+    address: string (required);
+    protocol: FBS.RTC.TransportProtocol = UDP;
+    port: uint16;
+    type: IceCandidateType;
+    tcp_type: IceCandidateTcpType = null;
+}

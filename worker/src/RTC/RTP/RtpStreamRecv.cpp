@@ -274,13 +274,13 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Dump> RtpStreamRecv::FillBuffer(
+		flatbuffers::Offset<FBS::RtpStream::RecvDump> RtpStreamRecv::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			// Add params.
-			const auto params = this->params.FillBuffer(builder, this->rtx);
+			// Call the base method.
+			const auto base = FillBufferBase(builder);
 
 			// Add rtxStream.
 			flatbuffers::Offset<FBS::RtxStream::RtxDump> rtxStream;
@@ -290,7 +290,7 @@ namespace RTC
 				rtxStream = this->rtxStream->FillBuffer(builder);
 			}
 
-			return FBS::RtpStream::CreateDump(builder, params, GetScore(), rtxStream);
+			return FBS::RtpStream::CreateRecvDump(builder, base, rtxStream);
 		}
 
 		void RtpStreamRecv::FillBufferStats(

@@ -1,0 +1,11 @@
+namespace FBS.RTC;
+
+table ActiveSpeakerObserverOptions {
+    interval: uint16;
+}
+
+// Notifications from Worker.
+
+table ActiveSpeakerObserverDominantSpeakerNotification {
+    producer_id: string (required);
+}

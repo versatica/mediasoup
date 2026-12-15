@@ -31,17 +31,6 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Dump> RtpStream::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
-		{
-			MS_TRACE();
-
-			// Add params.
-			const auto params = this->params.FillBuffer(builder, this->rtx);
-
-			return FBS::RtpStream::CreateDump(builder, params, this->score);
-		}
-
 		void RtpStream::SetRtx(uint8_t payloadType, uint32_t ssrc)
 		{
 			MS_TRACE();
@@ -135,6 +124,17 @@ namespace RTC
 					this->listener->OnRtpStreamScore(this, score, previousScore);
 				}
 			}
+		}
+
+		flatbuffers::Offset<FBS::RtpStream::BaseDump> RtpStream::FillBufferBase(
+		  flatbuffers::FlatBufferBuilder& builder) const
+		{
+			MS_TRACE();
+
+			// Add params.
+			const auto params = this->params.FillBuffer(builder, this->rtx);
+
+			return FBS::RtpStream::CreateBaseDump(builder, params, this->score);
 		}
 
 		bool RtpStream::UpdateSeq(const RTP::Packet* packet)

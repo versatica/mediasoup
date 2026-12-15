@@ -1,0 +1,137 @@
+include "../Worker.fbs";
+include "../RTC/Consumer.fbs";
+include "../RTC/DataConsumer.fbs";
+include "../RTC/DataProducer.fbs";
+include "../RTC/DirectTransport.fbs";
+include "../RTC/PipeTransport.fbs";
+include "../RTC/PlainTransport.fbs";
+include "../RTC/Producer.fbs";
+include "../RTC/Router.fbs";
+include "../RTC/RtpObserver.fbs";
+include "../RTC/StatsCollector.fbs";
+include "../RTC/Transport.fbs";
+include "../RTC/WebRtcServer.fbs";
+include "../RTC/WebRtcTransport.fbs";
+
+namespace FBS.Channel;
+
+union ChannelRequestBody {
+    WorkerDumpRequest: FBS.WorkerDumpRequest,
+    WorkerGetResourceUsageRequest: FBS.WorkerGetResourceUsageRequest,
+    WorkerUpdateSettingsRequest: FBS.WorkerUpdateSettingsRequest,
+    WorkerCreateWebRtcServerRequest: FBS.WorkerCreateWebRtcServerRequest,
+    WorkerCreateRouterRequest: FBS.WorkerCreateRouterRequest,
+    WorkerCloseWebRtcServerRequest: FBS.WorkerCloseWebRtcServerRequest,
+    WorkerCloseRouterRequest: FBS.WorkerCloseRouterRequest,
+    WebRtcServerDumpRequest: FBS.RTC.WebRtcServerDumpRequest,
+    RouterDumpRequest: FBS.RTC.RouterDumpRequest,
+    RouterCreateWebRtcTransportRequest: FBS.RTC.RouterCreateWebRtcTransportRequest,
+    RouterCreatePlainTransportRequest: FBS.RTC.RouterCreatePlainTransportRequest,
+    RouterCreatePipeTransportRequest: FBS.RTC.RouterCreatePipeTransportRequest,
+    RouterCreateDirectTransportRequest: FBS.RTC.RouterCreateDirectTransportRequest,
+    RouterCloseTransportRequest: FBS.RTC.RouterCloseTransportRequest,
+    RouterCreateActiveSpeakerObserverRequest: FBS.RTC.RouterCreateActiveSpeakerObserverRequest,
+    RouterCreateAudioLevelObserverRequest: FBS.RTC.RouterCreateAudioLevelObserverRequest,
+    RouterCloseRtpObserverRequest: FBS.RTC.RouterCloseRtpObserverRequest,
+    TransportDumpRequest: FBS.RTC.TransportDumpRequest,
+    TransportGetStatsRequest: FBS.RTC.TransportGetStatsRequest,
+    TransportSetMaxIncomingBitrateRequest: FBS.RTC.TransportSetMaxIncomingBitrateRequest,
+    TransportSetMaxOutgoingBitrateRequest: FBS.RTC.TransportSetMaxOutgoingBitrateRequest,
+    TransportSetMinOutgoingBitrateRequest: FBS.RTC.TransportSetMinOutgoingBitrateRequest,
+    TransportProduceRequest: FBS.RTC.TransportProduceRequest,
+    TransportProduceDataRequest: FBS.RTC.TransportProduceDataRequest,
+    TransportConsumeRequest: FBS.RTC.TransportConsumeRequest,
+    TransportConsumeDataRequest: FBS.RTC.TransportConsumeDataRequest,
+    TransportEnableTraceEventRequest: FBS.RTC.TransportEnableTraceEventRequest,
+    TransportCloseProducerRequest: FBS.RTC.TransportCloseProducerRequest,
+    TransportCloseConsumerRequest: FBS.RTC.TransportCloseConsumerRequest,
+    TransportCloseDataProducerRequest: FBS.RTC.TransportCloseDataProducerRequest,
+    TransportCloseDataConsumerRequest: FBS.RTC.TransportCloseDataConsumerRequest,
+    PlainTransportConnectRequest: FBS.RTC.PlainTransportConnectRequest,
+    PipeTransportConnectRequest: FBS.RTC.PipeTransportConnectRequest,
+    WebRtcTransportConnectRequest: FBS.RTC.WebRtcTransportConnectRequest,
+    WebRtcTransportRestartIceRequest: FBS.RTC.WebRtcTransportRestartIceRequest,
+    ProducerDumpRequest: FBS.RTC.ProducerDumpRequest,
+    ProducerGetStatsRequest: FBS.RTC.ProducerGetStatsRequest,
+    ProducerPauseRequest: FBS.RTC.ProducerPauseRequest,
+    ProducerResumeRequest: FBS.RTC.ProducerResumeRequest,
+    ProducerEnableTraceEventRequest: FBS.RTC.ProducerEnableTraceEventRequest,
+    ConsumerDumpRequest: FBS.RTC.ConsumerDumpRequest,
+    ConsumerGetStatsRequest: FBS.RTC.ConsumerGetStatsRequest,
+    ConsumerPauseRequest: FBS.RTC.ConsumerPauseRequest,
+    ConsumerResumeRequest: FBS.RTC.ConsumerResumeRequest,
+    ConsumerSetPreferredLayersRequest: FBS.RTC.ConsumerSetPreferredLayersRequest,
+    ConsumerSetPriorityRequest: FBS.RTC.ConsumerSetPriorityRequest,
+    ConsumerRequestKeyFrameRequest: FBS.RTC.ConsumerRequestKeyFrameRequest,
+    ConsumerEnableTraceEventRequest: FBS.RTC.ConsumerEnableTraceEventRequest,
+    DataProducerDumpRequest: FBS.RTC.DataProducerDumpRequest,
+    DataProducerGetStatsRequest: FBS.RTC.DataProducerGetStatsRequest,
+    DataProducerPauseRequest: FBS.RTC.DataProducerPauseRequest,
+    DataProducerResumeRequest: FBS.RTC.DataProducerResumeRequest,
+    DataConsumerDumpRequest: FBS.RTC.DataConsumerDumpRequest,
+    DataConsumerGetStatsRequest: FBS.RTC.DataConsumerGetStatsRequest,
+    DataConsumerPauseRequest: FBS.RTC.DataConsumerPauseRequest,
+    DataConsumerResumeRequest: FBS.RTC.DataConsumerResumeRequest,
+    DataConsumerGetBufferedAmountRequest: FBS.RTC.DataConsumerGetBufferedAmountRequest,
+    DataConsumerSetBufferedAmountLowThresholdRequest: FBS.RTC.DataConsumerSetBufferedAmountLowThresholdRequest,
+    DataConsumerSendRequest: FBS.RTC.DataConsumerSendRequest,
+    DataConsumerSetSubchannelsRequest: FBS.RTC.DataConsumerSetSubchannelsRequest,
+    DataConsumerAddSubchannelRequest: FBS.RTC.DataConsumerAddSubchannelRequest,
+    DataConsumerRemoveSubchannelRequest: FBS.RTC.DataConsumerRemoveSubchannelRequest,
+    RtpObserverPauseRequest: FBS.RTC.RtpObserverPauseRequest,
+    RtpObserverResumeRequest: FBS.RTC.RtpObserverResumeRequest,
+    RtpObserverAddProducerRequest: FBS.RTC.RtpObserverAddProducerRequest,
+    RtpObserverRemoveProducerRequest: FBS.RTC.RtpObserverRemoveProducerRequest
+}
+
+table ChannelRequest {
+    id: uint32;
+    handler_id: string (required);
+    body: ChannelRequestBody (required);
+}
+
+union ChannelRequestResponseBody {
+    WorkerDump: FBS.WorkerDump,
+    WorkerGetResourceUsageResponse: FBS.WorkerGetResourceUsageResponse,
+    WebRtcServerDump: FBS.RTC.WebRtcServerDump,
+    RouterDump: FBS.RTC.RouterDump,
+    TransportProduceResponse: FBS.RTC.TransportProduceResponse,
+    TransportConsumeResponse: FBS.RTC.TransportConsumeResponse,
+    WebRtcTransportDump: FBS.RTC.WebRtcTransportDump,
+    WebRtcTransportConnectResponse: FBS.RTC.WebRtcTransportConnectResponse,
+    WebRtcTransportRestartIceResponse: FBS.RTC.WebRtcTransportRestartIceResponse,
+    PlainTransportDump: FBS.RTC.PlainTransportDump,
+    PlainTransportConnectResponse: FBS.RTC.PlainTransportConnectResponse,
+    PipeTransportDump: FBS.RTC.PipeTransportDump,
+    PipeTransportConnectResponse: FBS.RTC.PipeTransportConnectResponse,
+    DirectTransportDump: FBS.RTC.DirectTransportDump,
+    ProducerDump: FBS.RTC.ProducerDump,
+    ConsumerDump: FBS.RTC.ConsumerDump,
+    ConsumerSetPreferredLayersResponse: FBS.RTC.ConsumerSetPreferredLayersResponse,
+    ConsumerSetPriorityResponse: FBS.RTC.ConsumerSetPriorityResponse,
+    DataProducerDump: FBS.RTC.DataProducerDump,
+    DataConsumerDump: FBS.RTC.DataConsumerDump,
+    DataConsumerGetBufferedAmountResponse: FBS.RTC.DataConsumerGetBufferedAmountResponse,
+    DataConsumerSendResponse: FBS.RTC.DataConsumerSendResponse,
+    DataConsumerSetSubchannelsResponse: FBS.RTC.DataConsumerSetSubchannelsResponse,
+    DataConsumerAddSubchannelResponse: FBS.RTC.DataConsumerAddSubchannelResponse,
+    DataConsumerRemoveSubchannelResponse: FBS.RTC.DataConsumerRemoveSubchannelResponse,
+    StatsCollectorGetStatsResponse: FBS.RTC.StatsCollectorGetStatsResponse
+}
+
+enum ChannelRequestErrorType: uint8 {
+    ERROR = 0,
+    TYPE_ERROR,
+    NOT_FOUND_ERROR
+}
+
+table ChannelRequestError {
+    type: ChannelRequestErrorType;
+    reason: string (required);
+}
+
+table ChannelRequestResponse {
+    id: uint32;
+    body: ChannelRequestResponseBody;
+    error: ChannelRequestError;
+}

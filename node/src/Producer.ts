@@ -427,7 +427,7 @@ function parseProducerDump(data: FbsProducer.DumpResponse): ProducerDump {
 		rtpStreams: fbsConversions.vectorFromFbs(
 			data,
 			'rtpStreams',
-			fbsConversions.rtpStreamFromFbs
+			fbsConversions.rtpStreamRecvFromFbs
 		),
 		traceEventTypes: fbsConversions.vectorFromFbs<ProducerTraceEventType>(
 			data,

@@ -256,7 +256,7 @@ namespace RTC
 		  builder, std::addressof(codecs), std::addressof(encodings));
 
 		// Add rtpStreams.
-		std::vector<flatbuffers::Offset<FBS::RtpStream::Dump>> rtpStreams;
+		std::vector<flatbuffers::Offset<FBS::RtpStream::RecvDump>> rtpStreams;
 
 		for (const auto* rtpStream : this->rtpStreamByEncodingIdx)
 		{

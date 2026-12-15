@@ -24,7 +24,7 @@ table DumpResponse {
     type: FBS.RtpParameters.Type;
     rtp_parameters: FBS.RtpParameters.RtpParameters (required);
     rtp_mapping: FBS.RtpParameters.RtpMapping (required);
-    rtp_streams: [FBS.RtpStream.Dump] (required);
+    rtp_streams: [FBS.RtpStream.RecvDump] (required);
     trace_event_types: [TraceEventType] (required);
     paused: bool;
 }

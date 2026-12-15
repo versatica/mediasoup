@@ -44,10 +44,6 @@ table EnableTraceEventRequest {
     events: [TraceEventType] (required);
 }
 
-table DumpResponse {
-    data: ConsumerDump (required);
-}
-
 table BaseConsumerDump {
     id: string (required);
     type: FBS.RtpParameters.Type;
@@ -62,9 +58,9 @@ table BaseConsumerDump {
     priority: uint8;
 }
 
-table ConsumerDump {
+table DumpResponse {
     base: BaseConsumerDump (required);
-    rtp_streams: [FBS.RtpStream.Dump] (required);
+    rtp_streams: [FBS.RtpStream.SendDump] (required);
     preferred_spatial_layer: int16 = null;
     target_spatial_layer: int16 = null;
     current_spatial_layer: int16 = null;

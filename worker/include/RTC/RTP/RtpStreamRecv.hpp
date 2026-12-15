@@ -186,8 +186,8 @@ namespace RTC
 			~RtpStreamRecv() override;
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
-			  flatbuffers::FlatBufferBuilder& builder) const override;
+			flatbuffers::Offset<FBS::RtpStream::RecvDump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			/**
 			 * Adds the inbound-rtp stats object of this stream and, once a Sender

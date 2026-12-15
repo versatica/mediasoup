@@ -1,0 +1,128 @@
+include "RTP/Packet.fbs";
+include "RTP/rtpDictionaries.fbs";
+include "RTP/RtpStreamRecv.fbs";
+
+namespace FBS.RTC;
+
+enum ProducerTraceEventType: uint8 {
+    KEYFRAME = 0,
+    FIR,
+    NACK,
+    PLI,
+    RTP,
+    SR
+}
+
+// NOTE (windows): IN|OUT are macros defined in windef.h.
+enum ProducerTraceDirection: uint8 {
+    DIRECTION_IN = 0,
+    DIRECTION_OUT
+}
+
+table ProducerRtpCodecMapping {
+    payload_type: uint8;
+    mapped_payload_type: uint8;
+}
+
+table ProducerRtpEncodingMapping {
+    rid: string;
+    ssrc: uint32 = null;
+    mapped_ssrc: uint32;
+}
+
+table ProducerRtpMapping {
+    codecs: [ProducerRtpCodecMapping] (required);
+    encodings: [ProducerRtpEncodingMapping] (required);
+}
+
+table ProducerDump {
+    id: string (required);
+    kind: FBS.RTC.RTP.MediaKind;
+    type: FBS.RTC.RTP.RtpParametersType;
+    rtp_parameters: FBS.RTC.RTP.RtpParameters (required);
+    rtp_mapping: ProducerRtpMapping (required);
+    rtp_streams: [FBS.RTC.RTP.RtpStreamRecvDump] (required);
+    trace_event_types: [ProducerTraceEventType] (required);
+    paused: bool;
+}
+
+// Requests to Worker.
+
+table ProducerDumpRequest {}
+
+table ProducerGetStatsRequest {}
+
+table ProducerPauseRequest {}
+
+table ProducerResumeRequest {}
+
+table ProducerEnableTraceEventRequest {
+    events: [ProducerTraceEventType] (required);
+}
+
+// Notifications to Worker.
+
+table ProducerSendNotification {
+    data: [uint8] (required);
+}
+
+// Notifications from Worker.
+
+table ProducerScore {
+    encoding_idx: uint32;
+    ssrc: uint32;
+    rid: string;
+    score: uint8;
+}
+
+table ProducerScoreNotification {
+    scores: [ProducerScore] (required);
+}
+
+table ProducerVideoOrientationChangeNotification {
+    camera: bool;
+    flip: bool;
+    rotation: uint16;
+}
+
+table ProducerKeyFrameTraceInfo {
+    rtp_packet: FBS.RTC.RTP.PacketDump (required);
+    is_rtx: bool;
+}
+
+table ProducerFirTraceInfo {
+    ssrc: uint32;
+}
+
+table ProducerPliTraceInfo {
+    ssrc: uint32;
+}
+
+table ProducerRtpTraceInfo {
+    rtp_packet: FBS.RTC.RTP.PacketDump (required);
+    is_rtx: bool;
+}
+
+table ProducerSrTraceInfo {
+    ssrc: uint32;
+    ntp_sec: uint32;
+    ntp_frac: uint32;
+    rtp_ts: uint32;
+    packet_count: uint32;
+    octet_count: uint32;
+}
+
+union ProducerTraceInfo {
+    ProducerKeyFrameTraceInfo,
+    ProducerFirTraceInfo,
+    ProducerPliTraceInfo,
+    ProducerRtpTraceInfo,
+    ProducerSrTraceInfo,
+}
+
+table ProducerTraceNotification {
+    type: ProducerTraceEventType;
+    timestamp: uint64;
+    direction: ProducerTraceDirection;
+    info: ProducerTraceInfo;
+}

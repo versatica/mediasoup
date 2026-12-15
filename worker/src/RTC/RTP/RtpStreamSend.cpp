@@ -65,6 +65,17 @@ namespace RTC
 			MS_TRACE();
 		}
 
+		flatbuffers::Offset<FBS::RtpStream::SendDump> RtpStreamSend::FillBuffer(
+		  flatbuffers::FlatBufferBuilder& builder) const
+		{
+			MS_TRACE();
+
+			// Call the base method.
+			const auto base = FillBufferBase(builder);
+
+			return FBS::RtpStream::CreateSendDump(builder, base);
+		}
+
 		void RtpStreamSend::SetRtx(uint8_t payloadType, uint32_t ssrc)
 		{
 			MS_TRACE();

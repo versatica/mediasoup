@@ -1,0 +1,57 @@
+include "../Worker.fbs";
+include "../RTC/ActiveSpeakerObserver.fbs";
+include "../RTC/AudioLevelObserver.fbs";
+include "../RTC/Consumer.fbs";
+include "../RTC/DataConsumer.fbs";
+include "../RTC/DataProducer.fbs";
+include "../RTC/DirectTransport.fbs";
+include "../RTC/PlainTransport.fbs";
+include "../RTC/Producer.fbs";
+include "../RTC/Transport.fbs";
+include "../RTC/WebRtcTransport.fbs";
+
+namespace FBS.Channel;
+
+union ChannelNotificationBody {
+    // Notifications to Worker.
+    WorkerCloseNotification: FBS.WorkerCloseNotification,
+    TransportSendRtcpNotification: FBS.RTC.TransportSendRtcpNotification,
+    ProducerSendNotification: FBS.RTC.ProducerSendNotification,
+    DataProducerSendNotification: FBS.RTC.DataProducerSendNotification,
+
+    // Notifications from Worker.
+    WorkerRunningNotification: FBS.WorkerRunningNotification,
+    TransportSctpStateChangeNotification: FBS.RTC.TransportSctpStateChangeNotification,
+    TransportSctpNegotiatedCapabilitiesNotification: FBS.RTC.TransportSctpNegotiatedCapabilitiesNotification,
+    TransportTraceNotification: FBS.RTC.TransportTraceNotification,
+    WebRtcTransportIceSelectedTupleChangeNotification: FBS.RTC.WebRtcTransportIceSelectedTupleChangeNotification,
+    WebRtcTransportIceStateChangeNotification: FBS.RTC.WebRtcTransportIceStateChangeNotification,
+    WebRtcTransportDtlsStateChangeNotification: FBS.RTC.WebRtcTransportDtlsStateChangeNotification,
+    PlainTransportTupleNotification: FBS.RTC.PlainTransportTupleNotification,
+    PlainTransportRtcpTupleNotification: FBS.RTC.PlainTransportRtcpTupleNotification,
+    DirectTransportRtcpNotification: FBS.RTC.DirectTransportRtcpNotification,
+    ProducerScoreNotification: FBS.RTC.ProducerScoreNotification,
+    ProducerTraceNotification: FBS.RTC.ProducerTraceNotification,
+    ProducerVideoOrientationChangeNotification: FBS.RTC.ProducerVideoOrientationChangeNotification,
+    ConsumerProducerPauseNotification: FBS.RTC.ConsumerProducerPauseNotification,
+    ConsumerProducerResumeNotification: FBS.RTC.ConsumerProducerResumeNotification,
+    ConsumerProducerCloseNotification: FBS.RTC.ConsumerProducerCloseNotification,
+    ConsumerLayersChangeNotification: FBS.RTC.ConsumerLayersChangeNotification,
+    ConsumerRtpNotification: FBS.RTC.ConsumerRtpNotification,
+    ConsumerScoreNotification: FBS.RTC.ConsumerScoreNotification,
+    ConsumerTraceNotification: FBS.RTC.ConsumerTraceNotification,
+    DataConsumerBufferedAmountLowNotification: FBS.RTC.DataConsumerBufferedAmountLowNotification,
+    DataConsumerSctpSendBufferFullNotification: FBS.RTC.DataConsumerSctpSendBufferFullNotification,
+    DataConsumerDataProducerPauseNotification: FBS.RTC.DataConsumerDataProducerPauseNotification,
+    DataConsumerDataProducerResumeNotification: FBS.RTC.DataConsumerDataProducerResumeNotification,
+    DataConsumerDataProducerCloseNotification: FBS.RTC.DataConsumerDataProducerCloseNotification,
+    DataConsumerMessageNotification: FBS.RTC.DataConsumerMessageNotification,
+    ActiveSpeakerObserverDominantSpeakerNotification: FBS.RTC.ActiveSpeakerObserverDominantSpeakerNotification,
+    AudioLevelObserverSilenceNotification: FBS.RTC.AudioLevelObserverSilenceNotification,
+    AudioLevelObserverVolumesNotification: FBS.RTC.AudioLevelObserverVolumesNotification
+}
+
+table ChannelNotification {
+    handler_id: string (required);
+    body: ChannelNotificationBody (required);
+}
