@@ -562,15 +562,15 @@ namespace RTC
 		// NOTE: Check the message size before encoding subchannels into the payload.
 		// The encoded header is internal framing added for piped DataConsumers, so
 		// it must not count against `maxMessageSize`.
-		const size_t messageLen = message.GetPayloadLength();
+		const size_t messageSize = message.GetPayloadLength();
 
-		if (messageLen > this->maxMessageSize)
+		if (messageSize > this->maxMessageSize)
 		{
 			MS_WARN_TAG(
 			  message,
 			  "message exceeds maxMessageSize value [maxMessageSize:%zu, len:%zu]",
 			  this->maxMessageSize,
-			  messageLen);
+			  messageSize);
 
 			if (cb)
 			{
