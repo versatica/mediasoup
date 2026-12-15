@@ -542,21 +542,45 @@ fn create_with_wrong_sctp_buffer_options_fails() {
                 .await,
             Err(RequestError::Response { .. }),
         ));
+    });
+}
 
-        // Messages that big could never be reassembled.
-        assert!(matches!(
-            router
-                .create_plain_transport({
-                    let mut plain_transport_options = plain_transport_options();
+#[test]
+fn create_raises_sctp_max_receiver_window_buffer_size_if_too_low() {
+    future::block_on(async move {
+        let (_worker, router) = init().await;
 
-                    plain_transport_options.max_receive_message_size = 131_072;
-                    plain_transport_options.sctp_max_receiver_window_buffer_size = 65_536;
+        // A message larger than the receiver window buffer could never be reassembled,
+        // so the given sctp_max_receiver_window_buffer_size must be raised.
+        let transport = router
+            .create_plain_transport({
+                let mut plain_transport_options = PlainTransportOptions::new(ListenInfo {
+                    protocol: Protocol::Udp,
+                    ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                    announced_address: None,
+                    expose_internal_ip: false,
+                    port: None,
+                    port_range: None,
+                    flags: None,
+                    send_buffer_size: None,
+                    recv_buffer_size: None,
+                });
 
-                    plain_transport_options
-                })
-                .await,
-            Err(RequestError::Response { .. }),
-        ));
+                plain_transport_options.enable_sctp = true;
+                plain_transport_options.max_receive_message_size = 131_072;
+                plain_transport_options.sctp_max_receiver_window_buffer_size = 65_536;
+
+                plain_transport_options
+            })
+            .await
+            .expect("Failed to create plain transport");
+
+        let sctp_parameters = transport
+            .sctp_parameters()
+            .expect("Plain transport has no SCTP parameters");
+
+        assert_eq!(sctp_parameters.max_receive_message_size, 131_072);
+        assert_eq!(sctp_parameters.max_receiver_window_buffer_size, 131_072);
     });
 }
 

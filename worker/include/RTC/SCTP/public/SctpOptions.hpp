@@ -73,7 +73,6 @@ namespace RTC
 			 * `maxReceiverWindowBufferSize`.
 			 */
 			size_t maxReceiveMessageSize{ 256 * 1024 };
-
 			/**
 			 * Maximum number of bytes that the layer above SCTP prepends to the
 			 * payload of the messages it sends, and removes from the payload of the
@@ -87,7 +86,6 @@ namespace RTC
 			 *   reported in `SctpParameters`.
 			 */
 			size_t maxMessageOverhead{ 0 };
-
 			/**
 			 * Maximum received window buffer size. This should be a bit larger than
 			 * the largest sized message you want to be able to receive. This

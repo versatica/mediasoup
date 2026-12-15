@@ -146,20 +146,6 @@ namespace RTC
 				  RTC::Consts::SctpReceiverWindowBufferMinSize);
 			}
 
-			// A message larger than the receiver window buffer could never be
-			// reassembled, and the association would be aborted once its reassembly
-			// queue got exhausted. Note that the subchannels header (if any) travels
-			// within the message payload, so it also takes room in that buffer.
-			if (this->maxReceiveMessageSize + maxSubchannelsHeaderLen > options->sctpMaxReceiverWindowBufferSize())
-			{
-				MS_THROW_TYPE_ERROR(
-				  "maxReceiveMessageSize (%zu) plus the subchannels header (%zu) must not exceed "
-				  "sctpMaxReceiverWindowBufferSize (%" PRIu32 ")",
-				  this->maxReceiveMessageSize,
-				  maxSubchannelsHeaderLen,
-				  options->sctpMaxReceiverWindowBufferSize());
-			}
-
 			if (options->sctpSendBufferSize() == 0)
 			{
 				MS_THROW_TYPE_ERROR("sctpSendBufferSize must be greater than 0");
@@ -208,6 +194,27 @@ namespace RTC
 				default:;
 			}
 
+			// A message larger than the receiver window buffer could never be
+			// reassembled, and the association would end up aborted with its reassembly
+			// queue exhausted. Note that the subchannels header (if any) travels within
+			// the message payload, so it also takes room in that buffer. Make the receiver
+			// window buffer big enough.
+			const size_t minSctpMaxReceiverWindowBufferSize =
+			  this->maxReceiveMessageSize + maxSubchannelsHeaderLen;
+
+			size_t sctpMaxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize();
+
+			if (sctpMaxReceiverWindowBufferSize < minSctpMaxReceiverWindowBufferSize)
+			{
+				MS_DEBUG_TAG(
+				  sctp,
+				  "raising sctpMaxReceiverWindowBufferSize %zu to %zu",
+				  sctpMaxReceiverWindowBufferSize,
+				  minSctpMaxReceiverWindowBufferSize);
+
+				sctpMaxReceiverWindowBufferSize = minSctpMaxReceiverWindowBufferSize;
+			}
+
 			const RTC::SCTP::SctpOptions sctpOptions = {
 				.mtu                         = RTC::Consts::OutgoingSctpPacketMaxSize,
 				.maxSendMessageSize          = this->maxSendMessageSize,
@@ -215,7 +222,7 @@ namespace RTC
 				.perStreamSendQueueLimit     = options->sctpPerStreamSendQueueLimit(),
 				.maxReceiveMessageSize       = this->maxReceiveMessageSize,
 				.maxMessageOverhead          = maxSubchannelsHeaderLen,
-				.maxReceiverWindowBufferSize = options->sctpMaxReceiverWindowBufferSize(),
+				.maxReceiverWindowBufferSize = sctpMaxReceiverWindowBufferSize,
 				.defaultStreamBufferedAmountLowThreshold =
 				  options->sctpDefaultStreamBufferedAmountLowThreshold(),
 				.totalBufferedAmountLowThreshold =

@@ -223,16 +223,6 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 		})
 	).rejects.toThrow(TypeError);
 
-	// Messages that big could never be reassembled.
-	await expect(
-		ctx.router!.createPlainTransport({
-			listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
-			enableSctp: true,
-			maxReceiveMessageSize: 131072,
-			sctpMaxReceiverWindowBufferSize: 65536,
-		})
-	).rejects.toThrow(TypeError);
-
 	// SCTP send buffer size of zero.
 	await expect(
 		ctx.router!.createPlainTransport({
@@ -261,6 +251,22 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 			sctpDefaultStreamBufferedAmountLowThreshold: 100000,
 		})
 	).rejects.toThrow(TypeError);
+}, 2000);
+
+test('router.createPlainTransport() raises sctpMaxReceiverWindowBufferSize if too low', async () => {
+	// A message larger than the receiver window buffer could never be reassembled,
+	// so the given sctpMaxReceiverWindowBufferSize must be raised.
+	const plainTransport = await ctx.router!.createPlainTransport({
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+		enableSctp: true,
+		maxReceiveMessageSize: 131072,
+		sctpMaxReceiverWindowBufferSize: 65536,
+	});
+
+	expect(plainTransport.sctpParameters?.maxReceiveMessageSize).toBe(131072);
+	expect(plainTransport.sctpParameters?.maxReceiverWindowBufferSize).toBe(
+		131072
+	);
 }, 2000);
 
 test('router.createPlainTransport() with enableSrtp succeeds', async () => {
