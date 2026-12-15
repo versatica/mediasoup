@@ -353,4 +353,3 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 		});
 	}
 }
-
