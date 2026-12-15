@@ -18,7 +18,12 @@ namespace RTC
 	  // DirectTransport doesn't support SCTP, so State Cookie authentication is
 	  // irrelevant here.
 	  : RTC::Transport::Transport(
-	      shared, id, listener, options->base(), /*requireSctpStateCookieAuthentication*/ false)
+	      shared,
+	      id,
+	      listener,
+	      options->base(),
+	      /*requireSctpStateCookieAuthentication*/ false,
+	      /*maxSubchannelsHeaderLen*/ 0)
 	{
 		MS_TRACE();
 

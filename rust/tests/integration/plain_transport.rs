@@ -553,6 +553,57 @@ fn create_with_wrong_sctp_buffer_options_fails() {
 }
 
 #[test]
+fn create_raises_sctp_max_receiver_window_buffer_size_if_too_low() {
+    future::block_on(async move {
+        let (_worker, router) = init().await;
+
+        let max_receive_message_size: u32 = 131_072;
+
+        // A message larger than the receiver window buffer could never be reassembled,
+        // so the given sctp_max_receiver_window_buffer_size must be raised.
+        let transport = router
+            .create_plain_transport({
+                let mut plain_transport_options = PlainTransportOptions::new(ListenInfo {
+                    protocol: Protocol::Udp,
+                    ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                    announced_address: None,
+                    expose_internal_ip: false,
+                    port: None,
+                    port_range: None,
+                    flags: None,
+                    send_buffer_size: None,
+                    recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
+                });
+
+                plain_transport_options.enable_sctp = true;
+                plain_transport_options.max_receive_message_size = max_receive_message_size;
+                plain_transport_options.sctp_max_receiver_window_buffer_size = 65_536;
+
+                plain_transport_options
+            })
+            .await
+            .expect("Failed to create plain transport");
+
+        let sctp_parameters = transport
+            .sctp_parameters()
+            .expect("Plain transport has no SCTP parameters");
+
+        assert_eq!(
+            sctp_parameters.max_receive_message_size,
+            max_receive_message_size
+        );
+        // Raised above the largest message that can be received.
+        // The exact value is asserted in the worker SCTP association tests.
+        assert!(sctp_parameters.max_receiver_window_buffer_size > max_receive_message_size);
+        assert!(
+            f64::from(sctp_parameters.max_receiver_window_buffer_size)
+                < f64::from(max_receive_message_size) * 1.5
+        );
+    });
+}
+
+#[test]
 fn weak() {
     future::block_on(async move {
         let (_worker, router) = init().await;

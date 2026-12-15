@@ -55,6 +55,16 @@ namespace RTC
 		static constexpr uint64_t FlagsMask{ SubchannelsCodec::RequiredSubchannelFlagMask |
 		                                     SubchannelsCodec::IgnoredSubchannelFlagMask };
 
+		/**
+		 * Maximum length of the encoded header: Magic Token, `subchannelsCount`,
+		 * the maximum encodable number of subchannels and both optional fields.
+		 *
+		 * @remarks
+		 * - This is a hard bound rather than an estimation: `EncodeSubchannels()`
+		 *   refuses to encode more than 0xFFFF subchannels.
+		 */
+		static constexpr size_t MaxHeaderLen{ 8 + 2 + (0xFFFF * 2) + 2 + 2 };
+
 	public:
 		/**
 		 * If `subchannels` is not empty or `requiredSubchannel` or `ignoredSubchannel`
