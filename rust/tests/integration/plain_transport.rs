@@ -573,6 +573,7 @@ fn create_raises_sctp_max_receiver_window_buffer_size_if_too_low() {
                     flags: None,
                     send_buffer_size: None,
                     recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
                 });
 
                 plain_transport_options.enable_sctp = true;
