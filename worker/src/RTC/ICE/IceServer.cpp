@@ -35,7 +35,7 @@ namespace RTC
 			return IceServer::IceState2String.at(iceState);
 		}
 
-		FBS::WebRtcTransport::IceState IceServer::IceStateToFbs(IceServer::IceState state)
+		FBS::RTC::ICE::IceState IceServer::IceStateToFbs(IceServer::IceState state)
 		{
 			MS_TRACE();
 
@@ -43,22 +43,22 @@ namespace RTC
 			{
 				case IceServer::IceState::NEW:
 				{
-					return FBS::WebRtcTransport::IceState::NEW;
+					return FBS::RTC::ICE::IceState::NEW;
 				}
 
 				case IceServer::IceState::CONNECTED:
 				{
-					return FBS::WebRtcTransport::IceState::CONNECTED;
+					return FBS::RTC::ICE::IceState::CONNECTED;
 				}
 
 				case IceServer::IceState::COMPLETED:
 				{
-					return FBS::WebRtcTransport::IceState::COMPLETED;
+					return FBS::RTC::ICE::IceState::COMPLETED;
 				}
 
 				case IceServer::IceState::DISCONNECTED:
 				{
-					return FBS::WebRtcTransport::IceState::DISCONNECTED;
+					return FBS::RTC::ICE::IceState::DISCONNECTED;
 				}
 
 					NO_DEFAULT();

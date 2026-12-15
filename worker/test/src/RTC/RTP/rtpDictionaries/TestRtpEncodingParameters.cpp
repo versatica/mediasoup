@@ -1,6 +1,6 @@
 #include "common.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
-#include <FBS/rtpParameters.h>
+#include <FBS/RTC/RTP/rtpDictionaries.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -21,7 +21,7 @@ SCENARIO("RtpEncodingParameters scalabilityMode")
 		builder.Finish(encoding.FillBuffer(builder));
 
 		return RTC::RTP::RtpEncodingParameters(
-		  flatbuffers::GetRoot<FBS::RtpParameters::RtpEncodingParameters>(builder.GetBufferPointer()));
+		  flatbuffers::GetRoot<FBS::RTC::RTP::RtpEncodingParameters>(builder.GetBufferPointer()));
 	};
 
 	SECTION("parse L1T3")

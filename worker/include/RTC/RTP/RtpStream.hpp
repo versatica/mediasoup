@@ -5,7 +5,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/rtpStream.h>
+#include <FBS/RTC/RTP/RtpStream.h>
 #include <string>
 #include <vector>
 
@@ -55,7 +55,7 @@ namespace RTC
 		public:
 			struct Params
 			{
-				flatbuffers::Offset<FBS::RtpStream::Params> FillBuffer(
+				flatbuffers::Offset<FBS::RTC::RTP::RtpStreamParams> FillBuffer(
 				  flatbuffers::FlatBufferBuilder& builder, const std::optional<Rtx>& rtx) const;
 
 				size_t encodingIdx{ 0 };
@@ -282,7 +282,7 @@ namespace RTC
 			}
 
 		protected:
-			flatbuffers::Offset<FBS::RtpStream::BaseDump> FillBufferBase(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamBaseDump> FillBufferBase(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			bool UpdateSeq(const RTP::Packet* packet);

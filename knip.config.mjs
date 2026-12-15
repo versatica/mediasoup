@@ -2,8 +2,8 @@
 const config = {
 	$schema: 'https://unpkg.com/knip@6/schema.json',
 	project: ['node/src/**/*.ts'],
-	ignore: ['node/src/fbsConversions.ts'],
 	ignoreDependencies: ['open-cli', 'supports-color'],
+	tags: ['-knipignore'],
 	typescript: {
 		config: ['tsconfig.json'],
 	},

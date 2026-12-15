@@ -20,7 +20,7 @@ namespace RTC
 
 		/* Instance methods. */
 
-		RtpEncodingParameters::RtpEncodingParameters(const FBS::RtpParameters::RtpEncodingParameters* data)
+		RtpEncodingParameters::RtpEncodingParameters(const FBS::RTC::RTP::RtpEncodingParameters* data)
 		  : codecPayloadType(data->codecPayloadType()), dtx(data->dtx())
 		{
 			MS_TRACE();
@@ -32,13 +32,13 @@ namespace RTC
 			}
 
 			// `rid` is optional.
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtpEncodingParameters::VT_RID))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtpEncodingParameters::VT_RID))
 			{
 				this->rid = data->rid()->str();
 			}
 
 			// `rtx` is optional.
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtpEncodingParameters::VT_RTX))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtpEncodingParameters::VT_RTX))
 			{
 				this->rtx    = RtpRtxParameters(data->rtx());
 				this->hasRtx = true;
@@ -53,7 +53,7 @@ namespace RTC
 			}
 
 			// `scalabilityMode` is optional.
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtpEncodingParameters::VT_SCALABILITYMODE))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtpEncodingParameters::VT_SCALABILITYMODE))
 			{
 				const std::string scalabilityMode = data->scalabilityMode()->str();
 
@@ -83,12 +83,12 @@ namespace RTC
 			}
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters> RtpEncodingParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters> RtpEncodingParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::RtpParameters::CreateRtpEncodingParametersDirect(
+			return FBS::RTC::RTP::CreateRtpEncodingParametersDirect(
 			  builder,
 			  this->ssrc != 0 ? flatbuffers::Optional<uint32_t>(this->ssrc) : flatbuffers::nullopt,
 			  !this->rid.empty() ? this->rid.c_str() : nullptr,

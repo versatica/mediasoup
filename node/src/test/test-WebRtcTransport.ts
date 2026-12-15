@@ -9,13 +9,14 @@ import type { TransportTuple } from '../TransportTypes';
 import { protocolToFbs } from '../fbsConversions';
 import { WorkerClosedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
-import {
-	Notification,
-	Body as NotificationBody,
-	Event,
-} from '../fbs/notification';
-import * as FbsTransport from '../fbs/transport';
-import * as FbsWebRtcTransport from '../fbs/web-rtc-transport';
+import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from '../fbs/channel/channel-notification-body';
+import { DtlsState as FbsDtlsState } from '../fbs/rtc/dtls-state';
+import { IceState as FbsIceState } from '../fbs/rtc/ice/ice-state';
+import { TransportTupleT as FbsTransportTupleT } from '../fbs/rtc/transport-tuple';
+import { WebRtcTransportDtlsStateChangeNotificationT as FbsWebRtcTransportDtlsStateChangeNotificationT } from '../fbs/rtc/web-rtc-transport-dtls-state-change-notification';
+import { WebRtcTransportIceSelectedTupleChangeNotificationT as FbsWebRtcTransportIceSelectedTupleChangeNotificationT } from '../fbs/rtc/web-rtc-transport-ice-selected-tuple-change-notification';
+import { WebRtcTransportIceStateChangeNotificationT as FbsWebRtcTransportIceStateChangeNotificationT } from '../fbs/rtc/web-rtc-transport-ice-state-change-notification';
 
 type TestContext = {
 	mediaCodecs: mediasoup.types.RouterRtpCodecCapability[];
@@ -868,27 +869,24 @@ test('WebRtcTransport events succeed', async () => {
 	// channel.
 	const builder = new flatbuffers.Builder();
 	const iceStateChangeNotification =
-		new FbsWebRtcTransport.IceStateChangeNotificationT(
-			FbsWebRtcTransport.IceState.COMPLETED
-		);
+		new FbsWebRtcTransportIceStateChangeNotificationT(FbsIceState.COMPLETED);
 
-	let notificationOffset = Notification.createNotification(
+	let notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(webRtcTransport.id),
-		Event.WEBRTCTRANSPORT_ICE_STATE_CHANGE,
-		NotificationBody.WebRtcTransport_IceStateChangeNotification,
+		FbsChannelNotificationBody.WebRtcTransportIceStateChange,
 		iceStateChangeNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	let notification = Notification.getRootAsNotification(
+	let notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
 	channel.emit(
 		webRtcTransport.id,
-		Event.WEBRTCTRANSPORT_ICE_STATE_CHANGE,
+		FbsChannelNotificationBody.WebRtcTransportIceStateChange,
 		notification
 	);
 
@@ -913,8 +911,8 @@ test('WebRtcTransport events succeed', async () => {
 
 	// Simulate a 'icestatechange' notification coming through the channel.
 	const iceSelectedTupleChangeNotification =
-		new FbsWebRtcTransport.IceSelectedTupleChangeNotificationT(
-			new FbsTransport.TupleT(
+		new FbsWebRtcTransportIceSelectedTupleChangeNotificationT(
+			new FbsTransportTupleT(
 				iceSelectedTuple.localAddress,
 				iceSelectedTuple.localPort,
 				iceSelectedTuple.remoteIp,
@@ -923,23 +921,22 @@ test('WebRtcTransport events succeed', async () => {
 			)
 		);
 
-	notificationOffset = Notification.createNotification(
+	notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(webRtcTransport.id),
-		Event.WEBRTCTRANSPORT_ICE_SELECTED_TUPLE_CHANGE,
-		NotificationBody.WebRtcTransport_IceSelectedTupleChangeNotification,
+		FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange,
 		iceSelectedTupleChangeNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	notification = Notification.getRootAsNotification(
+	notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
 	channel.emit(
 		webRtcTransport.id,
-		Event.WEBRTCTRANSPORT_ICE_SELECTED_TUPLE_CHANGE,
+		FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange,
 		notification
 	);
 
@@ -955,27 +952,24 @@ test('WebRtcTransport events succeed', async () => {
 
 	// Simulate a 'dtlsstatechange' notification coming through the channel.
 	const dtlsStateChangeNotification =
-		new FbsWebRtcTransport.DtlsStateChangeNotificationT(
-			FbsWebRtcTransport.DtlsState.CONNECTING
-		);
+		new FbsWebRtcTransportDtlsStateChangeNotificationT(FbsDtlsState.CONNECTING);
 
-	notificationOffset = Notification.createNotification(
+	notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(webRtcTransport.id),
-		Event.WEBRTCTRANSPORT_DTLS_STATE_CHANGE,
-		NotificationBody.WebRtcTransport_DtlsStateChangeNotification,
+		FbsChannelNotificationBody.WebRtcTransportDtlsStateChange,
 		dtlsStateChangeNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	notification = Notification.getRootAsNotification(
+	notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
 	channel.emit(
 		webRtcTransport.id,
-		Event.WEBRTCTRANSPORT_DTLS_STATE_CHANGE,
+		FbsChannelNotificationBody.WebRtcTransportDtlsStateChange,
 		notification
 	);
 

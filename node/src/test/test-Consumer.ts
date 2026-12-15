@@ -12,12 +12,10 @@ import type { ConsumerImpl } from '../Consumer';
 import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 import { createRtpPacket, createRtcpReceiverReportPacket } from './testUtils';
-import {
-	Notification,
-	Body as NotificationBody,
-	Event,
-} from '../fbs/notification';
-import * as FbsConsumer from '../fbs/consumer';
+import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from '../fbs/channel/channel-notification-body';
+import { ConsumerScoreT as FbsConsumerScoreT } from '../fbs/rtc/consumer-score';
+import { ConsumerScoreNotificationT as FbsConsumerScoreNotificationT } from '../fbs/rtc/consumer-score-notification';
 
 type TestContext = {
 	mediaCodecs: mediasoup.types.RouterRtpCodecCapability[];
@@ -1627,27 +1625,38 @@ test('Consumer emits "score"', async () => {
 
 	// Simulate a 'score' notification coming through the channel.
 	const builder = new flatbuffers.Builder();
-	const consumerScore = new FbsConsumer.ConsumerScoreT(9, 10, [8]);
-	const consumerScoreNotification = new FbsConsumer.ScoreNotificationT(
+	const consumerScore = new FbsConsumerScoreT(9, 10, [8]);
+	const consumerScoreNotification = new FbsConsumerScoreNotificationT(
 		consumerScore
 	);
-	const notificationOffset = Notification.createNotification(
+	const notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(audioConsumer.id),
-		Event.CONSUMER_SCORE,
-		NotificationBody.Consumer_ScoreNotification,
+		FbsChannelNotificationBody.ConsumerScore,
 		consumerScoreNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	const notification = Notification.getRootAsNotification(
+	const notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(audioConsumer.id, Event.CONSUMER_SCORE, notification);
-	channel.emit(audioConsumer.id, Event.CONSUMER_SCORE, notification);
-	channel.emit(audioConsumer.id, Event.CONSUMER_SCORE, notification);
+	channel.emit(
+		audioConsumer.id,
+		FbsChannelNotificationBody.ConsumerScore,
+		notification
+	);
+	channel.emit(
+		audioConsumer.id,
+		FbsChannelNotificationBody.ConsumerScore,
+		notification
+	);
+	channel.emit(
+		audioConsumer.id,
+		FbsChannelNotificationBody.ConsumerScore,
+		notification
+	);
 
 	expect(onScore).toHaveBeenCalledTimes(3);
 	expect(audioConsumer.score).toEqual({

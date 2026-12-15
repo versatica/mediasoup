@@ -9,7 +9,7 @@
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
-#include <FBS/rtxStream.h>
+#include <FBS/RTC/RTP/RtxStreamRecv.h>
 #include <string>
 
 namespace RTC
@@ -21,7 +21,7 @@ namespace RTC
 		public:
 			struct Params
 			{
-				flatbuffers::Offset<FBS::RtxStream::Params> FillBuffer(
+				flatbuffers::Offset<FBS::RTC::RTP::RtxStreamRecvParams> FillBuffer(
 				  flatbuffers::FlatBufferBuilder& builder) const;
 
 				uint32_t ssrc{ 0 };
@@ -55,7 +55,7 @@ namespace RTC
 			virtual ~RtxStreamRecv();
 
 		public:
-			flatbuffers::Offset<FBS::RtxStream::RtxDump> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtxStreamRecvDump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			uint32_t GetSsrc() const

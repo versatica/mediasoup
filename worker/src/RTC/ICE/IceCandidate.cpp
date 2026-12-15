@@ -11,8 +11,7 @@ namespace RTC
 	{
 		/* Class methods. */
 
-		IceCandidate::CandidateType IceCandidate::CandidateTypeFromFbs(
-		  FBS::WebRtcTransport::IceCandidateType type)
+		IceCandidate::CandidateType IceCandidate::CandidateTypeFromFbs(FBS::RTC::ICE::IceCandidateType type)
 		{
 			MS_TRACE();
 
@@ -20,7 +19,7 @@ namespace RTC
 			// NOLINTNEXTLINE(readability-trivial-switch)
 			switch (type)
 			{
-				case FBS::WebRtcTransport::IceCandidateType::HOST:
+				case FBS::RTC::ICE::IceCandidateType::HOST:
 				{
 					return IceCandidate::CandidateType::HOST;
 				}
@@ -33,8 +32,7 @@ namespace RTC
 			}
 		}
 
-		FBS::WebRtcTransport::IceCandidateType IceCandidate::CandidateTypeToFbs(
-		  IceCandidate::CandidateType type)
+		FBS::RTC::ICE::IceCandidateType IceCandidate::CandidateTypeToFbs(IceCandidate::CandidateType type)
 		{
 			MS_TRACE();
 
@@ -44,7 +42,7 @@ namespace RTC
 			{
 				case IceCandidate::CandidateType::HOST:
 				{
-					return FBS::WebRtcTransport::IceCandidateType::HOST;
+					return FBS::RTC::ICE::IceCandidateType::HOST;
 				}
 
 					NO_DEFAULT();
@@ -52,7 +50,7 @@ namespace RTC
 		}
 
 		IceCandidate::TcpCandidateType IceCandidate::TcpCandidateTypeFromFbs(
-		  FBS::WebRtcTransport::IceCandidateTcpType type)
+		  FBS::RTC::ICE::IceCandidateTcpType type)
 		{
 			MS_TRACE();
 
@@ -60,7 +58,7 @@ namespace RTC
 			// NOLINTNEXTLINE(readability-trivial-switch)
 			switch (type)
 			{
-				case FBS::WebRtcTransport::IceCandidateTcpType::PASSIVE:
+				case FBS::RTC::ICE::IceCandidateTcpType::PASSIVE:
 				{
 					return IceCandidate::TcpCandidateType::PASSIVE;
 				}
@@ -73,7 +71,7 @@ namespace RTC
 			}
 		}
 
-		FBS::WebRtcTransport::IceCandidateTcpType IceCandidate::TcpCandidateTypeToFbs(
+		FBS::RTC::ICE::IceCandidateTcpType IceCandidate::TcpCandidateTypeToFbs(
 		  IceCandidate::TcpCandidateType type)
 		{
 			MS_TRACE();
@@ -84,7 +82,7 @@ namespace RTC
 			{
 				case IceCandidate::TcpCandidateType::PASSIVE:
 				{
-					return FBS::WebRtcTransport::IceCandidateTcpType::PASSIVE;
+					return FBS::RTC::ICE::IceCandidateTcpType::PASSIVE;
 				}
 
 					NO_DEFAULT();
@@ -135,7 +133,7 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::WebRtcTransport::IceCandidate> IceCandidate::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::ICE::IceCandidate> IceCandidate::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -143,14 +141,14 @@ namespace RTC
 			const auto protocol = TransportTuple::ProtocolToFbs(this->protocol);
 			const auto type     = CandidateTypeToFbs(this->type);
 
-			flatbuffers::Optional<FBS::WebRtcTransport::IceCandidateTcpType> tcpType;
+			flatbuffers::Optional<FBS::RTC::ICE::IceCandidateTcpType> tcpType;
 
 			if (this->protocol == Protocol::TCP)
 			{
 				tcpType.emplace(TcpCandidateTypeToFbs(this->tcpType));
 			}
 
-			return FBS::WebRtcTransport::CreateIceCandidateDirect(
+			return FBS::RTC::ICE::CreateIceCandidateDirect(
 			  builder,
 			  // foundation.
 			  this->foundation.c_str(),

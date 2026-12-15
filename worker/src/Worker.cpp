@@ -6,7 +6,6 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "Settings.hpp"
-#include <FBS/response.h>
 #include <uv.h>
 #include <csignal> // SIGINT, SIGTERM
 #include <vector>
@@ -34,7 +33,8 @@ Worker::Worker(Channel::ChannelSocket* channel, SharedInterface* shared)
 
 	// Tell the Node process that we are running.
 	this->shared->GetChannelNotifier()->Emit(
-	  std::to_string(Logger::Pid), FBS::Notification::Event::WORKER_RUNNING);
+	  std::to_string(Logger::Pid),
+	  FBS::CreateWorkerRunningNotification(this->shared->GetChannelNotifier()->GetBufferBuilder()));
 
 	MS_DEBUG_DEV("starting libuv loop");
 	DepLibUV::RunLoop();
@@ -79,8 +79,7 @@ void Worker::Close()
 	this->channel->Close();
 }
 
-flatbuffers::Offset<FBS::Worker::DumpResponse> Worker::FillBuffer(
-  flatbuffers::FlatBufferBuilder& builder) const
+flatbuffers::Offset<FBS::WorkerDump> Worker::FillBuffer(flatbuffers::FlatBufferBuilder& builder) const
 {
 	MS_TRACE();
 
@@ -109,10 +108,10 @@ flatbuffers::Offset<FBS::Worker::DumpResponse> Worker::FillBuffer(
 	}
 
 	// Add channelMessageHandlers.
-	const flatbuffers::Offset<FBS::Worker::ChannelMessageHandlers> channelMessageHandlers =
+	const flatbuffers::Offset<FBS::Channel::ChannelMessageRegistratorDump> channelMessageHandlers =
 	  this->shared->GetChannelMessageRegistrator()->FillBuffer(builder);
 
-	return FBS::Worker::CreateDumpResponseDirect(
+	return FBS::CreateWorkerDumpDirect(
 	  builder,
 	  Logger::Pid,
 	  std::addressof(webRtcServerIds),
@@ -120,7 +119,7 @@ flatbuffers::Offset<FBS::Worker::DumpResponse> Worker::FillBuffer(
 	  channelMessageHandlers);
 }
 
-flatbuffers::Offset<FBS::Worker::ResourceUsageResponse> Worker::FillBufferResourceUsage(
+flatbuffers::Offset<FBS::WorkerGetResourceUsageResponse> Worker::FillBufferResourceUsage(
   flatbuffers::FlatBufferBuilder& builder) const
 {
 	MS_TRACE();
@@ -134,7 +133,7 @@ flatbuffers::Offset<FBS::Worker::ResourceUsageResponse> Worker::FillBufferResour
 		MS_THROW_ERROR("uv_getrusage() failed: %s", uv_strerror(err));
 	}
 
-	return FBS::Worker::CreateResourceUsageResponse(
+	return FBS::CreateWorkerGetResourceUsageResponse(
 	  builder,
 	  // Add `ru_utime` (`uv_timeval_t`, user CPU time used, converted to ms).
 	  (uvRusage.ru_utime.tv_sec * static_cast<uint64_t>(1000)) + (uvRusage.ru_utime.tv_usec / 1000),
@@ -233,34 +232,34 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 
 	switch (request->method)
 	{
-		case Channel::ChannelRequest::Method::WORKER_DUMP:
+		case Channel::ChannelRequest::Method::WorkerDump:
 		{
 			const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-			request->Accept(FBS::Response::Body::Worker_DumpResponse, dumpOffset);
+			request->Accept(dumpOffset);
 
 			break;
 		}
 
-		case Channel::ChannelRequest::Method::WORKER_GET_RESOURCE_USAGE:
+		case Channel::ChannelRequest::Method::WorkerGetResourceUsage:
 		{
 			const auto resourceUsageOffset = FillBufferResourceUsage(request->GetBufferBuilder());
 
-			request->Accept(FBS::Response::Body::Worker_ResourceUsageResponse, resourceUsageOffset);
+			request->Accept(resourceUsageOffset);
 
 			break;
 		}
 
-		case Channel::ChannelRequest::Method::WORKER_UPDATE_SETTINGS:
+		case Channel::ChannelRequest::Method::WorkerUpdateSettings:
 		{
 			Settings::HandleRequest(request);
 
 			break;
 		}
 
-		case Channel::ChannelRequest::Method::WORKER_CREATE_WEBRTCSERVER:
+		case Channel::ChannelRequest::Method::WorkerCreateWebRtcServer:
 		{
-			const auto* const body    = request->data->body_as<FBS::Worker::CreateWebRtcServerRequest>();
+			const auto* const body    = request->data->body_as<FBS::WorkerCreateWebRtcServerRequest>();
 			const auto webRtcServerId = body->webRtcServerId()->str();
 
 			CheckNoWebRtcServer(webRtcServerId, request->methodCStr);
@@ -275,9 +274,9 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			break;
 		}
 
-		case Channel::ChannelRequest::Method::WORKER_WEBRTCSERVER_CLOSE:
+		case Channel::ChannelRequest::Method::WorkerCloseWebRtcServer:
 		{
-			const auto* const body    = request->data->body_as<FBS::Worker::CloseWebRtcServerRequest>();
+			const auto* const body    = request->data->body_as<FBS::WorkerCloseWebRtcServerRequest>();
 			const auto webRtcServerId = body->webRtcServerId()->str();
 			const auto* const webRtcServer =
 			  AssertAndGetWebRtcServerById(webRtcServerId, request->methodCStr);
@@ -294,9 +293,9 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			break;
 		}
 
-		case Channel::ChannelRequest::Method::WORKER_CREATE_ROUTER:
+		case Channel::ChannelRequest::Method::WorkerCreateRouter:
 		{
-			const auto* const body = request->data->body_as<FBS::Worker::CreateRouterRequest>();
+			const auto* const body = request->data->body_as<FBS::WorkerCreateRouterRequest>();
 			const auto routerId    = body->routerId()->str();
 
 			CheckNoRouter(routerId, request->methodCStr);
@@ -310,9 +309,9 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			break;
 		}
 
-		case Channel::ChannelRequest::Method::WORKER_CLOSE_ROUTER:
+		case Channel::ChannelRequest::Method::WorkerCloseRouter:
 		{
-			const auto* const body   = request->data->body_as<FBS::Worker::CloseRouterRequest>();
+			const auto* const body   = request->data->body_as<FBS::WorkerCloseRouterRequest>();
 			const auto routerId      = body->routerId()->str();
 			const auto* const router = AssertAndGetRouterById(routerId, request->methodCStr);
 
@@ -356,9 +355,9 @@ void Worker::HandleNotification(Channel::ChannelNotification* notification)
 
 	// NOTE: We want a switch here, as in every other notification handler.
 	// NOLINTNEXTLINE(readability-trivial-switch)
-	switch (notification->data->event())
+	switch (notification->data->body_type())
 	{
-		case Channel::ChannelNotification::Event::WORKER_CLOSE:
+		case Channel::ChannelNotification::Event::WorkerClose:
 		{
 			if (this->closed)
 			{

@@ -7,7 +7,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RtpObserver.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/audioLevelObserver.h>
+#include <FBS/RTC/AudioLevelObserver.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 
@@ -33,7 +33,7 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::RtpObserver::Listener* listener,
-		  const FBS::AudioLevelObserver::AudioLevelObserverOptions* options);
+		  const FBS::RTC::AudioLevelObserverOptions* options);
 
 		~AudioLevelObserver() override;
 

@@ -2,8 +2,7 @@
 #define MS_CHANNEL_REQUEST_HPP
 
 #include "common.hpp"
-#include <FBS/request.h>
-#include <FBS/response.h>
+#include <FBS/channel/ChannelRequest.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 
@@ -16,13 +15,13 @@ namespace Channel
 	class ChannelRequest
 	{
 	public:
-		using Method = FBS::Request::Method;
+		using Method = FBS::Channel::ChannelRequestBody;
 
 	public:
 		static thread_local flatbuffers::FlatBufferBuilder bufferBuilder;
 
 	public:
-		ChannelRequest(Channel::ChannelSocket* channel, const FBS::Request::Request* request);
+		ChannelRequest(Channel::ChannelSocket* channel, const FBS::Channel::ChannelRequest* request);
 
 		~ChannelRequest() = default;
 
@@ -33,28 +32,36 @@ namespace Channel
 
 		void Accept();
 
+		/**
+		 * The type of the response body is deduced from `Body`.
+		 */
 		template<class Body>
-		void Accept(FBS::Response::Body type, const flatbuffers::Offset<Body>& body)
+		void Accept(const flatbuffers::Offset<Body>& body)
 		{
-			Accept(type, body.Union());
+			static_assert(
+			  FBS::Channel::ChannelRequestResponseBodyTraits<Body>::enum_value !=
+			    FBS::Channel::ChannelRequestResponseBody::NONE,
+			  "Body is not a response body");
+
+			Accept(FBS::Channel::ChannelRequestResponseBodyTraits<Body>::enum_value, body.Union());
 		}
 
-		void Accept(FBS::Response::Body type, flatbuffers::Offset<void> body);
+		void Error(const char* reason);
 
-		void Error(const char* reason = nullptr);
+		void TypeError(const char* reason);
 
-		void TypeError(const char* reason = nullptr);
-
-		void NotFoundError(const char* reason = nullptr);
+		void NotFoundError(const char* reason);
 
 	private:
+		void Accept(FBS::Channel::ChannelRequestResponseBody type, flatbuffers::Offset<void> body);
+
 		void Send(const uint8_t* buffer, size_t size) const;
 
-		void SendResponse(const flatbuffers::Offset<FBS::Response::Response>& response) const;
+		void SendResponse(const flatbuffers::Offset<FBS::Channel::ChannelRequestResponse>& response) const;
 
 	public:
 		Channel::ChannelSocket* const channel;
-		const FBS::Request::Request* const data;
+		const FBS::Channel::ChannelRequest* const data;
 		const uint32_t id;
 		const Method method;
 		const char* methodCStr;

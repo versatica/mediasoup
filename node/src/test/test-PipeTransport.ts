@@ -1204,6 +1204,58 @@ test('transport.consumeData() for a pipe DataProducer succeeds with subchannels'
 	expect(receivedMessages).toStrictEqual(['hello1', 'hello2', 'bye']);
 }, 2000);
 
+test('pipe DataConsumer and pipe DataProducer stats do not count the subchannels header', async () => {
+	const directTransport1 = await ctx.router1!.createDirectTransport();
+	const directDataProducer = await directTransport1.produceData();
+
+	const { pipeDataConsumer, pipeDataProducer } =
+		await ctx.router1!.pipeToRouter({
+			dataProducerId: directDataProducer.id,
+			router: ctx.router2!,
+		});
+
+	const directTransport2 = await ctx.router2!.createDirectTransport();
+	const directDataConsumer = await directTransport2.consumeData({
+		dataProducerId: directDataProducer.id,
+	});
+
+	// Wait for reception of the last message so at this time we know that the
+	// previous one already went through the pipe.
+	await new Promise<void>(resolve => {
+		directDataConsumer.on('message', message => {
+			if (message.toString('utf8') === 'bye') {
+				resolve();
+			}
+		});
+
+		directDataProducer.send(
+			'hello',
+			/* ppid */ undefined,
+			/* subchannels */ [123, 456],
+			/* requiredSubchannel */ 789
+		);
+		directDataProducer.send('bye');
+	});
+
+	const sentBytes = Buffer.byteLength('hello') + Buffer.byteLength('bye');
+
+	expect(await pipeDataConsumer!.getStats()).toMatchObject([
+		{
+			type: 'data-consumer',
+			messagesSent: 2,
+			bytesSent: sentBytes,
+		},
+	]);
+
+	expect(await pipeDataProducer!.getStats()).toMatchObject([
+		{
+			type: 'data-producer',
+			messagesReceived: 2,
+			bytesReceived: sentBytes,
+		},
+	]);
+}, 2000);
+
 test('transport.consumeData() for a pipe DataProducer succeeds with ignoredSubchannel', async () => {
 	const directTransport1 = await ctx.router1!.createDirectTransport();
 	const directDataProducer = await directTransport1.produceData({

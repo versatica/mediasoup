@@ -115,18 +115,18 @@ namespace RTC
 
 	/* Class methods. */
 
-	TransportTuple::Protocol TransportTuple::ProtocolFromFbs(FBS::Transport::Protocol protocol)
+	TransportTuple::Protocol TransportTuple::ProtocolFromFbs(FBS::RTC::TransportProtocol protocol)
 	{
 		MS_TRACE();
 
 		switch (protocol)
 		{
-			case FBS::Transport::Protocol::UDP:
+			case FBS::RTC::TransportProtocol::UDP:
 			{
 				return TransportTuple::Protocol::UDP;
 			}
 
-			case FBS::Transport::Protocol::TCP:
+			case FBS::RTC::TransportProtocol::TCP:
 			{
 				return TransportTuple::Protocol::TCP;
 			}
@@ -138,7 +138,7 @@ namespace RTC
 		}
 	}
 
-	FBS::Transport::Protocol TransportTuple::ProtocolToFbs(TransportTuple::Protocol protocol)
+	FBS::RTC::TransportProtocol TransportTuple::ProtocolToFbs(TransportTuple::Protocol protocol)
 	{
 		MS_TRACE();
 
@@ -146,12 +146,12 @@ namespace RTC
 		{
 			case TransportTuple::Protocol::UDP:
 			{
-				return FBS::Transport::Protocol::UDP;
+				return FBS::RTC::TransportProtocol::UDP;
 			}
 
 			case TransportTuple::Protocol::TCP:
 			{
-				return FBS::Transport::Protocol::TCP;
+				return FBS::RTC::TransportProtocol::TCP;
 			}
 
 				NO_DEFAULT();
@@ -200,7 +200,7 @@ namespace RTC
 		MS_DUMP_CLEAN(indentation, "</TransportTuple>");
 	}
 
-	flatbuffers::Offset<FBS::Transport::Tuple> TransportTuple::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::TransportTuple> TransportTuple::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -219,7 +219,7 @@ namespace RTC
 		const auto protocol               = TransportTuple::ProtocolToFbs(GetProtocol());
 		const auto& localAnnouncedAddress = GetLocalAnnouncedAddress();
 
-		return FBS::Transport::CreateTupleDirect(
+		return FBS::RTC::CreateTransportTupleDirect(
 		  builder,
 		  (localAnnouncedAddress.empty() ? localIp : localAnnouncedAddress).c_str(),
 		  localPort,

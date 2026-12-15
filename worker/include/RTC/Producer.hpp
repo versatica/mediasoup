@@ -15,8 +15,8 @@
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
-#include <FBS/producer.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/Producer.h>
+#include <FBS/RTC/Transport.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <vector>
@@ -147,13 +147,12 @@ namespace RTC
 		  const std::string& transportStatsId,
 		  RTC::Producer::Listener* listener,
 		  uint32_t rtcpSsrc,
-		  const FBS::Transport::ProduceRequest* data);
+		  const FBS::RTC::TransportProduceRequest* data);
 
 		~Producer() override;
 
 	public:
-		flatbuffers::Offset<FBS::Producer::DumpResponse> FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const;
+		flatbuffers::Offset<FBS::RTC::ProducerDump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
 
 		void FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
@@ -314,7 +313,8 @@ namespace RTC
 
 		void EmitTraceEventRtcpSenderReportType(const RTC::RTCP::SenderReportPacket* senderReportPacket) const;
 
-		void EmitTraceEvent(const flatbuffers::Offset<FBS::Producer::TraceNotification>& notification) const;
+		void EmitTraceEvent(
+		  const flatbuffers::Offset<FBS::RTC::ProducerTraceNotification>& notification) const;
 
 	public:
 		// Pure virtual methods inherited from RTC::RTP::RtpStreamRecv::Listener.

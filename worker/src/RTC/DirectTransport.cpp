@@ -14,7 +14,7 @@ namespace RTC
 	  SharedInterface* shared,
 	  const std::string& id,
 	  RTC::Transport::Listener* listener,
-	  const FBS::DirectTransport::DirectTransportOptions* options)
+	  const FBS::RTC::DirectTransportOptions* options)
 	  // DirectTransport doesn't support SCTP, so State Cookie authentication is
 	  // irrelevant here.
 	  : RTC::Transport::Transport(
@@ -50,7 +50,7 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::DirectTransport::DumpResponse> DirectTransport::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::DirectTransportDump> DirectTransport::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -58,7 +58,7 @@ namespace RTC
 		// Add base transport dump.
 		const auto base = Transport::FillBufferBase(builder);
 
-		return FBS::DirectTransport::CreateDumpResponse(builder, base);
+		return FBS::RTC::CreateDirectTransportDump(builder, base);
 	}
 
 	void DirectTransport::HandleRequest(Channel::ChannelRequest* request)
@@ -69,11 +69,11 @@ namespace RTC
 		// NOLINTNEXTLINE(readability-trivial-switch)
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
+			case Channel::ChannelRequest::Method::TransportDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::DirectTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
@@ -92,11 +92,11 @@ namespace RTC
 
 		// NOTE: We want a switch here, as in every other notification handler.
 		// NOLINTNEXTLINE(readability-trivial-switch)
-		switch (notification->data->event())
+		switch (notification->data->body_type())
 		{
-			case Channel::ChannelNotification::Event::TRANSPORT_SEND_RTCP:
+			case Channel::ChannelNotification::Event::TransportSendRtcp:
 			{
-				const auto* body = notification->data->body_as<FBS::Transport::SendRtcpNotification>();
+				const auto* body = notification->data->body_as<FBS::RTC::TransportSendRtcpNotification>();
 				const size_t len = body->data()->size();
 
 				// Increase receive transmission.
@@ -173,14 +173,10 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  packet->GetBuffer(), packet->GetLength());
-		const auto notification = FBS::Consumer::CreateRtpNotification(
+		const auto notification = FBS::RTC::CreateConsumerRtpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  consumer->id,
-		  FBS::Notification::Event::CONSUMER_RTP,
-		  FBS::Notification::Body::Consumer_RtpNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(consumer->id, notification);
 
 		if (cb)
 		{
@@ -197,14 +193,10 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  packet->GetBuffer(), packet->GetLength());
-		const auto notification = FBS::DirectTransport::CreateRtcpNotification(
+		const auto notification = FBS::RTC::CreateDirectTransportRtcpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::DIRECTTRANSPORT_RTCP,
-		  FBS::Notification::Body::DirectTransport_RtcpNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 
 		// Increase send transmission.
 		RTC::Transport::DataSent(packet->GetLength());
@@ -216,14 +208,10 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  compoundPacket->GetBuffer(), compoundPacket->GetLength());
-		const auto notification = FBS::DirectTransport::CreateRtcpNotification(
+		const auto notification = FBS::RTC::CreateDirectTransportRtcpNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), data);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::DIRECTTRANSPORT_RTCP,
-		  FBS::Notification::Body::DirectTransport_RtcpNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 
 		// Increase send transmission.
 		RTC::Transport::DataSent(compoundPacket->GetLength());
@@ -236,14 +224,10 @@ namespace RTC
 
 		const auto data = this->shared->GetChannelNotifier()->GetBufferBuilder().CreateVector(
 		  message.GetPayload().data(), message.GetPayloadLength());
-		const auto notification = FBS::DataConsumer::CreateMessageNotification(
+		const auto notification = FBS::RTC::CreateDataConsumerMessageNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), message.GetPayloadProtocolId(), data);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  dataConsumer->id,
-		  FBS::Notification::Event::DATACONSUMER_MESSAGE,
-		  FBS::Notification::Body::DataConsumer_MessageNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(dataConsumer->id, notification);
 
 		if (cb)
 		{

@@ -454,7 +454,7 @@ namespace RTC
 			return clonedPacket;
 		}
 
-		flatbuffers::Offset<FBS::RtpPacket::Dump> Packet::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::PacketDump> Packet::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -482,22 +482,33 @@ namespace RTC
 				wideSequenceNumber = value;
 			}
 
-			return FBS::RtpPacket::CreateDumpDirect(
+			// Add spatialLayer and temporalLayer, only known if the packet has a
+			// payload descriptor.
+			std::optional<uint8_t> spatialLayer;
+			std::optional<uint8_t> temporalLayer;
+
+			if (GetPayloadDescriptorHandler(true))
+			{
+				spatialLayer  = GetSpatialLayer();
+				temporalLayer = GetTemporalLayer();
+			}
+
+			return FBS::RTC::RTP::CreatePacketDumpDirect(
 			  builder,
 			  GetPayloadType(),
 			  GetSequenceNumber(),
 			  GetTimestamp(),
 			  HasMarker(),
 			  GetSsrc(),
-			  IsKeyFrame(),
 			  static_cast<uint32_t>(GetLength()),
 			  static_cast<uint32_t>(GetPayloadLength()),
-			  GetSpatialLayer(),
-			  GetTemporalLayer(),
 			  mid.empty() ? nullptr : mid.c_str(),
 			  rid.empty() ? nullptr : rid.c_str(),
 			  rrid.empty() ? nullptr : rrid.c_str(),
-			  wideSequenceNumber);
+			  wideSequenceNumber,
+			  IsKeyFrame(),
+			  spatialLayer,
+			  temporalLayer);
 		}
 
 		void Packet::SetPayloadType(uint8_t payloadType)

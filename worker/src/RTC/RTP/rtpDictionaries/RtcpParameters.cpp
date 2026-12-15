@@ -12,7 +12,7 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		RtcpParameters::RtcpParameters(const FBS::RtpParameters::RtcpParameters* data)
+		RtcpParameters::RtcpParameters(const FBS::RTC::RTP::RtcpParameters* data)
 		  : reducedSize(data->reducedSize())
 		{
 			MS_TRACE();
@@ -20,7 +20,7 @@ namespace RTC
 			// `cname` is mandatory. It is what identifies the streams that come from a same
 			// sender, and hence share its clock, so media of a sender that comes with no CNAME
 			// cannot be synchronized against the rest of the media of that same sender.
-			if (!flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtcpParameters::VT_CNAME))
+			if (!flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtcpParameters::VT_CNAME))
 			{
 				MS_THROW_TYPE_ERROR("missing cname");
 			}
@@ -42,12 +42,12 @@ namespace RTC
 			}
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::RtcpParameters> RtcpParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtcpParameters> RtcpParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::RtpParameters::CreateRtcpParametersDirect(
+			return FBS::RTC::RTP::CreateRtcpParametersDirect(
 			  builder, this->cname.c_str(), this->reducedSize);
 		}
 	} // namespace RTP

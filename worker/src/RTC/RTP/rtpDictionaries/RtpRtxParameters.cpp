@@ -10,17 +10,18 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		RtpRtxParameters::RtpRtxParameters(const FBS::RtpParameters::Rtx* data) : ssrc(data->ssrc())
+		RtpRtxParameters::RtpRtxParameters(const FBS::RTC::RTP::RtpRtxParameters* data)
+		  : ssrc(data->ssrc())
 		{
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::Rtx> RtpRtxParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpRtxParameters> RtpRtxParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::RtpParameters::CreateRtx(builder, this->ssrc);
+			return FBS::RTC::RTP::CreateRtpRtxParameters(builder, this->ssrc);
 		}
 	} // namespace RTP
 } // namespace RTC

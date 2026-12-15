@@ -126,7 +126,7 @@ namespace RTC
 			}
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::BaseDump> RtpStream::FillBufferBase(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamBaseDump> RtpStream::FillBufferBase(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -134,7 +134,7 @@ namespace RTC
 			// Add params.
 			const auto params = this->params.FillBuffer(builder, this->rtx);
 
-			return FBS::RtpStream::CreateBaseDump(builder, params, this->score);
+			return FBS::RTC::RTP::CreateRtpStreamBaseDump(builder, params, this->score);
 		}
 
 		bool RtpStream::UpdateSeq(const RTP::Packet* packet)
@@ -354,19 +354,19 @@ namespace RTC
 			this->cycles = 0;
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Params> RtpStream::Params::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamParams> RtpStream::Params::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder, const std::optional<Rtx>& rtx) const
 		{
 			MS_TRACE();
 
-			return FBS::RtpStream::CreateParamsDirect(
+			return FBS::RTC::RTP::CreateRtpStreamParamsDirect(
 			  builder,
 			  this->encodingIdx,
 			  this->ssrc,
 			  this->payloadType,
 			  this->mimeType.ToString().c_str(),
 			  this->clockRate,
-			  this->rid.c_str(),
+			  this->rid.empty() ? nullptr : this->rid.c_str(),
 			  this->cname.c_str(),
 			  rtx.has_value() ? flatbuffers::Optional<uint32_t>(rtx.value().ssrc) : flatbuffers::nullopt,
 			  rtx.has_value() ? flatbuffers::Optional<uint8_t>(rtx.value().payloadType)

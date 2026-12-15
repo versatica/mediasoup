@@ -31,7 +31,7 @@
 #include "RTC/SctpListener.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/transport.h>
+#include <FBS/RTC/Transport.h>
 #ifdef MS_RTC_LOGGER_SEND_BURST
 #include "RTC/RtcLogger/SendBurst.hpp"
 #endif
@@ -218,7 +218,7 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::Transport::Options* options,
+		  const FBS::RTC::TransportOptions* options,
 		  bool requireSctpStateCookieAuthentication,
 		  size_t maxSubchannelsHeaderLen);
 
@@ -229,7 +229,7 @@ namespace RTC
 
 		void ListenServerClosed();
 
-		flatbuffers::Offset<FBS::Transport::Dump> FillBufferBase(
+		flatbuffers::Offset<FBS::RTC::TransportBaseDump> FillBufferBase(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 	public:

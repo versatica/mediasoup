@@ -5,6 +5,7 @@ import type {
 	RtxStreamDump,
 	RtxStreamParameters,
 } from './ConsumerTypes';
+import type { DirectTransportDump } from './DirectTransportTypes';
 import type { RtpCodecsEncodingsMapping } from './ortc';
 import type {
 	ProducerType,
@@ -12,7 +13,11 @@ import type {
 	ProducerTraceEventType,
 	ProducerTraceEventData,
 } from './ProducerTypes';
+import type { PipeTransportDump } from './PipeTransportTypes';
+import type { PlainTransportDump } from './PlainTransportTypes';
+import type { RouterDump } from './RouterTypes';
 import type {
+	MediaKind,
 	RtpParameters,
 	RtpCodecParameters,
 	RtcpFeedback,
@@ -24,6 +29,7 @@ import type {
 import type {
 	SctpStreamParameters,
 	SctpParameters,
+	SctpNegotiatedCapabilities,
 } from './sctpParametersTypes';
 import type { SrtpParameters, SrtpCryptoSuite } from './srtpParametersTypes';
 import type {
@@ -39,6 +45,7 @@ import type {
 	DataConsumerStats,
 } from './statsTypes';
 import type {
+	TransportListenInfo,
 	TransportProtocol,
 	TransportPortRange,
 	TransportSocketFlags,
@@ -46,10 +53,14 @@ import type {
 	SctpState,
 	SctpZeroChecksum,
 	RecvRtpHeaderExtensions,
+	RtpListenerDump,
+	SctpListenerDump,
+	BaseTransportDump,
 	TransportTraceEventType,
 	TransportTraceEventData,
 } from './TransportTypes';
 import type {
+	IceRole,
 	IceParameters,
 	IceCandidate,
 	DtlsParameters,
@@ -60,19 +71,105 @@ import type {
 	IceCandidateTcpType,
 	DtlsRole,
 	DtlsState,
+	WebRtcTransportDump,
 } from './WebRtcTransportTypes';
-import * as FbsCommon from './fbs/common';
-import * as FbsProducer from './fbs/producer';
-import * as FbsProducerTraceInfo from './fbs/producer/trace-info';
-import * as FbsRtpParameters from './fbs/rtp-parameters';
-import * as FbsRtpStream from './fbs/rtp-stream';
-import * as FbsRtxStream from './fbs/rtx-stream';
-import * as FbsSctpAssociation from './fbs/sctp-association';
-import * as FbsSctpParameters from './fbs/sctp-parameters';
-import * as FbsSrtpParameters from './fbs/srtp-parameters';
-import * as FbsStats from './fbs/stats';
-import * as FbsTransport from './fbs/transport';
-import * as FbsWebRtcTransport from './fbs/web-rtc-transport';
+import type {
+	IpPort,
+	IceUserNameFragment,
+	WebRtcServerDump,
+} from './WebRtcServerTypes';
+import type { WorkerDump, WorkerResourceUsage } from './WorkerTypes';
+import { CertificateStats as FbsCertificateStats } from './fbs/rtc/certificate-stats';
+import { DataConsumerStats as FbsDataConsumerStats } from './fbs/rtc/data-consumer-stats';
+import { DataProducerStats as FbsDataProducerStats } from './fbs/rtc/data-producer-stats';
+import type { DirectTransportDump as FbsDirectTransportDump } from './fbs/rtc/direct-transport-dump';
+import { DtlsFingerprint as FbsDtlsFingerprint } from './fbs/rtc/dtls-fingerprint';
+import { DtlsParameters as FbsDtlsParameters } from './fbs/rtc/dtls-parameters';
+import { DtlsRole as FbsDtlsRole } from './fbs/rtc/dtls-role';
+import { DtlsState as FbsDtlsState } from './fbs/rtc/dtls-state';
+import { FingerprintAlgorithm as FbsFingerprintAlgorithm } from './fbs/rtc/fingerprint-algorithm';
+import { IceCandidate as FbsIceCandidate } from './fbs/rtc/ice/ice-candidate';
+import { IceCandidateTcpType as FbsIceCandidateTcpType } from './fbs/rtc/ice/ice-candidate-tcp-type';
+import { IceCandidateType as FbsIceCandidateType } from './fbs/rtc/ice/ice-candidate-type';
+import { IceParameters as FbsIceParameters } from './fbs/rtc/ice/ice-parameters';
+import { IceRole as FbsIceRole } from './fbs/rtc/ice/ice-role';
+import { IceState as FbsIceState } from './fbs/rtc/ice/ice-state';
+import type { PipeTransportDump as FbsPipeTransportDump } from './fbs/rtc/pipe-transport-dump';
+import type { PlainTransportDump as FbsPlainTransportDump } from './fbs/rtc/plain-transport-dump';
+import { ProducerRtpCodecMapping as FbsProducerRtpCodecMapping } from './fbs/rtc/producer-rtp-codec-mapping';
+import { ProducerRtpEncodingMapping as FbsProducerRtpEncodingMapping } from './fbs/rtc/producer-rtp-encoding-mapping';
+import { ProducerRtpMapping as FbsProducerRtpMapping } from './fbs/rtc/producer-rtp-mapping';
+import { ProducerScore as FbsProducerScore } from './fbs/rtc/producer-score';
+import { ProducerTraceDirection as FbsProducerTraceDirection } from './fbs/rtc/producer-trace-direction';
+import { ProducerTraceEventType as FbsProducerTraceEventType } from './fbs/rtc/producer-trace-event-type';
+import { unionToProducerTraceInfo as fbsUnionToProducerTraceInfo } from './fbs/rtc/producer-trace-info';
+import { ProducerTraceNotification as FbsProducerTraceNotification } from './fbs/rtc/producer-trace-notification';
+import type { RouterConsumerIdProducerIdEntry as FbsRouterConsumerIdProducerIdEntry } from './fbs/rtc/router-consumer-id-producer-id-entry';
+import type { RouterDataConsumerIdDataProducerIdEntry as FbsRouterDataConsumerIdDataProducerIdEntry } from './fbs/rtc/router-data-consumer-id-data-producer-id-entry';
+import type { RouterDataProducerIdDataConsumerIdsEntry as FbsRouterDataProducerIdDataConsumerIdsEntry } from './fbs/rtc/router-data-producer-id-data-consumer-ids-entry';
+import type { RouterDump as FbsRouterDump } from './fbs/rtc/router-dump';
+import type { RouterProducerIdConsumerIdsEntry as FbsRouterProducerIdConsumerIdsEntry } from './fbs/rtc/router-producer-id-consumer-ids-entry';
+import type { RouterProducerIdObserverIdsEntry as FbsRouterProducerIdObserverIdsEntry } from './fbs/rtc/router-producer-id-observer-ids-entry';
+import type { RtpListenerDump as FbsRtpListenerDump } from './fbs/rtc/rtp-listener-dump';
+import type { RtpListenerMidEntry as FbsRtpListenerMidEntry } from './fbs/rtc/rtp-listener-mid-entry';
+import type { RtpListenerRidEntry as FbsRtpListenerRidEntry } from './fbs/rtc/rtp-listener-rid-entry';
+import type { RtpListenerSsrcEntry as FbsRtpListenerSsrcEntry } from './fbs/rtc/rtp-listener-ssrc-entry';
+import { CodecStats as FbsCodecStats } from './fbs/rtc/rtp/codec-stats';
+import { InboundRtpStats as FbsInboundRtpStats } from './fbs/rtc/rtp/inbound-rtp-stats';
+import { MediaKind as FbsMediaKind } from './fbs/rtc/rtp/media-kind';
+import { OutboundRtpStats as FbsOutboundRtpStats } from './fbs/rtc/rtp/outbound-rtp-stats';
+import { ParametersDouble as FbsParametersDouble } from './fbs/rtc/rtp/parameters-double';
+import { ParametersEntry as FbsParametersEntry } from './fbs/rtc/rtp/parameters-entry';
+import { ParametersInteger as FbsParametersInteger } from './fbs/rtc/rtp/parameters-integer';
+import { ParametersString as FbsParametersString } from './fbs/rtc/rtp/parameters-string';
+import { ParametersValue as FbsParametersValue } from './fbs/rtc/rtp/parameters-value';
+import { RemoteInboundRtpStats as FbsRemoteInboundRtpStats } from './fbs/rtc/rtp/remote-inbound-rtp-stats';
+import { RemoteOutboundRtpStats as FbsRemoteOutboundRtpStats } from './fbs/rtc/rtp/remote-outbound-rtp-stats';
+import { RtcpFeedback as FbsRtcpFeedback } from './fbs/rtc/rtp/rtcp-feedback';
+import { RtcpParameters as FbsRtcpParameters } from './fbs/rtc/rtp/rtcp-parameters';
+import { RtpCodecParameters as FbsRtpCodecParameters } from './fbs/rtc/rtp/rtp-codec-parameters';
+import { RtpEncodingParameters as FbsRtpEncodingParameters } from './fbs/rtc/rtp/rtp-encoding-parameters';
+import { RtpHeaderExtensionParameters as FbsRtpHeaderExtensionParameters } from './fbs/rtc/rtp/rtp-header-extension-parameters';
+import { RtpHeaderExtensionUriType as FbsRtpHeaderExtensionUriType } from './fbs/rtc/rtp/rtp-header-extension-uri-type';
+import { RtpParameters as FbsRtpParameters } from './fbs/rtc/rtp/rtp-parameters';
+import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/rtp-parameters-type';
+import { RtpRtxParameters as FbsRtpRtxParameters } from './fbs/rtc/rtp/rtp-rtx-parameters';
+import { RtpStreamParams as FbsRtpStreamParams } from './fbs/rtc/rtp/rtp-stream-params';
+import { RtpStreamRecvDump as FbsRtpStreamRecvDump } from './fbs/rtc/rtp/rtp-stream-recv-dump';
+import { RtpStreamSendDump as FbsRtpStreamSendDump } from './fbs/rtc/rtp/rtp-stream-send-dump';
+import { RtxStreamRecvDump as FbsRtxStreamRecvDump } from './fbs/rtc/rtp/rtx-stream-recv-dump';
+import { RtxStreamRecvParams as FbsRtxStreamRecvParams } from './fbs/rtc/rtp/rtx-stream-recv-params';
+import type { SctpNegotiatedCapabilities as FbsSctpNegotiatedCapabilities } from './fbs/rtc/sctp/sctp-negotiated-capabilities';
+import { SctpParameters as FbsSctpParameters } from './fbs/rtc/sctp/sctp-parameters';
+import { SctpState as FbsSctpState } from './fbs/rtc/sctp/sctp-state';
+import { SctpStreamParameters as FbsSctpStreamParameters } from './fbs/rtc/sctp/sctp-stream-parameters';
+import { SctpZeroChecksum as FbsSctpZeroChecksum } from './fbs/rtc/sctp/sctp-zero-checksum';
+import type { SctpListenerDump as FbsSctpListenerDump } from './fbs/rtc/sctp-listener-dump';
+import type { SctpListenerStreamIdEntry as FbsSctpListenerStreamIdEntry } from './fbs/rtc/sctp-listener-stream-id-entry';
+import { SctpTransportStats as FbsSctpTransportStats } from './fbs/rtc/sctp-transport-stats';
+import { SrtpCryptoSuite as FbsSrtpCryptoSuite } from './fbs/rtc/srtp-crypto-suite';
+import { SrtpParameters as FbsSrtpParameters } from './fbs/rtc/srtp-parameters';
+import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
+import { StatsCollectorStatsData as FbsStatsCollectorStatsData } from './fbs/rtc/stats-collector-stats-data';
+import type { TransportBaseDump as FbsTransportBaseDump } from './fbs/rtc/transport-base-dump';
+import { TransportBweTraceInfo as FbsTransportBweTraceInfo } from './fbs/rtc/transport-bwe-trace-info';
+import { TransportListenInfoT as FbsTransportListenInfoT } from './fbs/rtc/transport-listen-info';
+import { TransportPortRangeT as FbsTransportPortRangeT } from './fbs/rtc/transport-port-range';
+import { TransportProbationTraceInfo as FbsTransportProbationTraceInfo } from './fbs/rtc/transport-probation-trace-info';
+import { TransportProtocol as FbsTransportProtocol } from './fbs/rtc/transport-protocol';
+import { TransportRecvRtpHeaderExtensions as FbsTransportRecvRtpHeaderExtensions } from './fbs/rtc/transport-recv-rtp-header-extensions';
+import { TransportSocketFlagsT as FbsTransportSocketFlagsT } from './fbs/rtc/transport-socket-flags';
+import type { TransportSsrcConsumerEntry as FbsTransportSsrcConsumerEntry } from './fbs/rtc/transport-ssrc-consumer-entry';
+import { TransportTraceDirection as FbsTransportTraceDirection } from './fbs/rtc/transport-trace-direction';
+import { TransportTraceEventType as FbsTransportTraceEventType } from './fbs/rtc/transport-trace-event-type';
+import { TransportTraceNotification as FbsTransportTraceNotification } from './fbs/rtc/transport-trace-notification';
+import { TransportTuple as FbsTransportTuple } from './fbs/rtc/transport-tuple';
+import type { WebRtcServerDump as FbsWebRtcServerDump } from './fbs/rtc/web-rtc-server-dump';
+import type { WebRtcServerIceUserNameFragment as FbsWebRtcServerIceUserNameFragment } from './fbs/rtc/web-rtc-server-ice-user-name-fragment';
+import type { WebRtcServerIpPort as FbsWebRtcServerIpPort } from './fbs/rtc/web-rtc-server-ip-port';
+import type { WebRtcTransportDump as FbsWebRtcTransportDump } from './fbs/rtc/web-rtc-transport-dump';
+import type { WorkerDump as FbsWorkerDump } from './fbs/worker-dump';
+import type { WorkerGetResourceUsageResponse as FbsWorkerGetResourceUsageResponse } from './fbs/worker-get-resource-usage-response';
 
 /**
  * Parse flatbuffers vector into an array of the given T.
@@ -97,123 +194,328 @@ export function vectorFromFbs<T>(
 	return array;
 }
 
-/**
- * Parse flatbuffers vector of StringString into the corresponding array.
- */
-export function stringStringVectorFromFbs(
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	binary: any,
-	methodName: string
-): { key: string; value: string }[] {
-	const array: { key: string; value: string }[] = [];
+export function workerDumpFromFbs(binary: FbsWorkerDump): WorkerDump {
+	return {
+		pid: binary.pid(),
+		webRtcServerIds: vectorFromFbs(binary, 'webRtcServerIds'),
+		routerIds: vectorFromFbs(binary, 'routerIds'),
+		channelMessageHandlers: {
+			channelRequestHandlers: vectorFromFbs(
+				binary.channelMessageHandlers()!,
+				'channelRequestHandlers'
+			),
+			channelNotificationHandlers: vectorFromFbs(
+				binary.channelMessageHandlers()!,
+				'channelNotificationHandlers'
+			),
+		},
+	};
+}
 
-	for (let i = 0; i < binary[`${methodName}Length`](); ++i) {
-		const kv = binary[methodName](i)!;
+export function workerResourceUsageFromFbs(
+	binary: FbsWorkerGetResourceUsageResponse
+): WorkerResourceUsage {
+	const ru = binary.unpack();
 
-		array.push({ key: kv.key(), value: kv.value() });
-	}
+	return {
+		ru_utime: Number(ru.ruUtime),
+		ru_stime: Number(ru.ruStime),
+		ru_maxrss: Number(ru.ruMaxrss),
+		ru_ixrss: Number(ru.ruIxrss),
+		ru_idrss: Number(ru.ruIdrss),
+		ru_isrss: Number(ru.ruIsrss),
+		ru_minflt: Number(ru.ruMinflt),
+		ru_majflt: Number(ru.ruMajflt),
+		ru_nswap: Number(ru.ruNswap),
+		ru_inblock: Number(ru.ruInblock),
+		ru_oublock: Number(ru.ruOublock),
+		ru_msgsnd: Number(ru.ruMsgsnd),
+		ru_msgrcv: Number(ru.ruMsgrcv),
+		ru_nsignals: Number(ru.ruNsignals),
+		ru_nvcsw: Number(ru.ruNvcsw),
+		ru_nivcsw: Number(ru.ruNivcsw),
+	};
+}
 
-	return array;
+export function routerDumpFromFbs(binary: FbsRouterDump): RouterDump {
+	return {
+		id: binary.id()!,
+		transportIds: vectorFromFbs(binary, 'transportIds'),
+		rtpObserverIds: vectorFromFbs(binary, 'rtpObserverIds'),
+		mapProducerIdConsumerIds: vectorFromFbs(
+			binary,
+			'mapProducerIdConsumerIds',
+			(entry: FbsRouterProducerIdConsumerIdsEntry) => ({
+				key: entry.producerId()!,
+				values: vectorFromFbs<string>(entry, 'consumerIds'),
+			})
+		),
+		mapConsumerIdProducerId: vectorFromFbs(
+			binary,
+			'mapConsumerIdProducerId',
+			(entry: FbsRouterConsumerIdProducerIdEntry) => ({
+				key: entry.consumerId()!,
+				value: entry.producerId()!,
+			})
+		),
+		mapProducerIdObserverIds: vectorFromFbs(
+			binary,
+			'mapProducerIdObserverIds',
+			(entry: FbsRouterProducerIdObserverIdsEntry) => ({
+				key: entry.producerId()!,
+				values: vectorFromFbs<string>(entry, 'observerIds'),
+			})
+		),
+		mapDataProducerIdDataConsumerIds: vectorFromFbs(
+			binary,
+			'mapDataProducerIdDataConsumerIds',
+			(entry: FbsRouterDataProducerIdDataConsumerIdsEntry) => ({
+				key: entry.dataProducerId()!,
+				values: vectorFromFbs<string>(entry, 'dataConsumerIds'),
+			})
+		),
+		mapDataConsumerIdDataProducerId: vectorFromFbs(
+			binary,
+			'mapDataConsumerIdDataProducerId',
+			(entry: FbsRouterDataConsumerIdDataProducerIdEntry) => ({
+				key: entry.dataConsumerId()!,
+				value: entry.dataProducerId()!,
+			})
+		),
+	};
+}
+
+export function webRtcServerDumpFromFbs(
+	binary: FbsWebRtcServerDump
+): WebRtcServerDump {
+	return {
+		id: binary.id()!,
+		udpSockets: vectorFromFbs(binary, 'udpSockets', webRtcServerIpPortFromFbs),
+		tcpServers: vectorFromFbs(binary, 'tcpServers', webRtcServerIpPortFromFbs),
+		webRtcTransportIds: vectorFromFbs(binary, 'webRtcTransportIds'),
+		localIceUsernameFragments: vectorFromFbs(
+			binary,
+			'localIceUsernameFragments',
+			webRtcServerIceUserNameFragmentFromFbs
+		),
+	};
 }
 
 /**
- * Parse flatbuffers vector of StringUint8 into the corresponding array.
+ * @knipignore
  */
-export function stringUint8VectorFromFbs(
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	binary: any,
-	methodName: string
-): { key: string; value: number }[] {
-	const array: { key: string; value: number }[] = [];
-
-	for (let i = 0; i < binary[`${methodName}Length`](); ++i) {
-		const kv = binary[methodName](i)!;
-
-		array.push({ key: kv.key(), value: kv.value() });
-	}
-
-	return array;
+export function webRtcServerIpPortFromFbs(
+	binary: FbsWebRtcServerIpPort
+): IpPort {
+	return {
+		ip: binary.ip()!,
+		port: binary.port(),
+	};
 }
 
 /**
- * Parse flatbuffers vector of Uint16String into the corresponding array.
+ * @knipignore
  */
-export function uint16StringVectorFromFbs(
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	binary: any,
-	methodName: string
-): { key: number; value: string }[] {
-	const array: { key: number; value: string }[] = [];
-
-	for (let i = 0; i < binary[`${methodName}Length`](); ++i) {
-		const kv = binary[methodName](i)!;
-
-		array.push({ key: kv.key(), value: kv.value() });
-	}
-
-	return array;
+export function webRtcServerIceUserNameFragmentFromFbs(
+	binary: FbsWebRtcServerIceUserNameFragment
+): IceUserNameFragment {
+	return {
+		localIceUsernameFragment: binary.localIceUsernameFragment()!,
+		webRtcTransportId: binary.webRtcTransportId()!,
+	};
 }
 
 /**
- * Parse flatbuffers vector of Uint32String into the corresponding array.
+ * @knipignore
  */
-export function uint32StringVectorFromFbs(
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	binary: any,
-	methodName: string
-): { key: number; value: string }[] {
-	const array: { key: number; value: string }[] = [];
+export function transportBaseDumpFromFbs(
+	binary: FbsTransportBaseDump
+): BaseTransportDump {
+	const sctpParameters = binary.sctpParameters();
+	const sctpState = binary.sctpState();
+	const sctpNegotiatedCapabilities = binary.sctpNegotiatedCapabilities();
+	const sctpListener = binary.sctpListener();
 
-	for (let i = 0; i < binary[`${methodName}Length`](); ++i) {
-		const kv = binary[methodName](i)!;
+	return {
+		id: binary.id()!,
+		producerIds: vectorFromFbs<string>(binary, 'producerIds'),
+		consumerIds: vectorFromFbs<string>(binary, 'consumerIds'),
+		mapSsrcConsumerId: vectorFromFbs(
+			binary,
+			'mapSsrcConsumerId',
+			(entry: FbsTransportSsrcConsumerEntry) => ({
+				key: entry.ssrc(),
+				value: entry.consumerId()!,
+			})
+		),
+		mapRtxSsrcConsumerId: vectorFromFbs(
+			binary,
+			'mapRtxSsrcConsumerId',
+			(entry: FbsTransportSsrcConsumerEntry) => ({
+				key: entry.ssrc(),
+				value: entry.consumerId()!,
+			})
+		),
+		dataProducerIds: vectorFromFbs<string>(binary, 'dataProducerIds'),
+		dataConsumerIds: vectorFromFbs<string>(binary, 'dataConsumerIds'),
+		recvRtpHeaderExtensions: recvRtpHeaderExtensionsFromFbs(
+			binary.recvRtpHeaderExtensions()!
+		),
+		rtpListener: rtpListenerDumpFromFbs(binary.rtpListener()!),
+		maxSendMessageSize: binary.maxSendMessageSize(),
+		maxReceiveMessageSize: binary.maxReceiveMessageSize(),
+		sctpParameters: sctpParameters
+			? sctpParametersFromFbs(sctpParameters)
+			: undefined,
+		sctpState: sctpState !== null ? sctpStateFromFbs(sctpState) : undefined,
+		sctpNegotiatedCapabilities: sctpNegotiatedCapabilities
+			? sctpNegotiatedCapabilitiesFromFbs(sctpNegotiatedCapabilities)
+			: undefined,
+		sctpListener: sctpListener
+			? sctpListenerDumpFromFbs(sctpListener)
+			: undefined,
+		traceEventTypes: vectorFromFbs<TransportTraceEventType>(
+			binary,
+			'traceEventTypes',
+			transportTraceEventTypeFromFbs
+		),
+	};
+}
 
-		array.push({ key: kv.key(), value: kv.value() });
-	}
+export function webRtcTransportDumpFromFbs(
+	binary: FbsWebRtcTransportDump
+): WebRtcTransportDump {
+	const iceSelectedTuple = binary.iceSelectedTuple();
 
-	return array;
+	return {
+		...transportBaseDumpFromFbs(binary.base()!),
+		iceRole: iceRoleFromFbs(binary.iceRole()),
+		iceParameters: iceParametersFromFbs(binary.iceParameters()!),
+		iceCandidates: vectorFromFbs<IceCandidate>(
+			binary,
+			'iceCandidates',
+			iceCandidateFromFbs
+		),
+		iceState: iceStateFromFbs(binary.iceState()),
+		iceSelectedTuple: iceSelectedTuple
+			? tupleFromFbs(iceSelectedTuple)
+			: undefined,
+		dtlsParameters: dtlsParametersFromFbs(binary.dtlsParameters()!),
+		dtlsState: dtlsStateFromFbs(binary.dtlsState()),
+	};
+}
+
+export function plainTransportDumpFromFbs(
+	binary: FbsPlainTransportDump
+): PlainTransportDump {
+	const rtcpTuple = binary.rtcpTuple();
+	const srtpParameters = binary.srtpParameters();
+
+	return {
+		...transportBaseDumpFromFbs(binary.base()!),
+		rtcpMux: binary.rtcpMux(),
+		comedia: binary.comedia(),
+		tuple: tupleFromFbs(binary.tuple()!),
+		rtcpTuple: rtcpTuple ? tupleFromFbs(rtcpTuple) : undefined,
+		srtpParameters: srtpParameters
+			? srtpParametersFromFbs(srtpParameters)
+			: undefined,
+	};
+}
+
+export function pipeTransportDumpFromFbs(
+	binary: FbsPipeTransportDump
+): PipeTransportDump {
+	const srtpParameters = binary.srtpParameters();
+
+	return {
+		...transportBaseDumpFromFbs(binary.base()!),
+		tuple: tupleFromFbs(binary.tuple()!),
+		rtx: binary.rtx(),
+		srtpParameters: srtpParameters
+			? srtpParametersFromFbs(srtpParameters)
+			: undefined,
+	};
+}
+
+export function directTransportDumpFromFbs(
+	binary: FbsDirectTransportDump
+): DirectTransportDump {
+	return transportBaseDumpFromFbs(binary.base()!);
 }
 
 /**
- * Parse flatbuffers vector of StringStringArray into the corresponding array.
+ * @knipignore
  */
-export function stringStringArrayVectorFromFbs(
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	binary: any,
-	methodName: string
-): { key: string; values: string[] }[] {
-	const array: { key: string; values: string[] }[] = [];
-
-	for (let i = 0; i < binary[`${methodName}Length`](); ++i) {
-		const kv = binary[methodName](i)!;
-		const values: string[] = [];
-
-		for (let i2 = 0; i2 < kv.valuesLength(); ++i2) {
-			values.push(kv.values(i2)! as string);
-		}
-
-		array.push({ key: kv.key(), values });
-	}
-
-	return array;
+export function rtpListenerDumpFromFbs(
+	binary: FbsRtpListenerDump
+): RtpListenerDump {
+	return {
+		ssrcTable: vectorFromFbs(
+			binary,
+			'ssrcTable',
+			(entry: FbsRtpListenerSsrcEntry) => ({
+				key: entry.ssrc(),
+				value: entry.producerId()!,
+			})
+		),
+		midTable: vectorFromFbs(
+			binary,
+			'midTable',
+			(entry: FbsRtpListenerMidEntry) => ({
+				key: entry.mid()!,
+				value: entry.producerId()!,
+			})
+		),
+		ridTable: vectorFromFbs(
+			binary,
+			'ridTable',
+			(entry: FbsRtpListenerRidEntry) => ({
+				key: entry.rid()!,
+				value: entry.producerId()!,
+			})
+		),
+	};
 }
 
+/**
+ * @knipignore
+ */
+export function sctpListenerDumpFromFbs(
+	binary: FbsSctpListenerDump
+): SctpListenerDump {
+	return {
+		streamIdTable: vectorFromFbs(
+			binary,
+			'streamIdTable',
+			(entry: FbsSctpListenerStreamIdEntry) => ({
+				key: entry.streamId(),
+				value: entry.dataProducerId()!,
+			})
+		),
+	};
+}
+
+/**
+ * @knipignore
+ */
 export function cryptoSuiteFromFbs(
-	binary: FbsSrtpParameters.SrtpCryptoSuite
+	binary: FbsSrtpCryptoSuite
 ): SrtpCryptoSuite {
 	switch (binary) {
-		case FbsSrtpParameters.SrtpCryptoSuite.AEAD_AES_256_GCM: {
+		case FbsSrtpCryptoSuite.AEAD_AES_256_GCM: {
 			return 'AEAD_AES_256_GCM';
 		}
 
-		case FbsSrtpParameters.SrtpCryptoSuite.AEAD_AES_128_GCM: {
+		case FbsSrtpCryptoSuite.AEAD_AES_128_GCM: {
 			return 'AEAD_AES_128_GCM';
 		}
 
-		case FbsSrtpParameters.SrtpCryptoSuite.AES_CM_128_HMAC_SHA1_80: {
+		case FbsSrtpCryptoSuite.AES_CM_128_HMAC_SHA1_80: {
 			return 'AES_CM_128_HMAC_SHA1_80';
 		}
 
-		case FbsSrtpParameters.SrtpCryptoSuite.AES_CM_128_HMAC_SHA1_32: {
+		case FbsSrtpCryptoSuite.AES_CM_128_HMAC_SHA1_32: {
 			return 'AES_CM_128_HMAC_SHA1_32';
 		}
 	}
@@ -221,22 +523,22 @@ export function cryptoSuiteFromFbs(
 
 export function cryptoSuiteToFbs(
 	cryptoSuite: SrtpCryptoSuite
-): FbsSrtpParameters.SrtpCryptoSuite {
+): FbsSrtpCryptoSuite {
 	switch (cryptoSuite) {
 		case 'AEAD_AES_256_GCM': {
-			return FbsSrtpParameters.SrtpCryptoSuite.AEAD_AES_256_GCM;
+			return FbsSrtpCryptoSuite.AEAD_AES_256_GCM;
 		}
 
 		case 'AEAD_AES_128_GCM': {
-			return FbsSrtpParameters.SrtpCryptoSuite.AEAD_AES_128_GCM;
+			return FbsSrtpCryptoSuite.AEAD_AES_128_GCM;
 		}
 
 		case 'AES_CM_128_HMAC_SHA1_80': {
-			return FbsSrtpParameters.SrtpCryptoSuite.AES_CM_128_HMAC_SHA1_80;
+			return FbsSrtpCryptoSuite.AES_CM_128_HMAC_SHA1_80;
 		}
 
 		case 'AES_CM_128_HMAC_SHA1_32': {
-			return FbsSrtpParameters.SrtpCryptoSuite.AES_CM_128_HMAC_SHA1_32;
+			return FbsSrtpCryptoSuite.AES_CM_128_HMAC_SHA1_32;
 		}
 
 		default: {
@@ -246,7 +548,7 @@ export function cryptoSuiteToFbs(
 }
 
 export function srtpParametersFromFbs(
-	binary: FbsSrtpParameters.SrtpParameters
+	binary: FbsSrtpParameters
 ): SrtpParameters {
 	return {
 		cryptoSuite: cryptoSuiteFromFbs(binary.cryptoSuite()),
@@ -260,15 +562,18 @@ export function srtpParametersToFbs(
 ): number {
 	const keyBase64Offset = builder.createString(srtpParameters.keyBase64);
 
-	return FbsSrtpParameters.SrtpParameters.createSrtpParameters(
+	return FbsSrtpParameters.createSrtpParameters(
 		builder,
 		cryptoSuiteToFbs(srtpParameters.cryptoSuite),
 		keyBase64Offset
 	);
 }
 
+/**
+ * @knipignore
+ */
 export function sctpParametersFromFbs(
-	binary: FbsSctpParameters.SctpParameters
+	binary: FbsSctpParameters
 ): SctpParameters {
 	return {
 		port: binary.port(),
@@ -285,7 +590,7 @@ export function sctpStreamParametersToFbs(
 	builder: flatbuffers.Builder,
 	parameters: SctpStreamParameters
 ): number {
-	return FbsSctpParameters.SctpStreamParameters.createSctpStreamParameters(
+	return FbsSctpStreamParameters.createSctpStreamParameters(
 		builder,
 		parameters.streamId,
 		parameters.ordered!,
@@ -299,7 +604,7 @@ export function sctpStreamParametersToFbs(
 }
 
 export function sctpStreamParametersFromFbs(
-	parameters: FbsSctpParameters.SctpStreamParameters
+	parameters: FbsSctpStreamParameters
 ): SctpStreamParameters {
 	return {
 		streamId: parameters.streamId(),
@@ -315,8 +620,44 @@ export function sctpStreamParametersFromFbs(
 	};
 }
 
+/**
+ * @knipignore
+ */
+export function sctpNegotiatedCapabilitiesFromFbs(
+	binary: FbsSctpNegotiatedCapabilities
+): SctpNegotiatedCapabilities {
+	return {
+		negotiatedMaxOutboundStreams: binary.negotiatedMaxOutboundStreams(),
+		negotiatedMaxInboundStreams: binary.negotiatedMaxInboundStreams(),
+	};
+}
+
+export function mediaKindFromFbs(kind: FbsMediaKind): MediaKind {
+	switch (kind) {
+		case FbsMediaKind.AUDIO: {
+			return 'audio';
+		}
+
+		case FbsMediaKind.VIDEO: {
+			return 'video';
+		}
+	}
+}
+
+export function mediaKindToFbs(kind: MediaKind): FbsMediaKind {
+	switch (kind) {
+		case 'audio': {
+			return FbsMediaKind.AUDIO;
+		}
+
+		case 'video': {
+			return FbsMediaKind.VIDEO;
+		}
+	}
+}
+
 export function rtpStreamRecvFromFbs(
-	data: FbsRtpStream.RecvDump
+	data: FbsRtpStreamRecvDump
 ): RtpStreamDump {
 	const base = data.base()!;
 	const params = rtpStreamParametersFromFbs(base.params()!);
@@ -335,7 +676,7 @@ export function rtpStreamRecvFromFbs(
 }
 
 export function rtpStreamSendFromFbs(
-	data: FbsRtpStream.SendDump
+	data: FbsRtpStreamSendDump
 ): RtpStreamDump {
 	const base = data.base()!;
 	const params = rtpStreamParametersFromFbs(base.params()!);
@@ -346,8 +687,11 @@ export function rtpStreamSendFromFbs(
 	};
 }
 
-function rtpStreamParametersFromFbs(
-	data: FbsRtpStream.Params
+/**
+ * @knipignore
+ */
+export function rtpStreamParametersFromFbs(
+	data: FbsRtpStreamParams
 ): RtpStreamParametersDump {
 	return {
 		encodingIdx: data.encodingIdx(),
@@ -355,7 +699,7 @@ function rtpStreamParametersFromFbs(
 		payloadType: data.payloadType(),
 		mimeType: data.mimeType()!,
 		clockRate: data.clockRate(),
-		rid: data.rid()!.length > 0 ? data.rid()! : undefined,
+		rid: data.rid() ?? undefined,
 		cname: data.cname()!,
 		rtxSsrc: data.rtxSsrc() !== null ? data.rtxSsrc()! : undefined,
 		rtxPayloadType:
@@ -370,7 +714,10 @@ function rtpStreamParametersFromFbs(
 	};
 }
 
-function rtxStreamFromFbs(data: FbsRtxStream.RtxDump): RtxStreamDump {
+/**
+ * @knipignore
+ */
+export function rtxStreamFromFbs(data: FbsRtxStreamRecvDump): RtxStreamDump {
 	const params = rtxStreamParametersFromFbs(data.params()!);
 
 	return {
@@ -378,15 +725,18 @@ function rtxStreamFromFbs(data: FbsRtxStream.RtxDump): RtxStreamDump {
 	};
 }
 
-function rtxStreamParametersFromFbs(
-	data: FbsRtxStream.Params
+/**
+ * @knipignore
+ */
+export function rtxStreamParametersFromFbs(
+	data: FbsRtxStreamRecvParams
 ): RtxStreamParameters {
 	return {
 		ssrc: data.ssrc(),
 		payloadType: data.payloadType(),
 		mimeType: data.mimeType()!,
 		clockRate: data.clockRate(),
-		rrid: data.rrid()!.length > 0 ? data.rrid()! : undefined,
+		rrid: data.rrid() ?? undefined,
 		cname: data.cname()!,
 	};
 }
@@ -399,14 +749,14 @@ export function rtpMappingToFbs(
 
 	for (const codec of rtpMapping.codecs) {
 		codecs.push(
-			FbsRtpParameters.CodecMapping.createCodecMapping(
+			FbsProducerRtpCodecMapping.createProducerRtpCodecMapping(
 				builder,
 				codec.payloadType,
 				codec.mappedPayloadType
 			)
 		);
 	}
-	const codecsOffset = FbsRtpParameters.RtpMapping.createCodecsVector(
+	const codecsOffset = FbsProducerRtpMapping.createCodecsVector(
 		builder,
 		codecs
 	);
@@ -415,7 +765,7 @@ export function rtpMappingToFbs(
 
 	for (const encoding of rtpMapping.encodings) {
 		encodings.push(
-			FbsRtpParameters.EncodingMapping.createEncodingMapping(
+			FbsProducerRtpEncodingMapping.createProducerRtpEncodingMapping(
 				builder,
 				builder.createString(encoding.rid),
 				encoding.ssrc ?? null,
@@ -424,12 +774,12 @@ export function rtpMappingToFbs(
 		);
 	}
 
-	const encodingsOffset = FbsRtpParameters.RtpMapping.createEncodingsVector(
+	const encodingsOffset = FbsProducerRtpMapping.createEncodingsVector(
 		builder,
 		encodings
 	);
 
-	return FbsRtpParameters.RtpMapping.createRtpMapping(
+	return FbsProducerRtpMapping.createProducerRtpMapping(
 		builder,
 		codecsOffset,
 		encodingsOffset
@@ -437,13 +787,13 @@ export function rtpMappingToFbs(
 }
 
 export function rtpMappingFromFbs(
-	data: FbsRtpParameters.RtpMapping
+	data: FbsProducerRtpMapping
 ): RtpCodecsEncodingsMapping {
 	return {
 		codecs: vectorFromFbs(
 			data,
 			'codecs',
-			(codec: FbsRtpParameters.CodecMapping) => ({
+			(codec: FbsProducerRtpCodecMapping) => ({
 				payloadType: codec.payloadType(),
 				mappedPayloadType: codec.mappedPayloadType(),
 			})
@@ -451,7 +801,7 @@ export function rtpMappingFromFbs(
 		encodings: vectorFromFbs(
 			data,
 			'encodings',
-			(encoding: FbsRtpParameters.EncodingMapping) => ({
+			(encoding: FbsProducerRtpEncodingMapping) => ({
 				ssrc: encoding.ssrc() ?? undefined,
 				rid: encoding.rid() || undefined,
 				mappedSsrc: encoding.mappedSsrc(),
@@ -470,11 +820,10 @@ export function rtpParametersToFbs(
 	for (const codec of rtpParameters.codecs) {
 		const mimeTypeOffset = builder.createString(codec.mimeType);
 		const parameters = parametersToFbs(builder, codec.parameters!);
-		const parametersOffset =
-			FbsRtpParameters.RtpCodecParameters.createParametersVector(
-				builder,
-				parameters
-			);
+		const parametersOffset = FbsRtpCodecParameters.createParametersVector(
+			builder,
+			parameters
+		);
 
 		const rtcpFeedback: number[] = [];
 
@@ -483,21 +832,20 @@ export function rtpParametersToFbs(
 			const rtcpParametersOffset = builder.createString(rtcp.parameter);
 
 			rtcpFeedback.push(
-				FbsRtpParameters.RtcpFeedback.createRtcpFeedback(
+				FbsRtcpFeedback.createRtcpFeedback(
 					builder,
 					typeOffset,
 					rtcpParametersOffset
 				)
 			);
 		}
-		const rtcpFeedbackOffset =
-			FbsRtpParameters.RtpCodecParameters.createRtcpFeedbackVector(
-				builder,
-				rtcpFeedback
-			);
+		const rtcpFeedbackOffset = FbsRtpCodecParameters.createRtcpFeedbackVector(
+			builder,
+			rtcpFeedback
+		);
 
 		codecs.push(
-			FbsRtpParameters.RtpCodecParameters.createRtpCodecParameters(
+			FbsRtpCodecParameters.createRtpCodecParameters(
 				builder,
 				mimeTypeOffset,
 				codec.payloadType,
@@ -508,23 +856,20 @@ export function rtpParametersToFbs(
 			)
 		);
 	}
-	const codecsOffset = FbsRtpParameters.RtpParameters.createCodecsVector(
-		builder,
-		codecs
-	);
+	const codecsOffset = FbsRtpParameters.createCodecsVector(builder, codecs);
 
 	// RtpHeaderExtensionParameters.
 	for (const headerExtension of rtpParameters.headerExtensions ?? []) {
 		const uri = rtpHeaderExtensionUriToFbs(headerExtension.uri);
 		const parameters = parametersToFbs(builder, headerExtension.parameters!);
 		const parametersOffset =
-			FbsRtpParameters.RtpCodecParameters.createParametersVector(
+			FbsRtpHeaderExtensionParameters.createParametersVector(
 				builder,
 				parameters
 			);
 
 		headerExtensions.push(
-			FbsRtpParameters.RtpHeaderExtensionParameters.createRtpHeaderExtensionParameters(
+			FbsRtpHeaderExtensionParameters.createRtpHeaderExtensionParameters(
 				builder,
 				uri,
 				headerExtension.id,
@@ -533,11 +878,10 @@ export function rtpParametersToFbs(
 			)
 		);
 	}
-	const headerExtensionsOffset =
-		FbsRtpParameters.RtpParameters.createHeaderExtensionsVector(
-			builder,
-			headerExtensions
-		);
+	const headerExtensionsOffset = FbsRtpParameters.createHeaderExtensionsVector(
+		builder,
+		headerExtensions
+	);
 
 	// RtpEncodingParameters.
 	const encodingsOffset = rtpEncodingParametersToFbs(
@@ -549,7 +893,7 @@ export function rtpParametersToFbs(
 	const { cname, reducedSize } = rtpParameters.rtcp ?? { reducedSize: true };
 	const cnameOffset = builder.createString(cname);
 
-	const rtcpOffset = FbsRtpParameters.RtcpParameters.createRtcpParameters(
+	const rtcpOffset = FbsRtcpParameters.createRtcpParameters(
 		builder,
 		cnameOffset,
 		Boolean(reducedSize)
@@ -558,18 +902,15 @@ export function rtpParametersToFbs(
 	const midOffset = builder.createString(rtpParameters.mid);
 	const msidOffset = builder.createString(rtpParameters.msid);
 
-	FbsRtpParameters.RtpParameters.startRtpParameters(builder);
-	FbsRtpParameters.RtpParameters.addMid(builder, midOffset);
-	FbsRtpParameters.RtpParameters.addCodecs(builder, codecsOffset);
-	FbsRtpParameters.RtpParameters.addHeaderExtensions(
-		builder,
-		headerExtensionsOffset
-	);
-	FbsRtpParameters.RtpParameters.addEncodings(builder, encodingsOffset);
-	FbsRtpParameters.RtpParameters.addRtcp(builder, rtcpOffset);
-	FbsRtpParameters.RtpParameters.addMsid(builder, msidOffset);
+	FbsRtpParameters.startRtpParameters(builder);
+	FbsRtpParameters.addMid(builder, midOffset);
+	FbsRtpParameters.addCodecs(builder, codecsOffset);
+	FbsRtpParameters.addHeaderExtensions(builder, headerExtensionsOffset);
+	FbsRtpParameters.addEncodings(builder, encodingsOffset);
+	FbsRtpParameters.addRtcp(builder, rtcpOffset);
+	FbsRtpParameters.addMsid(builder, msidOffset);
 
-	return FbsRtpParameters.RtpParameters.endRtpParameters(builder);
+	return FbsRtpParameters.endRtpParameters(builder);
 }
 
 export function rtpEncodingParametersToFbs(
@@ -586,7 +927,10 @@ export function rtpEncodingParametersToFbs(
 		let rtxOffset: number | undefined;
 
 		if (encoding.rtx) {
-			rtxOffset = FbsRtpParameters.Rtx.createRtx(builder, encoding.rtx.ssrc);
+			rtxOffset = FbsRtpRtxParameters.createRtpRtxParameters(
+				builder,
+				encoding.rtx.ssrc
+			);
 		}
 
 		// Prepare scalability mode.
@@ -597,19 +941,19 @@ export function rtpEncodingParametersToFbs(
 		}
 
 		// Start serialization.
-		FbsRtpParameters.RtpEncodingParameters.startRtpEncodingParameters(builder);
+		FbsRtpEncodingParameters.startRtpEncodingParameters(builder);
 
 		// Add SSRC.
 		if (encoding.ssrc) {
-			FbsRtpParameters.RtpEncodingParameters.addSsrc(builder, encoding.ssrc);
+			FbsRtpEncodingParameters.addSsrc(builder, encoding.ssrc);
 		}
 
 		// Add Rid.
-		FbsRtpParameters.RtpEncodingParameters.addRid(builder, ridOffset);
+		FbsRtpEncodingParameters.addRid(builder, ridOffset);
 
 		// Add payload type.
 		if (encoding.codecPayloadType) {
-			FbsRtpParameters.RtpEncodingParameters.addCodecPayloadType(
+			FbsRtpEncodingParameters.addCodecPayloadType(
 				builder,
 				encoding.codecPayloadType
 			);
@@ -617,17 +961,17 @@ export function rtpEncodingParametersToFbs(
 
 		// Add RTX.
 		if (rtxOffset) {
-			FbsRtpParameters.RtpEncodingParameters.addRtx(builder, rtxOffset);
+			FbsRtpEncodingParameters.addRtx(builder, rtxOffset);
 		}
 
 		// Add DTX.
 		if (encoding.dtx !== undefined) {
-			FbsRtpParameters.RtpEncodingParameters.addDtx(builder, encoding.dtx);
+			FbsRtpEncodingParameters.addDtx(builder, encoding.dtx);
 		}
 
 		// Add scalability ode.
 		if (scalabilityModeOffset) {
-			FbsRtpParameters.RtpEncodingParameters.addScalabilityMode(
+			FbsRtpEncodingParameters.addScalabilityMode(
 				builder,
 				scalabilityModeOffset
 			);
@@ -635,24 +979,22 @@ export function rtpEncodingParametersToFbs(
 
 		// Add max bitrate.
 		if (encoding.maxBitrate !== undefined) {
-			FbsRtpParameters.RtpEncodingParameters.addMaxBitrate(
+			FbsRtpEncodingParameters.addMaxBitrate(
 				builder,
 				BigInt(encoding.maxBitrate)
 			);
 		}
 
 		// End serialization.
-		encodings.push(
-			FbsRtpParameters.RtpEncodingParameters.endRtpEncodingParameters(builder)
-		);
+		encodings.push(FbsRtpEncodingParameters.endRtpEncodingParameters(builder));
 	}
 
-	return FbsRtpParameters.RtpParameters.createEncodingsVector(
-		builder,
-		encodings
-	);
+	return FbsRtpParameters.createEncodingsVector(builder, encodings);
 }
 
+/**
+ * @knipignore
+ */
 export function parametersToFbs(
 	builder: flatbuffers.Builder,
 	parameters: Record<string, unknown>
@@ -667,42 +1009,42 @@ export function parametersToFbs(
 		if (typeof value === 'number') {
 			// Integer.
 			if (value % 1 === 0) {
-				const valueOffset = FbsRtpParameters.Integer32.createInteger32(
+				const valueOffset = FbsParametersInteger.createParametersInteger(
 					builder,
 					value
 				);
 
-				parameterOffset = FbsRtpParameters.Parameter.createParameter(
+				parameterOffset = FbsParametersEntry.createParametersEntry(
 					builder,
 					keyOffset,
-					FbsRtpParameters.Value.Integer32,
+					FbsParametersValue.ParametersInteger,
 					valueOffset
 				);
 			}
 			// Float.
 			else {
-				const valueOffset = FbsRtpParameters.Double.createDouble(
+				const valueOffset = FbsParametersDouble.createParametersDouble(
 					builder,
 					value
 				);
 
-				parameterOffset = FbsRtpParameters.Parameter.createParameter(
+				parameterOffset = FbsParametersEntry.createParametersEntry(
 					builder,
 					keyOffset,
-					FbsRtpParameters.Value.Double,
+					FbsParametersValue.ParametersDouble,
 					valueOffset
 				);
 			}
 		} else if (typeof value === 'string') {
-			const valueOffset = FbsRtpParameters.String.createString(
+			const valueOffset = FbsParametersString.createParametersString(
 				builder,
 				builder.createString(value)
 			);
 
-			parameterOffset = FbsRtpParameters.Parameter.createParameter(
+			parameterOffset = FbsParametersEntry.createParametersEntry(
 				builder,
 				keyOffset,
-				FbsRtpParameters.Value.String,
+				FbsParametersValue.ParametersString,
 				valueOffset
 			);
 		} else {
@@ -715,46 +1057,51 @@ export function parametersToFbs(
 	return fbsParameters;
 }
 
-export function rtcpFeedbackFromFbs(
-	data: FbsRtpParameters.RtcpFeedback
-): RtcpFeedback {
+/**
+ * @knipignore
+ */
+export function rtcpFeedbackFromFbs(data: FbsRtcpFeedback): RtcpFeedback {
 	return {
 		type: data.type()!,
 		parameter: data.parameter() ?? undefined,
 	};
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function parametersFromFbs(data: any): Record<string, unknown> {
+/**
+ * @knipignore
+ */
+export function parametersFromFbs(
+	data: FbsRtpCodecParameters | FbsRtpHeaderExtensionParameters
+): Record<string, unknown> {
 	const parameters: Record<string, unknown> = {};
 
 	for (let i = 0; i < data.parametersLength(); i++) {
 		const fbsParameter = data.parameters(i)!;
 
 		switch (fbsParameter.valueType()) {
-			case FbsRtpParameters.Value.Integer32: {
-				const value = new FbsRtpParameters.Integer32();
+			case FbsParametersValue.ParametersInteger: {
+				const value = new FbsParametersInteger();
 
 				fbsParameter.value(value);
-				parameters[String(fbsParameter.name())] = value.value();
+				parameters[String(fbsParameter.key())] = value.value();
 
 				break;
 			}
 
-			case FbsRtpParameters.Value.Double: {
-				const value = new FbsRtpParameters.Double();
+			case FbsParametersValue.ParametersDouble: {
+				const value = new FbsParametersDouble();
 
 				fbsParameter.value(value);
-				parameters[String(fbsParameter.name())] = value.value();
+				parameters[String(fbsParameter.key())] = value.value();
 
 				break;
 			}
 
-			case FbsRtpParameters.Value.String: {
-				const value = new FbsRtpParameters.String();
+			case FbsParametersValue.ParametersString: {
+				const value = new FbsParametersString();
 
 				fbsParameter.value(value);
-				parameters[String(fbsParameter.name())] = value.value();
+				parameters[String(fbsParameter.key())] = value.value();
 
 				break;
 			}
@@ -764,8 +1111,11 @@ export function parametersFromFbs(data: any): Record<string, unknown> {
 	return parameters;
 }
 
+/**
+ * @knipignore
+ */
 export function rtpCodecParametersFromFbs(
-	data: FbsRtpParameters.RtpCodecParameters
+	data: FbsRtpCodecParameters
 ): RtpCodecParameters {
 	const parameters = parametersFromFbs(data);
 
@@ -785,102 +1135,108 @@ export function rtpCodecParametersFromFbs(
 	};
 }
 
+/**
+ * @knipignore
+ */
 export function rtpHeaderExtensionUriFromFbs(
-	uri: FbsRtpParameters.RtpHeaderExtensionUri
+	uri: FbsRtpHeaderExtensionUriType
 ): RtpHeaderExtensionUri {
 	switch (uri) {
-		case FbsRtpParameters.RtpHeaderExtensionUri.Mid: {
+		case FbsRtpHeaderExtensionUriType.MID: {
 			return 'urn:ietf:params:rtp-hdrext:sdes:mid';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.RtpStreamId: {
+		case FbsRtpHeaderExtensionUriType.RTP_STREAM_ID: {
 			return 'urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.RepairRtpStreamId: {
+		case FbsRtpHeaderExtensionUriType.REPAIRED_RTP_STREAM_ID: {
 			return 'urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.AbsSendTime: {
+		case FbsRtpHeaderExtensionUriType.ABS_SEND_TIME: {
 			return 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.TransportWideCcDraft01: {
+		case FbsRtpHeaderExtensionUriType.TRANSPORT_WIDE_CC_01: {
 			return 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.SsrcAudioLevel: {
+		case FbsRtpHeaderExtensionUriType.SSRC_AUDIO_LEVEL: {
 			return 'urn:ietf:params:rtp-hdrext:ssrc-audio-level';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.DependencyDescriptor: {
+		case FbsRtpHeaderExtensionUriType.DEPENDENCY_DESCRIPTOR: {
 			return 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.VideoOrientation: {
+		case FbsRtpHeaderExtensionUriType.VIDEO_ORIENTATION: {
 			return 'urn:3gpp:video-orientation';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.AbsCaptureTime: {
+		case FbsRtpHeaderExtensionUriType.ABS_CAPTURE_TIME: {
 			return 'http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.PlayoutDelay: {
+		case FbsRtpHeaderExtensionUriType.PLAYOUT_DELAY: {
 			return 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay';
 		}
 
-		case FbsRtpParameters.RtpHeaderExtensionUri.MediasoupPacketId: {
+		case FbsRtpHeaderExtensionUriType.MEDIASOUP_PACKET_ID: {
 			return 'urn:mediasoup:params:rtp-hdrext:packet-id';
 		}
 	}
 }
 
+/**
+ * @knipignore
+ */
 export function rtpHeaderExtensionUriToFbs(
 	uri: RtpHeaderExtensionUri
-): FbsRtpParameters.RtpHeaderExtensionUri {
+): FbsRtpHeaderExtensionUriType {
 	switch (uri) {
 		case 'urn:ietf:params:rtp-hdrext:sdes:mid': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.Mid;
+			return FbsRtpHeaderExtensionUriType.MID;
 		}
 
 		case 'urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.RtpStreamId;
+			return FbsRtpHeaderExtensionUriType.RTP_STREAM_ID;
 		}
 
 		case 'urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.RepairRtpStreamId;
+			return FbsRtpHeaderExtensionUriType.REPAIRED_RTP_STREAM_ID;
 		}
 
 		case 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.AbsSendTime;
+			return FbsRtpHeaderExtensionUriType.ABS_SEND_TIME;
 		}
 
 		case 'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.TransportWideCcDraft01;
+			return FbsRtpHeaderExtensionUriType.TRANSPORT_WIDE_CC_01;
 		}
 
 		case 'urn:ietf:params:rtp-hdrext:ssrc-audio-level': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.SsrcAudioLevel;
+			return FbsRtpHeaderExtensionUriType.SSRC_AUDIO_LEVEL;
 		}
 
 		case 'https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.DependencyDescriptor;
+			return FbsRtpHeaderExtensionUriType.DEPENDENCY_DESCRIPTOR;
 		}
 
 		case 'urn:3gpp:video-orientation': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.VideoOrientation;
+			return FbsRtpHeaderExtensionUriType.VIDEO_ORIENTATION;
 		}
 
 		case 'http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.AbsCaptureTime;
+			return FbsRtpHeaderExtensionUriType.ABS_CAPTURE_TIME;
 		}
 
 		case 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.PlayoutDelay;
+			return FbsRtpHeaderExtensionUriType.PLAYOUT_DELAY;
 		}
 
 		case 'urn:mediasoup:params:rtp-hdrext:packet-id': {
-			return FbsRtpParameters.RtpHeaderExtensionUri.MediasoupPacketId;
+			return FbsRtpHeaderExtensionUriType.MEDIASOUP_PACKET_ID;
 		}
 
 		default: {
@@ -889,8 +1245,11 @@ export function rtpHeaderExtensionUriToFbs(
 	}
 }
 
+/**
+ * @knipignore
+ */
 export function rtpHeaderExtensionParametersFromFbs(
-	data: FbsRtpParameters.RtpHeaderExtensionParameters
+	data: FbsRtpHeaderExtensionParameters
 ): RtpHeaderExtensionParameters {
 	return {
 		uri: rtpHeaderExtensionUriFromFbs(data.uri()),
@@ -901,7 +1260,7 @@ export function rtpHeaderExtensionParametersFromFbs(
 }
 
 export function rtpEncodingParametersFromFbs(
-	data: FbsRtpParameters.RtpEncodingParameters
+	data: FbsRtpEncodingParameters
 ): RtpEncodingParameters {
 	return {
 		ssrc: data.ssrc() ?? undefined,
@@ -916,9 +1275,7 @@ export function rtpEncodingParametersFromFbs(
 	};
 }
 
-export function rtpParametersFromFbs(
-	data: FbsRtpParameters.RtpParameters
-): RtpParameters {
+export function rtpParametersFromFbs(data: FbsRtpParameters): RtpParameters {
 	const codecs = vectorFromFbs(data, 'codecs', rtpCodecParametersFromFbs);
 
 	let headerExtensions: RtpHeaderExtensionParameters[] = [];
@@ -958,56 +1315,63 @@ export function rtpParametersFromFbs(
 	};
 }
 
-export function sctpStateFromFbs(
-	fbsSctpState: FbsSctpAssociation.SctpState
-): SctpState {
+export function sctpStateFromFbs(fbsSctpState: FbsSctpState): SctpState {
 	switch (fbsSctpState) {
-		case FbsSctpAssociation.SctpState.NEW: {
+		case FbsSctpState.NEW: {
 			return 'new';
 		}
 
-		case FbsSctpAssociation.SctpState.CONNECTING: {
+		case FbsSctpState.CONNECTING: {
 			return 'connecting';
 		}
 
-		case FbsSctpAssociation.SctpState.CONNECTED: {
+		case FbsSctpState.CONNECTED: {
 			return 'connected';
 		}
 
-		case FbsSctpAssociation.SctpState.FAILED: {
+		case FbsSctpState.FAILED: {
 			return 'failed';
 		}
 
-		case FbsSctpAssociation.SctpState.CLOSED: {
+		case FbsSctpState.CLOSED: {
 			return 'closed';
 		}
 	}
 }
 
+/**
+ * @knipignore
+ */
 export function portRangeToFbs(
 	portRange: TransportPortRange = { min: 0, max: 0 }
-): FbsTransport.PortRangeT {
-	return new FbsTransport.PortRangeT(portRange.min, portRange.max);
+): FbsTransportPortRangeT {
+	return new FbsTransportPortRangeT(portRange.min, portRange.max);
 }
 
+/**
+ * @knipignore
+ */
 export function socketFlagsToFbs(
 	flags: TransportSocketFlags = {}
-): FbsTransport.SocketFlagsT {
-	return new FbsTransport.SocketFlagsT(
+): FbsTransportSocketFlagsT {
+	return new FbsTransportSocketFlagsT(
 		Boolean(flags.ipv6Only),
 		Boolean(flags.udpReusePort)
 	);
 }
 
+/**
+ * @knipignore
+ */
 export function protocolFromFbs(
-	protocol: FbsTransport.Protocol
+	protocol: FbsTransportProtocol
 ): TransportProtocol {
 	switch (protocol) {
-		case FbsTransport.Protocol.UDP: {
+		case FbsTransportProtocol.UDP: {
 			return 'udp';
 		}
 
-		case FbsTransport.Protocol.TCP: {
+		case FbsTransportProtocol.TCP: {
 			return 'tcp';
 		}
 	}
@@ -1015,32 +1379,49 @@ export function protocolFromFbs(
 
 export function protocolToFbs(
 	protocol: TransportProtocol
-): FbsTransport.Protocol {
+): FbsTransportProtocol {
 	switch (protocol) {
 		case 'udp': {
-			return FbsTransport.Protocol.UDP;
+			return FbsTransportProtocol.UDP;
 		}
 
 		case 'tcp': {
-			return FbsTransport.Protocol.TCP;
+			return FbsTransportProtocol.TCP;
 		}
 	}
 }
 
+export function listenInfoToFbs(
+	listenInfo: TransportListenInfo
+): FbsTransportListenInfoT {
+	return new FbsTransportListenInfoT(
+		protocolToFbs(listenInfo.protocol),
+		listenInfo.ip,
+		listenInfo.announcedAddress ?? listenInfo.announcedIp,
+		Boolean(listenInfo.exposeInternalIp),
+		listenInfo.port,
+		portRangeToFbs(listenInfo.portRange),
+		socketFlagsToFbs(listenInfo.flags),
+		listenInfo.sendBufferSize,
+		listenInfo.recvBufferSize,
+		listenInfo.tcpValidationTimeoutMs
+	);
+}
+
 export function sctpZeroChecksumToFbs(
 	sctpZeroChecksum: SctpZeroChecksum
-): FbsTransport.SctpZeroChecksum {
+): FbsSctpZeroChecksum {
 	switch (sctpZeroChecksum) {
 		case 'sctp-over-dtls': {
-			return FbsTransport.SctpZeroChecksum.SCTP_OVER_DTLS;
+			return FbsSctpZeroChecksum.SCTP_OVER_DTLS;
 		}
 
 		case 'trusted-network': {
-			return FbsTransport.SctpZeroChecksum.TRUSTED_NETWORK;
+			return FbsSctpZeroChecksum.TRUSTED_NETWORK;
 		}
 
 		case 'none': {
-			return FbsTransport.SctpZeroChecksum.NONE;
+			return FbsSctpZeroChecksum.NONE;
 		}
 
 		default: {
@@ -1049,29 +1430,29 @@ export function sctpZeroChecksumToFbs(
 	}
 }
 
-export function tupleFromFbs(binary: FbsTransport.Tuple): TransportTuple {
+export function tupleFromFbs(binary: FbsTransportTuple): TransportTuple {
 	return {
 		// @deprecated Use localAddress instead.
 		localIp: binary.localAddress()!,
 		localAddress: binary.localAddress()!,
 		localPort: binary.localPort(),
 		remoteIp: binary.remoteIp() ?? undefined,
-		remotePort: binary.remotePort(),
+		remotePort: binary.remotePort() ?? undefined,
 		protocol: protocolFromFbs(binary.protocol()),
 	};
 }
 
 export function transportTraceEventDataFromFbs(
-	trace: FbsTransport.TraceNotification
+	trace: FbsTransportTraceNotification
 ): TransportTraceEventData {
 	switch (trace.type()) {
-		case FbsTransport.TraceEventType.BWE: {
+		case FbsTransportTraceEventType.BWE: {
 			const direction =
-				trace.direction() === FbsCommon.TraceDirection.DIRECTION_IN
+				trace.direction() === FbsTransportTraceDirection.DIRECTION_IN
 					? 'in'
 					: 'out';
 
-			const info = new FbsTransport.BweTraceInfo();
+			const info = new FbsTransportBweTraceInfo();
 
 			trace.info(info);
 
@@ -1079,12 +1460,17 @@ export function transportTraceEventDataFromFbs(
 				type: 'bwe',
 				timestamp: Number(trace.timestamp()),
 				direction,
-				info: bweTraceInfoFromFbs(info),
+				info: {
+					desiredBitrate: Number(info.desiredBitrate()),
+					minBitrate: Number(info.minBitrate()),
+					maxBitrate: Number(info.maxBitrate()),
+					availableBitrate: Number(info.availableBitrate()),
+				},
 			};
 		}
 
-		case FbsTransport.TraceEventType.PROBATION: {
-			const info = new FbsTransport.ProbationTraceInfo();
+		case FbsTransportTraceEventType.PROBATION: {
+			const info = new FbsTransportProbationTraceInfo();
 
 			trace.info(info);
 
@@ -1092,7 +1478,7 @@ export function transportTraceEventDataFromFbs(
 				type: 'probation',
 				timestamp: Number(trace.timestamp()),
 				direction:
-					trace.direction() === FbsCommon.TraceDirection.DIRECTION_IN
+					trace.direction() === FbsTransportTraceDirection.DIRECTION_IN
 						? 'in'
 						: 'out',
 				info: info.rtpPacket()!.unpack(),
@@ -1101,8 +1487,11 @@ export function transportTraceEventDataFromFbs(
 	}
 }
 
+/**
+ * @knipignore
+ */
 export function recvRtpHeaderExtensionsFromFbs(
-	binary: FbsTransport.RecvRtpHeaderExtensions
+	binary: FbsTransportRecvRtpHeaderExtensions
 ): RecvRtpHeaderExtensions {
 	return {
 		mid: binary.mid() !== null ? binary.mid()! : undefined,
@@ -1119,94 +1508,89 @@ export function recvRtpHeaderExtensionsFromFbs(
 
 export function transportTraceEventTypeToFbs(
 	eventType: TransportTraceEventType
-): FbsTransport.TraceEventType {
+): FbsTransportTraceEventType {
 	switch (eventType) {
 		case 'probation': {
-			return FbsTransport.TraceEventType.PROBATION;
+			return FbsTransportTraceEventType.PROBATION;
 		}
 
 		case 'bwe': {
-			return FbsTransport.TraceEventType.BWE;
+			return FbsTransportTraceEventType.BWE;
 		}
 	}
 }
 
+/**
+ * @knipignore
+ */
 export function transportTraceEventTypeFromFbs(
-	eventType: FbsTransport.TraceEventType
+	eventType: FbsTransportTraceEventType
 ): TransportTraceEventType {
 	switch (eventType) {
-		case FbsTransport.TraceEventType.PROBATION: {
+		case FbsTransportTraceEventType.PROBATION: {
 			return 'probation';
 		}
 
-		case FbsTransport.TraceEventType.BWE: {
+		case FbsTransportTraceEventType.BWE: {
 			return 'bwe';
 		}
 	}
 }
 
-function bweTraceInfoFromFbs(binary: FbsTransport.BweTraceInfo): {
-	desiredBitrate: number;
-	minBitrate: number;
-	maxBitrate: number;
-	availableBitrate: number;
-} {
-	return {
-		desiredBitrate: Number(binary.desiredBitrate()),
-		minBitrate: Number(binary.minBitrate()),
-		maxBitrate: Number(binary.maxBitrate()),
-		availableBitrate: Number(binary.availableBitrate()),
-	};
-}
-
+/**
+ * @knipignore
+ */
 export function fingerprintAlgorithmFromFbs(
-	algorithm: FbsWebRtcTransport.FingerprintAlgorithm
+	algorithm: FbsFingerprintAlgorithm
 ): FingerprintAlgorithm {
 	switch (algorithm) {
-		case FbsWebRtcTransport.FingerprintAlgorithm.SHA1: {
+		case FbsFingerprintAlgorithm.SHA1: {
 			return 'sha-1';
 		}
 
-		case FbsWebRtcTransport.FingerprintAlgorithm.SHA224: {
+		case FbsFingerprintAlgorithm.SHA224: {
 			return 'sha-224';
 		}
 
-		case FbsWebRtcTransport.FingerprintAlgorithm.SHA256: {
+		case FbsFingerprintAlgorithm.SHA256: {
 			return 'sha-256';
 		}
 
-		case FbsWebRtcTransport.FingerprintAlgorithm.SHA384: {
+		case FbsFingerprintAlgorithm.SHA384: {
 			return 'sha-384';
 		}
 
-		case FbsWebRtcTransport.FingerprintAlgorithm.SHA512: {
+		case FbsFingerprintAlgorithm.SHA512: {
 			return 'sha-512';
 		}
 	}
 }
 
+/**
+ * @knipignore
+ */
 export function fingerprintAlgorithmToFbs(
 	algorithm: FingerprintAlgorithm
-): FbsWebRtcTransport.FingerprintAlgorithm {
+): FbsFingerprintAlgorithm {
 	switch (algorithm) {
 		case 'sha-1': {
-			return FbsWebRtcTransport.FingerprintAlgorithm.SHA1;
+			return FbsFingerprintAlgorithm.SHA1;
 		}
 
 		case 'sha-224': {
-			return FbsWebRtcTransport.FingerprintAlgorithm.SHA224;
+			return FbsFingerprintAlgorithm.SHA224;
 		}
 
 		case 'sha-256': {
-			return FbsWebRtcTransport.FingerprintAlgorithm.SHA256;
+			return FbsFingerprintAlgorithm.SHA256;
 		}
 
 		case 'sha-384': {
-			return FbsWebRtcTransport.FingerprintAlgorithm.SHA384;
+			return FbsFingerprintAlgorithm.SHA384;
 		}
 
 		case 'sha-512': {
-			return FbsWebRtcTransport.FingerprintAlgorithm.SHA512;
+			return FbsFingerprintAlgorithm.SHA512;
 		}
 
 		default: {
@@ -1215,113 +1599,71 @@ export function fingerprintAlgorithmToFbs(
 	}
 }
 
-export function iceStateFromFbs(
-	fbsIceState: FbsWebRtcTransport.IceState
-): IceState {
+/**
+ * @knipignore
+ */
+export function iceRoleFromFbs(role: FbsIceRole): IceRole {
+	switch (role) {
+		case FbsIceRole.CONTROLLED: {
+			return 'controlled';
+		}
+
+		case FbsIceRole.CONTROLLING: {
+			return 'controlling';
+		}
+	}
+}
+
+export function iceStateFromFbs(fbsIceState: FbsIceState): IceState {
 	switch (fbsIceState) {
-		case FbsWebRtcTransport.IceState.NEW: {
+		case FbsIceState.NEW: {
 			return 'new';
 		}
 
-		case FbsWebRtcTransport.IceState.CONNECTED: {
+		case FbsIceState.CONNECTED: {
 			return 'connected';
 		}
 
-		case FbsWebRtcTransport.IceState.COMPLETED: {
+		case FbsIceState.COMPLETED: {
 			return 'completed';
 		}
 
-		case FbsWebRtcTransport.IceState.DISCONNECTED: {
+		case FbsIceState.DISCONNECTED: {
 			return 'disconnected';
 		}
 	}
 }
 
-function iceCandidateTypeFromFbs(
-	type: FbsWebRtcTransport.IceCandidateType
+/**
+ * @knipignore
+ */
+export function iceCandidateTypeFromFbs(
+	type: FbsIceCandidateType
 ): IceCandidateType {
 	switch (type) {
-		case FbsWebRtcTransport.IceCandidateType.HOST: {
+		case FbsIceCandidateType.HOST: {
 			return 'host';
 		}
 	}
 }
 
-function iceCandidateTcpTypeFromFbs(
-	type: FbsWebRtcTransport.IceCandidateTcpType
+/**
+ * @knipignore
+ */
+export function iceCandidateTcpTypeFromFbs(
+	type: FbsIceCandidateTcpType
 ): IceCandidateTcpType {
 	switch (type) {
-		case FbsWebRtcTransport.IceCandidateTcpType.PASSIVE: {
+		case FbsIceCandidateTcpType.PASSIVE: {
 			return 'passive';
 		}
 	}
 }
 
-export function dtlsStateFromFbs(
-	fbsDtlsState: FbsWebRtcTransport.DtlsState
-): DtlsState {
-	switch (fbsDtlsState) {
-		case FbsWebRtcTransport.DtlsState.NEW: {
-			return 'new';
-		}
-
-		case FbsWebRtcTransport.DtlsState.CONNECTING: {
-			return 'connecting';
-		}
-
-		case FbsWebRtcTransport.DtlsState.CONNECTED: {
-			return 'connected';
-		}
-
-		case FbsWebRtcTransport.DtlsState.FAILED: {
-			return 'failed';
-		}
-
-		case FbsWebRtcTransport.DtlsState.CLOSED: {
-			return 'closed';
-		}
-	}
-}
-
-export function dtlsRoleFromFbs(role: FbsWebRtcTransport.DtlsRole): DtlsRole {
-	switch (role) {
-		case FbsWebRtcTransport.DtlsRole.AUTO: {
-			return 'auto';
-		}
-
-		case FbsWebRtcTransport.DtlsRole.CLIENT: {
-			return 'client';
-		}
-
-		case FbsWebRtcTransport.DtlsRole.SERVER: {
-			return 'server';
-		}
-	}
-}
-
-function dtlsRoleToFbs(role: DtlsRole): FbsWebRtcTransport.DtlsRole {
-	switch (role) {
-		case 'auto': {
-			return FbsWebRtcTransport.DtlsRole.AUTO;
-		}
-
-		case 'client': {
-			return FbsWebRtcTransport.DtlsRole.CLIENT;
-		}
-
-		case 'server': {
-			return FbsWebRtcTransport.DtlsRole.SERVER;
-		}
-
-		default: {
-			throw new TypeError(`invalid DtlsRole: ${role}`);
-		}
-	}
-}
-
-export function iceCandidateFromFbs(
-	binary: FbsWebRtcTransport.IceCandidate
-): IceCandidate {
+/**
+ * @knipignore
+ */
+export function iceCandidateFromFbs(binary: FbsIceCandidate): IceCandidate {
 	return {
 		foundation: binary.foundation()!,
 		priority: binary.priority(),
@@ -1337,9 +1679,7 @@ export function iceCandidateFromFbs(
 	};
 }
 
-export function iceParametersFromFbs(
-	binary: FbsWebRtcTransport.IceParameters
-): IceParameters {
+export function iceParametersFromFbs(binary: FbsIceParameters): IceParameters {
 	return {
 		usernameFragment: binary.usernameFragment()!,
 		password: binary.password()!,
@@ -1347,8 +1687,74 @@ export function iceParametersFromFbs(
 	};
 }
 
+export function dtlsStateFromFbs(fbsDtlsState: FbsDtlsState): DtlsState {
+	switch (fbsDtlsState) {
+		case FbsDtlsState.NEW: {
+			return 'new';
+		}
+
+		case FbsDtlsState.CONNECTING: {
+			return 'connecting';
+		}
+
+		case FbsDtlsState.CONNECTED: {
+			return 'connected';
+		}
+
+		case FbsDtlsState.FAILED: {
+			return 'failed';
+		}
+
+		case FbsDtlsState.CLOSED: {
+			return 'closed';
+		}
+	}
+}
+
+export function dtlsRoleFromFbs(role: FbsDtlsRole): DtlsRole {
+	switch (role) {
+		case FbsDtlsRole.AUTO: {
+			return 'auto';
+		}
+
+		case FbsDtlsRole.CLIENT: {
+			return 'client';
+		}
+
+		case FbsDtlsRole.SERVER: {
+			return 'server';
+		}
+	}
+}
+
+/**
+ * @knipignore
+ */
+export function dtlsRoleToFbs(role: DtlsRole): FbsDtlsRole {
+	switch (role) {
+		case 'auto': {
+			return FbsDtlsRole.AUTO;
+		}
+
+		case 'client': {
+			return FbsDtlsRole.CLIENT;
+		}
+
+		case 'server': {
+			return FbsDtlsRole.SERVER;
+		}
+
+		default: {
+			throw new TypeError(`invalid DtlsRole: ${role}`);
+		}
+	}
+}
+
+/**
+ * @knipignore
+ */
 export function dtlsParametersFromFbs(
-	binary: FbsWebRtcTransport.DtlsParameters
+	binary: FbsDtlsParameters
 ): DtlsParameters {
 	const fingerprints: DtlsFingerprint[] = [];
 
@@ -1377,7 +1783,7 @@ export function dtlsParametersToFbs(
 	for (const fingerprint of dtlsParameters.fingerprints) {
 		const algorithm = fingerprintAlgorithmToFbs(fingerprint.algorithm);
 		const valueOffset = builder.createString(fingerprint.value);
-		const fingerprintOffset = FbsWebRtcTransport.Fingerprint.createFingerprint(
+		const fingerprintOffset = FbsDtlsFingerprint.createDtlsFingerprint(
 			builder,
 			algorithm,
 			valueOffset
@@ -1386,56 +1792,55 @@ export function dtlsParametersToFbs(
 		fingerprints.push(fingerprintOffset);
 	}
 
-	const fingerprintsOffset =
-		FbsWebRtcTransport.DtlsParameters.createFingerprintsVector(
-			builder,
-			fingerprints
-		);
+	const fingerprintsOffset = FbsDtlsParameters.createFingerprintsVector(
+		builder,
+		fingerprints
+	);
 
 	const role =
 		dtlsParameters.role !== undefined
 			? dtlsRoleToFbs(dtlsParameters.role)
-			: FbsWebRtcTransport.DtlsRole.AUTO;
+			: FbsDtlsRole.AUTO;
 
-	return FbsWebRtcTransport.DtlsParameters.createDtlsParameters(
+	return FbsDtlsParameters.createDtlsParameters(
 		builder,
 		fingerprintsOffset,
 		role
 	);
 }
 
-export function producerTypeFromFbs(type: FbsRtpParameters.Type): ProducerType {
+export function producerTypeFromFbs(type: FbsRtpParametersType): ProducerType {
 	switch (type) {
-		case FbsRtpParameters.Type.SIMPLE: {
+		case FbsRtpParametersType.SIMPLE: {
 			return 'simple';
 		}
 
-		case FbsRtpParameters.Type.SIMULCAST: {
+		case FbsRtpParametersType.SIMULCAST: {
 			return 'simulcast';
 		}
 
-		case FbsRtpParameters.Type.SVC: {
+		case FbsRtpParametersType.SVC: {
 			return 'svc';
 		}
 
 		default: {
-			throw new TypeError(`invalid FbsRtpParameters.Type: ${type}`);
+			throw new TypeError(`invalid FbsRtpParametersType: ${type}`);
 		}
 	}
 }
 
-export function producerTypeToFbs(type: ProducerType): FbsRtpParameters.Type {
+export function producerTypeToFbs(type: ProducerType): FbsRtpParametersType {
 	switch (type) {
 		case 'simple': {
-			return FbsRtpParameters.Type.SIMPLE;
+			return FbsRtpParametersType.SIMPLE;
 		}
 
 		case 'simulcast': {
-			return FbsRtpParameters.Type.SIMULCAST;
+			return FbsRtpParametersType.SIMULCAST;
 		}
 
 		case 'svc': {
-			return FbsRtpParameters.Type.SVC;
+			return FbsRtpParametersType.SVC;
 		}
 
 		default: {
@@ -1446,30 +1851,30 @@ export function producerTypeToFbs(type: ProducerType): FbsRtpParameters.Type {
 
 export function producerTraceEventTypeToFbs(
 	eventType: ProducerTraceEventType
-): FbsProducer.TraceEventType {
+): FbsProducerTraceEventType {
 	switch (eventType) {
 		case 'keyframe': {
-			return FbsProducer.TraceEventType.KEYFRAME;
+			return FbsProducerTraceEventType.KEYFRAME;
 		}
 
 		case 'fir': {
-			return FbsProducer.TraceEventType.FIR;
+			return FbsProducerTraceEventType.FIR;
 		}
 
 		case 'nack': {
-			return FbsProducer.TraceEventType.NACK;
+			return FbsProducerTraceEventType.NACK;
 		}
 
 		case 'pli': {
-			return FbsProducer.TraceEventType.PLI;
+			return FbsProducerTraceEventType.PLI;
 		}
 
 		case 'rtp': {
-			return FbsProducer.TraceEventType.RTP;
+			return FbsProducerTraceEventType.RTP;
 		}
 
 		case 'sr': {
-			return FbsProducer.TraceEventType.SR;
+			return FbsProducerTraceEventType.SR;
 		}
 
 		default: {
@@ -1479,36 +1884,36 @@ export function producerTraceEventTypeToFbs(
 }
 
 export function producerTraceEventTypeFromFbs(
-	eventType: FbsProducer.TraceEventType
+	eventType: FbsProducerTraceEventType
 ): ProducerTraceEventType {
 	switch (eventType) {
-		case FbsProducer.TraceEventType.KEYFRAME: {
+		case FbsProducerTraceEventType.KEYFRAME: {
 			return 'keyframe';
 		}
 
-		case FbsProducer.TraceEventType.FIR: {
+		case FbsProducerTraceEventType.FIR: {
 			return 'fir';
 		}
 
-		case FbsProducer.TraceEventType.NACK: {
+		case FbsProducerTraceEventType.NACK: {
 			return 'nack';
 		}
 
-		case FbsProducer.TraceEventType.PLI: {
+		case FbsProducerTraceEventType.PLI: {
 			return 'pli';
 		}
 
-		case FbsProducer.TraceEventType.RTP: {
+		case FbsProducerTraceEventType.RTP: {
 			return 'rtp';
 		}
 
-		case FbsProducer.TraceEventType.SR: {
+		case FbsProducerTraceEventType.SR: {
 			return 'sr';
 		}
 	}
 }
 
-export function producerScoreFromFbs(binary: FbsProducer.Score): ProducerScore {
+export function producerScoreFromFbs(binary: FbsProducerScore): ProducerScore {
 	return {
 		encodingIdx: binary.encodingIdx(),
 		ssrc: binary.ssrc(),
@@ -1518,27 +1923,21 @@ export function producerScoreFromFbs(binary: FbsProducer.Score): ProducerScore {
 }
 
 export function producerTraceEventDataFromFbs(
-	trace: FbsProducer.TraceNotification
+	trace: FbsProducerTraceNotification
 ): ProducerTraceEventData {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let info: any;
-
-	if (trace.infoType() !== FbsProducer.TraceInfo.NONE) {
-		const accessor = trace.info.bind(trace);
-
-		info = FbsProducerTraceInfo.unionToTraceInfo(trace.infoType(), accessor);
-
-		trace.info(info);
-	}
+	const info = fbsUnionToProducerTraceInfo(
+		trace.infoType(),
+		trace.info.bind(trace)
+	);
 
 	return {
 		type: producerTraceEventTypeFromFbs(trace.type()),
 		timestamp: Number(trace.timestamp()),
 		direction:
-			trace.direction() === FbsCommon.TraceDirection.DIRECTION_IN
+			trace.direction() === FbsProducerTraceDirection.DIRECTION_IN
 				? 'in'
 				: 'out',
-		info: info?.unpack(),
+		info: info ? { ...info.unpack() } : undefined,
 	};
 }
 
@@ -1550,7 +1949,7 @@ export function producerTraceEventDataFromFbs(
  *   response. It is not checked.
  */
 export function statsFromFbs<T extends Stats>(
-	binary: FbsStats.GetStatsResponse
+	binary: FbsStatsCollectorGetStatsResponse
 ): T[] {
 	const stats: Stats[] = [];
 
@@ -1559,78 +1958,269 @@ export function statsFromFbs<T extends Stats>(
 		const type = item.dataType();
 
 		switch (type) {
-			case FbsStats.StatsData.CertificateStats: {
-				stats.push(
-					certificateStatsFromFbs(item.data(new FbsStats.CertificateStats()))
-				);
+			case FbsStatsCollectorStatsData.CertificateStats: {
+				const stat: FbsCertificateStats = item.data(new FbsCertificateStats());
+				const certificateStats: CertificateStats = {
+					id: stat.id()!,
+					type: 'certificate',
+					timestamp: Number(stat.timestamp()),
+					fingerprint: stat.fingerprint()!,
+					fingerprintAlgorithm: fingerprintAlgorithmFromFbs(
+						stat.fingerprintAlgorithm()
+					),
+					base64Certificate: stat.base64Certificate()!,
+				};
+
+				stats.push(certificateStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.SctpTransportStats: {
-				stats.push(
-					sctpTransportStatsFromFbs(
-						item.data(new FbsStats.SctpTransportStats())
-					)
+			case FbsStatsCollectorStatsData.SctpTransportStats: {
+				const stat: FbsSctpTransportStats = item.data(
+					new FbsSctpTransportStats()
 				);
+				const sctpTransportStats: SctpTransportStats = {
+					id: stat.id()!,
+					type: 'sctp-transport',
+					timestamp: Number(stat.timestamp()),
+					transportId: stat.transportId()!,
+					state: sctpStateFromFbs(stat.state()),
+					smoothedRoundTripTime: stat.smoothedRoundTripTime() ?? undefined,
+					congestionWindow: Number(stat.congestionWindow()),
+					receiverWindow: stat.receiverWindow(),
+					mtu: stat.mtu(),
+					unackData: Number(stat.unackData()),
+					packetsSent: Number(stat.packetsSent()),
+					packetsReceived: Number(stat.packetsReceived()),
+					messagesSent: Number(stat.messagesSent()),
+					messagesReceived: Number(stat.messagesReceived()),
+					retransmittedPacketsSent: Number(stat.retransmittedPacketsSent()),
+					retransmittedBytesSent: Number(stat.retransmittedBytesSent()),
+				};
+
+				stats.push(sctpTransportStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.InboundRtpStats: {
-				stats.push(
-					inboundRtpStatsFromFbs(item.data(new FbsStats.InboundRtpStats()))
-				);
+			case FbsStatsCollectorStatsData.InboundRtpStats: {
+				const stat: FbsInboundRtpStats = item.data(new FbsInboundRtpStats());
+				let bitrateByLayer: Record<string, number> | undefined;
+
+				if (stat.bitrateByLayerLength() > 0) {
+					bitrateByLayer = {};
+
+					for (let j = 0; j < stat.bitrateByLayerLength(); ++j) {
+						const entry = stat.bitrateByLayer(j)!;
+
+						bitrateByLayer[entry.layer()!] = Number(entry.bitrate());
+					}
+				}
+
+				const inboundRtpStats: InboundRtpStats = {
+					id: stat.id()!,
+					type: 'inbound-rtp',
+					timestamp: Number(stat.timestamp()),
+					ssrc: stat.ssrc(),
+					kind: mediaKindFromFbs(stat.kind()),
+					transportId: stat.transportId()!,
+					codecId: stat.codecId()!,
+					remoteId: stat.remoteId() ?? undefined,
+					mid: stat.mid() ?? undefined,
+					rid: stat.rid() ?? undefined,
+					rtxSsrc: stat.rtxSsrc() ?? undefined,
+					packetsReceived: Number(stat.packetsReceived()),
+					bytesReceived: Number(stat.bytesReceived()),
+					headerBytesReceived: Number(stat.headerBytesReceived()),
+					packetsLost: Number(stat.packetsLost()),
+					fractionLost: stat.fractionLost(),
+					jitter: stat.jitter(),
+					packetsDiscarded: Number(stat.packetsDiscarded()),
+					retransmittedPacketsReceived: toOptionalNumber(
+						stat.retransmittedPacketsReceived()
+					),
+					retransmittedBytesReceived: toOptionalNumber(
+						stat.retransmittedBytesReceived()
+					),
+					packetsRepaired: Number(stat.packetsRepaired()),
+					nackCount: Number(stat.nackCount()),
+					pliCount: Number(stat.pliCount()),
+					firCount: Number(stat.firCount()),
+					lastPacketReceivedTimestamp: toOptionalNumber(
+						stat.lastPacketReceivedTimestamp()
+					),
+					voiceActivityFlag: stat.voiceActivityFlag() ?? undefined,
+					score: stat.score(),
+					bitrate: Number(stat.bitrate()),
+					bitrateByLayer,
+				};
+
+				stats.push(inboundRtpStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.RemoteOutboundRtpStats: {
-				stats.push(
-					remoteOutboundRtpStatsFromFbs(
-						item.data(new FbsStats.RemoteOutboundRtpStats())
-					)
+			case FbsStatsCollectorStatsData.RemoteOutboundRtpStats: {
+				const stat: FbsRemoteOutboundRtpStats = item.data(
+					new FbsRemoteOutboundRtpStats()
 				);
+				const remoteOutboundRtpStats: RemoteOutboundRtpStats = {
+					id: stat.id()!,
+					type: 'remote-outbound-rtp',
+					timestamp: Number(stat.timestamp()),
+					ssrc: stat.ssrc(),
+					kind: mediaKindFromFbs(stat.kind()),
+					transportId: stat.transportId()!,
+					codecId: stat.codecId()!,
+					localId: stat.localId()!,
+					packetsSent: Number(stat.packetsSent()),
+					bytesSent: Number(stat.bytesSent()),
+					remoteTimestamp: toOptionalNumber(stat.remoteTimestamp()),
+					reportsSent: Number(stat.reportsSent()),
+					roundTripTime: stat.roundTripTime() ?? undefined,
+					totalRoundTripTime: stat.totalRoundTripTime() ?? undefined,
+					roundTripTimeMeasurements: toOptionalNumber(
+						stat.roundTripTimeMeasurements()
+					),
+				};
+
+				stats.push(remoteOutboundRtpStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.OutboundRtpStats: {
-				stats.push(
-					outboundRtpStatsFromFbs(item.data(new FbsStats.OutboundRtpStats()))
-				);
+			case FbsStatsCollectorStatsData.OutboundRtpStats: {
+				const stat: FbsOutboundRtpStats = item.data(new FbsOutboundRtpStats());
+				const outboundRtpStats: OutboundRtpStats = {
+					id: stat.id()!,
+					type: 'outbound-rtp',
+					timestamp: Number(stat.timestamp()),
+					ssrc: stat.ssrc(),
+					kind: mediaKindFromFbs(stat.kind()),
+					transportId: stat.transportId()!,
+					codecId: stat.codecId()!,
+					remoteId: stat.remoteId() ?? undefined,
+					mid: stat.mid() ?? undefined,
+					rid: stat.rid() ?? undefined,
+					rtxSsrc: stat.rtxSsrc() ?? undefined,
+					active: stat.active(),
+					scalabilityMode: stat.scalabilityMode() ?? undefined,
+					lastPacketSentTimestamp: toOptionalNumber(
+						stat.lastPacketSentTimestamp()
+					),
+					voiceActivityFlag: stat.voiceActivityFlag() ?? undefined,
+					packetsSent: Number(stat.packetsSent()),
+					bytesSent: Number(stat.bytesSent()),
+					headerBytesSent: Number(stat.headerBytesSent()),
+					retransmittedPacketsSent: Number(stat.retransmittedPacketsSent()),
+					retransmittedBytesSent: Number(stat.retransmittedBytesSent()),
+					nackCount: Number(stat.nackCount()),
+					pliCount: Number(stat.pliCount()),
+					firCount: Number(stat.firCount()),
+					score: stat.score(),
+					bitrate: Number(stat.bitrate()),
+				};
+
+				stats.push(outboundRtpStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.RemoteInboundRtpStats: {
-				stats.push(
-					remoteInboundRtpStatsFromFbs(
-						item.data(new FbsStats.RemoteInboundRtpStats())
-					)
+			case FbsStatsCollectorStatsData.RemoteInboundRtpStats: {
+				const stat: FbsRemoteInboundRtpStats = item.data(
+					new FbsRemoteInboundRtpStats()
 				);
+				const remoteInboundRtpStats: RemoteInboundRtpStats = {
+					id: stat.id()!,
+					type: 'remote-inbound-rtp',
+					timestamp: Number(stat.timestamp()),
+					ssrc: stat.ssrc(),
+					kind: mediaKindFromFbs(stat.kind()),
+					transportId: stat.transportId()!,
+					codecId: stat.codecId()!,
+					localId: stat.localId()!,
+					packetsReceived: Number(stat.packetsReceived()),
+					packetsLost: Number(stat.packetsLost()),
+					fractionLost: stat.fractionLost(),
+					reportsReceived: Number(stat.reportsReceived()),
+					jitter: stat.jitter(),
+					roundTripTime: stat.roundTripTime() ?? undefined,
+					totalRoundTripTime: stat.totalRoundTripTime() ?? undefined,
+					roundTripTimeMeasurements: toOptionalNumber(
+						stat.roundTripTimeMeasurements()
+					),
+				};
+
+				stats.push(remoteInboundRtpStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.CodecStats: {
-				stats.push(codecStatsFromFbs(item.data(new FbsStats.CodecStats())));
+			case FbsStatsCollectorStatsData.CodecStats: {
+				const stat: FbsCodecStats = item.data(new FbsCodecStats());
+				const codecStats: CodecStats = {
+					id: stat.id()!,
+					type: 'codec',
+					timestamp: Number(stat.timestamp()),
+					transportId: stat.transportId()!,
+					payloadType: stat.payloadType(),
+					mimeType: stat.mimeType()!,
+					clockRate: stat.clockRate(),
+					channels: stat.channels() ?? undefined,
+					sdpFmtpLine: stat.sdpFmtpLine() ?? undefined,
+				};
+
+				stats.push(codecStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.DataProducerStats: {
-				stats.push(
-					dataProducerStatsFromFbs(item.data(new FbsStats.DataProducerStats()))
+			case FbsStatsCollectorStatsData.DataProducerStats: {
+				const stat: FbsDataProducerStats = item.data(
+					new FbsDataProducerStats()
 				);
+				const sctpStreamId = stat.sctpStreamId();
+				const sctpState = stat.sctpState();
+				const dataProducerStats: DataProducerStats = {
+					id: stat.id()!,
+					type: 'data-producer',
+					timestamp: Number(stat.timestamp()),
+					label: stat.label()!,
+					protocol: stat.protocol()!,
+					sctpStreamId: sctpStreamId ?? undefined,
+					sctpState:
+						sctpState != null ? sctpStateFromFbs(sctpState) : undefined,
+					messagesReceived: Number(stat.messagesReceived()),
+					bytesReceived: Number(stat.bytesReceived()),
+				};
+
+				stats.push(dataProducerStats);
 
 				break;
 			}
 
-			case FbsStats.StatsData.DataConsumerStats: {
-				stats.push(
-					dataConsumerStatsFromFbs(item.data(new FbsStats.DataConsumerStats()))
+			case FbsStatsCollectorStatsData.DataConsumerStats: {
+				const stat: FbsDataConsumerStats = item.data(
+					new FbsDataConsumerStats()
 				);
+				const sctpStreamId = stat.sctpStreamId();
+				const sctpState = stat.sctpState();
+				const dataConsumerStats: DataConsumerStats = {
+					id: stat.id()!,
+					type: 'data-consumer',
+					timestamp: Number(stat.timestamp()),
+					label: stat.label()!,
+					protocol: stat.protocol()!,
+					sctpStreamId: sctpStreamId ?? undefined,
+					sctpState:
+						sctpState != null ? sctpStateFromFbs(sctpState) : undefined,
+					messagesSent: Number(stat.messagesSent()),
+					bytesSent: Number(stat.bytesSent()),
+					bufferedAmount: stat.bufferedAmount(),
+				};
+
+				stats.push(dataConsumerStats);
 
 				break;
 			}
@@ -1646,236 +2236,6 @@ export function statsFromFbs<T extends Stats>(
 	}
 
 	return stats as T[];
-}
-
-function certificateStatsFromFbs(
-	binary: FbsStats.CertificateStats
-): CertificateStats {
-	return {
-		id: binary.id()!,
-		type: 'certificate',
-		timestamp: Number(binary.timestamp()),
-		fingerprint: binary.fingerprint()!,
-		fingerprintAlgorithm: fingerprintAlgorithmFromFbs(
-			binary.fingerprintAlgorithm()
-		),
-		base64Certificate: binary.base64Certificate()!,
-	};
-}
-
-function sctpTransportStatsFromFbs(
-	binary: FbsStats.SctpTransportStats
-): SctpTransportStats {
-	return {
-		id: binary.id()!,
-		type: 'sctp-transport',
-		timestamp: Number(binary.timestamp()),
-		transportId: binary.transportId()!,
-		state: sctpStateFromFbs(binary.state()),
-		smoothedRoundTripTime: binary.smoothedRoundTripTime() ?? undefined,
-		congestionWindow: Number(binary.congestionWindow()),
-		receiverWindow: binary.receiverWindow(),
-		mtu: binary.mtu(),
-		unackData: Number(binary.unackData()),
-		packetsSent: Number(binary.packetsSent()),
-		packetsReceived: Number(binary.packetsReceived()),
-		messagesSent: Number(binary.messagesSent()),
-		messagesReceived: Number(binary.messagesReceived()),
-		retransmittedPacketsSent: Number(binary.retransmittedPacketsSent()),
-		retransmittedBytesSent: Number(binary.retransmittedBytesSent()),
-	};
-}
-
-function inboundRtpStatsFromFbs(
-	binary: FbsStats.InboundRtpStats
-): InboundRtpStats {
-	let bitrateByLayer: Record<string, number> | undefined;
-
-	if (binary.bitrateByLayerLength() > 0) {
-		bitrateByLayer = {};
-
-		for (let i = 0; i < binary.bitrateByLayerLength(); ++i) {
-			const entry = binary.bitrateByLayer(i)!;
-
-			bitrateByLayer[entry.layer()!] = Number(entry.bitrate());
-		}
-	}
-
-	return {
-		id: binary.id()!,
-		type: 'inbound-rtp',
-		timestamp: Number(binary.timestamp()),
-		ssrc: binary.ssrc(),
-		kind:
-			binary.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		transportId: binary.transportId()!,
-		codecId: binary.codecId()!,
-		remoteId: binary.remoteId() ?? undefined,
-		mid: binary.mid() ?? undefined,
-		rid: binary.rid() ?? undefined,
-		rtxSsrc: binary.rtxSsrc() ?? undefined,
-		packetsReceived: Number(binary.packetsReceived()),
-		bytesReceived: Number(binary.bytesReceived()),
-		headerBytesReceived: Number(binary.headerBytesReceived()),
-		packetsLost: Number(binary.packetsLost()),
-		fractionLost: binary.fractionLost(),
-		jitter: binary.jitter(),
-		packetsDiscarded: Number(binary.packetsDiscarded()),
-		retransmittedPacketsReceived: toOptionalNumber(
-			binary.retransmittedPacketsReceived()
-		),
-		retransmittedBytesReceived: toOptionalNumber(
-			binary.retransmittedBytesReceived()
-		),
-		packetsRepaired: Number(binary.packetsRepaired()),
-		nackCount: Number(binary.nackCount()),
-		pliCount: Number(binary.pliCount()),
-		firCount: Number(binary.firCount()),
-		lastPacketReceivedTimestamp: toOptionalNumber(
-			binary.lastPacketReceivedTimestamp()
-		),
-		voiceActivityFlag: binary.voiceActivityFlag() ?? undefined,
-		score: binary.score(),
-		bitrate: Number(binary.bitrate()),
-		bitrateByLayer,
-	};
-}
-
-function remoteOutboundRtpStatsFromFbs(
-	binary: FbsStats.RemoteOutboundRtpStats
-): RemoteOutboundRtpStats {
-	return {
-		id: binary.id()!,
-		type: 'remote-outbound-rtp',
-		timestamp: Number(binary.timestamp()),
-		ssrc: binary.ssrc(),
-		kind:
-			binary.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		transportId: binary.transportId()!,
-		codecId: binary.codecId()!,
-		localId: binary.localId()!,
-		packetsSent: Number(binary.packetsSent()),
-		bytesSent: Number(binary.bytesSent()),
-		remoteTimestamp: toOptionalNumber(binary.remoteTimestamp()),
-		reportsSent: Number(binary.reportsSent()),
-		roundTripTime: binary.roundTripTime() ?? undefined,
-		totalRoundTripTime: binary.totalRoundTripTime() ?? undefined,
-		roundTripTimeMeasurements: toOptionalNumber(
-			binary.roundTripTimeMeasurements()
-		),
-	};
-}
-
-function outboundRtpStatsFromFbs(
-	binary: FbsStats.OutboundRtpStats
-): OutboundRtpStats {
-	return {
-		id: binary.id()!,
-		type: 'outbound-rtp',
-		timestamp: Number(binary.timestamp()),
-		ssrc: binary.ssrc(),
-		kind:
-			binary.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		transportId: binary.transportId()!,
-		codecId: binary.codecId()!,
-		remoteId: binary.remoteId() ?? undefined,
-		mid: binary.mid() ?? undefined,
-		rid: binary.rid() ?? undefined,
-		rtxSsrc: binary.rtxSsrc() ?? undefined,
-		active: binary.active(),
-		scalabilityMode: binary.scalabilityMode() ?? undefined,
-		lastPacketSentTimestamp: toOptionalNumber(binary.lastPacketSentTimestamp()),
-		voiceActivityFlag: binary.voiceActivityFlag() ?? undefined,
-		packetsSent: Number(binary.packetsSent()),
-		bytesSent: Number(binary.bytesSent()),
-		headerBytesSent: Number(binary.headerBytesSent()),
-		retransmittedPacketsSent: Number(binary.retransmittedPacketsSent()),
-		retransmittedBytesSent: Number(binary.retransmittedBytesSent()),
-		nackCount: Number(binary.nackCount()),
-		pliCount: Number(binary.pliCount()),
-		firCount: Number(binary.firCount()),
-		score: binary.score(),
-		bitrate: Number(binary.bitrate()),
-	};
-}
-
-function remoteInboundRtpStatsFromFbs(
-	binary: FbsStats.RemoteInboundRtpStats
-): RemoteInboundRtpStats {
-	return {
-		id: binary.id()!,
-		type: 'remote-inbound-rtp',
-		timestamp: Number(binary.timestamp()),
-		ssrc: binary.ssrc(),
-		kind:
-			binary.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		transportId: binary.transportId()!,
-		codecId: binary.codecId()!,
-		localId: binary.localId()!,
-		packetsReceived: Number(binary.packetsReceived()),
-		packetsLost: Number(binary.packetsLost()),
-		fractionLost: binary.fractionLost(),
-		reportsReceived: Number(binary.reportsReceived()),
-		jitter: binary.jitter(),
-		roundTripTime: binary.roundTripTime() ?? undefined,
-		totalRoundTripTime: binary.totalRoundTripTime() ?? undefined,
-		roundTripTimeMeasurements: toOptionalNumber(
-			binary.roundTripTimeMeasurements()
-		),
-	};
-}
-
-function codecStatsFromFbs(binary: FbsStats.CodecStats): CodecStats {
-	return {
-		id: binary.id()!,
-		type: 'codec',
-		timestamp: Number(binary.timestamp()),
-		transportId: binary.transportId()!,
-		payloadType: binary.payloadType(),
-		mimeType: binary.mimeType()!,
-		clockRate: binary.clockRate(),
-		channels: binary.channels() ?? undefined,
-		sdpFmtpLine: binary.sdpFmtpLine() ?? undefined,
-	};
-}
-
-function dataProducerStatsFromFbs(
-	binary: FbsStats.DataProducerStats
-): DataProducerStats {
-	const sctpStreamId = binary.sctpStreamId();
-	const sctpState = binary.sctpState();
-
-	return {
-		id: binary.id()!,
-		type: 'data-producer',
-		timestamp: Number(binary.timestamp()),
-		label: binary.label()!,
-		protocol: binary.protocol()!,
-		sctpStreamId: sctpStreamId ?? undefined,
-		sctpState: sctpState != null ? sctpStateFromFbs(sctpState) : undefined,
-		messagesReceived: Number(binary.messagesReceived()),
-		bytesReceived: Number(binary.bytesReceived()),
-	};
-}
-
-function dataConsumerStatsFromFbs(
-	binary: FbsStats.DataConsumerStats
-): DataConsumerStats {
-	const sctpStreamId = binary.sctpStreamId();
-	const sctpState = binary.sctpState();
-
-	return {
-		id: binary.id()!,
-		type: 'data-consumer',
-		timestamp: Number(binary.timestamp()),
-		label: binary.label()!,
-		protocol: binary.protocol()!,
-		sctpStreamId: sctpStreamId ?? undefined,
-		sctpState: sctpState != null ? sctpStateFromFbs(sctpState) : undefined,
-		messagesSent: Number(binary.messagesSent()),
-		bytesSent: Number(binary.bytesSent()),
-		bufferedAmount: binary.bufferedAmount(),
-	};
 }
 
 /**

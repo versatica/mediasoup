@@ -16,7 +16,7 @@ namespace RTC
 
 		/* Instance methods. */
 
-		RtpCodecParameters::RtpCodecParameters(const FBS::RtpParameters::RtpCodecParameters* data)
+		RtpCodecParameters::RtpCodecParameters(const FBS::RTC::RTP::RtpCodecParameters* data)
 		  : payloadType(data->payloadType()), clockRate(data->clockRate())
 		{
 			MS_TRACE();
@@ -38,13 +38,13 @@ namespace RTC
 			}
 
 			// `parameters` is optional.
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtpCodecParameters::VT_PARAMETERS))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtpCodecParameters::VT_PARAMETERS))
 			{
 				this->parameters.Set(data->parameters());
 			}
 
 			// `rtcpFeedback` is optional.
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtpCodecParameters::VT_RTCPFEEDBACK))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtpCodecParameters::VT_RTCPFEEDBACK))
 			{
 				this->rtcpFeedback.reserve(data->rtcpFeedback()->size());
 
@@ -58,14 +58,14 @@ namespace RTC
 			CheckCodec();
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::RtpCodecParameters> RtpCodecParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpCodecParameters> RtpCodecParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
 			const auto parameters = this->parameters.FillBuffer(builder);
 
-			std::vector<flatbuffers::Offset<FBS::RtpParameters::RtcpFeedback>> rtcpFeedback;
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtcpFeedback>> rtcpFeedback;
 
 			rtcpFeedback.reserve(this->rtcpFeedback.size());
 
@@ -74,7 +74,7 @@ namespace RTC
 				rtcpFeedback.emplace_back(fb.FillBuffer(builder));
 			}
 
-			return FBS::RtpParameters::CreateRtpCodecParametersDirect(
+			return FBS::RTC::RTP::CreateRtpCodecParametersDirect(
 			  builder,
 			  this->mimeType.ToString().c_str(),
 			  this->payloadType,
@@ -98,7 +98,7 @@ namespace RTC
 			const std::string statsId     = "codec-" + std::to_string(this->payloadType) + "-" + ownerId;
 			const std::string sdpFmtpLine = this->parameters.Stringify();
 
-			const auto statsOffset = FBS::Stats::CreateCodecStatsDirect(
+			const auto statsOffset = FBS::RTC::RTP::CreateCodecStatsDirect(
 			  builder,
 			  statsId.c_str(),
 			  timestamp,
@@ -111,7 +111,7 @@ namespace RTC
 			    : flatbuffers::nullopt,
 			  sdpFmtpLine.empty() ? nullptr : sdpFmtpLine.c_str());
 
-			statsCollector.Add(builder, FBS::Stats::StatsData::CodecStats, statsOffset.Union());
+			statsCollector.Add(builder, FBS::RTC::StatsCollectorStatsData::CodecStats, statsOffset.Union());
 
 			return statsId;
 		}

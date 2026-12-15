@@ -6,7 +6,7 @@
 #include "RTC/ICE/StunPacket.hpp"
 #include "RTC/TransportTuple.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/webRtcTransport.h>
+#include <FBS/RTC/ICE/IceServer.h>
 #include <ankerl/unordered_dense.h>
 #include <list>
 #include <string>
@@ -68,7 +68,7 @@ namespace RTC
 		public:
 			static const std::string& IceStateToString(IceState iceState);
 
-			static FBS::WebRtcTransport::IceState IceStateToFbs(IceState state);
+			static FBS::RTC::ICE::IceState IceStateToFbs(IceState state);
 
 		private:
 			static const ankerl::unordered_dense::map<IceState, std::string> IceState2String;

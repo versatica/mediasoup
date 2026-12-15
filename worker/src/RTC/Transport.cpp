@@ -26,8 +26,7 @@
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "RTC/SubchannelsCodec.hpp"
 #include "Utils.hpp"
-#include <FBS/sctpAssociation.h>
-#include <FBS/stats.h>
+#include <FBS/RTC/SCTP/sctpDictionaries.h>
 #ifdef MS_RTC_LOGGER_RTP
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #endif
@@ -62,7 +61,7 @@ namespace RTC
 	  SharedInterface* shared,
 	  const std::string& id,
 	  RTC::Transport::Listener* listener,
-	  const FBS::Transport::Options* options,
+	  const FBS::RTC::TransportOptions* options,
 	  bool requireSctpStateCookieAuthentication,
 	  size_t maxSubchannelsHeaderLen)
 	  : id(id),
@@ -177,7 +176,7 @@ namespace RTC
 
 			switch (options->sctpZeroChecksum())
 			{
-				case FBS::Transport::SctpZeroChecksum::SCTP_OVER_DTLS:
+				case FBS::RTC::SCTP::SctpZeroChecksum::SCTP_OVER_DTLS:
 				{
 					zeroChecksumAlternateErrorDetectionMethod =
 					  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::SCTP_OVER_DTLS;
@@ -185,7 +184,7 @@ namespace RTC
 					break;
 				}
 
-				case FBS::Transport::SctpZeroChecksum::TRUSTED_NETWORK:
+				case FBS::RTC::SCTP::SctpZeroChecksum::TRUSTED_NETWORK:
 				{
 					zeroChecksumAlternateErrorDetectionMethod =
 					  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::TRUSTED_NETWORK;
@@ -288,7 +287,7 @@ namespace RTC
 		this->listener->OnTransportListenServerClosed(this);
 	}
 
-	flatbuffers::Offset<FBS::Transport::Dump> Transport::FillBufferBase(
+	flatbuffers::Offset<FBS::RTC::TransportBaseDump> Transport::FillBufferBase(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -310,21 +309,21 @@ namespace RTC
 		}
 
 		// Add mapSsrcConsumerId.
-		std::vector<flatbuffers::Offset<FBS::Common::Uint32String>> mapSsrcConsumerId;
+		std::vector<flatbuffers::Offset<FBS::RTC::TransportSsrcConsumerEntry>> mapSsrcConsumerId;
 
 		for (const auto& [ssrc, consumer] : this->mapSsrcConsumer)
 		{
 			mapSsrcConsumerId.emplace_back(
-			  FBS::Common::CreateUint32StringDirect(builder, ssrc, consumer->id.c_str()));
+			  FBS::RTC::CreateTransportSsrcConsumerEntryDirect(builder, ssrc, consumer->id.c_str()));
 		}
 
 		// Add mapRtxSsrcConsumerId.
-		std::vector<flatbuffers::Offset<FBS::Common::Uint32String>> mapRtxSsrcConsumerId;
+		std::vector<flatbuffers::Offset<FBS::RTC::TransportSsrcConsumerEntry>> mapRtxSsrcConsumerId;
 
 		for (const auto& [ssrc, consumer] : this->mapRtxSsrcConsumer)
 		{
 			mapRtxSsrcConsumerId.emplace_back(
-			  FBS::Common::CreateUint32StringDirect(builder, ssrc, consumer->id.c_str()));
+			  FBS::RTC::CreateTransportSsrcConsumerEntryDirect(builder, ssrc, consumer->id.c_str()));
 		}
 
 		// Add dataProducerIds.
@@ -344,7 +343,7 @@ namespace RTC
 		}
 
 		// Add recvRtpExtensionMapping.
-		const auto recvRtpHeaderExtensions = FBS::Transport::CreateRecvRtpHeaderExtensions(
+		const auto recvRtpHeaderExtensions = FBS::RTC::CreateTransportRecvRtpHeaderExtensions(
 		  builder,
 		  this->recvRtpExtensionMapping.mid != 0
 		    ? flatbuffers::Optional<uint8_t>(this->recvRtpExtensionMapping.mid)
@@ -364,12 +363,12 @@ namespace RTC
 
 		const auto rtpListenerOffset = this->rtpListener.FillBuffer(builder);
 
-		flatbuffers::Offset<FBS::SctpParameters::SctpParameters> sctpParameters;
-		FBS::SctpAssociation::SctpState sctpState{ FBS::SctpAssociation::SctpState::NEW };
-		flatbuffers::Offset<FBS::SctpAssociation::SctpNegotiatedCapabilities> sctpNegotiatedCapabilities;
+		flatbuffers::Offset<FBS::RTC::SCTP::SctpParameters> sctpParameters;
+		FBS::RTC::SCTP::SctpState sctpState{ FBS::RTC::SCTP::SctpState::NEW };
+		flatbuffers::Offset<FBS::RTC::SCTP::SctpNegotiatedCapabilities> sctpNegotiatedCapabilities;
 
 		// Add sctpListener.
-		flatbuffers::Offset<FBS::Transport::SctpListener> sctpListener;
+		flatbuffers::Offset<FBS::RTC::SctpListenerDump> sctpListener;
 
 		if (this->sctpAssociation)
 		{
@@ -381,7 +380,7 @@ namespace RTC
 			  this->sctpAssociation->GetAssociationState());
 
 			// Add sctpNegotiatedCapabilities.
-			sctpNegotiatedCapabilities = FBS::SctpAssociation::CreateSctpNegotiatedCapabilities(
+			sctpNegotiatedCapabilities = FBS::RTC::SCTP::CreateSctpNegotiatedCapabilities(
 			  builder,
 			  this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
 			  this->sctpAssociation->GetNegotiatedMaxInboundStreams());
@@ -391,18 +390,18 @@ namespace RTC
 		}
 
 		// Add traceEventTypes.
-		std::vector<FBS::Transport::TraceEventType> traceEventTypes;
+		std::vector<FBS::RTC::TransportTraceEventType> traceEventTypes;
 
 		if (this->traceEventTypes.probation)
 		{
-			traceEventTypes.emplace_back(FBS::Transport::TraceEventType::PROBATION);
+			traceEventTypes.emplace_back(FBS::RTC::TransportTraceEventType::PROBATION);
 		}
 		if (this->traceEventTypes.bwe)
 		{
-			traceEventTypes.emplace_back(FBS::Transport::TraceEventType::BWE);
+			traceEventTypes.emplace_back(FBS::RTC::TransportTraceEventType::BWE);
 		}
 
-		return FBS::Transport::CreateDumpDirect(
+		return FBS::RTC::CreateTransportBaseDumpDirect(
 		  builder,
 		  this->id.c_str(),
 		  this->direct,
@@ -417,7 +416,7 @@ namespace RTC
 		  this->maxSendMessageSize,
 		  this->maxReceiveMessageSize,
 		  sctpParameters,
-		  this->sctpAssociation ? flatbuffers::Optional<FBS::SctpAssociation::SctpState>(sctpState)
+		  this->sctpAssociation ? flatbuffers::Optional<FBS::RTC::SCTP::SctpState>(sctpState)
 			                      : flatbuffers::nullopt,
 		  sctpNegotiatedCapabilities,
 		  sctpListener,
@@ -430,7 +429,7 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_GET_STATS:
+			case Channel::ChannelRequest::Method::TransportGetStats:
 			{
 				RTC::StatsCollector statsCollector;
 
@@ -438,15 +437,15 @@ namespace RTC
 
 				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_SET_MAX_INCOMING_BITRATE:
+			case Channel::ChannelRequest::Method::TransportSetMaxIncomingBitrate:
 			{
 				const auto* const body =
-				  request->data->body_as<FBS::Transport::SetMaxIncomingBitrateRequest>();
+				  request->data->body_as<FBS::RTC::TransportSetMaxIncomingBitrateRequest>();
 
 				// NOTE: The API gives an unsigned 64 bits bitrate, so it is clamped here.
 				const auto maxIncomingBitrate =
@@ -484,10 +483,10 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_SET_MAX_OUTGOING_BITRATE:
+			case Channel::ChannelRequest::Method::TransportSetMaxOutgoingBitrate:
 			{
 				const auto* const body =
-				  request->data->body_as<FBS::Transport::SetMaxOutgoingBitrateRequest>();
+				  request->data->body_as<FBS::RTC::TransportSetMaxOutgoingBitrateRequest>();
 
 				// NOTE: The API gives an unsigned 64 bits bitrate, so it is clamped here.
 				const auto bitrate =
@@ -511,10 +510,10 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_SET_MIN_OUTGOING_BITRATE:
+			case Channel::ChannelRequest::Method::TransportSetMinOutgoingBitrate:
 			{
 				const auto* const body =
-				  request->data->body_as<FBS::Transport::SetMinOutgoingBitrateRequest>();
+				  request->data->body_as<FBS::RTC::TransportSetMinOutgoingBitrateRequest>();
 
 				// NOTE: The API gives an unsigned 64 bits bitrate, so it is clamped here.
 				const auto bitrate =
@@ -538,9 +537,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_PRODUCE:
+			case Channel::ChannelRequest::Method::TransportProduce:
 			{
-				const auto* const body = request->data->body_as<FBS::Transport::ProduceRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::TransportProduceRequest>();
 				const auto producerId  = body->producerId()->str();
 
 				CheckNoProducer(producerId, request->methodCStr);
@@ -635,10 +634,10 @@ namespace RTC
 				}
 
 				// Create status response.
-				const auto responseOffset = FBS::Transport::CreateProduceResponse(
-				  request->GetBufferBuilder(), FBS::RtpParameters::Type(producer->GetType()));
+				const auto responseOffset = FBS::RTC::CreateTransportProduceResponse(
+				  request->GetBufferBuilder(), FBS::RTC::RTP::RtpParametersType(producer->GetType()));
 
-				request->Accept(FBS::Response::Body::Transport_ProduceResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				if (!this->recvSupportsTransportCc)
 				{
@@ -675,9 +674,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_CONSUME:
+			case Channel::ChannelRequest::Method::TransportConsume:
 			{
-				const auto* const body = request->data->body_as<FBS::Transport::ConsumeRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::TransportConsumeRequest>();
 				const auto producerId  = body->producerId()->str();
 				const auto consumerId  = body->consumerId()->str();
 
@@ -709,27 +708,27 @@ namespace RTC
 				MS_DEBUG_DEV(
 				  "Consumer created [consumerId:%s, producerId:%s]", consumerId.c_str(), producerId.c_str());
 
-				flatbuffers::Offset<FBS::Consumer::ConsumerLayers> preferredLayersOffset;
+				flatbuffers::Offset<FBS::RTC::ConsumerLayers> preferredLayersOffset;
 
 				const auto preferredLayers = consumer->GetPreferredLayers();
 
 				if (preferredLayers.spatial > -1 && preferredLayers.temporal > -1)
 				{
-					preferredLayersOffset = FBS::Consumer::CreateConsumerLayers(
+					preferredLayersOffset = FBS::RTC::CreateConsumerLayers(
 					  request->GetBufferBuilder(),
 					  static_cast<uint8_t>(preferredLayers.spatial),
 					  static_cast<uint8_t>(preferredLayers.temporal));
 				}
 
 				const auto scoreOffset    = consumer->FillBufferScore(request->GetBufferBuilder());
-				const auto responseOffset = FBS::Transport::CreateConsumeResponse(
+				const auto responseOffset = FBS::RTC::CreateTransportConsumeResponse(
 				  request->GetBufferBuilder(),
 				  consumer->IsPaused(),
 				  consumer->IsProducerPaused(),
 				  scoreOffset,
 				  preferredLayersOffset);
 
-				request->Accept(FBS::Response::Body::Transport_ConsumeResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				if (!this->sendSupportsTransportCc)
 				{
@@ -769,7 +768,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_PRODUCE_DATA:
+			case Channel::ChannelRequest::Method::TransportProduceData:
 			{
 				// Early check. The Transport must support SCTP or be direct.
 				if (!this->sctpAssociation && !this->direct)
@@ -777,7 +776,7 @@ namespace RTC
 					MS_THROW_ERROR("SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* const body    = request->data->body_as<FBS::Transport::ProduceDataRequest>();
+				const auto* const body    = request->data->body_as<FBS::RTC::TransportProduceDataRequest>();
 				const auto dataProducerId = body->dataProducerId()->str();
 
 				// This may throw.
@@ -845,7 +844,7 @@ namespace RTC
 
 				const auto dumpOffset = dataProducer->FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::DataProducer_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				if (dataProducer->GetType() == RTC::DataProducer::Type::SCTP)
 				{
@@ -856,7 +855,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_CONSUME_DATA:
+			case Channel::ChannelRequest::Method::TransportConsumeData:
 			{
 				// Early check. The Transport must support SCTP or be direct.
 				if (!this->sctpAssociation && !this->direct)
@@ -864,7 +863,7 @@ namespace RTC
 					MS_THROW_ERROR("SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* const body    = request->data->body_as<FBS::Transport::ConsumeDataRequest>();
+				const auto* const body    = request->data->body_as<FBS::RTC::TransportConsumeDataRequest>();
 				const auto dataProducerId = body->dataProducerId()->str();
 				const auto dataConsumerId = body->dataConsumerId()->str();
 
@@ -927,7 +926,7 @@ namespace RTC
 
 				const auto dumpOffset = dataConsumer->FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::DataConsumer_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
 				{
@@ -938,9 +937,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_ENABLE_TRACE_EVENT:
+			case Channel::ChannelRequest::Method::TransportEnableTraceEvent:
 			{
-				const auto* const body = request->data->body_as<FBS::Transport::EnableTraceEventRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::TransportEnableTraceEventRequest>();
 
 				// Reset `traceEventTypes`.
 				TraceEventTypes newTraceEventTypes;
@@ -949,14 +948,14 @@ namespace RTC
 				{
 					switch (type)
 					{
-						case FBS::Transport::TraceEventType::PROBATION:
+						case FBS::RTC::TransportTraceEventType::PROBATION:
 						{
 							newTraceEventTypes.probation = true;
 
 							break;
 						}
 
-						case FBS::Transport::TraceEventType::BWE:
+						case FBS::RTC::TransportTraceEventType::BWE:
 						{
 							newTraceEventTypes.bwe = true;
 
@@ -972,9 +971,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_CLOSE_PRODUCER:
+			case Channel::ChannelRequest::Method::TransportCloseProducer:
 			{
-				const auto* const body = request->data->body_as<FBS::Transport::CloseProducerRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::TransportCloseProducerRequest>();
 
 				// This may throw.
 				RTC::Producer* const producer =
@@ -1039,9 +1038,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_CLOSE_CONSUMER:
+			case Channel::ChannelRequest::Method::TransportCloseConsumer:
 			{
-				const auto* const body = request->data->body_as<FBS::Transport::CloseConsumerRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::TransportCloseConsumerRequest>();
 
 				// This may throw.
 				RTC::Consumer* const consumer =
@@ -1087,14 +1086,15 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_CLOSE_DATAPRODUCER:
+			case Channel::ChannelRequest::Method::TransportCloseDataProducer:
 			{
 				if (!this->sctpAssociation && !this->direct)
 				{
 					MS_THROW_ERROR("cannot close DataProducer, SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* const body = request->data->body_as<FBS::Transport::CloseDataProducerRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::RTC::TransportCloseDataProducerRequest>();
 
 				// This may throw.
 				RTC::DataProducer* const dataProducer =
@@ -1134,14 +1134,15 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::TRANSPORT_CLOSE_DATACONSUMER:
+			case Channel::ChannelRequest::Method::TransportCloseDataConsumer:
 			{
 				if (!this->sctpAssociation && !this->direct)
 				{
 					MS_THROW_ERROR("cannot close DataConsumer, SCTP not enabled and not a direct Transport");
 				}
 
-				const auto* const body = request->data->body_as<FBS::Transport::CloseDataConsumerRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::RTC::TransportCloseDataConsumerRequest>();
 
 				// This may throw.
 				RTC::DataConsumer* const dataConsumer =
@@ -1211,7 +1212,7 @@ namespace RTC
 			    ? flatbuffers::Optional<double>(static_cast<double>(metricsValue.srttMs.value()) / 1000.0)
 			    : flatbuffers::nullopt;
 
-			const auto statsOffset = FBS::Stats::CreateSctpTransportStatsDirect(
+			const auto statsOffset = FBS::RTC::CreateSctpTransportStatsDirect(
 			  builder,
 			  sctpTransportStatsId.c_str(),
 			  this->shared->GetTimeEpochMs(),
@@ -1230,7 +1231,8 @@ namespace RTC
 			  metricsValue.rtxPacketsCount,
 			  metricsValue.rtxBytesCount);
 
-			statsCollector.Add(builder, FBS::Stats::StatsData::SctpTransportStats, statsOffset.Union());
+			statsCollector.Add(
+			  builder, FBS::RTC::StatsCollectorStatsData::SctpTransportStats, statsOffset.Union());
 		}
 	}
 
@@ -2776,22 +2778,18 @@ namespace RTC
 		const auto rtpPacketDump =
 		  packet->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
 
-		const auto traceInfo = FBS::Transport::CreateProbationTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateTransportProbationTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump);
 
-		const auto notification = FBS::Transport::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateTransportTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Transport::TraceEventType::PROBATION,
+		  FBS::RTC::TransportTraceEventType::PROBATION,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_OUT,
-		  FBS::Transport::TraceInfo::ProbationTraceInfo,
+		  FBS::RTC::TransportTraceDirection::DIRECTION_OUT,
+		  FBS::RTC::TransportTraceInfo::TransportProbationTraceInfo,
 		  traceInfo.Union());
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_TRACE,
-		  FBS::Notification::Body::Transport_TraceNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void Transport::EmitTraceEventBweType() const
@@ -2805,26 +2803,22 @@ namespace RTC
 
 		MS_ASSERT(this->senderTransportCongestionController, "no SenderTransportCongestionController");
 
-		const auto traceInfo = FBS::Transport::CreateBweTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateTransportBweTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  static_cast<uint64_t>(this->outgoingDesiredBitrate),
 		  static_cast<uint64_t>(this->minOutgoingBitrate),
 		  static_cast<uint64_t>(this->maxOutgoingBitrate),
 		  static_cast<uint64_t>(this->senderTransportCongestionController->GetAvailableBitrate()));
 
-		const auto notification = FBS::Transport::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateTransportTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Transport::TraceEventType::BWE,
+		  FBS::RTC::TransportTraceEventType::BWE,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_OUT,
-		  FBS::Transport::TraceInfo::BweTraceInfo,
+		  FBS::RTC::TransportTraceDirection::DIRECTION_OUT,
+		  FBS::RTC::TransportTraceInfo::TransportBweTraceInfo,
 		  traceInfo.Union());
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_TRACE,
-		  FBS::Notification::Body::Transport_TraceNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void Transport::OnProducerPaused(RTC::Producer* producer)
@@ -3297,15 +3291,10 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		const auto sctpStateChangeNotification = FBS::Transport::CreateSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::SctpAssociation::SctpState::CONNECTING);
+		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::CONNECTING);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_SCTP_STATE_CHANGE,
-		  FBS::Notification::Body::Transport_SctpStateChangeNotification,
-		  sctpStateChangeNotification);
+		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 	}
 
 	void Transport::OnAssociationConnected()
@@ -3315,32 +3304,22 @@ namespace RTC
 		// Notify the upper layer.
 
 		// First tell it about the SCTP negotiated capabilities.
-		const auto sctpNegotiatedCapabilitiesOffset =
-		  FBS::SctpAssociation::CreateSctpNegotiatedCapabilities(
-		    this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		    this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
-		    this->sctpAssociation->GetNegotiatedMaxInboundStreams());
+		const auto sctpNegotiatedCapabilitiesOffset = FBS::RTC::SCTP::CreateSctpNegotiatedCapabilities(
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
+		  this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
+		  this->sctpAssociation->GetNegotiatedMaxInboundStreams());
 
 		const auto sctpNegotiatedCapabilitiesNotification =
-		  FBS::Transport::CreateSctpNegotiatedCapabilitiesNotification(
+		  FBS::RTC::CreateTransportSctpNegotiatedCapabilitiesNotification(
 		    this->shared->GetChannelNotifier()->GetBufferBuilder(), sctpNegotiatedCapabilitiesOffset);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_SCTP_NEGOTIATED_CAPABILITIES,
-		  FBS::Notification::Body::Transport_SctpNegotiatedCapabilitiesNotification,
-		  sctpNegotiatedCapabilitiesNotification);
+		this->shared->GetChannelNotifier()->Emit(this->id, sctpNegotiatedCapabilitiesNotification);
 
 		// Then announce "connected" SCTP state.
-		const auto sctpStateChangeNotification = FBS::Transport::CreateSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::SctpAssociation::SctpState::CONNECTED);
+		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::CONNECTED);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_SCTP_STATE_CHANGE,
-		  FBS::Notification::Body::Transport_SctpStateChangeNotification,
-		  sctpStateChangeNotification);
+		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 
 // For debugging purposes.
 #if MS_LOG_DEV_LEVEL == 3
@@ -3385,15 +3364,10 @@ namespace RTC
 			}
 		}
 
-		const auto sctpStateChangeNotification = FBS::Transport::CreateSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::SctpAssociation::SctpState::FAILED);
+		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::FAILED);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_SCTP_STATE_CHANGE,
-		  FBS::Notification::Body::Transport_SctpStateChangeNotification,
-		  sctpStateChangeNotification);
+		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 	}
 
 	void Transport::OnAssociationClosed(RTC::SCTP::Types::ErrorKind errorKind, std::string_view errorMessage)
@@ -3432,15 +3406,10 @@ namespace RTC
 			}
 		}
 
-		const auto sctpStateChangeNotification = FBS::Transport::CreateSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::SctpAssociation::SctpState::CLOSED);
+		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::CLOSED);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::TRANSPORT_SCTP_STATE_CHANGE,
-		  FBS::Notification::Body::Transport_SctpStateChangeNotification,
-		  sctpStateChangeNotification);
+		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 	}
 
 	void Transport::OnAssociationRestarted()

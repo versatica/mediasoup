@@ -27,12 +27,16 @@ import type { RouterRtpCodecCapability } from './rtpParametersTypes';
 import * as utils from './utils';
 import * as fbsConversions from './fbsConversions';
 import type { AppData } from './types';
-import { Event } from './fbs/notification';
-import * as FbsNotification from './fbs/notification';
-import * as FbsRequest from './fbs/request';
-import * as FbsWorker from './fbs/worker';
-import * as FbsTransport from './fbs/transport';
-import { Protocol as FbsTransportProtocol } from './fbs/transport/protocol';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { WorkerCloseNotification as FbsWorkerCloseNotification } from './fbs/worker-close-notification';
+import { WorkerCreateRouterRequestT as FbsWorkerCreateRouterRequestT } from './fbs/worker-create-router-request';
+import { WorkerCreateWebRtcServerRequestT as FbsWorkerCreateWebRtcServerRequestT } from './fbs/worker-create-web-rtc-server-request';
+import { WorkerDump as FbsWorkerDump } from './fbs/worker-dump';
+import { WorkerDumpRequest as FbsWorkerDumpRequest } from './fbs/worker-dump-request';
+import { WorkerGetResourceUsageRequest as FbsWorkerGetResourceUsageRequest } from './fbs/worker-get-resource-usage-request';
+import { WorkerGetResourceUsageResponse as FbsWorkerGetResourceUsageResponse } from './fbs/worker-get-resource-usage-response';
+import { WorkerUpdateSettingsRequestT as FbsWorkerUpdateSettingsRequestT } from './fbs/worker-update-settings-request';
 
 const logger = new Logger('Worker');
 const workerLogger = new Logger('Worker');
@@ -173,15 +177,18 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		let spawnDone = false;
 
 		// Listen for 'running' notification.
-		this.#channel.once(String(this.#pid), (event: Event) => {
-			if (!spawnDone && event === Event.WORKER_RUNNING) {
-				spawnDone = true;
+		this.#channel.once(
+			String(this.#pid),
+			(event: FbsChannelNotificationBody) => {
+				if (!spawnDone && event === FbsChannelNotificationBody.WorkerRunning) {
+					spawnDone = true;
 
-				logger.debug(`worker process running [pid:${this.#pid}]`);
+					logger.debug(`worker process running [pid:${this.#pid}]`);
 
-				this.emit('@success');
+					this.emit('@success');
+				}
 			}
-		});
+		);
 
 		this.#child.on('exit', (code, signal) => {
 			// If closed by ourselves, do nothing.
@@ -357,7 +364,12 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		this.#webRtcServers.clear();
 
 		// Send notification to worker process.
-		this.#channel.notify(FbsNotification.Event.WORKER_CLOSE);
+		this.#channel.notify(
+			FbsChannelNotificationBody.WorkerClose,
+			FbsWorkerCloseNotification.createWorkerCloseNotification(
+				this.#channel.bufferBuilder
+			)
+		);
 
 		// Close the Channel instance now.
 		this.#channel.close();
@@ -370,48 +382,35 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		// Send the request and wait for the response.
-		const response = await this.#channel.request(FbsRequest.Method.WORKER_DUMP);
+		const response = await this.#channel.request(
+			FbsChannelRequestBody.WorkerDump,
+			FbsWorkerDumpRequest.createWorkerDumpRequest(this.#channel.bufferBuilder)
+		);
 
 		/* Decode Response. */
-		const dump = new FbsWorker.DumpResponse();
+		const dump = new FbsWorkerDump();
 
 		response.body(dump);
 
-		return parseWorkerDumpResponse(dump);
+		return fbsConversions.workerDumpFromFbs(dump);
 	}
 
 	async getResourceUsage(): Promise<WorkerResourceUsage> {
 		logger.debug('getResourceUsage()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.WORKER_GET_RESOURCE_USAGE
+			FbsChannelRequestBody.WorkerGetResourceUsage,
+			FbsWorkerGetResourceUsageRequest.createWorkerGetResourceUsageRequest(
+				this.#channel.bufferBuilder
+			)
 		);
 
 		/* Decode Response. */
-		const resourceUsage = new FbsWorker.ResourceUsageResponse();
+		const resourceUsage = new FbsWorkerGetResourceUsageResponse();
 
 		response.body(resourceUsage);
 
-		const ru = resourceUsage.unpack();
-
-		return {
-			ru_utime: Number(ru.ruUtime),
-			ru_stime: Number(ru.ruStime),
-			ru_maxrss: Number(ru.ruMaxrss),
-			ru_ixrss: Number(ru.ruIxrss),
-			ru_idrss: Number(ru.ruIdrss),
-			ru_isrss: Number(ru.ruIsrss),
-			ru_minflt: Number(ru.ruMinflt),
-			ru_majflt: Number(ru.ruMajflt),
-			ru_nswap: Number(ru.ruNswap),
-			ru_inblock: Number(ru.ruInblock),
-			ru_oublock: Number(ru.ruOublock),
-			ru_msgsnd: Number(ru.ruMsgsnd),
-			ru_msgrcv: Number(ru.ruMsgrcv),
-			ru_nsignals: Number(ru.ruNsignals),
-			ru_nvcsw: Number(ru.ruNvcsw),
-			ru_nivcsw: Number(ru.ruNivcsw),
-		};
+		return fbsConversions.workerResourceUsageFromFbs(resourceUsage);
 	}
 
 	async updateSettings({
@@ -420,15 +419,14 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 	}: WorkerUpdateableSettings<WorkerAppData> = {}): Promise<void> {
 		logger.debug('updateSettings()');
 
-		// Build the request.
-		const requestOffset = new FbsWorker.UpdateSettingsRequestT(
+		/* Build Request. */
+		const requestOffset = new FbsWorkerUpdateSettingsRequestT(
 			logLevel,
 			logTags
 		).pack(this.#channel.bufferBuilder);
 
 		await this.#channel.request(
-			FbsRequest.Method.WORKER_UPDATE_SETTINGS,
-			FbsRequest.Body.Worker_UpdateSettingsRequest,
+			FbsChannelRequestBody.WorkerUpdateSettings,
 			requestOffset
 		);
 	}
@@ -445,40 +443,20 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 			throw new TypeError('if given, appData must be an object');
 		}
 
-		// Build the request.
-		const fbsListenInfos: FbsTransport.ListenInfoT[] = [];
-
-		for (const listenInfo of listenInfos) {
-			fbsListenInfos.push(
-				new FbsTransport.ListenInfoT(
-					listenInfo.protocol === 'udp'
-						? FbsTransportProtocol.UDP
-						: FbsTransportProtocol.TCP,
-					listenInfo.ip,
-					listenInfo.announcedAddress ?? listenInfo.announcedIp,
-					Boolean(listenInfo.exposeInternalIp),
-					listenInfo.port,
-					fbsConversions.portRangeToFbs(listenInfo.portRange),
-					fbsConversions.socketFlagsToFbs(listenInfo.flags),
-					listenInfo.sendBufferSize,
-					listenInfo.recvBufferSize,
-					listenInfo.tcpValidationTimeoutMs
-				)
-			);
-		}
-
 		const webRtcServerId = utils.generateUUIDv4();
 
-		const createWebRtcServerRequestOffset =
-			new FbsWorker.CreateWebRtcServerRequestT(
-				webRtcServerId,
-				fbsListenInfos
-			).pack(this.#channel.bufferBuilder);
+		/* Build Request. */
+		const fbsListenInfos = listenInfos.map(listenInfo =>
+			fbsConversions.listenInfoToFbs(listenInfo)
+		);
+		const requestOffset = new FbsWorkerCreateWebRtcServerRequestT(
+			webRtcServerId,
+			fbsListenInfos
+		).pack(this.#channel.bufferBuilder);
 
 		await this.#channel.request(
-			FbsRequest.Method.WORKER_CREATE_WEBRTCSERVER,
-			FbsRequest.Body.Worker_CreateWebRtcServerRequest,
-			createWebRtcServerRequestOffset
+			FbsChannelRequestBody.WorkerCreateWebRtcServer,
+			requestOffset
 		);
 
 		const webRtcServer: WebRtcServer<WebRtcServerAppData> =
@@ -518,15 +496,14 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 
 		const routerId = utils.generateUUIDv4();
 
-		// Get flatbuffer builder.
-		const createRouterRequestOffset = new FbsWorker.CreateRouterRequestT(
-			routerId
-		).pack(this.#channel.bufferBuilder);
+		/* Build Request. */
+		const requestOffset = new FbsWorkerCreateRouterRequestT(routerId).pack(
+			this.#channel.bufferBuilder
+		);
 
 		await this.#channel.request(
-			FbsRequest.Method.WORKER_CREATE_ROUTER,
-			FbsRequest.Body.Worker_CreateRouterRequest,
-			createRouterRequestOffset
+			FbsChannelRequestBody.WorkerCreateRouter,
+			requestOffset
 		);
 
 		const data = { rtpCapabilities };
@@ -600,26 +577,6 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 
 		this.close();
 	};
-}
-
-function parseWorkerDumpResponse(binary: FbsWorker.DumpResponse): WorkerDump {
-	const dump: WorkerDump = {
-		pid: binary.pid(),
-		webRtcServerIds: fbsConversions.vectorFromFbs(binary, 'webRtcServerIds'),
-		routerIds: fbsConversions.vectorFromFbs(binary, 'routerIds'),
-		channelMessageHandlers: {
-			channelRequestHandlers: fbsConversions.vectorFromFbs(
-				binary.channelMessageHandlers()!,
-				'channelRequestHandlers'
-			),
-			channelNotificationHandlers: fbsConversions.vectorFromFbs(
-				binary.channelMessageHandlers()!,
-				'channelNotificationHandlers'
-			),
-		},
-	};
-
-	return dump;
 }
 
 function getDefaultWorkerBin(): string {

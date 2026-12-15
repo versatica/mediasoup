@@ -9,8 +9,8 @@
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
-#include <FBS/rtpParameters.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/RTP/rtpDictionaries.h>
+#include <FBS/RTC/Transport.h>
 #include <flatbuffers/buffer.h>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -147,18 +147,18 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 		const auto consumerIdOffset    = bufferBuilder.CreateString(consumerId);
 		const auto producerIdOffset    = bufferBuilder.CreateString("producerId");
 		const auto rtpParametersOffset = rtpParameters.FillBuffer(bufferBuilder);
-		const std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters>> consumableEncodings{
+		const std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters>> consumableEncodings{
 			encoding.FillBuffer(bufferBuilder)
 		};
 		const auto consumableEncodingsOffset = bufferBuilder.CreateVector(consumableEncodings);
 
-		auto consumeRequestBuilder = FBS::Transport::ConsumeRequestBuilder(bufferBuilder);
+		auto consumeRequestBuilder = FBS::RTC::TransportConsumeRequestBuilder(bufferBuilder);
 
 		consumeRequestBuilder.add_consumerId(consumerIdOffset);
 		consumeRequestBuilder.add_producerId(producerIdOffset);
-		consumeRequestBuilder.add_kind(FBS::RtpParameters::MediaKind::AUDIO);
+		consumeRequestBuilder.add_kind(FBS::RTC::RTP::MediaKind::AUDIO);
 		consumeRequestBuilder.add_rtpParameters(rtpParametersOffset);
-		consumeRequestBuilder.add_type(FBS::RtpParameters::Type::SIMPLE);
+		consumeRequestBuilder.add_type(FBS::RTC::RTP::RtpParametersType::SIMPLE);
 		consumeRequestBuilder.add_consumableRtpEncodings(consumableEncodingsOffset);
 		consumeRequestBuilder.add_paused(false);
 		consumeRequestBuilder.add_ignoreDtx(false);
@@ -166,7 +166,7 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 		bufferBuilder.Finish(consumeRequestBuilder.Finish());
 
 		const auto* const consumeRequest =
-		  flatbuffers::GetRoot<FBS::Transport::ConsumeRequest>(bufferBuilder.GetBufferPointer());
+		  flatbuffers::GetRoot<FBS::RTC::TransportConsumeRequest>(bufferBuilder.GetBufferPointer());
 
 		return std::make_unique<RTC::Consumer>(
 		  std::addressof(shared),
@@ -473,18 +473,18 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 	const auto consumerIdOffset    = bufferBuilder.CreateString("consumerId");
 	const auto producerIdOffset    = bufferBuilder.CreateString("producerId");
 	const auto rtpParametersOffset = rtpParameters.FillBuffer(bufferBuilder);
-	const std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters>> consumableEncodings{
+	const std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters>> consumableEncodings{
 		encoding.FillBuffer(bufferBuilder)
 	};
 	const auto consumableEncodingsOffset = bufferBuilder.CreateVector(consumableEncodings);
 
-	auto consumeRequestBuilder = FBS::Transport::ConsumeRequestBuilder(bufferBuilder);
+	auto consumeRequestBuilder = FBS::RTC::TransportConsumeRequestBuilder(bufferBuilder);
 
 	consumeRequestBuilder.add_consumerId(consumerIdOffset);
 	consumeRequestBuilder.add_producerId(producerIdOffset);
-	consumeRequestBuilder.add_kind(FBS::RtpParameters::MediaKind::VIDEO);
+	consumeRequestBuilder.add_kind(FBS::RTC::RTP::MediaKind::VIDEO);
 	consumeRequestBuilder.add_rtpParameters(rtpParametersOffset);
-	consumeRequestBuilder.add_type(FBS::RtpParameters::Type::SVC);
+	consumeRequestBuilder.add_type(FBS::RTC::RTP::RtpParametersType::SVC);
 	consumeRequestBuilder.add_consumableRtpEncodings(consumableEncodingsOffset);
 	consumeRequestBuilder.add_paused(false);
 	consumeRequestBuilder.add_ignoreDtx(false);
@@ -492,7 +492,7 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 	bufferBuilder.Finish(consumeRequestBuilder.Finish());
 
 	const auto* const consumeRequest =
-	  flatbuffers::GetRoot<FBS::Transport::ConsumeRequest>(bufferBuilder.GetBufferPointer());
+	  flatbuffers::GetRoot<FBS::RTC::TransportConsumeRequest>(bufferBuilder.GetBufferPointer());
 
 	const auto consumer = std::make_unique<RTC::Consumer>(
 	  std::addressof(mockShared),

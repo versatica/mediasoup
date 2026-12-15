@@ -1,12 +1,9 @@
-import type * as flatbuffers from 'flatbuffers';
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import * as ortc from './ortc';
 import type {
 	Transport,
 	TransportType,
-	RtpListenerDump,
-	SctpListenerDump,
 	BaseTransportDump,
 	TransportTraceEventType,
 	TransportEvents,
@@ -20,12 +17,7 @@ import type { PipeTransportData } from './PipeTransport';
 import type { DirectTransportData } from './DirectTransport';
 import type { Producer, ProducerOptions } from './ProducerTypes';
 import { ProducerImpl } from './Producer';
-import type {
-	Consumer,
-	ConsumerOptions,
-	ConsumerType,
-	ConsumerLayers,
-} from './ConsumerTypes';
+import type { Consumer, ConsumerOptions, ConsumerType } from './ConsumerTypes';
 import { ConsumerImpl } from './Consumer';
 import type {
 	DataProducer,
@@ -47,13 +39,8 @@ import {
 	dataConsumerTypeToFbs,
 	parseDataConsumerDumpResponse,
 } from './DataConsumer';
+import type { RtpCapabilities, RtpParameters } from './rtpParametersTypes';
 import type {
-	MediaKind,
-	RtpCapabilities,
-	RtpParameters,
-} from './rtpParametersTypes';
-import type {
-	SctpParameters,
 	SctpNegotiatedCapabilities,
 	SctpStreamParameters,
 } from './sctpParametersTypes';
@@ -62,17 +49,26 @@ import type { AppData } from './types';
 import { NotFoundError } from './errors';
 import * as utils from './utils';
 import * as fbsConversions from './fbsConversions';
-import * as FbsRequest from './fbs/request';
-import type { Response as FbsResponse } from './fbs/response';
-import { MediaKind as FbsMediaKind } from './fbs/rtp-parameters/media-kind';
-import * as FbsConsumer from './fbs/consumer';
-import * as FbsDataConsumer from './fbs/data-consumer';
-import * as FbsDataProducer from './fbs/data-producer';
-import * as FbsTransport from './fbs/transport';
-import * as FbsRouter from './fbs/router';
-import * as FbsRtpParameters from './fbs/rtp-parameters';
-import * as FbsStats from './fbs/stats';
-import { SctpNegotiatedCapabilities as FbsSctpNegotiatedCapabilities } from './fbs/sctp-association/sctp-negotiated-capabilities';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import type { ChannelRequestResponse as FbsChannelRequestResponse } from './fbs/channel/channel-request-response';
+import { ConsumerLayers as FbsConsumerLayers } from './fbs/rtc/consumer-layers';
+import { DataConsumerDump as FbsDataConsumerDump } from './fbs/rtc/data-consumer-dump';
+import { DataProducerDump as FbsDataProducerDump } from './fbs/rtc/data-producer-dump';
+import { RouterCloseTransportRequestT as FbsRouterCloseTransportRequestT } from './fbs/rtc/router-close-transport-request';
+import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/rtp-parameters-type';
+import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
+import { TransportConsumeDataRequest as FbsTransportConsumeDataRequest } from './fbs/rtc/transport-consume-data-request';
+import { TransportConsumeRequest as FbsTransportConsumeRequest } from './fbs/rtc/transport-consume-request';
+import { TransportConsumeResponse as FbsTransportConsumeResponse } from './fbs/rtc/transport-consume-response';
+import { TransportEnableTraceEventRequestT as FbsTransportEnableTraceEventRequestT } from './fbs/rtc/transport-enable-trace-event-request';
+import { TransportGetStatsRequest as FbsTransportGetStatsRequest } from './fbs/rtc/transport-get-stats-request';
+import { TransportProduceDataRequest as FbsTransportProduceDataRequest } from './fbs/rtc/transport-produce-data-request';
+import { TransportProduceRequest as FbsTransportProduceRequest } from './fbs/rtc/transport-produce-request';
+import { TransportProduceResponse as FbsTransportProduceResponse } from './fbs/rtc/transport-produce-response';
+import { TransportSetMaxIncomingBitrateRequest as FbsTransportSetMaxIncomingBitrateRequest } from './fbs/rtc/transport-set-max-incoming-bitrate-request';
+import { TransportSetMaxOutgoingBitrateRequestT as FbsTransportSetMaxOutgoingBitrateRequestT } from './fbs/rtc/transport-set-max-outgoing-bitrate-request';
+import { TransportSetMinOutgoingBitrateRequestT as FbsTransportSetMinOutgoingBitrateRequestT } from './fbs/rtc/transport-set-min-outgoing-bitrate-request';
+import type { TransportTraceEventType as FbsTransportTraceEventType } from './fbs/rtc/transport-trace-event-type';
 
 export type TransportConstructorOptions<TransportAppData> = {
 	internal: TransportInternal;
@@ -238,14 +234,13 @@ export abstract class TransportImpl<
 		this.channel.removeAllListeners(this.internal.transportId);
 
 		/* Build Request. */
-		const requestOffset = new FbsRouter.CloseTransportRequestT(
+		const requestOffset = new FbsRouterCloseTransportRequestT(
 			this.internal.transportId
 		).pack(this.channel.bufferBuilder);
 
 		this.channel
 			.request(
-				FbsRequest.Method.ROUTER_CLOSE_TRANSPORT,
-				FbsRequest.Body.Router_CloseTransportRequest,
+				FbsChannelRequestBody.RouterCloseTransport,
 				requestOffset,
 				this.internal.routerId
 			)
@@ -394,14 +389,15 @@ export abstract class TransportImpl<
 		logger.debug('getStats()');
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_GET_STATS,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.TransportGetStats,
+			FbsTransportGetStatsRequest.createTransportGetStatsRequest(
+				this.channel.bufferBuilder
+			),
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsStats.GetStatsResponse();
+		const data = new FbsStatsCollectorGetStatsResponse();
 
 		response.body(data);
 
@@ -421,14 +417,13 @@ export abstract class TransportImpl<
 
 		/* Build Request. */
 		const requestOffset =
-			FbsTransport.SetMaxIncomingBitrateRequest.createSetMaxIncomingBitrateRequest(
+			FbsTransportSetMaxIncomingBitrateRequest.createTransportSetMaxIncomingBitrateRequest(
 				this.channel.bufferBuilder,
 				BigInt(bitrate)
 			);
 
 		await this.channel.request(
-			FbsRequest.Method.TRANSPORT_SET_MAX_INCOMING_BITRATE,
-			FbsRequest.Body.Transport_SetMaxIncomingBitrateRequest,
+			FbsChannelRequestBody.TransportSetMaxIncomingBitrate,
 			requestOffset,
 			this.internal.transportId
 		);
@@ -442,13 +437,12 @@ export abstract class TransportImpl<
 		}
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.SetMaxOutgoingBitrateRequestT(
+		const requestOffset = new FbsTransportSetMaxOutgoingBitrateRequestT(
 			BigInt(bitrate)
 		).pack(this.channel.bufferBuilder);
 
 		await this.channel.request(
-			FbsRequest.Method.TRANSPORT_SET_MAX_OUTGOING_BITRATE,
-			FbsRequest.Body.Transport_SetMaxOutgoingBitrateRequest,
+			FbsChannelRequestBody.TransportSetMaxOutgoingBitrate,
 			requestOffset,
 			this.internal.transportId
 		);
@@ -462,13 +456,12 @@ export abstract class TransportImpl<
 		}
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.SetMinOutgoingBitrateRequestT(
+		const requestOffset = new FbsTransportSetMinOutgoingBitrateRequestT(
 			BigInt(bitrate)
 		).pack(this.channel.bufferBuilder);
 
 		await this.channel.request(
-			FbsRequest.Method.TRANSPORT_SET_MIN_OUTGOING_BITRATE,
-			FbsRequest.Body.Transport_SetMinOutgoingBitrateRequest,
+			FbsChannelRequestBody.TransportSetMinOutgoingBitrate,
 			requestOffset,
 			this.internal.transportId
 		);
@@ -557,26 +550,48 @@ export abstract class TransportImpl<
 		);
 
 		const producerId = id ?? utils.generateUUIDv4();
-		const requestOffset = createProduceRequest({
-			builder: this.channel.bufferBuilder,
-			producerId,
-			kind,
-			rtpParameters: clonedRtpParameters,
-			rtpMapping,
-			paused,
-			keyFrameRequestDelay,
-			enableMediasoupPacketIdHeaderExtension,
-		});
+
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		const producerIdOffset = builder.createString(producerId);
+		const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
+			builder,
+			clonedRtpParameters
+		);
+		const rtpMappingOffset = fbsConversions.rtpMappingToFbs(
+			builder,
+			rtpMapping
+		);
+
+		FbsTransportProduceRequest.startTransportProduceRequest(builder);
+		FbsTransportProduceRequest.addProducerId(builder, producerIdOffset);
+		FbsTransportProduceRequest.addKind(
+			builder,
+			fbsConversions.mediaKindToFbs(kind)
+		);
+		FbsTransportProduceRequest.addRtpParameters(builder, rtpParametersOffset);
+		FbsTransportProduceRequest.addRtpMapping(builder, rtpMappingOffset);
+		FbsTransportProduceRequest.addPaused(builder, paused);
+		FbsTransportProduceRequest.addKeyFrameRequestDelay(
+			builder,
+			keyFrameRequestDelay ?? 0
+		);
+		FbsTransportProduceRequest.addEnableMediasoupPacketIdHeaderExtension(
+			builder,
+			enableMediasoupPacketIdHeaderExtension ?? false
+		);
+
+		const requestOffset =
+			FbsTransportProduceRequest.endTransportProduceRequest(builder);
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_PRODUCE,
-			FbsRequest.Body.Transport_ProduceRequest,
+			FbsChannelRequestBody.TransportProduce,
 			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const produceResponse = new FbsTransport.ProduceResponse();
+		const produceResponse = new FbsTransportProduceResponse();
 
 		response.body(produceResponse);
 
@@ -681,26 +696,83 @@ export abstract class TransportImpl<
 		}
 
 		const consumerId = utils.generateUUIDv4();
-		const requestOffset = createConsumeRequest({
-			builder: this.channel.bufferBuilder,
-			producer,
-			consumerId,
-			rtpParameters,
-			paused,
-			preferredLayers,
-			ignoreDtx,
-			pipe,
-		});
+
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
+			builder,
+			rtpParameters
+		);
+		const consumerIdOffset = builder.createString(consumerId);
+		const producerIdOffset = builder.createString(producer.id);
+		let consumableRtpEncodingsOffset: number | undefined;
+		let preferredLayersOffset: number | undefined;
+
+		if (producer.consumableRtpParameters.encodings) {
+			consumableRtpEncodingsOffset = fbsConversions.rtpEncodingParametersToFbs(
+				builder,
+				producer.consumableRtpParameters.encodings
+			);
+		}
+
+		if (preferredLayers) {
+			FbsConsumerLayers.startConsumerLayers(builder);
+			FbsConsumerLayers.addSpatialLayer(builder, preferredLayers.spatialLayer);
+
+			if (preferredLayers.temporalLayer !== undefined) {
+				FbsConsumerLayers.addTemporalLayer(
+					builder,
+					preferredLayers.temporalLayer
+				);
+			}
+
+			preferredLayersOffset = FbsConsumerLayers.endConsumerLayers(builder);
+		}
+
+		FbsTransportConsumeRequest.startTransportConsumeRequest(builder);
+		FbsTransportConsumeRequest.addConsumerId(builder, consumerIdOffset);
+		FbsTransportConsumeRequest.addProducerId(builder, producerIdOffset);
+		FbsTransportConsumeRequest.addKind(
+			builder,
+			fbsConversions.mediaKindToFbs(producer.kind)
+		);
+		FbsTransportConsumeRequest.addRtpParameters(builder, rtpParametersOffset);
+		FbsTransportConsumeRequest.addType(
+			builder,
+			pipe
+				? FbsRtpParametersType.PIPE
+				: fbsConversions.producerTypeToFbs(producer.type)
+		);
+
+		if (consumableRtpEncodingsOffset) {
+			FbsTransportConsumeRequest.addConsumableRtpEncodings(
+				builder,
+				consumableRtpEncodingsOffset
+			);
+		}
+
+		FbsTransportConsumeRequest.addPaused(builder, paused);
+
+		if (preferredLayersOffset) {
+			FbsTransportConsumeRequest.addPreferredLayers(
+				builder,
+				preferredLayersOffset
+			);
+		}
+
+		FbsTransportConsumeRequest.addIgnoreDtx(builder, Boolean(ignoreDtx));
+
+		const requestOffset =
+			FbsTransportConsumeRequest.endTransportConsumeRequest(builder);
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_CONSUME,
-			FbsRequest.Body.Transport_ConsumeRequest,
+			FbsChannelRequestBody.TransportConsume,
 			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const consumeResponse = new FbsTransport.ConsumeResponse();
+		const consumeResponse = new FbsTransportConsumeResponse();
 
 		response.body(consumeResponse);
 
@@ -790,25 +862,54 @@ export abstract class TransportImpl<
 		}
 
 		const dataProducerId = id ?? utils.generateUUIDv4();
-		const requestOffset = createProduceDataRequest({
-			builder: this.channel.bufferBuilder,
-			dataProducerId,
-			type,
-			sctpStreamParameters: clonedSctpStreamParameters,
-			label,
-			protocol,
-			paused,
-		});
+
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		const dataProducerIdOffset = builder.createString(dataProducerId);
+		const labelOffset = builder.createString(label);
+		const protocolOffset = builder.createString(protocol);
+
+		let sctpStreamParametersOffset = 0;
+
+		if (clonedSctpStreamParameters) {
+			sctpStreamParametersOffset = fbsConversions.sctpStreamParametersToFbs(
+				builder,
+				clonedSctpStreamParameters
+			);
+		}
+
+		FbsTransportProduceDataRequest.startTransportProduceDataRequest(builder);
+		FbsTransportProduceDataRequest.addDataProducerId(
+			builder,
+			dataProducerIdOffset
+		);
+		FbsTransportProduceDataRequest.addType(
+			builder,
+			dataProducerTypeToFbs(type)
+		);
+
+		if (sctpStreamParametersOffset) {
+			FbsTransportProduceDataRequest.addSctpStreamParameters(
+				builder,
+				sctpStreamParametersOffset
+			);
+		}
+
+		FbsTransportProduceDataRequest.addLabel(builder, labelOffset);
+		FbsTransportProduceDataRequest.addProtocol(builder, protocolOffset);
+		FbsTransportProduceDataRequest.addPaused(builder, paused);
+
+		const requestOffset =
+			FbsTransportProduceDataRequest.endTransportProduceDataRequest(builder);
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_PRODUCE_DATA,
-			FbsRequest.Body.Transport_ProduceDataRequest,
+			FbsChannelRequestBody.TransportProduceData,
 			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const produceDataResponse = new FbsDataProducer.DumpResponse();
+		const produceDataResponse = new FbsDataProducerDump();
 
 		response.body(produceDataResponse);
 
@@ -931,24 +1032,62 @@ export abstract class TransportImpl<
 		const { label, protocol } = dataProducer;
 		const dataConsumerId = utils.generateUUIDv4();
 
-		let response: FbsResponse;
+		let response: FbsChannelRequestResponse;
 
 		try {
-			const requestOffset = createConsumeDataRequest({
-				builder: this.channel.bufferBuilder,
-				dataConsumerId,
-				dataProducerId,
-				type,
-				sctpStreamParameters,
-				label,
-				protocol,
-				paused,
-				subchannels,
-			});
+			/* Build Request. */
+			const builder = this.channel.bufferBuilder;
+			const dataConsumerIdOffset = builder.createString(dataConsumerId);
+			const dataProducerIdOffset = builder.createString(dataProducerId);
+			const labelOffset = builder.createString(label);
+			const protocolOffset = builder.createString(protocol);
+
+			let sctpStreamParametersOffset = 0;
+
+			if (sctpStreamParameters) {
+				sctpStreamParametersOffset = fbsConversions.sctpStreamParametersToFbs(
+					builder,
+					sctpStreamParameters
+				);
+			}
+
+			const subchannelsOffset =
+				FbsTransportConsumeDataRequest.createSubchannelsVector(
+					builder,
+					subchannels ?? []
+				);
+
+			FbsTransportConsumeDataRequest.startTransportConsumeDataRequest(builder);
+			FbsTransportConsumeDataRequest.addDataConsumerId(
+				builder,
+				dataConsumerIdOffset
+			);
+			FbsTransportConsumeDataRequest.addDataProducerId(
+				builder,
+				dataProducerIdOffset
+			);
+			FbsTransportConsumeDataRequest.addType(
+				builder,
+				dataConsumerTypeToFbs(type)
+			);
+
+			if (sctpStreamParametersOffset) {
+				FbsTransportConsumeDataRequest.addSctpStreamParameters(
+					builder,
+					sctpStreamParametersOffset
+				);
+			}
+
+			FbsTransportConsumeDataRequest.addLabel(builder, labelOffset);
+			FbsTransportConsumeDataRequest.addProtocol(builder, protocolOffset);
+			FbsTransportConsumeDataRequest.addPaused(builder, paused);
+			FbsTransportConsumeDataRequest.addSubchannels(builder, subchannelsOffset);
+
+			const requestOffset =
+				FbsTransportConsumeDataRequest.endTransportConsumeDataRequest(builder);
 
 			response = await this.channel.request(
-				FbsRequest.Method.TRANSPORT_CONSUME_DATA,
-				FbsRequest.Body.Transport_ConsumeDataRequest,
+				FbsChannelRequestBody.TransportConsumeData,
 				requestOffset,
 				this.internal.transportId
 			);
@@ -962,7 +1101,7 @@ export abstract class TransportImpl<
 		}
 
 		/* Decode Response. */
-		const consumeDataResponse = new FbsDataConsumer.DumpResponse();
+		const consumeDataResponse = new FbsDataConsumerDump();
 
 		response.body(consumeDataResponse);
 
@@ -1021,7 +1160,7 @@ export abstract class TransportImpl<
 		}
 
 		// Convert event types.
-		const fbsEventTypes: FbsTransport.TraceEventType[] = [];
+		const fbsEventTypes: FbsTransportTraceEventType[] = [];
 
 		for (const eventType of types) {
 			try {
@@ -1034,13 +1173,12 @@ export abstract class TransportImpl<
 		}
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.EnableTraceEventRequestT(
+		const requestOffset = new FbsTransportEnableTraceEventRequestT(
 			fbsEventTypes
 		).pack(this.channel.bufferBuilder);
 
 		await this.channel.request(
-			FbsRequest.Method.TRANSPORT_ENABLE_TRACE_EVENT,
-			FbsRequest.Body.Transport_EnableTraceEventRequest,
+			FbsChannelRequestBody.TransportEnableTraceEvent,
 			requestOffset,
 			this.internal.transportId
 		);
@@ -1096,390 +1234,4 @@ export abstract class TransportImpl<
 
 		throw new Error('no sctpStreamId available');
 	}
-}
-
-export function parseBaseTransportDump(
-	binary: FbsTransport.Dump
-): BaseTransportDump {
-	// Retrieve producerIds.
-	const producerIds = fbsConversions.vectorFromFbs<string>(
-		binary,
-		'producerIds'
-	);
-	// Retrieve consumerIds.
-	const consumerIds = fbsConversions.vectorFromFbs<string>(
-		binary,
-		'consumerIds'
-	);
-	// Retrieve map SSRC consumerId.
-	const mapSsrcConsumerId = fbsConversions.uint32StringVectorFromFbs(
-		binary,
-		'mapSsrcConsumerId'
-	);
-	// Retrieve map RTX SSRC consumerId.
-	const mapRtxSsrcConsumerId = fbsConversions.uint32StringVectorFromFbs(
-		binary,
-		'mapRtxSsrcConsumerId'
-	);
-	// Retrieve dataProducerIds.
-	const dataProducerIds = fbsConversions.vectorFromFbs<string>(
-		binary,
-		'dataProducerIds'
-	);
-	// Retrieve dataConsumerIds.
-	const dataConsumerIds = fbsConversions.vectorFromFbs<string>(
-		binary,
-		'dataConsumerIds'
-	);
-	// Retrieve recvRtpHeaderExtesions.
-	const recvRtpHeaderExtensions = fbsConversions.recvRtpHeaderExtensionsFromFbs(
-		binary.recvRtpHeaderExtensions()!
-	);
-	// Retrieve RtpListener.
-	const rtpListener = parseRtpListenerDump(binary.rtpListener()!);
-
-	// Retrieve SctpParameters.
-	const fbsSctpParameters = binary.sctpParameters();
-	let sctpParameters: SctpParameters | undefined;
-
-	if (fbsSctpParameters) {
-		sctpParameters = fbsConversions.sctpParametersFromFbs(fbsSctpParameters);
-	}
-
-	// Retrieve sctpState.
-	const sctpState =
-		binary.sctpState() === null
-			? undefined
-			: fbsConversions.sctpStateFromFbs(binary.sctpState()!);
-
-	// Retrieve sctpNegotiatedCapabilities.
-	const sctpNegotiatedCapabilities = binary.sctpNegotiatedCapabilities()
-		? parseSctpNegotiatedCapabilitiesDump(binary.sctpNegotiatedCapabilities()!)
-		: undefined;
-
-	// Retrieve sctpListener.
-	const sctpListener = binary.sctpListener()
-		? parseSctpListenerDump(binary.sctpListener()!)
-		: undefined;
-
-	// Retrieve traceEventTypes.
-	const traceEventTypes = fbsConversions.vectorFromFbs<TransportTraceEventType>(
-		binary,
-		'traceEventTypes',
-		fbsConversions.transportTraceEventTypeFromFbs
-	);
-
-	return {
-		id: binary.id()!,
-		producerIds: producerIds,
-		consumerIds: consumerIds,
-		mapSsrcConsumerId: mapSsrcConsumerId,
-		mapRtxSsrcConsumerId: mapRtxSsrcConsumerId,
-		dataProducerIds: dataProducerIds,
-		dataConsumerIds: dataConsumerIds,
-		recvRtpHeaderExtensions: recvRtpHeaderExtensions,
-		rtpListener: rtpListener,
-		maxSendMessageSize: binary.maxSendMessageSize(),
-		maxReceiveMessageSize: binary.maxReceiveMessageSize(),
-		sctpParameters: sctpParameters,
-		sctpState: sctpState,
-		sctpNegotiatedCapabilities: sctpNegotiatedCapabilities,
-		sctpListener: sctpListener,
-		traceEventTypes: traceEventTypes,
-	};
-}
-
-function createProduceRequest({
-	builder,
-	producerId,
-	kind,
-	rtpParameters,
-	rtpMapping,
-	paused,
-	keyFrameRequestDelay,
-	enableMediasoupPacketIdHeaderExtension,
-}: {
-	builder: flatbuffers.Builder;
-	producerId: string;
-	kind: MediaKind;
-	rtpParameters: RtpParameters;
-	rtpMapping: ortc.RtpCodecsEncodingsMapping;
-	paused: boolean;
-	keyFrameRequestDelay?: number;
-	enableMediasoupPacketIdHeaderExtension?: boolean;
-}): number {
-	const producerIdOffset = builder.createString(producerId);
-	const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
-		builder,
-		rtpParameters
-	);
-	const rtpMappingOffset = fbsConversions.rtpMappingToFbs(builder, rtpMapping);
-
-	FbsTransport.ProduceRequest.startProduceRequest(builder);
-	FbsTransport.ProduceRequest.addProducerId(builder, producerIdOffset);
-	FbsTransport.ProduceRequest.addKind(
-		builder,
-		kind === 'audio' ? FbsMediaKind.AUDIO : FbsMediaKind.VIDEO
-	);
-	FbsTransport.ProduceRequest.addRtpParameters(builder, rtpParametersOffset);
-	FbsTransport.ProduceRequest.addRtpMapping(builder, rtpMappingOffset);
-	FbsTransport.ProduceRequest.addPaused(builder, paused);
-	FbsTransport.ProduceRequest.addKeyFrameRequestDelay(
-		builder,
-		keyFrameRequestDelay ?? 0
-	);
-	FbsTransport.ProduceRequest.addEnableMediasoupPacketIdHeaderExtension(
-		builder,
-		enableMediasoupPacketIdHeaderExtension ?? false
-	);
-
-	return FbsTransport.ProduceRequest.endProduceRequest(builder);
-}
-
-function createConsumeRequest({
-	builder,
-	producer,
-	consumerId,
-	rtpParameters,
-	paused,
-	preferredLayers,
-	ignoreDtx,
-	pipe,
-}: {
-	builder: flatbuffers.Builder;
-	producer: Producer;
-	consumerId: string;
-	rtpParameters: RtpParameters;
-	paused: boolean;
-	preferredLayers?: ConsumerLayers;
-	ignoreDtx?: boolean;
-	pipe: boolean;
-}): number {
-	const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
-		builder,
-		rtpParameters
-	);
-	const consumerIdOffset = builder.createString(consumerId);
-	const producerIdOffset = builder.createString(producer.id);
-	let consumableRtpEncodingsOffset: number | undefined;
-	let preferredLayersOffset: number | undefined;
-
-	if (producer.consumableRtpParameters.encodings) {
-		consumableRtpEncodingsOffset = fbsConversions.rtpEncodingParametersToFbs(
-			builder,
-			producer.consumableRtpParameters.encodings
-		);
-	}
-
-	if (preferredLayers) {
-		FbsConsumer.ConsumerLayers.startConsumerLayers(builder);
-		FbsConsumer.ConsumerLayers.addSpatialLayer(
-			builder,
-			preferredLayers.spatialLayer
-		);
-
-		if (preferredLayers.temporalLayer !== undefined) {
-			FbsConsumer.ConsumerLayers.addTemporalLayer(
-				builder,
-				preferredLayers.temporalLayer
-			);
-		}
-
-		preferredLayersOffset =
-			FbsConsumer.ConsumerLayers.endConsumerLayers(builder);
-	}
-
-	const ConsumeRequest = FbsTransport.ConsumeRequest;
-
-	// Create Consume Request.
-	ConsumeRequest.startConsumeRequest(builder);
-	ConsumeRequest.addConsumerId(builder, consumerIdOffset);
-	ConsumeRequest.addProducerId(builder, producerIdOffset);
-	ConsumeRequest.addKind(
-		builder,
-		producer.kind === 'audio' ? FbsMediaKind.AUDIO : FbsMediaKind.VIDEO
-	);
-	ConsumeRequest.addRtpParameters(builder, rtpParametersOffset);
-	ConsumeRequest.addType(
-		builder,
-		pipe
-			? FbsRtpParameters.Type.PIPE
-			: fbsConversions.producerTypeToFbs(producer.type)
-	);
-
-	if (consumableRtpEncodingsOffset) {
-		ConsumeRequest.addConsumableRtpEncodings(
-			builder,
-			consumableRtpEncodingsOffset
-		);
-	}
-
-	ConsumeRequest.addPaused(builder, paused);
-
-	if (preferredLayersOffset) {
-		ConsumeRequest.addPreferredLayers(builder, preferredLayersOffset);
-	}
-
-	ConsumeRequest.addIgnoreDtx(builder, Boolean(ignoreDtx));
-
-	return ConsumeRequest.endConsumeRequest(builder);
-}
-
-function createProduceDataRequest({
-	builder,
-	dataProducerId,
-	type,
-	sctpStreamParameters,
-	label,
-	protocol,
-	paused,
-}: {
-	builder: flatbuffers.Builder;
-	dataProducerId: string;
-	type: DataProducerType;
-	sctpStreamParameters?: SctpStreamParameters;
-	label: string;
-	protocol: string;
-	paused: boolean;
-}): number {
-	const dataProducerIdOffset = builder.createString(dataProducerId);
-	const labelOffset = builder.createString(label);
-	const protocolOffset = builder.createString(protocol);
-
-	let sctpStreamParametersOffset = 0;
-
-	if (sctpStreamParameters) {
-		sctpStreamParametersOffset = fbsConversions.sctpStreamParametersToFbs(
-			builder,
-			sctpStreamParameters
-		);
-	}
-
-	FbsTransport.ProduceDataRequest.startProduceDataRequest(builder);
-	FbsTransport.ProduceDataRequest.addDataProducerId(
-		builder,
-		dataProducerIdOffset
-	);
-	FbsTransport.ProduceDataRequest.addType(builder, dataProducerTypeToFbs(type));
-
-	if (sctpStreamParametersOffset) {
-		FbsTransport.ProduceDataRequest.addSctpStreamParameters(
-			builder,
-			sctpStreamParametersOffset
-		);
-	}
-
-	FbsTransport.ProduceDataRequest.addLabel(builder, labelOffset);
-	FbsTransport.ProduceDataRequest.addProtocol(builder, protocolOffset);
-	FbsTransport.ProduceDataRequest.addPaused(builder, paused);
-
-	return FbsTransport.ProduceDataRequest.endProduceDataRequest(builder);
-}
-
-function createConsumeDataRequest({
-	builder,
-	dataConsumerId,
-	dataProducerId,
-	type,
-	sctpStreamParameters,
-	label,
-	protocol,
-	paused,
-	subchannels = [],
-}: {
-	builder: flatbuffers.Builder;
-	dataConsumerId: string;
-	dataProducerId: string;
-	type: DataConsumerType;
-	sctpStreamParameters?: SctpStreamParameters;
-	label: string;
-	protocol: string;
-	paused: boolean;
-	subchannels?: number[];
-}): number {
-	const dataConsumerIdOffset = builder.createString(dataConsumerId);
-	const dataProducerIdOffset = builder.createString(dataProducerId);
-	const labelOffset = builder.createString(label);
-	const protocolOffset = builder.createString(protocol);
-
-	let sctpStreamParametersOffset = 0;
-
-	if (sctpStreamParameters) {
-		sctpStreamParametersOffset = fbsConversions.sctpStreamParametersToFbs(
-			builder,
-			sctpStreamParameters
-		);
-	}
-
-	const subchannelsOffset =
-		FbsTransport.ConsumeDataRequest.createSubchannelsVector(
-			builder,
-			subchannels
-		);
-
-	FbsTransport.ConsumeDataRequest.startConsumeDataRequest(builder);
-	FbsTransport.ConsumeDataRequest.addDataConsumerId(
-		builder,
-		dataConsumerIdOffset
-	);
-	FbsTransport.ConsumeDataRequest.addDataProducerId(
-		builder,
-		dataProducerIdOffset
-	);
-	FbsTransport.ConsumeDataRequest.addType(builder, dataConsumerTypeToFbs(type));
-
-	if (sctpStreamParametersOffset) {
-		FbsTransport.ConsumeDataRequest.addSctpStreamParameters(
-			builder,
-			sctpStreamParametersOffset
-		);
-	}
-
-	FbsTransport.ConsumeDataRequest.addLabel(builder, labelOffset);
-	FbsTransport.ConsumeDataRequest.addProtocol(builder, protocolOffset);
-	FbsTransport.ConsumeDataRequest.addPaused(builder, paused);
-	FbsTransport.ConsumeDataRequest.addSubchannels(builder, subchannelsOffset);
-
-	return FbsTransport.ConsumeDataRequest.endConsumeDataRequest(builder);
-}
-
-function parseRtpListenerDump(
-	binary: FbsTransport.RtpListener
-): RtpListenerDump {
-	// Retrieve ssrcTable.
-	const ssrcTable = fbsConversions.uint32StringVectorFromFbs(
-		binary,
-		'ssrcTable'
-	);
-	// Retrieve midTable.
-	const midTable = fbsConversions.uint32StringVectorFromFbs(binary, 'midTable');
-	// Retrieve ridTable.
-	const ridTable = fbsConversions.uint32StringVectorFromFbs(binary, 'ridTable');
-
-	return {
-		ssrcTable,
-		midTable,
-		ridTable,
-	};
-}
-
-function parseSctpListenerDump(
-	binary: FbsTransport.SctpListener
-): SctpListenerDump {
-	// Retrieve streamIdTable.
-	const streamIdTable = fbsConversions.uint32StringVectorFromFbs(
-		binary,
-		'streamIdTable'
-	);
-
-	return { streamIdTable };
-}
-
-function parseSctpNegotiatedCapabilitiesDump(
-	binary: FbsSctpNegotiatedCapabilities
-): SctpNegotiatedCapabilities {
-	return {
-		negotiatedMaxOutboundStreams: binary.negotiatedMaxOutboundStreams(),
-		negotiatedMaxInboundStreams: binary.negotiatedMaxInboundStreams(),
-	};
 }

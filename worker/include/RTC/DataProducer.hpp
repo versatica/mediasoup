@@ -9,8 +9,8 @@
 #include "RTC/SCTP/sctpDictionaries.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/dataProducer.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/DataProducer.h>
+#include <FBS/RTC/Transport.h>
 #include <string>
 #include <vector>
 
@@ -62,12 +62,12 @@ namespace RTC
 		  const std::string& id,
 		  size_t maxMessageSize,
 		  RTC::DataProducer::Listener* listener,
-		  const FBS::Transport::ProduceDataRequest* data);
+		  const FBS::RTC::TransportProduceDataRequest* data);
 
 		~DataProducer() override;
 
 	public:
-		flatbuffers::Offset<FBS::DataProducer::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::DataProducerDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		void FillBufferStats(

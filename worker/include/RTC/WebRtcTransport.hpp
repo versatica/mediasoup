@@ -16,7 +16,7 @@
 #include "RTC/TransportTuple.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/webRtcTransport.h>
+#include <FBS/RTC/WebRtcTransport.h>
 #include <uv.h>
 #include <string>
 #include <vector>
@@ -63,7 +63,7 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::WebRtcTransport::WebRtcTransportOptions* options);
+		  const FBS::RTC::WebRtcTransportOptions* options);
 
 		/**
 		 * This constructor is used when the `WebRtcTransport` uses a `WebRtcServer`.
@@ -74,12 +74,12 @@ namespace RTC
 		  RTC::Transport::Listener* listener,
 		  WebRtcTransportListener* webRtcTransportListener,
 		  const std::vector<RTC::ICE::IceCandidate>& iceCandidates,
-		  const FBS::WebRtcTransport::WebRtcTransportOptions* options);
+		  const FBS::RTC::WebRtcTransportOptions* options);
 
 		~WebRtcTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::WebRtcTransport::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::WebRtcTransportDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		void ProcessStunPacketFromWebRtcServer(

@@ -3,7 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/StatsCollector.hpp"
-#include <FBS/rtpParameters.h>
+#include <FBS/RTC/RTP/rtpDictionaries.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <string_view>
@@ -53,10 +53,10 @@ namespace RTC
 			};
 
 		public:
-			std::vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>> FillBuffer(
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::ParametersEntry>> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
-			void Set(const flatbuffers::Vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>>* data);
+			void Set(const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::RTP::ParametersEntry>>* data);
 
 			bool HasInteger(const std::string& key) const;
 
@@ -208,9 +208,9 @@ namespace RTC
 			};
 
 		public:
-			static RtpHeaderExtensionUri::Type TypeFromFbs(FBS::RtpParameters::RtpHeaderExtensionUri uri);
+			static RtpHeaderExtensionUri::Type TypeFromFbs(FBS::RTC::RTP::RtpHeaderExtensionUriType uri);
 
-			static FBS::RtpParameters::RtpHeaderExtensionUri TypeToFbs(RtpHeaderExtensionUri::Type uri);
+			static FBS::RTC::RTP::RtpHeaderExtensionUriType TypeToFbs(RtpHeaderExtensionUri::Type uri);
 		};
 
 		class RtcpFeedback
@@ -218,9 +218,9 @@ namespace RTC
 		public:
 			RtcpFeedback() = default;
 
-			explicit RtcpFeedback(const FBS::RtpParameters::RtcpFeedback* data);
+			explicit RtcpFeedback(const FBS::RTC::RTP::RtcpFeedback* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::RtcpFeedback> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtcpFeedback> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		public:
@@ -233,9 +233,9 @@ namespace RTC
 		public:
 			RtpCodecParameters() = default;
 
-			explicit RtpCodecParameters(const FBS::RtpParameters::RtpCodecParameters* data);
+			explicit RtpCodecParameters(const FBS::RTC::RTP::RtpCodecParameters* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::RtpCodecParameters> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpCodecParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			/**
@@ -279,9 +279,9 @@ namespace RTC
 		public:
 			RtpRtxParameters() = default;
 
-			explicit RtpRtxParameters(const FBS::RtpParameters::Rtx* data);
+			explicit RtpRtxParameters(const FBS::RTC::RTP::RtpRtxParameters* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::Rtx> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpRtxParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		public:
@@ -293,9 +293,9 @@ namespace RTC
 		public:
 			RtpEncodingParameters() = default;
 
-			explicit RtpEncodingParameters(const FBS::RtpParameters::RtpEncodingParameters* data);
+			explicit RtpEncodingParameters(const FBS::RTC::RTP::RtpEncodingParameters* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		public:
@@ -315,9 +315,9 @@ namespace RTC
 		class RtpHeaderExtensionParameters
 		{
 		public:
-			explicit RtpHeaderExtensionParameters(const FBS::RtpParameters::RtpHeaderExtensionParameters* data);
+			explicit RtpHeaderExtensionParameters(const FBS::RTC::RTP::RtpHeaderExtensionParameters* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::RtpHeaderExtensionParameters> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpHeaderExtensionParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		public:
@@ -332,9 +332,9 @@ namespace RTC
 		public:
 			RtcpParameters() = default;
 
-			explicit RtcpParameters(const FBS::RtpParameters::RtcpParameters* data);
+			explicit RtcpParameters(const FBS::RTC::RTP::RtcpParameters* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::RtcpParameters> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtcpParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		public:
@@ -358,7 +358,7 @@ namespace RTC
 
 			static const std::string& GetTypeString(Type type);
 
-			static FBS::RtpParameters::Type TypeToFbs(Type type);
+			static FBS::RTC::RTP::RtpParametersType TypeToFbs(Type type);
 
 		private:
 			static const ankerl::unordered_dense::map<Type, std::string> Type2String;
@@ -366,9 +366,9 @@ namespace RTC
 		public:
 			RtpParameters() = default;
 
-			explicit RtpParameters(const FBS::RtpParameters::RtpParameters* data);
+			explicit RtpParameters(const FBS::RTC::RTP::RtpParameters* data);
 
-			flatbuffers::Offset<FBS::RtpParameters::RtpParameters> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			const RTC::RTP::RtpCodecParameters* GetCodecForEncoding(const RtpEncodingParameters& encoding) const;

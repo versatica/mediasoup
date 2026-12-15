@@ -7,7 +7,7 @@
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/Transport.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/directTransport.h>
+#include <FBS/RTC/DirectTransport.h>
 #include <string>
 
 namespace RTC
@@ -19,12 +19,12 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::DirectTransport::DirectTransportOptions* options);
+		  const FBS::RTC::DirectTransportOptions* options);
 
 		~DirectTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::DirectTransport::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::DirectTransportDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 	private:

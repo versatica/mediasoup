@@ -12,12 +12,12 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		std::vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>> Parameters::FillBuffer(
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::ParametersEntry>> Parameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			std::vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>> parameters;
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::ParametersEntry>> parameters;
 
 			for (const auto& [key, value] : this->mapKeyValues)
 			{
@@ -25,22 +25,30 @@ namespace RTC
 				{
 					case Value::Type::INTEGER:
 					{
-						const auto valueOffset = FBS::RtpParameters::CreateInteger32(builder, value.integerValue);
+						const auto valueOffset =
+						  FBS::RTC::RTP::CreateParametersInteger(builder, value.integerValue);
 
 						parameters.emplace_back(
-						  FBS::RtpParameters::CreateParameterDirect(
-						    builder, key.c_str(), FBS::RtpParameters::Value::Integer32, valueOffset.Union()));
+						  FBS::RTC::RTP::CreateParametersEntryDirect(
+						    builder,
+						    key.c_str(),
+						    FBS::RTC::RTP::ParametersValue::ParametersInteger,
+						    valueOffset.Union()));
 
 						break;
 					}
 
 					case Value::Type::DOUBLE:
 					{
-						const auto valueOffset = FBS::RtpParameters::CreateDouble(builder, value.doubleValue);
+						const auto valueOffset =
+						  FBS::RTC::RTP::CreateParametersDouble(builder, value.doubleValue);
 
 						parameters.emplace_back(
-						  FBS::RtpParameters::CreateParameterDirect(
-						    builder, key.c_str(), FBS::RtpParameters::Value::Double, valueOffset.Union()));
+						  FBS::RTC::RTP::CreateParametersEntryDirect(
+						    builder,
+						    key.c_str(),
+						    FBS::RTC::RTP::ParametersValue::ParametersDouble,
+						    valueOffset.Union()));
 
 						break;
 					}
@@ -48,11 +56,14 @@ namespace RTC
 					case Value::Type::STRING:
 					{
 						const auto valueOffset =
-						  FBS::RtpParameters::CreateStringDirect(builder, value.stringValue.c_str());
+						  FBS::RTC::RTP::CreateParametersStringDirect(builder, value.stringValue.c_str());
 
 						parameters.emplace_back(
-						  FBS::RtpParameters::CreateParameterDirect(
-						    builder, key.c_str(), FBS::RtpParameters::Value::String, valueOffset.Union()));
+						  FBS::RTC::RTP::CreateParametersEntryDirect(
+						    builder,
+						    key.c_str(),
+						    FBS::RTC::RTP::ParametersValue::ParametersString,
+						    valueOffset.Union()));
 
 						break;
 					}
@@ -63,33 +74,34 @@ namespace RTC
 		}
 
 		void Parameters::Set(
-		  const flatbuffers::Vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>>* data)
+		  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::RTP::ParametersEntry>>* data)
 		{
 			MS_TRACE();
 
 			for (const auto* parameter : *data)
 			{
-				const auto key = parameter->name()->str();
+				const auto key = parameter->key()->str();
 
 				switch (parameter->value_type())
 				{
-					case FBS::RtpParameters::Value::Integer32:
+					case FBS::RTC::RTP::ParametersValue::ParametersInteger:
 					{
-						this->mapKeyValues.emplace(key, Value(parameter->value_as_Integer32()->value()));
+						this->mapKeyValues.emplace(key, Value(parameter->value_as_ParametersInteger()->value()));
 
 						break;
 					}
 
-					case FBS::RtpParameters::Value::Double:
+					case FBS::RTC::RTP::ParametersValue::ParametersDouble:
 					{
-						this->mapKeyValues.emplace(key, Value(parameter->value_as_Double()->value()));
+						this->mapKeyValues.emplace(key, Value(parameter->value_as_ParametersDouble()->value()));
 
 						break;
 					}
 
-					case FBS::RtpParameters::Value::String:
+					case FBS::RTC::RTP::ParametersValue::ParametersString:
 					{
-						this->mapKeyValues.emplace(key, Value(parameter->value_as_String()->value()->str()));
+						this->mapKeyValues.emplace(
+						  key, Value(parameter->value_as_ParametersString()->value()->str()));
 
 						break;
 					}

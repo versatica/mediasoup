@@ -159,8 +159,8 @@ export type SctpZeroChecksum = 'sctp-over-dtls' | 'trusted-network' | 'none';
 
 export type RtpListenerDump = {
 	ssrcTable: { key: number; value: string }[];
-	midTable: { key: number; value: string }[];
-	ridTable: { key: number; value: string }[];
+	midTable: { key: string; value: string }[];
+	ridTable: { key: string; value: string }[];
 };
 
 export type SctpListenerDump = {

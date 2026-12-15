@@ -5,7 +5,7 @@
 #include "RTC/TcpServer.hpp"
 #include "RTC/TransportTuple.hpp"
 #include "RTC/UdpSocket.hpp"
-#include <FBS/webRtcTransport.h>
+#include <FBS/RTC/ICE/IceCandidate.h>
 #include <flatbuffers/flatbuffers.h>
 #include <string>
 
@@ -31,13 +31,13 @@ namespace RTC
 			};
 
 		public:
-			static CandidateType CandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateType type);
+			static CandidateType CandidateTypeFromFbs(FBS::RTC::ICE::IceCandidateType type);
 
-			static FBS::WebRtcTransport::IceCandidateType CandidateTypeToFbs(CandidateType type);
+			static FBS::RTC::ICE::IceCandidateType CandidateTypeToFbs(CandidateType type);
 
-			static TcpCandidateType TcpCandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateTcpType type);
+			static TcpCandidateType TcpCandidateTypeFromFbs(FBS::RTC::ICE::IceCandidateTcpType type);
 
-			static FBS::WebRtcTransport::IceCandidateTcpType TcpCandidateTypeToFbs(TcpCandidateType type);
+			static FBS::RTC::ICE::IceCandidateTcpType TcpCandidateTypeToFbs(TcpCandidateType type);
 
 		public:
 			IceCandidate(const RTC::UdpSocket* udpSocket, uint32_t priority);
@@ -50,7 +50,7 @@ namespace RTC
 			IceCandidate(
 			  const RTC::TcpServer* tcpServer, uint32_t priority, const std::string& announcedAddress);
 
-			flatbuffers::Offset<FBS::WebRtcTransport::IceCandidate> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::ICE::IceCandidate> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		private:

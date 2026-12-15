@@ -2,7 +2,7 @@
 #define MS_RTC_STATS_COLLECTOR_HPP
 
 #include "common.hpp"
-#include <FBS/stats.h>
+#include <FBS/RTC/StatsCollector.h>
 #include <vector>
 
 namespace RTC
@@ -10,7 +10,7 @@ namespace RTC
 	/**
 	 * Collects the stats objects of a `getStats()` request, which one or several
 	 * classes fill, and creates the response with them, ordered by type as in the
-	 * `FBS.Stats.StatsData` union.
+	 * `FBS.RTC.StatsCollectorStatsData` union.
 	 */
 	class StatsCollector
 	{
@@ -20,8 +20,8 @@ namespace RTC
 		 */
 		struct Item
 		{
-			FBS::Stats::StatsData type{ FBS::Stats::StatsData::NONE };
-			flatbuffers::Offset<FBS::Stats::Stats> offset;
+			FBS::RTC::StatsCollectorStatsData type{ FBS::RTC::StatsCollectorStatsData::NONE };
+			flatbuffers::Offset<FBS::RTC::StatsCollectorStats> offset;
 		};
 
 	public:
@@ -35,13 +35,13 @@ namespace RTC
 		 */
 		void Add(
 		  flatbuffers::FlatBufferBuilder& builder,
-		  FBS::Stats::StatsData type,
+		  FBS::RTC::StatsCollectorStatsData type,
 		  flatbuffers::Offset<void> offset);
 
 		/**
 		 * Creates the response with every stats object added.
 		 */
-		flatbuffers::Offset<FBS::Stats::GetStatsResponse> Finish(
+		flatbuffers::Offset<FBS::RTC::StatsCollectorGetStatsResponse> Finish(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 	private:

@@ -59,7 +59,7 @@ namespace RTC
 	WebRtcServer::WebRtcServer(
 	  SharedInterface* shared,
 	  const std::string& id,
-	  const flatbuffers::Vector<flatbuffers::Offset<FBS::Transport::ListenInfo>>* listenInfos)
+	  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::TransportListenInfo>>* listenInfos)
 	  : id(id), shared(shared)
 	{
 		MS_TRACE();
@@ -84,7 +84,7 @@ namespace RTC
 
 			std::string announcedAddress;
 
-			if (flatbuffers::IsFieldPresent(listenInfo, FBS::Transport::ListenInfo::VT_ANNOUNCEDADDRESS))
+			if (flatbuffers::IsFieldPresent(listenInfo, FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
 			{
 				announcedAddress = listenInfo->announcedAddress()->str();
 			}
@@ -96,7 +96,7 @@ namespace RTC
 			flags.ipv6Only     = listenInfo->flags()->ipv6Only();
 			flags.udpReusePort = listenInfo->flags()->udpReusePort();
 
-			if (listenInfo->protocol() == FBS::Transport::Protocol::UDP)
+			if (listenInfo->protocol() == FBS::RTC::TransportProtocol::UDP)
 			{
 				// This may throw.
 				std::unique_ptr<RTC::UdpSocket> udpSocketUniquePtr;
@@ -159,7 +159,7 @@ namespace RTC
 				  udpSocket->GetSendBufferSize(),
 				  udpSocket->GetRecvBufferSize());
 			}
-			else if (listenInfo->protocol() == FBS::Transport::Protocol::TCP)
+			else if (listenInfo->protocol() == FBS::RTC::TransportProtocol::TCP)
 			{
 				// This may throw.
 				std::unique_ptr<RTC::TcpServer> tcpServerUniquePtr;
@@ -259,27 +259,27 @@ namespace RTC
 		}
 	}
 
-	flatbuffers::Offset<FBS::WebRtcServer::DumpResponse> WebRtcServer::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::WebRtcServerDump> WebRtcServer::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
 		// Add udpSockets and tcpServers.
-		std::vector<flatbuffers::Offset<FBS::WebRtcServer::IpPort>> udpSockets;
-		std::vector<flatbuffers::Offset<FBS::WebRtcServer::IpPort>> tcpServers;
+		std::vector<flatbuffers::Offset<FBS::RTC::WebRtcServerIpPort>> udpSockets;
+		std::vector<flatbuffers::Offset<FBS::RTC::WebRtcServerIpPort>> tcpServers;
 
 		for (const auto& item : this->udpSocketOrTcpServers)
 		{
 			if (item.udpSocket)
 			{
 				udpSockets.emplace_back(
-				  FBS::WebRtcServer::CreateIpPortDirect(
+				  FBS::RTC::CreateWebRtcServerIpPortDirect(
 				    builder, item.udpSocket->GetLocalIp().c_str(), item.udpSocket->GetLocalPort()));
 			}
 			else if (item.tcpServer)
 			{
 				tcpServers.emplace_back(
-				  FBS::WebRtcServer::CreateIpPortDirect(
+				  FBS::RTC::CreateWebRtcServerIpPortDirect(
 				    builder, item.tcpServer->GetLocalIp().c_str(), item.tcpServer->GetLocalPort()));
 			}
 		}
@@ -293,17 +293,17 @@ namespace RTC
 		}
 
 		// Add localIceUsernameFragments.
-		std::vector<flatbuffers::Offset<FBS::WebRtcServer::IceUserNameFragment>> localIceUsernameFragments;
+		std::vector<flatbuffers::Offset<FBS::RTC::WebRtcServerIceUserNameFragment>> localIceUsernameFragments;
 
 		for (const auto& [localIceUsernameFragment, webRtcTransport] :
 		     this->mapLocalIceUsernameFragmentWebRtcTransport)
 		{
 			localIceUsernameFragments.emplace_back(
-			  FBS::WebRtcServer::CreateIceUserNameFragmentDirect(
+			  FBS::RTC::CreateWebRtcServerIceUserNameFragmentDirect(
 			    builder, localIceUsernameFragment.c_str(), webRtcTransport->id.c_str()));
 		}
 
-		return FBS::WebRtcServer::CreateDumpResponseDirect(
+		return FBS::RTC::CreateWebRtcServerDumpDirect(
 		  builder,
 		  this->id.c_str(),
 		  std::addressof(udpSockets),
@@ -394,11 +394,11 @@ namespace RTC
 		// NOLINTNEXTLINE(readability-trivial-switch)
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::WEBRTCSERVER_DUMP:
+			case Channel::ChannelRequest::Method::WebRtcServerDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::WebRtcServer_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}

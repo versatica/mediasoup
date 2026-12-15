@@ -11,7 +11,7 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		SctpStreamParameters::SctpStreamParameters(const FBS::SctpParameters::SctpStreamParameters* data)
+		SctpStreamParameters::SctpStreamParameters(const FBS::RTC::SCTP::SctpStreamParameters* data)
 		  : streamId(data->streamId()),
 		    maxPacketLifeTime(data->maxPacketLifeTime()),
 		    maxRetransmits(data->maxRetransmits())
@@ -49,12 +49,12 @@ namespace RTC
 			}
 		}
 
-		flatbuffers::Offset<FBS::SctpParameters::SctpStreamParameters> SctpStreamParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::SCTP::SctpStreamParameters> SctpStreamParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::SctpParameters::CreateSctpStreamParameters(
+			return FBS::RTC::SCTP::CreateSctpStreamParameters(
 			  builder, this->streamId, this->ordered, this->maxPacketLifeTime, this->maxRetransmits);
 		}
 	} // namespace SCTP

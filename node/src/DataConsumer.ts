@@ -15,11 +15,30 @@ import type { DataConsumerStats } from './statsTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as fbsConversions from './fbsConversions';
-import { Event, Notification } from './fbs/notification';
-import * as FbsTransport from './fbs/transport';
-import * as FbsRequest from './fbs/request';
-import * as FbsDataConsumer from './fbs/data-consumer';
-import * as FbsStats from './fbs/stats';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { DataConsumerAddSubchannelRequest as FbsDataConsumerAddSubchannelRequest } from './fbs/rtc/data-consumer-add-subchannel-request';
+import { DataConsumerAddSubchannelResponse as FbsDataConsumerAddSubchannelResponse } from './fbs/rtc/data-consumer-add-subchannel-response';
+import { DataConsumerBufferedAmountLowNotification as FbsDataConsumerBufferedAmountLowNotification } from './fbs/rtc/data-consumer-buffered-amount-low-notification';
+import { DataConsumerDump as FbsDataConsumerDump } from './fbs/rtc/data-consumer-dump';
+import { DataConsumerDumpRequest as FbsDataConsumerDumpRequest } from './fbs/rtc/data-consumer-dump-request';
+import { DataConsumerGetBufferedAmountRequest as FbsDataConsumerGetBufferedAmountRequest } from './fbs/rtc/data-consumer-get-buffered-amount-request';
+import { DataConsumerGetBufferedAmountResponse as FbsDataConsumerGetBufferedAmountResponse } from './fbs/rtc/data-consumer-get-buffered-amount-response';
+import { DataConsumerGetStatsRequest as FbsDataConsumerGetStatsRequest } from './fbs/rtc/data-consumer-get-stats-request';
+import { DataConsumerMessageNotification as FbsDataConsumerMessageNotification } from './fbs/rtc/data-consumer-message-notification';
+import { DataConsumerPauseRequest as FbsDataConsumerPauseRequest } from './fbs/rtc/data-consumer-pause-request';
+import { DataConsumerRemoveSubchannelRequest as FbsDataConsumerRemoveSubchannelRequest } from './fbs/rtc/data-consumer-remove-subchannel-request';
+import { DataConsumerRemoveSubchannelResponse as FbsDataConsumerRemoveSubchannelResponse } from './fbs/rtc/data-consumer-remove-subchannel-response';
+import { DataConsumerResumeRequest as FbsDataConsumerResumeRequest } from './fbs/rtc/data-consumer-resume-request';
+import { DataConsumerSendRequest as FbsDataConsumerSendRequest } from './fbs/rtc/data-consumer-send-request';
+import { DataConsumerSendResponse as FbsDataConsumerSendResponse } from './fbs/rtc/data-consumer-send-response';
+import { DataConsumerSetBufferedAmountLowThresholdRequest as FbsDataConsumerSetBufferedAmountLowThresholdRequest } from './fbs/rtc/data-consumer-set-buffered-amount-low-threshold-request';
+import { DataConsumerSetSubchannelsRequestT as FbsDataConsumerSetSubchannelsRequestT } from './fbs/rtc/data-consumer-set-subchannels-request';
+import { DataConsumerSetSubchannelsResponse as FbsDataConsumerSetSubchannelsResponse } from './fbs/rtc/data-consumer-set-subchannels-response';
+import { DataConsumerType as FbsDataConsumerType } from './fbs/rtc/data-consumer-type';
+import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
+import { TransportCloseDataConsumerRequestT as FbsTransportCloseDataConsumerRequestT } from './fbs/rtc/transport-close-data-consumer-request';
 
 type DataConsumerInternal = TransportInternal & {
 	dataConsumerId: string;
@@ -166,14 +185,13 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		this.#channel.removeAllListeners(this.#internal.dataConsumerId);
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.CloseDataConsumerRequestT(
+		const requestOffset = new FbsTransportCloseDataConsumerRequestT(
 			this.#internal.dataConsumerId
 		).pack(this.#channel.bufferBuilder);
 
 		this.#channel
 			.request(
-				FbsRequest.Method.TRANSPORT_CLOSE_DATACONSUMER,
-				FbsRequest.Body.Transport_CloseDataConsumerRequest,
+				FbsChannelRequestBody.TransportCloseDataConsumer,
 				requestOffset,
 				this.#internal.transportId
 			)
@@ -207,14 +225,15 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataConsumerDump,
+			FbsDataConsumerDumpRequest.createDataConsumerDumpRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataConsumerId
 		);
 
 		/* Decode Response. */
-		const dumpResponse = new FbsDataConsumer.DumpResponse();
+		const dumpResponse = new FbsDataConsumerDump();
 
 		response.body(dumpResponse);
 
@@ -225,14 +244,15 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_GET_STATS,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataConsumerGetStats,
+			FbsDataConsumerGetStatsRequest.createDataConsumerGetStatsRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataConsumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsStats.GetStatsResponse();
+		const data = new FbsStatsCollectorGetStatsResponse();
 
 		response.body(data);
 
@@ -243,9 +263,10 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		logger.debug('pause()');
 
 		await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_PAUSE,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataConsumerPause,
+			FbsDataConsumerPauseRequest.createDataConsumerPauseRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataConsumerId
 		);
 
@@ -263,9 +284,10 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		logger.debug('resume()');
 
 		await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_RESUME,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataConsumerResume,
+			FbsDataConsumerResumeRequest.createDataConsumerResumeRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataConsumerId
 		);
 
@@ -284,14 +306,13 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 
 		/* Build Request. */
 		const requestOffset =
-			FbsDataConsumer.SetBufferedAmountLowThresholdRequest.createSetBufferedAmountLowThresholdRequest(
+			FbsDataConsumerSetBufferedAmountLowThresholdRequest.createDataConsumerSetBufferedAmountLowThresholdRequest(
 				this.#channel.bufferBuilder,
 				threshold
 			);
 
 		await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_SET_BUFFERED_AMOUNT_LOW_THRESHOLD,
-			FbsRequest.Body.DataConsumer_SetBufferedAmountLowThresholdRequest,
+			FbsChannelRequestBody.DataConsumerSetBufferedAmountLowThreshold,
 			requestOffset,
 			this.#internal.dataConsumerId
 		);
@@ -301,13 +322,14 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		logger.debug('getBufferedAmount()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_GET_BUFFERED_AMOUNT,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataConsumerGetBufferedAmount,
+			FbsDataConsumerGetBufferedAmountRequest.createDataConsumerGetBufferedAmountRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataConsumerId
 		);
 
-		const data = new FbsDataConsumer.GetBufferedAmountResponse();
+		const data = new FbsDataConsumerGetBufferedAmountResponse();
 
 		response.body(data);
 
@@ -359,25 +381,25 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 			message = Buffer.from(message);
 		}
 
-		const dataOffset = FbsDataConsumer.SendRequest.createDataVector(
+		const dataOffset = FbsDataConsumerSendRequest.createDataVector(
 			builder,
 			message
 		);
 
-		const requestOffset = FbsDataConsumer.SendRequest.createSendRequest(
-			builder,
-			ppid,
-			dataOffset
-		);
+		const requestOffset =
+			FbsDataConsumerSendRequest.createDataConsumerSendRequest(
+				builder,
+				ppid,
+				dataOffset
+			);
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_SEND,
-			FbsRequest.Body.DataConsumer_SendRequest,
+			FbsChannelRequestBody.DataConsumerSend,
 			requestOffset,
 			this.#internal.dataConsumerId
 		);
 
-		const data = new FbsDataConsumer.SendResponse();
+		const data = new FbsDataConsumerSendResponse();
 
 		response.body(data);
 
@@ -388,19 +410,18 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 		logger.debug('setSubchannels()');
 
 		/* Build Request. */
-		const requestOffset = new FbsDataConsumer.SetSubchannelsRequestT(
+		const requestOffset = new FbsDataConsumerSetSubchannelsRequestT(
 			subchannels
 		).pack(this.#channel.bufferBuilder);
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_SET_SUBCHANNELS,
-			FbsRequest.Body.DataConsumer_SetSubchannelsRequest,
+			FbsChannelRequestBody.DataConsumerSetSubchannels,
 			requestOffset,
 			this.#internal.dataConsumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsDataConsumer.SetSubchannelsResponse();
+		const data = new FbsDataConsumerSetSubchannelsResponse();
 
 		response.body(data);
 
@@ -413,20 +434,19 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 
 		/* Build Request. */
 		const requestOffset =
-			FbsDataConsumer.AddSubchannelRequest.createAddSubchannelRequest(
+			FbsDataConsumerAddSubchannelRequest.createDataConsumerAddSubchannelRequest(
 				this.#channel.bufferBuilder,
 				subchannel
 			);
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_ADD_SUBCHANNEL,
-			FbsRequest.Body.DataConsumer_AddSubchannelRequest,
+			FbsChannelRequestBody.DataConsumerAddSubchannel,
 			requestOffset,
 			this.#internal.dataConsumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsDataConsumer.AddSubchannelResponse();
+		const data = new FbsDataConsumerAddSubchannelResponse();
 
 		response.body(data);
 
@@ -439,20 +459,19 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 
 		/* Build Request. */
 		const requestOffset =
-			FbsDataConsumer.RemoveSubchannelRequest.createRemoveSubchannelRequest(
+			FbsDataConsumerRemoveSubchannelRequest.createDataConsumerRemoveSubchannelRequest(
 				this.#channel.bufferBuilder,
 				subchannel
 			);
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATACONSUMER_REMOVE_SUBCHANNEL,
-			FbsRequest.Body.DataConsumer_RemoveSubchannelRequest,
+			FbsChannelRequestBody.DataConsumerRemoveSubchannel,
 			requestOffset,
 			this.#internal.dataConsumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsDataConsumer.RemoveSubchannelResponse();
+		const data = new FbsDataConsumerRemoveSubchannelResponse();
 
 		response.body(data);
 
@@ -463,9 +482,9 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.#channel.on(
 			this.#internal.dataConsumerId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.DATACONSUMER_DATAPRODUCER_CLOSE: {
+					case FbsChannelNotificationBody.DataConsumerDataProducerClose: {
 						if (this.#closed) {
 							break;
 						}
@@ -484,7 +503,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.DATACONSUMER_DATAPRODUCER_PAUSE: {
+					case FbsChannelNotificationBody.DataConsumerDataProducerPause: {
 						if (this.#dataProducerPaused) {
 							break;
 						}
@@ -501,7 +520,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.DATACONSUMER_DATAPRODUCER_RESUME: {
+					case FbsChannelNotificationBody.DataConsumerDataProducerResume: {
 						if (!this.#dataProducerPaused) {
 							break;
 						}
@@ -518,15 +537,15 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.DATACONSUMER_SCTP_SENDBUFFER_FULL: {
+					case FbsChannelNotificationBody.DataConsumerSctpSendBufferFull: {
 						this.safeEmit('sctpsendbufferfull');
 
 						break;
 					}
 
-					case Event.DATACONSUMER_BUFFERED_AMOUNT_LOW: {
+					case FbsChannelNotificationBody.DataConsumerBufferedAmountLow: {
 						const notification =
-							new FbsDataConsumer.BufferedAmountLowNotification();
+							new FbsDataConsumerBufferedAmountLowNotification();
 
 						data!.body(notification);
 
@@ -537,12 +556,12 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.DATACONSUMER_MESSAGE: {
+					case FbsChannelNotificationBody.DataConsumerMessage: {
 						if (this.#closed) {
 							break;
 						}
 
-						const notification = new FbsDataConsumer.MessageNotification();
+						const notification = new FbsDataConsumerMessageNotification();
 
 						data!.body(notification);
 
@@ -575,14 +594,14 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 
 export function dataConsumerTypeToFbs(
 	type: DataConsumerType
-): FbsDataConsumer.Type {
+): FbsDataConsumerType {
 	switch (type) {
 		case 'sctp': {
-			return FbsDataConsumer.Type.SCTP;
+			return FbsDataConsumerType.SCTP;
 		}
 
 		case 'direct': {
-			return FbsDataConsumer.Type.DIRECT;
+			return FbsDataConsumerType.DIRECT;
 		}
 
 		default: {
@@ -591,20 +610,20 @@ export function dataConsumerTypeToFbs(
 	}
 }
 
-function dataConsumerTypeFromFbs(type: FbsDataConsumer.Type): DataConsumerType {
+function dataConsumerTypeFromFbs(type: FbsDataConsumerType): DataConsumerType {
 	switch (type) {
-		case FbsDataConsumer.Type.SCTP: {
+		case FbsDataConsumerType.SCTP: {
 			return 'sctp';
 		}
 
-		case FbsDataConsumer.Type.DIRECT: {
+		case FbsDataConsumerType.DIRECT: {
 			return 'direct';
 		}
 	}
 }
 
 export function parseDataConsumerDumpResponse(
-	data: FbsDataConsumer.DumpResponse
+	data: FbsDataConsumerDump
 ): DataConsumerDump {
 	return {
 		id: data.id()!,

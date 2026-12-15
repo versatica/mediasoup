@@ -178,23 +178,23 @@ namespace RTC
 		DtlsTransport::localCertificate = {};
 	}
 
-	DtlsTransport::Role DtlsTransport::RoleFromFbs(FBS::WebRtcTransport::DtlsRole role)
+	DtlsTransport::Role DtlsTransport::RoleFromFbs(FBS::RTC::DtlsRole role)
 	{
 		MS_TRACE();
 
 		switch (role)
 		{
-			case FBS::WebRtcTransport::DtlsRole::AUTO:
+			case FBS::RTC::DtlsRole::AUTO:
 			{
 				return DtlsTransport::Role::AUTO;
 			}
 
-			case FBS::WebRtcTransport::DtlsRole::CLIENT:
+			case FBS::RTC::DtlsRole::CLIENT:
 			{
 				return DtlsTransport::Role::CLIENT;
 			}
 
-			case FBS::WebRtcTransport::DtlsRole::SERVER:
+			case FBS::RTC::DtlsRole::SERVER:
 			{
 				return DtlsTransport::Role::SERVER;
 			}
@@ -206,7 +206,7 @@ namespace RTC
 		}
 	}
 
-	FBS::WebRtcTransport::DtlsRole DtlsTransport::RoleToFbs(DtlsTransport::Role role)
+	FBS::RTC::DtlsRole DtlsTransport::RoleToFbs(DtlsTransport::Role role)
 	{
 		MS_TRACE();
 
@@ -214,24 +214,24 @@ namespace RTC
 		{
 			case DtlsTransport::Role::AUTO:
 			{
-				return FBS::WebRtcTransport::DtlsRole::AUTO;
+				return FBS::RTC::DtlsRole::AUTO;
 			}
 
 			case DtlsTransport::Role::CLIENT:
 			{
-				return FBS::WebRtcTransport::DtlsRole::CLIENT;
+				return FBS::RTC::DtlsRole::CLIENT;
 			}
 
 			case DtlsTransport::Role::SERVER:
 			{
-				return FBS::WebRtcTransport::DtlsRole::SERVER;
+				return FBS::RTC::DtlsRole::SERVER;
 			}
 
 				NO_DEFAULT();
 		}
 	}
 
-	FBS::WebRtcTransport::DtlsState DtlsTransport::StateToFbs(DtlsTransport::DtlsState state)
+	FBS::RTC::DtlsState DtlsTransport::StateToFbs(DtlsTransport::DtlsState state)
 	{
 		MS_TRACE();
 
@@ -239,27 +239,27 @@ namespace RTC
 		{
 			case DtlsTransport::DtlsState::NEW:
 			{
-				return FBS::WebRtcTransport::DtlsState::NEW;
+				return FBS::RTC::DtlsState::NEW;
 			}
 
 			case DtlsTransport::DtlsState::CONNECTING:
 			{
-				return FBS::WebRtcTransport::DtlsState::CONNECTING;
+				return FBS::RTC::DtlsState::CONNECTING;
 			}
 
 			case DtlsTransport::DtlsState::CONNECTED:
 			{
-				return FBS::WebRtcTransport::DtlsState::CONNECTED;
+				return FBS::RTC::DtlsState::CONNECTED;
 			}
 
 			case DtlsTransport::DtlsState::FAILED:
 			{
-				return FBS::WebRtcTransport::DtlsState::FAILED;
+				return FBS::RTC::DtlsState::FAILED;
 			}
 
 			case DtlsTransport::DtlsState::CLOSED:
 			{
-				return FBS::WebRtcTransport::DtlsState::CLOSED;
+				return FBS::RTC::DtlsState::CLOSED;
 			}
 
 				NO_DEFAULT();
@@ -267,33 +267,33 @@ namespace RTC
 	}
 
 	DtlsTransport::FingerprintAlgorithm DtlsTransport::AlgorithmFromFbs(
-	  FBS::WebRtcTransport::FingerprintAlgorithm algorithm)
+	  FBS::RTC::FingerprintAlgorithm algorithm)
 	{
 		MS_TRACE();
 
 		switch (algorithm)
 		{
-			case FBS::WebRtcTransport::FingerprintAlgorithm::SHA1:
+			case FBS::RTC::FingerprintAlgorithm::SHA1:
 			{
 				return DtlsTransport::FingerprintAlgorithm::SHA1;
 			}
 
-			case FBS::WebRtcTransport::FingerprintAlgorithm::SHA224:
+			case FBS::RTC::FingerprintAlgorithm::SHA224:
 			{
 				return DtlsTransport::FingerprintAlgorithm::SHA224;
 			}
 
-			case FBS::WebRtcTransport::FingerprintAlgorithm::SHA256:
+			case FBS::RTC::FingerprintAlgorithm::SHA256:
 			{
 				return DtlsTransport::FingerprintAlgorithm::SHA256;
 			}
 
-			case FBS::WebRtcTransport::FingerprintAlgorithm::SHA384:
+			case FBS::RTC::FingerprintAlgorithm::SHA384:
 			{
 				return DtlsTransport::FingerprintAlgorithm::SHA384;
 			}
 
-			case FBS::WebRtcTransport::FingerprintAlgorithm::SHA512:
+			case FBS::RTC::FingerprintAlgorithm::SHA512:
 			{
 				return DtlsTransport::FingerprintAlgorithm::SHA512;
 			}
@@ -306,7 +306,7 @@ namespace RTC
 		}
 	}
 
-	FBS::WebRtcTransport::FingerprintAlgorithm DtlsTransport::AlgorithmToFbs(
+	FBS::RTC::FingerprintAlgorithm DtlsTransport::AlgorithmToFbs(
 	  DtlsTransport::FingerprintAlgorithm algorithm)
 	{
 		MS_TRACE();
@@ -315,27 +315,27 @@ namespace RTC
 		{
 			case DtlsTransport::FingerprintAlgorithm::SHA1:
 			{
-				return FBS::WebRtcTransport::FingerprintAlgorithm::SHA1;
+				return FBS::RTC::FingerprintAlgorithm::SHA1;
 			}
 
 			case DtlsTransport::FingerprintAlgorithm::SHA224:
 			{
-				return FBS::WebRtcTransport::FingerprintAlgorithm::SHA224;
+				return FBS::RTC::FingerprintAlgorithm::SHA224;
 			}
 
 			case DtlsTransport::FingerprintAlgorithm::SHA256:
 			{
-				return FBS::WebRtcTransport::FingerprintAlgorithm::SHA256;
+				return FBS::RTC::FingerprintAlgorithm::SHA256;
 			}
 
 			case DtlsTransport::FingerprintAlgorithm::SHA384:
 			{
-				return FBS::WebRtcTransport::FingerprintAlgorithm::SHA384;
+				return FBS::RTC::FingerprintAlgorithm::SHA384;
 			}
 
 			case DtlsTransport::FingerprintAlgorithm::SHA512:
 			{
-				return FBS::WebRtcTransport::FingerprintAlgorithm::SHA512;
+				return FBS::RTC::FingerprintAlgorithm::SHA512;
 			}
 
 				NO_DEFAULT();
@@ -860,7 +860,7 @@ namespace RTC
 
 		const std::string statsId = "certificate-" + this->fingerprint.value;
 
-		const auto statsOffset = FBS::Stats::CreateCertificateStatsDirect(
+		const auto statsOffset = FBS::RTC::CreateCertificateStatsDirect(
 		  builder,
 		  statsId.c_str(),
 		  timestamp,
@@ -868,7 +868,8 @@ namespace RTC
 		  DtlsTransport::AlgorithmToFbs(this->fingerprint.algorithm),
 		  this->base64.c_str());
 
-		statsCollector.Add(builder, FBS::Stats::StatsData::CertificateStats, statsOffset.Union());
+		statsCollector.Add(
+		  builder, FBS::RTC::StatsCollectorStatsData::CertificateStats, statsOffset.Union());
 
 		return statsId;
 	}

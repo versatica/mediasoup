@@ -19,8 +19,8 @@
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
-#include <FBS/consumer.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/Consumer.h>
+#include <FBS/RTC/Transport.h>
 #include <ankerl/unordered_dense.h>
 #include <bitset>
 #include <map>
@@ -79,20 +79,16 @@ namespace RTC
 		  const std::string& transportStatsId,
 		  const std::string& producerId,
 		  RTC::Consumer::Listener* listener,
-		  const FBS::Transport::ConsumeRequest* data);
+		  const FBS::RTC::TransportConsumeRequest* data);
 
 		~Consumer() override;
 
-		flatbuffers::Offset<FBS::Consumer::DumpResponse> FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const;
-
-		flatbuffers::Offset<FBS::Consumer::BaseConsumerDump> FillBufferBase(
-		  flatbuffers::FlatBufferBuilder& builder) const;
+		flatbuffers::Offset<FBS::RTC::ConsumerDump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
 
 		void FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
-		flatbuffers::Offset<FBS::Consumer::ConsumerScore> FillBufferScore(
+		flatbuffers::Offset<FBS::RTC::ConsumerScore> FillBufferScore(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		RTC::RTP::Media::Kind GetKind() const
@@ -312,7 +308,8 @@ namespace RTC
 
 		void EmitTraceEventRtcpNackType() const;
 
-		void EmitTraceEvent(const flatbuffers::Offset<FBS::Consumer::TraceNotification>& notification) const;
+		void EmitTraceEvent(
+		  const flatbuffers::Offset<FBS::RTC::ConsumerTraceNotification>& notification) const;
 
 	public:
 		// Pure virtual methods inherited from RtpStreamSend::Listener.

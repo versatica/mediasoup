@@ -35,8 +35,7 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::Router::DumpResponse> Router::FillBuffer(
-	  flatbuffers::FlatBufferBuilder& builder) const
+	flatbuffers::Offset<FBS::RTC::RouterDump> Router::FillBuffer(flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
@@ -61,7 +60,7 @@ namespace RTC
 		}
 
 		// Add mapProducerIdConsumerIds.
-		std::vector<flatbuffers::Offset<FBS::Common::StringStringArray>> mapProducerIdConsumerIds;
+		std::vector<flatbuffers::Offset<FBS::RTC::RouterProducerIdConsumerIdsEntry>> mapProducerIdConsumerIds;
 
 		mapProducerIdConsumerIds.reserve(this->mapProducerConsumers.size());
 
@@ -77,23 +76,24 @@ namespace RTC
 			}
 
 			mapProducerIdConsumerIds.emplace_back(
-			  FBS::Common::CreateStringStringArrayDirect(
+			  FBS::RTC::CreateRouterProducerIdConsumerIdsEntryDirect(
 			    builder, producer->id.c_str(), std::addressof(consumerIds)));
 		}
 
 		// Add mapConsumerIdProducerId.
-		std::vector<flatbuffers::Offset<FBS::Common::StringString>> mapConsumerIdProducerId;
+		std::vector<flatbuffers::Offset<FBS::RTC::RouterConsumerIdProducerIdEntry>> mapConsumerIdProducerId;
 
 		mapConsumerIdProducerId.reserve(this->mapConsumerProducer.size());
 
 		for (const auto& [consumer, producer] : this->mapConsumerProducer)
 		{
 			mapConsumerIdProducerId.emplace_back(
-			  FBS::Common::CreateStringStringDirect(builder, consumer->id.c_str(), producer->id.c_str()));
+			  FBS::RTC::CreateRouterConsumerIdProducerIdEntryDirect(
+			    builder, consumer->id.c_str(), producer->id.c_str()));
 		}
 
 		// Add mapProducerIdObserverIds.
-		std::vector<flatbuffers::Offset<FBS::Common::StringStringArray>> mapProducerIdObserverIds;
+		std::vector<flatbuffers::Offset<FBS::RTC::RouterProducerIdObserverIdsEntry>> mapProducerIdObserverIds;
 
 		mapProducerIdObserverIds.reserve(this->mapProducerRtpObservers.size());
 
@@ -109,12 +109,13 @@ namespace RTC
 			}
 
 			mapProducerIdObserverIds.emplace_back(
-			  FBS::Common::CreateStringStringArrayDirect(
+			  FBS::RTC::CreateRouterProducerIdObserverIdsEntryDirect(
 			    builder, producer->id.c_str(), std::addressof(observerIds)));
 		}
 
 		// Add mapDataProducerIdDataConsumerIds.
-		std::vector<flatbuffers::Offset<FBS::Common::StringStringArray>> mapDataProducerIdDataConsumerIds;
+		std::vector<flatbuffers::Offset<FBS::RTC::RouterDataProducerIdDataConsumerIdsEntry>>
+		  mapDataProducerIdDataConsumerIds;
 
 		mapDataProducerIdDataConsumerIds.reserve(this->mapDataProducerDataConsumers.size());
 
@@ -130,23 +131,24 @@ namespace RTC
 			}
 
 			mapDataProducerIdDataConsumerIds.emplace_back(
-			  FBS::Common::CreateStringStringArrayDirect(
+			  FBS::RTC::CreateRouterDataProducerIdDataConsumerIdsEntryDirect(
 			    builder, dataProducer->id.c_str(), std::addressof(dataConsumerIds)));
 		}
 
 		// Add mapDataConsumerIdDataProducerId.
-		std::vector<flatbuffers::Offset<FBS::Common::StringString>> mapDataConsumerIdDataProducerId;
+		std::vector<flatbuffers::Offset<FBS::RTC::RouterDataConsumerIdDataProducerIdEntry>>
+		  mapDataConsumerIdDataProducerId;
 
 		mapDataConsumerIdDataProducerId.reserve(this->mapDataConsumerDataProducer.size());
 
 		for (const auto& [dataConsumer, dataProducer] : this->mapDataConsumerDataProducer)
 		{
 			mapDataConsumerIdDataProducerId.emplace_back(
-			  FBS::Common::CreateStringStringDirect(
+			  FBS::RTC::CreateRouterDataConsumerIdDataProducerIdEntryDirect(
 			    builder, dataConsumer->id.c_str(), dataProducer->id.c_str()));
 		}
 
-		return FBS::Router::CreateDumpResponseDirect(
+		return FBS::RTC::CreateRouterDumpDirect(
 		  builder,
 		  this->id.c_str(),
 		  std::addressof(transportIds),
@@ -164,84 +166,87 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::ROUTER_DUMP:
+			case Channel::ChannelRequest::Method::RouterDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::Router_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_WEBRTCTRANSPORT:
+			case Channel::ChannelRequest::Method::RouterCreateWebRtcTransport:
 			{
-				const auto* const body = request->data->body_as<FBS::Router::CreateWebRtcTransportRequest>();
-				const auto transportId = body->transportId()->str();
+				const auto* const body =
+				  request->data->body_as<FBS::RTC::RouterCreateWebRtcTransportRequest>();
+				const auto transportId    = body->transportId()->str();
+				const auto* const options = body->options();
 
 				// This may throw.
 				CheckNoTransport(transportId, request->methodCStr);
 
-				// This may throw.
-				auto webRtcTransportUniquePtr =
-				  std::make_unique<RTC::WebRtcTransport>(this->shared, transportId, this, body->options());
+				std::unique_ptr<RTC::WebRtcTransport> webRtcTransportUniquePtr;
 
-				const auto* const webRtcTransport = webRtcTransportUniquePtr.get();
-
-				// Insert into the map.
-				this->mapTransports[transportId] = std::move(webRtcTransportUniquePtr);
-
-				MS_DEBUG_DEV("WebRtcTransport created [transportId:%s]", transportId.c_str());
-
-				const auto dumpOffset = webRtcTransport->FillBuffer(request->GetBufferBuilder());
-
-				request->Accept(FBS::Response::Body::WebRtcTransport_DumpResponse, dumpOffset);
-
-				break;
-			}
-
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_WEBRTCTRANSPORT_WITH_SERVER:
-			{
-				const auto* const body = request->data->body_as<FBS::Router::CreateWebRtcTransportRequest>();
-				const auto transportId = body->transportId()->str();
-
-				// This may throw.
-				CheckNoTransport(transportId, request->methodCStr);
-
-				const auto* const options      = body->options();
-				const auto* const listenServer = options->listen_as<FBS::WebRtcTransport::ListenServer>();
-				const auto webRtcServerId      = listenServer->webRtcServerId()->str();
-				auto* const webRtcServer = this->listener->OnRouterNeedWebRtcServer(this, webRtcServerId);
-
-				if (!webRtcServer)
+				switch (options->listen_type())
 				{
-					MS_THROW_ERROR("wrong webRtcServerId (no associated WebRtcServer found)");
+					case FBS::RTC::WebRtcTransportListen::WebRtcTransportListenIndividual:
+					{
+						// This may throw.
+						webRtcTransportUniquePtr =
+						  std::make_unique<RTC::WebRtcTransport>(this->shared, transportId, this, options);
+
+						MS_DEBUG_DEV("WebRtcTransport created [transportId:%s]", transportId.c_str());
+
+						break;
+					}
+
+					case FBS::RTC::WebRtcTransportListen::WebRtcTransportListenServer:
+					{
+						const auto* const listenServer =
+						  options->listen_as<FBS::RTC::WebRtcTransportListenServer>();
+						const auto webRtcServerId = listenServer->webRtcServerId()->str();
+						auto* const webRtcServer = this->listener->OnRouterNeedWebRtcServer(this, webRtcServerId);
+
+						if (!webRtcServer)
+						{
+							MS_THROW_ERROR("wrong webRtcServerId (no associated WebRtcServer found)");
+						}
+
+						const auto iceCandidates = webRtcServer->GetIceCandidates(
+						  options->enableUdp(), options->enableTcp(), options->preferUdp(), options->preferTcp());
+
+						// This may throw.
+						webRtcTransportUniquePtr = std::make_unique<RTC::WebRtcTransport>(
+						  this->shared, transportId, this, webRtcServer, iceCandidates, options);
+
+						MS_DEBUG_DEV(
+						  "WebRtcTransport with WebRtcServer created [transportId:%s]", transportId.c_str());
+
+						break;
+					}
+
+					default:
+					{
+						MS_THROW_TYPE_ERROR("invalid listen type");
+					}
 				}
 
-				const auto iceCandidates = webRtcServer->GetIceCandidates(
-				  options->enableUdp(), options->enableTcp(), options->preferUdp(), options->preferTcp());
-
-				// This may throw.
-				auto webRtcTransportUniquePtr = std::make_unique<RTC::WebRtcTransport>(
-				  this->shared, transportId, this, webRtcServer, iceCandidates, options);
-
 				const auto* const webRtcTransport = webRtcTransportUniquePtr.get();
 
 				// Insert into the map.
 				this->mapTransports[transportId] = std::move(webRtcTransportUniquePtr);
 
-				MS_DEBUG_DEV(
-				  "WebRtcTransport with WebRtcServer created [transportId:%s]", transportId.c_str());
-
 				const auto dumpOffset = webRtcTransport->FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::WebRtcTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_PLAINTRANSPORT:
+			case Channel::ChannelRequest::Method::RouterCreatePlainTransport:
 			{
-				const auto* const body = request->data->body_as<FBS::Router::CreatePlainTransportRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::RTC::RouterCreatePlainTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -259,14 +264,14 @@ namespace RTC
 
 				const auto dumpOffset = plainTransport->FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::PlainTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_PIPETRANSPORT:
+			case Channel::ChannelRequest::Method::RouterCreatePipeTransport:
 			{
-				const auto* const body = request->data->body_as<FBS::Router::CreatePipeTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::RouterCreatePipeTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -284,14 +289,15 @@ namespace RTC
 
 				const auto dumpOffset = pipeTransport->FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::PipeTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_DIRECTTRANSPORT:
+			case Channel::ChannelRequest::Method::RouterCreateDirectTransport:
 			{
-				const auto* const body = request->data->body_as<FBS::Router::CreateDirectTransportRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::RTC::RouterCreateDirectTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -309,15 +315,15 @@ namespace RTC
 
 				const auto dumpOffset = directTransport->FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::DirectTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_ACTIVESPEAKEROBSERVER:
+			case Channel::ChannelRequest::Method::RouterCreateActiveSpeakerObserver:
 			{
 				const auto* const body =
-				  request->data->body_as<FBS::Router::CreateActiveSpeakerObserverRequest>();
+				  request->data->body_as<FBS::RTC::RouterCreateActiveSpeakerObserverRequest>();
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.
@@ -334,10 +340,10 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CREATE_AUDIOLEVELOBSERVER:
+			case Channel::ChannelRequest::Method::RouterCreateAudioLevelObserver:
 			{
 				const auto* const body =
-				  request->data->body_as<FBS::Router::CreateAudioLevelObserverRequest>();
+				  request->data->body_as<FBS::RTC::RouterCreateAudioLevelObserverRequest>();
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.
@@ -354,9 +360,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CLOSE_TRANSPORT:
+			case Channel::ChannelRequest::Method::RouterCloseTransport:
 			{
-				const auto* const body = request->data->body_as<FBS::Router::CloseTransportRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::RouterCloseTransportRequest>();
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
@@ -378,9 +384,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::ROUTER_CLOSE_RTPOBSERVER:
+			case Channel::ChannelRequest::Method::RouterCloseRtpObserver:
 			{
-				const auto* const body   = request->data->body_as<FBS::Router::CloseRtpObserverRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::RouterCloseRtpObserverRequest>();
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.

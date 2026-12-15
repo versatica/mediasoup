@@ -223,14 +223,13 @@ export type DtlsState =
 	'new' | 'connecting' | 'connected' | 'failed' | 'closed';
 
 export type WebRtcTransportDump = BaseTransportDump & {
-	iceRole: 'controlled';
+	iceRole: IceRole;
 	iceParameters: IceParameters;
 	iceCandidates: IceCandidate[];
 	iceState: IceState;
 	iceSelectedTuple?: TransportTuple;
 	dtlsParameters: DtlsParameters;
 	dtlsState: DtlsState;
-	dtlsRemoteCert?: string;
 };
 
 export type WebRtcTransportEvents = TransportEvents & {
@@ -274,7 +273,7 @@ export interface WebRtcTransport<
 	/**
 	 * ICE role.
 	 */
-	get iceRole(): 'controlled';
+	get iceRole(): IceRole;
 
 	/**
 	 * ICE parameters.

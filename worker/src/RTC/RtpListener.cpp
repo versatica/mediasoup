@@ -10,39 +10,39 @@ namespace RTC
 {
 	/* Instance methods. */
 
-	flatbuffers::Offset<FBS::Transport::RtpListener> RtpListener::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::RtpListenerDump> RtpListener::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
 		// Add ssrcTable.
-		std::vector<flatbuffers::Offset<FBS::Common::Uint32String>> ssrcTable;
+		std::vector<flatbuffers::Offset<FBS::RTC::RtpListenerSsrcEntry>> ssrcTable;
 
 		for (const auto& [ssrc, producer] : this->ssrcTable)
 		{
 			ssrcTable.emplace_back(
-			  FBS::Common::CreateUint32StringDirect(builder, ssrc, producer->id.c_str()));
+			  FBS::RTC::CreateRtpListenerSsrcEntryDirect(builder, ssrc, producer->id.c_str()));
 		}
 
 		// Add midTable.
-		std::vector<flatbuffers::Offset<FBS::Common::StringString>> midTable;
+		std::vector<flatbuffers::Offset<FBS::RTC::RtpListenerMidEntry>> midTable;
 
 		for (const auto& [mid, producer] : this->midTable)
 		{
 			midTable.emplace_back(
-			  FBS::Common::CreateStringStringDirect(builder, mid.c_str(), producer->id.c_str()));
+			  FBS::RTC::CreateRtpListenerMidEntryDirect(builder, mid.c_str(), producer->id.c_str()));
 		}
 
 		// Add ridTable.
-		std::vector<flatbuffers::Offset<FBS::Common::StringString>> ridTable;
+		std::vector<flatbuffers::Offset<FBS::RTC::RtpListenerRidEntry>> ridTable;
 
 		for (const auto& [rid, producer] : this->ridTable)
 		{
 			ridTable.emplace_back(
-			  FBS::Common::CreateStringStringDirect(builder, rid.c_str(), producer->id.c_str()));
+			  FBS::RTC::CreateRtpListenerRidEntryDirect(builder, rid.c_str(), producer->id.c_str()));
 		}
 
-		return FBS::Transport::CreateRtpListenerDirect(
+		return FBS::RTC::CreateRtpListenerDumpDirect(
 		  builder, std::addressof(ssrcTable), std::addressof(midTable), std::addressof(ridTable));
 	}
 

@@ -1,4 +1,3 @@
-import type * as flatbuffers from 'flatbuffers';
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import * as ortc from './ortc';
@@ -11,39 +10,32 @@ import type {
 	PipeTransportObserverEvents,
 } from './PipeTransportTypes';
 import type { Transport, TransportTuple, SctpState } from './TransportTypes';
-import {
-	TransportImpl,
-	TransportConstructorOptions,
-	parseBaseTransportDump,
-} from './Transport';
-import type { Producer } from './ProducerTypes';
+import { TransportImpl, TransportConstructorOptions } from './Transport';
 import type { Consumer, ConsumerType } from './ConsumerTypes';
 import { ConsumerImpl } from './Consumer';
-import type { RtpParameters } from './rtpParametersTypes';
 import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 } from './sctpParametersTypes';
 import type { SrtpParameters } from './srtpParametersTypes';
-import {
-	rtpEncodingParametersToFbs,
-	rtpParametersToFbs,
-	sctpStateFromFbs,
-	srtpParametersFromFbs,
-	srtpParametersToFbs,
-	transportTraceEventDataFromFbs,
-	tupleFromFbs,
-} from './fbsConversions';
+import * as fbsConversions from './fbsConversions';
 import type { AppData } from './types';
 import { NotFoundError } from './errors';
 import * as utils from './utils';
 import { generateUUIDv4 } from './utils';
-import { MediaKind as FbsMediaKind } from './fbs/rtp-parameters/media-kind';
-import * as FbsRtpParameters from './fbs/rtp-parameters';
-import { Event, Notification } from './fbs/notification';
-import * as FbsRequest from './fbs/request';
-import * as FbsTransport from './fbs/transport';
-import * as FbsPipeTransport from './fbs/pipe-transport';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { PipeTransportConnectRequest as FbsPipeTransportConnectRequest } from './fbs/rtc/pipe-transport-connect-request';
+import { PipeTransportConnectResponse as FbsPipeTransportConnectResponse } from './fbs/rtc/pipe-transport-connect-response';
+import { PipeTransportDump as FbsPipeTransportDump } from './fbs/rtc/pipe-transport-dump';
+import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/rtp-parameters-type';
+import { TransportConsumeRequest as FbsTransportConsumeRequest } from './fbs/rtc/transport-consume-request';
+import { TransportConsumeResponse as FbsTransportConsumeResponse } from './fbs/rtc/transport-consume-response';
+import { TransportDumpRequest as FbsTransportDumpRequest } from './fbs/rtc/transport-dump-request';
+import { TransportSctpNegotiatedCapabilitiesNotification as FbsTransportSctpNegotiatedCapabilitiesNotification } from './fbs/rtc/transport-sctp-negotiated-capabilities-notification';
+import { TransportSctpStateChangeNotification as FbsTransportSctpStateChangeNotification } from './fbs/rtc/transport-sctp-state-change-notification';
+import { TransportTraceNotification as FbsTransportTraceNotification } from './fbs/rtc/transport-trace-notification';
 
 type PipeTransportConstructorOptions<PipeTransportAppData> =
 	TransportConstructorOptions<PipeTransportAppData> & {
@@ -150,18 +142,19 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.TransportDump,
+			FbsTransportDumpRequest.createTransportDumpRequest(
+				this.channel.bufferBuilder
+			),
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsPipeTransport.DumpResponse();
+		const data = new FbsPipeTransportDump();
 
 		response.body(data);
 
-		return parsePipeTransportDumpResponse(data);
+		return fbsConversions.pipeTransportDumpFromFbs(data);
 	}
 
 	async connect({
@@ -175,29 +168,54 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 	}): Promise<void> {
 		logger.debug('connect()');
 
-		const requestOffset = createConnectRequest({
-			builder: this.channel.bufferBuilder,
-			ip,
-			port,
-			srtpParameters,
-		});
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		let ipOffset = 0;
+		let srtpParametersOffset = 0;
+
+		if (ip) {
+			ipOffset = builder.createString(ip);
+		}
+
+		if (srtpParameters) {
+			srtpParametersOffset = fbsConversions.srtpParametersToFbs(
+				builder,
+				srtpParameters
+			);
+		}
+
+		FbsPipeTransportConnectRequest.startPipeTransportConnectRequest(builder);
+		FbsPipeTransportConnectRequest.addIp(builder, ipOffset);
+
+		if (typeof port === 'number') {
+			FbsPipeTransportConnectRequest.addPort(builder, port);
+		}
+
+		if (srtpParameters) {
+			FbsPipeTransportConnectRequest.addSrtpParameters(
+				builder,
+				srtpParametersOffset
+			);
+		}
+
+		const requestOffset =
+			FbsPipeTransportConnectRequest.endPipeTransportConnectRequest(builder);
 
 		// Wait for response.
 		const response = await this.channel.request(
-			FbsRequest.Method.PIPETRANSPORT_CONNECT,
-			FbsRequest.Body.PipeTransport_ConnectRequest,
+			FbsChannelRequestBody.PipeTransportConnect,
 			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsPipeTransport.ConnectResponse();
+		const data = new FbsPipeTransportConnectResponse();
 
 		response.body(data);
 
 		// Update data.
 		if (data.tuple()) {
-			this.#data.tuple = tupleFromFbs(data.tuple()!);
+			this.#data.tuple = fbsConversions.tupleFromFbs(data.tuple()!);
 		}
 	}
 
@@ -227,22 +245,51 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 
 		const consumerId = generateUUIDv4();
 
-		const consumeRequestOffset = createConsumeRequest({
-			builder: this.channel.bufferBuilder,
-			consumerId,
-			producer,
-			rtpParameters,
-		});
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		const producerIdOffset = builder.createString(producer.id);
+		const consumerIdOffset = builder.createString(consumerId);
+		const rtpParametersOffset = fbsConversions.rtpParametersToFbs(
+			builder,
+			rtpParameters
+		);
+		let consumableRtpEncodingsOffset: number | undefined;
+
+		if (producer.consumableRtpParameters.encodings) {
+			consumableRtpEncodingsOffset = fbsConversions.rtpEncodingParametersToFbs(
+				builder,
+				producer.consumableRtpParameters.encodings
+			);
+		}
+
+		FbsTransportConsumeRequest.startTransportConsumeRequest(builder);
+		FbsTransportConsumeRequest.addConsumerId(builder, consumerIdOffset);
+		FbsTransportConsumeRequest.addProducerId(builder, producerIdOffset);
+		FbsTransportConsumeRequest.addKind(
+			builder,
+			fbsConversions.mediaKindToFbs(producer.kind)
+		);
+		FbsTransportConsumeRequest.addRtpParameters(builder, rtpParametersOffset);
+		FbsTransportConsumeRequest.addType(builder, FbsRtpParametersType.PIPE);
+
+		if (consumableRtpEncodingsOffset) {
+			FbsTransportConsumeRequest.addConsumableRtpEncodings(
+				builder,
+				consumableRtpEncodingsOffset
+			);
+		}
+
+		const requestOffset =
+			FbsTransportConsumeRequest.endTransportConsumeRequest(builder);
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_CONSUME,
-			FbsRequest.Body.Transport_ConsumeRequest,
-			consumeRequestOffset,
+			FbsChannelRequestBody.TransportConsume,
+			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const consumeResponse = new FbsTransport.ConsumeResponse();
+		const consumeResponse = new FbsTransportConsumeResponse();
 
 		response.body(consumeResponse);
 
@@ -280,14 +327,16 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.TRANSPORT_SCTP_STATE_CHANGE: {
-						const notification = new FbsTransport.SctpStateChangeNotification();
+					case FbsChannelNotificationBody.TransportSctpStateChange: {
+						const notification = new FbsTransportSctpStateChangeNotification();
 
 						data!.body(notification);
 
-						const sctpState = sctpStateFromFbs(notification.sctpState());
+						const sctpState = fbsConversions.sctpStateFromFbs(
+							notification.sctpState()
+						);
 
 						this.#data.sctpState = sctpState;
 
@@ -299,9 +348,9 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.TRANSPORT_SCTP_NEGOTIATED_CAPABILITIES: {
+					case FbsChannelNotificationBody.TransportSctpNegotiatedCapabilities: {
 						const notification =
-							new FbsTransport.SctpNegotiatedCapabilitiesNotification();
+							new FbsTransportSctpNegotiatedCapabilitiesNotification();
 
 						data!.body(notification);
 
@@ -321,12 +370,13 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.TRANSPORT_TRACE: {
-						const notification = new FbsTransport.TraceNotification();
+					case FbsChannelNotificationBody.TransportTrace: {
+						const notification = new FbsTransportTraceNotification();
 
 						data!.body(notification);
 
-						const trace = transportTraceEventDataFromFbs(notification);
+						const trace =
+							fbsConversions.transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -352,118 +402,4 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-/*
- * flatbuffers helpers.
- */
-
-export function parsePipeTransportDumpResponse(
-	binary: FbsPipeTransport.DumpResponse
-): PipeTransportDump {
-	// Retrieve BaseTransportDump.
-	const baseTransportDump = parseBaseTransportDump(binary.base()!);
-	// Retrieve RTP Tuple.
-	const tuple = tupleFromFbs(binary.tuple()!);
-
-	// Retrieve SRTP Parameters.
-	let srtpParameters: SrtpParameters | undefined;
-
-	if (binary.srtpParameters()) {
-		srtpParameters = srtpParametersFromFbs(binary.srtpParameters()!);
-	}
-
-	return {
-		...baseTransportDump,
-		tuple: tuple,
-		rtx: binary.rtx(),
-		srtpParameters: srtpParameters,
-	};
-}
-
-function createConsumeRequest({
-	builder,
-	consumerId,
-	producer,
-	rtpParameters,
-}: {
-	builder: flatbuffers.Builder;
-	consumerId: string;
-	producer: Producer;
-	rtpParameters: RtpParameters;
-}): number {
-	// Build the request.
-	const producerIdOffset = builder.createString(producer.id);
-	const consumerIdOffset = builder.createString(consumerId);
-	const rtpParametersOffset = rtpParametersToFbs(builder, rtpParameters);
-	let consumableRtpEncodingsOffset: number | undefined;
-
-	if (producer.consumableRtpParameters.encodings) {
-		consumableRtpEncodingsOffset = rtpEncodingParametersToFbs(
-			builder,
-			producer.consumableRtpParameters.encodings
-		);
-	}
-
-	const ConsumeRequest = FbsTransport.ConsumeRequest;
-
-	// Create Consume Request.
-	ConsumeRequest.startConsumeRequest(builder);
-	ConsumeRequest.addConsumerId(builder, consumerIdOffset);
-	ConsumeRequest.addProducerId(builder, producerIdOffset);
-	ConsumeRequest.addKind(
-		builder,
-		producer.kind === 'audio' ? FbsMediaKind.AUDIO : FbsMediaKind.VIDEO
-	);
-	ConsumeRequest.addRtpParameters(builder, rtpParametersOffset);
-	ConsumeRequest.addType(builder, FbsRtpParameters.Type.PIPE);
-
-	if (consumableRtpEncodingsOffset) {
-		ConsumeRequest.addConsumableRtpEncodings(
-			builder,
-			consumableRtpEncodingsOffset
-		);
-	}
-
-	return ConsumeRequest.endConsumeRequest(builder);
-}
-
-function createConnectRequest({
-	builder,
-	ip,
-	port,
-	srtpParameters,
-}: {
-	builder: flatbuffers.Builder;
-	ip?: string;
-	port?: number;
-	srtpParameters?: SrtpParameters;
-}): number {
-	let ipOffset = 0;
-	let srtpParametersOffset = 0;
-
-	if (ip) {
-		ipOffset = builder.createString(ip);
-	}
-
-	// Serialize SrtpParameters.
-	if (srtpParameters) {
-		srtpParametersOffset = srtpParametersToFbs(builder, srtpParameters);
-	}
-
-	// Create PlainTransportConnectData.
-	FbsPipeTransport.ConnectRequest.startConnectRequest(builder);
-	FbsPipeTransport.ConnectRequest.addIp(builder, ipOffset);
-
-	if (typeof port === 'number') {
-		FbsPipeTransport.ConnectRequest.addPort(builder, port);
-	}
-	if (srtpParameters) {
-		FbsPipeTransport.ConnectRequest.addSrtpParameters(
-			builder,
-			srtpParametersOffset
-		);
-	}
-
-	return FbsPipeTransport.ConnectRequest.endConnectRequest(builder);
 }

@@ -10,8 +10,8 @@
 #include "RTC/SCTP/sctpDictionaries.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/dataConsumer.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/DataConsumer.h>
+#include <FBS/RTC/Transport.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <vector>
@@ -64,14 +64,14 @@ namespace RTC
 		  const std::string& id,
 		  const std::string& dataProducerId,
 		  RTC::DataConsumer::Listener* listener,
-		  const FBS::Transport::ConsumeDataRequest* data,
+		  const FBS::RTC::TransportConsumeDataRequest* data,
 		  size_t maxMessageSize,
 		  bool pipe);
 
 		~DataConsumer() override;
 
 	public:
-		flatbuffers::Offset<FBS::DataConsumer::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::DataConsumerDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		void FillBufferStats(

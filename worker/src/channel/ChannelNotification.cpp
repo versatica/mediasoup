@@ -11,26 +11,27 @@ namespace Channel
 	/* Static. */
 
 	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	static const ankerl::unordered_dense::map<FBS::Notification::Event, const char*> Event2String = {
-		{ FBS::Notification::Event::WORKER_CLOSE,        "worker.close"       },
-		{ FBS::Notification::Event::TRANSPORT_SEND_RTCP, "transport.sendRtcp" },
-		{ FBS::Notification::Event::PRODUCER_SEND,       "producer.send"      },
-		{ FBS::Notification::Event::DATAPRODUCER_SEND,   "dataProducer.send"  }
+	static const ankerl::unordered_dense::map<FBS::Channel::ChannelNotificationBody, const char*>
+	  Event2String = {
+		  { FBS::Channel::ChannelNotificationBody::WorkerClose,       "worker.close"       },
+		  { FBS::Channel::ChannelNotificationBody::TransportSendRtcp, "transport.sendRtcp" },
+		  { FBS::Channel::ChannelNotificationBody::ProducerSend,      "producer.send"      },
+		  { FBS::Channel::ChannelNotificationBody::DataProducerSend,  "dataProducer.send"  }
 	};
 
 	/* Instance methods. */
 
 	ChannelNotification::ChannelNotification(
-	  const FBS::Notification::Notification* notification, int64_t receivedAtUs)
+	  const FBS::Channel::ChannelNotification* notification, int64_t receivedAtUs)
 	  : data(notification), receivedAtUs(receivedAtUs), handlerId(notification->handlerId()->str())
 	{
 		MS_TRACE();
 
-		const auto eventCStrIt = Event2String.find(this->data->event());
+		const auto eventCStrIt = Event2String.find(this->data->body_type());
 
 		if (eventCStrIt == Event2String.end())
 		{
-			MS_THROW_ERROR("unknown event '%" PRIu8 "'", static_cast<uint8_t>(this->data->event()));
+			MS_THROW_ERROR("unknown event '%" PRIu8 "'", static_cast<uint8_t>(this->data->body_type()));
 		}
 
 		this->eventCStr = eventCStrIt->second;

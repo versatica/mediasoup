@@ -10,8 +10,6 @@
 #include "RTC/SubchannelsCodec.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
-#include <FBS/srtpParameters.h>
-#include <FBS/transport.h>
 
 namespace RTC
 {
@@ -22,7 +20,7 @@ namespace RTC
 	  SharedInterface* shared,
 	  const std::string& id,
 	  RTC::Transport::Listener* listener,
-	  const FBS::PipeTransport::PipeTransportOptions* options)
+	  const FBS::RTC::PipeTransportOptions* options)
 	  // SCTP over PipeTransport is not protected by DTLS, so received State
 	  // Cookies must be authenticated to prevent forgery (RFC 9260 section 5.1.3).
 	  : RTC::Transport::Transport(
@@ -36,7 +34,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (options->listenInfo()->protocol() != FBS::Transport::Protocol::UDP)
+		if (options->listenInfo()->protocol() != FBS::RTC::TransportProtocol::UDP)
 		{
 			MS_THROW_TYPE_ERROR("unsupported listen protocol");
 		}
@@ -46,7 +44,7 @@ namespace RTC
 		// This may throw.
 		Utils::IP::NormalizeIp(this->listenInfo.ip);
 
-		if (flatbuffers::IsFieldPresent(options->listenInfo(), FBS::Transport::ListenInfo::VT_ANNOUNCEDADDRESS))
+		if (flatbuffers::IsFieldPresent(options->listenInfo(), FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
 		{
 			this->listenInfo.announcedAddress.assign(options->listenInfo()->announcedAddress()->str());
 		}
@@ -143,13 +141,13 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::PipeTransport::DumpResponse> PipeTransport::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::PipeTransportDump> PipeTransport::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
 		// Add tuple.
-		flatbuffers::Offset<FBS::Transport::Tuple> tuple;
+		flatbuffers::Offset<FBS::RTC::TransportTuple> tuple;
 
 		if (this->tuple)
 		{
@@ -161,21 +159,21 @@ namespace RTC
 			                               ? this->udpSocket->GetLocalIp()
 			                               : this->listenInfo.announcedAddress;
 
-			tuple = FBS::Transport::CreateTupleDirect(
+			tuple = FBS::RTC::CreateTransportTupleDirect(
 			  builder,
 			  localIp.c_str(),
 			  this->udpSocket->GetLocalPort(),
-			  nullptr,
-			  0,
-			  FBS::Transport::Protocol::UDP);
+			  /*remoteIp*/ nullptr,
+			  /*remotePort*/ flatbuffers::nullopt,
+			  FBS::RTC::TransportProtocol::UDP);
 		}
 
 		// Add srtpParameters.
-		flatbuffers::Offset<FBS::SrtpParameters::SrtpParameters> srtpParameters;
+		flatbuffers::Offset<FBS::RTC::SrtpParameters> srtpParameters;
 
 		if (HasSrtp())
 		{
-			srtpParameters = FBS::SrtpParameters::CreateSrtpParametersDirect(
+			srtpParameters = FBS::RTC::CreateSrtpParametersDirect(
 			  builder,
 			  SrtpSession::CryptoSuiteToFbs(PipeTransport::SrtpCryptoSuite),
 			  this->srtpKeyBase64.c_str());
@@ -184,7 +182,7 @@ namespace RTC
 		// Add base transport dump.
 		const auto base = Transport::FillBufferBase(builder);
 
-		return FBS::PipeTransport::CreateDumpResponse(builder, base, tuple, this->rtx, srtpParameters);
+		return FBS::RTC::CreatePipeTransportDump(builder, base, tuple, this->rtx, srtpParameters);
 	}
 
 	void PipeTransport::HandleRequest(Channel::ChannelRequest* request)
@@ -193,16 +191,16 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
+			case Channel::ChannelRequest::Method::TransportDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::PipeTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::PIPETRANSPORT_CONNECT:
+			case Channel::ChannelRequest::Method::PipeTransportConnect:
 			{
 				// Ensure this method is not called twice.
 				if (this->tuple)
@@ -212,10 +210,10 @@ namespace RTC
 
 				try
 				{
-					const auto* const body = request->data->body_as<FBS::PipeTransport::ConnectRequest>();
+					const auto* const body = request->data->body_as<FBS::RTC::PipeTransportConnectRequest>();
 
-					const bool srtpParametersPresent =
-					  flatbuffers::IsFieldPresent(body, FBS::PipeTransport::ConnectRequest::VT_SRTPPARAMETERS);
+					const bool srtpParametersPresent = flatbuffers::IsFieldPresent(
+					  body, FBS::RTC::PipeTransportConnectRequest::VT_SRTPPARAMETERS);
 
 					if (!HasSrtp() && srtpParametersPresent)
 					{
@@ -232,7 +230,7 @@ namespace RTC
 
 						// NOTE: We just use AEAD_AES_256_GCM as SRTP crypto suite in
 						// PipeTransport.
-						if (srtpParameters->cryptoSuite() != FBS::SrtpParameters::SrtpCryptoSuite::AEAD_AES_256_GCM)
+						if (srtpParameters->cryptoSuite() != FBS::RTC::SrtpCryptoSuite::AEAD_AES_256_GCM)
 						{
 							MS_THROW_TYPE_ERROR("invalid/unsupported srtpParameters.cryptoSuite");
 						}
@@ -276,7 +274,7 @@ namespace RTC
 						}
 					}
 
-					if (!flatbuffers::IsFieldPresent(body, FBS::PipeTransport::ConnectRequest::VT_IP))
+					if (!flatbuffers::IsFieldPresent(body, FBS::RTC::PipeTransportConnectRequest::VT_IP))
 					{
 						MS_THROW_TYPE_ERROR("missing ip");
 					}
@@ -348,9 +346,9 @@ namespace RTC
 
 				const auto tupleOffset = this->tuple->FillBuffer(request->GetBufferBuilder());
 				const auto responseOffset =
-				  FBS::PipeTransport::CreateConnectResponse(request->GetBufferBuilder(), tupleOffset);
+				  FBS::RTC::CreatePipeTransportConnectResponse(request->GetBufferBuilder(), tupleOffset);
 
-				request->Accept(FBS::Response::Body::PipeTransport_ConnectResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				// Assume we are connected (there is not much more we can do to know it)
 				// and tell the parent class.

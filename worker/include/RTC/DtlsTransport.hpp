@@ -6,7 +6,7 @@
 #include "RTC/SrtpSession.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/webRtcTransport.h>
+#include <FBS/RTC/DtlsTransport.h>
 #include <openssl/bio.h>
 #include <openssl/evp.h>
 #include <openssl/ssl.h>
@@ -169,15 +169,15 @@ namespace RTC
 
 		static void ClassDestroy();
 
-		static Role RoleFromFbs(FBS::WebRtcTransport::DtlsRole role);
+		static Role RoleFromFbs(FBS::RTC::DtlsRole role);
 
-		static FBS::WebRtcTransport::DtlsRole RoleToFbs(Role role);
+		static FBS::RTC::DtlsRole RoleToFbs(Role role);
 
-		static FBS::WebRtcTransport::DtlsState StateToFbs(DtlsState state);
+		static FBS::RTC::DtlsState StateToFbs(DtlsState state);
 
-		static FingerprintAlgorithm AlgorithmFromFbs(FBS::WebRtcTransport::FingerprintAlgorithm algorithm);
+		static FingerprintAlgorithm AlgorithmFromFbs(FBS::RTC::FingerprintAlgorithm algorithm);
 
-		static FBS::WebRtcTransport::FingerprintAlgorithm AlgorithmToFbs(FingerprintAlgorithm algorithm);
+		static FBS::RTC::FingerprintAlgorithm AlgorithmToFbs(FingerprintAlgorithm algorithm);
 
 		static bool IsDtls(const uint8_t* data, size_t len)
 		{

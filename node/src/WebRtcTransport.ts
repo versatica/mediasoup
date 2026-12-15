@@ -1,8 +1,8 @@
-import type * as flatbuffers from 'flatbuffers';
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
 	WebRtcTransport,
+	IceRole,
 	IceParameters,
 	IceCandidate,
 	DtlsParameters,
@@ -14,11 +14,7 @@ import type {
 	WebRtcTransportObserverEvents,
 } from './WebRtcTransportTypes';
 import type { Transport, TransportTuple, SctpState } from './TransportTypes';
-import {
-	TransportImpl,
-	TransportConstructorOptions,
-	parseBaseTransportDump,
-} from './Transport';
+import { TransportImpl, TransportConstructorOptions } from './Transport';
 import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
@@ -26,10 +22,21 @@ import type {
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as fbsConversions from './fbsConversions';
-import { Event, Notification } from './fbs/notification';
-import * as FbsRequest from './fbs/request';
-import * as FbsTransport from './fbs/transport';
-import * as FbsWebRtcTransport from './fbs/web-rtc-transport';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { TransportDumpRequest as FbsTransportDumpRequest } from './fbs/rtc/transport-dump-request';
+import { TransportSctpNegotiatedCapabilitiesNotification as FbsTransportSctpNegotiatedCapabilitiesNotification } from './fbs/rtc/transport-sctp-negotiated-capabilities-notification';
+import { TransportSctpStateChangeNotification as FbsTransportSctpStateChangeNotification } from './fbs/rtc/transport-sctp-state-change-notification';
+import { TransportTraceNotification as FbsTransportTraceNotification } from './fbs/rtc/transport-trace-notification';
+import { WebRtcTransportConnectRequest as FbsWebRtcTransportConnectRequest } from './fbs/rtc/web-rtc-transport-connect-request';
+import { WebRtcTransportConnectResponse as FbsWebRtcTransportConnectResponse } from './fbs/rtc/web-rtc-transport-connect-response';
+import { WebRtcTransportDtlsStateChangeNotification as FbsWebRtcTransportDtlsStateChangeNotification } from './fbs/rtc/web-rtc-transport-dtls-state-change-notification';
+import { WebRtcTransportDump as FbsWebRtcTransportDump } from './fbs/rtc/web-rtc-transport-dump';
+import { WebRtcTransportIceSelectedTupleChangeNotification as FbsWebRtcTransportIceSelectedTupleChangeNotification } from './fbs/rtc/web-rtc-transport-ice-selected-tuple-change-notification';
+import { WebRtcTransportIceStateChangeNotification as FbsWebRtcTransportIceStateChangeNotification } from './fbs/rtc/web-rtc-transport-ice-state-change-notification';
+import { WebRtcTransportRestartIceRequest as FbsWebRtcTransportRestartIceRequest } from './fbs/rtc/web-rtc-transport-restart-ice-request';
+import { WebRtcTransportRestartIceResponse as FbsWebRtcTransportRestartIceResponse } from './fbs/rtc/web-rtc-transport-restart-ice-response';
 
 type WebRtcTransportConstructorOptions<WebRtcTransportAppData> =
 	TransportConstructorOptions<WebRtcTransportAppData> & {
@@ -37,7 +44,7 @@ type WebRtcTransportConstructorOptions<WebRtcTransportAppData> =
 	};
 
 export type WebRtcTransportData = {
-	iceRole: 'controlled';
+	iceRole: IceRole;
 	iceParameters: IceParameters;
 	iceCandidates: IceCandidate[];
 	iceState: IceState;
@@ -102,7 +109,7 @@ export class WebRtcTransportImpl<
 		return super.observer;
 	}
 
-	get iceRole(): 'controlled' {
+	get iceRole(): IceRole {
 		return this.#data.iceRole;
 	}
 
@@ -198,18 +205,19 @@ export class WebRtcTransportImpl<
 		logger.debug('dump()');
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.TransportDump,
+			FbsTransportDumpRequest.createTransportDumpRequest(
+				this.channel.bufferBuilder
+			),
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsWebRtcTransport.DumpResponse();
+		const data = new FbsWebRtcTransportDump();
 
 		response.body(data);
 
-		return parseWebRtcTransportDumpResponse(data);
+		return fbsConversions.webRtcTransportDumpFromFbs(data);
 	}
 
 	async connect({
@@ -219,21 +227,28 @@ export class WebRtcTransportImpl<
 	}): Promise<void> {
 		logger.debug('connect()');
 
-		const requestOffset = createConnectRequest({
-			builder: this.channel.bufferBuilder,
-			dtlsParameters,
-		});
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		// This can throw.
+		const dtlsParametersOffset = fbsConversions.dtlsParametersToFbs(
+			builder,
+			dtlsParameters
+		);
+		const requestOffset =
+			FbsWebRtcTransportConnectRequest.createWebRtcTransportConnectRequest(
+				builder,
+				dtlsParametersOffset
+			);
 
 		// Wait for response.
 		const response = await this.channel.request(
-			FbsRequest.Method.WEBRTCTRANSPORT_CONNECT,
-			FbsRequest.Body.WebRtcTransport_ConnectRequest,
+			FbsChannelRequestBody.WebRtcTransportConnect,
 			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsWebRtcTransport.ConnectResponse();
+		const data = new FbsWebRtcTransportConnectResponse();
 
 		response.body(data);
 
@@ -247,22 +262,21 @@ export class WebRtcTransportImpl<
 		logger.debug('restartIce()');
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_RESTART_ICE,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.WebRtcTransportRestartIce,
+			FbsWebRtcTransportRestartIceRequest.createWebRtcTransportRestartIceRequest(
+				this.channel.bufferBuilder
+			),
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const restartIceResponse = new FbsTransport.RestartIceResponse();
+		const restartIceResponse = new FbsWebRtcTransportRestartIceResponse();
 
 		response.body(restartIceResponse);
 
-		const iceParameters = {
-			usernameFragment: restartIceResponse.usernameFragment()!,
-			password: restartIceResponse.password()!,
-			iceLite: restartIceResponse.iceLite(),
-		};
+		const iceParameters = fbsConversions.iceParametersFromFbs(
+			restartIceResponse.iceParameters()!
+		);
 
 		this.#data.iceParameters = iceParameters;
 
@@ -272,11 +286,11 @@ export class WebRtcTransportImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.WEBRTCTRANSPORT_ICE_STATE_CHANGE: {
+					case FbsChannelNotificationBody.WebRtcTransportIceStateChange: {
 						const notification =
-							new FbsWebRtcTransport.IceStateChangeNotification();
+							new FbsWebRtcTransportIceStateChangeNotification();
 
 						data!.body(notification);
 
@@ -294,9 +308,9 @@ export class WebRtcTransportImpl<
 						break;
 					}
 
-					case Event.WEBRTCTRANSPORT_ICE_SELECTED_TUPLE_CHANGE: {
+					case FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange: {
 						const notification =
-							new FbsWebRtcTransport.IceSelectedTupleChangeNotification();
+							new FbsWebRtcTransportIceSelectedTupleChangeNotification();
 
 						data!.body(notification);
 
@@ -314,9 +328,9 @@ export class WebRtcTransportImpl<
 						break;
 					}
 
-					case Event.WEBRTCTRANSPORT_DTLS_STATE_CHANGE: {
+					case FbsChannelNotificationBody.WebRtcTransportDtlsStateChange: {
 						const notification =
-							new FbsWebRtcTransport.DtlsStateChangeNotification();
+							new FbsWebRtcTransportDtlsStateChangeNotification();
 
 						data!.body(notification);
 
@@ -338,8 +352,8 @@ export class WebRtcTransportImpl<
 						break;
 					}
 
-					case Event.TRANSPORT_SCTP_STATE_CHANGE: {
-						const notification = new FbsTransport.SctpStateChangeNotification();
+					case FbsChannelNotificationBody.TransportSctpStateChange: {
+						const notification = new FbsTransportSctpStateChangeNotification();
 
 						data!.body(notification);
 
@@ -357,9 +371,9 @@ export class WebRtcTransportImpl<
 						break;
 					}
 
-					case Event.TRANSPORT_SCTP_NEGOTIATED_CAPABILITIES: {
+					case FbsChannelNotificationBody.TransportSctpNegotiatedCapabilities: {
 						const notification =
-							new FbsTransport.SctpNegotiatedCapabilitiesNotification();
+							new FbsTransportSctpNegotiatedCapabilitiesNotification();
 
 						data!.body(notification);
 
@@ -379,8 +393,8 @@ export class WebRtcTransportImpl<
 						break;
 					}
 
-					case Event.TRANSPORT_TRACE: {
-						const notification = new FbsTransport.TraceNotification();
+					case FbsChannelNotificationBody.TransportTrace: {
+						const notification = new FbsTransportTraceNotification();
 
 						data!.body(notification);
 
@@ -411,56 +425,4 @@ export class WebRtcTransportImpl<
 			);
 		});
 	}
-}
-
-export function parseWebRtcTransportDumpResponse(
-	binary: FbsWebRtcTransport.DumpResponse
-): WebRtcTransportDump {
-	// Retrieve BaseTransportDump.
-	const baseTransportDump = parseBaseTransportDump(binary.base()!);
-	// Retrieve ICE candidates.
-	const iceCandidates = fbsConversions.vectorFromFbs<IceCandidate>(
-		binary,
-		'iceCandidates',
-		fbsConversions.iceCandidateFromFbs
-	);
-	// Retrieve ICE parameters.
-	const iceParameters = fbsConversions.iceParametersFromFbs(
-		binary.iceParameters()!
-	);
-	// Retrieve DTLS parameters.
-	const dtlsParameters = fbsConversions.dtlsParametersFromFbs(
-		binary.dtlsParameters()!
-	);
-
-	return {
-		...baseTransportDump,
-		sctpParameters: baseTransportDump.sctpParameters,
-		sctpState: baseTransportDump.sctpState,
-		iceRole: 'controlled',
-		iceParameters: iceParameters,
-		iceCandidates: iceCandidates,
-		iceState: fbsConversions.iceStateFromFbs(binary.iceState()),
-		dtlsParameters: dtlsParameters,
-		dtlsState: fbsConversions.dtlsStateFromFbs(binary.dtlsState()),
-	};
-}
-
-function createConnectRequest({
-	builder,
-	dtlsParameters,
-}: {
-	builder: flatbuffers.Builder;
-	dtlsParameters: DtlsParameters;
-}): number {
-	// Serialize DtlsParameters. This can throw.
-	const dtlsParametersOffset = fbsConversions.dtlsParametersToFbs(
-		builder,
-		dtlsParameters
-	);
-
-	return FbsWebRtcTransport.ConnectRequest.createConnectRequest(
-		builder,
-		dtlsParametersOffset
-	);
 }

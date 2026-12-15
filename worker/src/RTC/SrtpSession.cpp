@@ -37,7 +37,7 @@ namespace RTC
 		}
 	}
 
-	FBS::SrtpParameters::SrtpCryptoSuite SrtpSession::CryptoSuiteToFbs(CryptoSuite cryptoSuite)
+	FBS::RTC::SrtpCryptoSuite SrtpSession::CryptoSuiteToFbs(CryptoSuite cryptoSuite)
 	{
 		MS_TRACE();
 
@@ -45,50 +45,50 @@ namespace RTC
 		{
 			case SrtpSession::CryptoSuite::AEAD_AES_256_GCM:
 			{
-				return FBS::SrtpParameters::SrtpCryptoSuite::AEAD_AES_256_GCM;
+				return FBS::RTC::SrtpCryptoSuite::AEAD_AES_256_GCM;
 			}
 
 			case SrtpSession::CryptoSuite::AEAD_AES_128_GCM:
 			{
-				return FBS::SrtpParameters::SrtpCryptoSuite::AEAD_AES_128_GCM;
+				return FBS::RTC::SrtpCryptoSuite::AEAD_AES_128_GCM;
 			}
 
 			case SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80:
 			{
-				return FBS::SrtpParameters::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80;
+				return FBS::RTC::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80;
 			}
 
 			case SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32:
 			{
-				return FBS::SrtpParameters::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_32;
+				return FBS::RTC::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_32;
 			}
 
 				NO_DEFAULT();
 		}
 	}
 
-	SrtpSession::CryptoSuite SrtpSession::CryptoSuiteFromFbs(FBS::SrtpParameters::SrtpCryptoSuite cryptoSuite)
+	SrtpSession::CryptoSuite SrtpSession::CryptoSuiteFromFbs(FBS::RTC::SrtpCryptoSuite cryptoSuite)
 	{
 		MS_TRACE();
 
 		switch (cryptoSuite)
 		{
-			case FBS::SrtpParameters::SrtpCryptoSuite::AEAD_AES_256_GCM:
+			case FBS::RTC::SrtpCryptoSuite::AEAD_AES_256_GCM:
 			{
 				return SrtpSession::CryptoSuite::AEAD_AES_256_GCM;
 			}
 
-			case FBS::SrtpParameters::SrtpCryptoSuite::AEAD_AES_128_GCM:
+			case FBS::RTC::SrtpCryptoSuite::AEAD_AES_128_GCM:
 			{
 				return SrtpSession::CryptoSuite::AEAD_AES_128_GCM;
 			}
 
-			case FBS::SrtpParameters::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80:
+			case FBS::RTC::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80:
 			{
 				return SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80;
 			}
 
-			case FBS::SrtpParameters::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_32:
+			case FBS::RTC::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_32:
 			{
 				return SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32;
 			}

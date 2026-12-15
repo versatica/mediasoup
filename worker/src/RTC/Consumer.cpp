@@ -67,7 +67,7 @@ namespace RTC
 	  const std::string& transportStatsId,
 	  const std::string& producerId,
 	  RTC::Consumer::Listener* listener,
-	  const FBS::Transport::ConsumeRequest* data)
+	  const FBS::RTC::TransportConsumeRequest* data)
 	  : id(id),
 	    transportStatsId(transportStatsId),
 	    producerId(producerId),
@@ -79,7 +79,7 @@ namespace RTC
 	    maxRtcpIntervalMs(
 	      this->kind == RTC::RTP::Media::Kind::AUDIO ? RTC::Consts::MaxAudioRtcpIntervalMs
 				                                           : RTC::Consts::MaxVideoRtcpIntervalMs),
-	    pipe(data->type() == FBS::RtpParameters::Type::PIPE),
+	    pipe(data->type() == FBS::RTC::RTP::RtpParametersType::PIPE),
 	    paused(data->paused())
 	{
 		MS_TRACE();
@@ -328,7 +328,7 @@ namespace RTC
 				}
 
 				// Set preferredLayers.
-				if (flatbuffers::IsFieldPresent(data, FBS::Transport::ConsumeRequest::VT_PREFERREDLAYERS))
+				if (flatbuffers::IsFieldPresent(data, FBS::RTC::TransportConsumeRequest::VT_PREFERREDLAYERS))
 				{
 					const auto* const fbsPreferredLayers = data->preferredLayers();
 
@@ -409,7 +409,7 @@ namespace RTC
 				}
 
 				// Set preferredLayers.
-				if (flatbuffers::IsFieldPresent(data, FBS::Transport::ConsumeRequest::VT_PREFERREDLAYERS))
+				if (flatbuffers::IsFieldPresent(data, FBS::RTC::TransportConsumeRequest::VT_PREFERREDLAYERS))
 				{
 					preferredLayers.spatial = data->preferredLayers()->spatialLayer();
 
@@ -512,39 +512,7 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::Consumer::DumpResponse> Consumer::FillBuffer(
-	  flatbuffers::FlatBufferBuilder& builder) const
-	{
-		MS_TRACE();
-
-		// Call the base method.
-		const auto base = FillBufferBase(builder);
-
-		// Add rtpStreams.
-		std::vector<flatbuffers::Offset<FBS::RtpStream::SendDump>> rtpStreams;
-
-		rtpStreams.reserve(this->rtpStreams.size());
-
-		for (const auto& rtpStream : this->rtpStreams)
-		{
-			rtpStreams.emplace_back(rtpStream->FillBuffer(builder));
-		}
-
-		const auto targetLayers = this->producerStreamManager->GetTargetLayers();
-
-		return FBS::Consumer::CreateDumpResponseDirect(
-		  builder,
-		  base,
-		  std::addressof(rtpStreams),
-		  this->producerStreamManager->GetPreferredLayers().spatial,
-		  targetLayers.spatial,
-		  this->producerStreamManager->GetCurrentSpatialLayer(),
-		  this->producerStreamManager->GetPreferredLayers().temporal,
-		  targetLayers.temporal,
-		  this->producerStreamManager->GetCurrentTemporalLayer());
-	}
-
-	flatbuffers::Offset<FBS::Consumer::BaseConsumerDump> Consumer::FillBufferBase(
+	flatbuffers::Offset<FBS::RTC::ConsumerDump> Consumer::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -553,7 +521,7 @@ namespace RTC
 		const auto rtpParametersOffset = this->rtpParameters.FillBuffer(builder);
 
 		// Add consumableRtpEncodings.
-		std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters>> consumableRtpEncodingsOffsets;
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters>> consumableRtpEncodingsOffsets;
 
 		consumableRtpEncodingsOffsets.reserve(this->consumableRtpEncodings.size());
 
@@ -575,43 +543,62 @@ namespace RTC
 		}
 
 		// Add traceEventTypes.
-		std::vector<FBS::Consumer::TraceEventType> traceEventTypesVector;
+		std::vector<FBS::RTC::ConsumerTraceEventType> traceEventTypesVector;
 
 		if (this->traceEventTypes.rtp)
 		{
-			traceEventTypesVector.emplace_back(FBS::Consumer::TraceEventType::RTP);
+			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::RTP);
 		}
 		if (this->traceEventTypes.keyframe)
 		{
-			traceEventTypesVector.emplace_back(FBS::Consumer::TraceEventType::KEYFRAME);
+			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::KEYFRAME);
 		}
 		if (this->traceEventTypes.nack)
 		{
-			traceEventTypesVector.emplace_back(FBS::Consumer::TraceEventType::NACK);
+			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::NACK);
 		}
 		if (this->traceEventTypes.pli)
 		{
-			traceEventTypesVector.emplace_back(FBS::Consumer::TraceEventType::PLI);
+			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::PLI);
 		}
 		if (this->traceEventTypes.fir)
 		{
-			traceEventTypesVector.emplace_back(FBS::Consumer::TraceEventType::FIR);
+			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::FIR);
 		}
 
-		return FBS::Consumer::CreateBaseConsumerDumpDirect(
+		// Add rtpStreams.
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpStreamSendDump>> rtpStreams;
+
+		rtpStreams.reserve(this->rtpStreams.size());
+
+		for (const auto& rtpStream : this->rtpStreams)
+		{
+			rtpStreams.emplace_back(rtpStream->FillBuffer(builder));
+		}
+
+		const auto targetLayers = this->producerStreamManager->GetTargetLayers();
+
+		return FBS::RTC::CreateConsumerDumpDirect(
 		  builder,
 		  this->id.c_str(),
 		  RTC::RTP::RtpParameters::TypeToFbs(this->type),
 		  this->producerId.c_str(),
-		  this->kind == RTC::RTP::Media::Kind::AUDIO ? FBS::RtpParameters::MediaKind::AUDIO
-			                                           : FBS::RtpParameters::MediaKind::VIDEO,
+		  this->kind == RTC::RTP::Media::Kind::AUDIO ? FBS::RTC::RTP::MediaKind::AUDIO
+			                                           : FBS::RTC::RTP::MediaKind::VIDEO,
 		  rtpParametersOffset,
 		  std::addressof(consumableRtpEncodingsOffsets),
 		  std::addressof(supportedCodecPayloadTypesVector),
 		  std::addressof(traceEventTypesVector),
 		  this->paused,
 		  this->producerPaused,
-		  this->priority);
+		  this->priority,
+		  std::addressof(rtpStreams),
+		  this->producerStreamManager->GetPreferredLayers().spatial,
+		  targetLayers.spatial,
+		  this->producerStreamManager->GetCurrentSpatialLayer(),
+		  this->producerStreamManager->GetPreferredLayers().temporal,
+		  targetLayers.temporal,
+		  this->producerStreamManager->GetCurrentTemporalLayer());
 	}
 
 	void Consumer::FillBufferStats(
@@ -668,7 +655,7 @@ namespace RTC
 		}
 	}
 
-	flatbuffers::Offset<FBS::Consumer::ConsumerScore> Consumer::FillBufferScore(
+	flatbuffers::Offset<FBS::RTC::ConsumerScore> Consumer::FillBufferScore(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -678,7 +665,7 @@ namespace RTC
 		// NOTE: Hardcoded values in PipeTransport.
 		if (this->pipe)
 		{
-			return FBS::Consumer::CreateConsumerScoreDirect(builder, 10, 10, this->producerRtpStreamScores);
+			return FBS::RTC::CreateConsumerScoreDirect(builder, 10, 10, this->producerRtpStreamScores);
 		}
 
 		const auto& [ssrc, rtpStream] = *this->mapSsrcRtpStream.begin();
@@ -692,7 +679,7 @@ namespace RTC
 			producerScore = producerCurrentRtpStream->GetScore();
 		}
 
-		return FBS::Consumer::CreateConsumerScoreDirect(
+		return FBS::RTC::CreateConsumerScoreDirect(
 		  builder, rtpStream->GetScore(), producerScore, this->producerRtpStreamScores);
 	}
 
@@ -702,16 +689,16 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::CONSUMER_DUMP:
+			case Channel::ChannelRequest::Method::ConsumerDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::Consumer_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_REQUEST_KEY_FRAME:
+			case Channel::ChannelRequest::Method::ConsumerRequestKeyFrame:
 			{
 				if (IsActive())
 				{
@@ -738,23 +725,24 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_SET_PREFERRED_LAYERS:
+			case Channel::ChannelRequest::Method::ConsumerSetPreferredLayers:
 			{
 				// Simple consumers and pipes have no layers concept.
 				if (this->type == RTC::RTP::RtpParameters::Type::SIMPLE || this->pipe)
 				{
 					// Accept with empty preferred layers object.
 					const auto responseOffset =
-					  FBS::Consumer::CreateSetPreferredLayersResponse(request->GetBufferBuilder());
+					  FBS::RTC::CreateConsumerSetPreferredLayersResponse(request->GetBufferBuilder());
 
-					request->Accept(FBS::Response::Body::Consumer_SetPreferredLayersResponse, responseOffset);
+					request->Accept(responseOffset);
 
 					break;
 				}
 
 				const auto& [ssrc, rtpStream]      = *this->mapSsrcRtpStream.begin();
 				const auto previousPreferredLayers = this->producerStreamManager->GetPreferredLayers();
-				const auto* const body = request->data->body_as<FBS::Consumer::SetPreferredLayersRequest>();
+				const auto* const body =
+				  request->data->body_as<FBS::RTC::ConsumerSetPreferredLayersRequest>();
 				const auto* const preferredLayers = body->preferredLayers();
 
 				RTC::ConsumerTypes::VideoLayers newPreferredLayers;
@@ -794,14 +782,14 @@ namespace RTC
 
 				preferredTemporalLayer = static_cast<uint8_t>(newPreferredLayers.temporal);
 
-				const auto preferredLayersOffset = FBS::Consumer::CreateConsumerLayers(
+				const auto preferredLayersOffset = FBS::RTC::CreateConsumerLayers(
 				  request->GetBufferBuilder(),
 				  static_cast<uint8_t>(newPreferredLayers.spatial),
 				  preferredTemporalLayer);
-				const auto responseOffset = FBS::Consumer::CreateSetPreferredLayersResponse(
+				const auto responseOffset = FBS::RTC::CreateConsumerSetPreferredLayersResponse(
 				  request->GetBufferBuilder(), preferredLayersOffset);
 
-				request->Accept(FBS::Response::Body::Consumer_SetPreferredLayersResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				if (IsActive() && newPreferredLayers != previousPreferredLayers)
 				{
@@ -811,7 +799,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_GET_STATS:
+			case Channel::ChannelRequest::Method::ConsumerGetStats:
 			{
 				RTC::StatsCollector statsCollector;
 
@@ -819,12 +807,12 @@ namespace RTC
 
 				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_PAUSE:
+			case Channel::ChannelRequest::Method::ConsumerPause:
 			{
 				if (this->paused)
 				{
@@ -849,7 +837,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_RESUME:
+			case Channel::ChannelRequest::Method::ConsumerResume:
 			{
 				if (!this->paused)
 				{
@@ -872,9 +860,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_SET_PRIORITY:
+			case Channel::ChannelRequest::Method::ConsumerSetPriority:
 			{
-				const auto* const body = request->data->body_as<FBS::Consumer::SetPriorityRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::ConsumerSetPriorityRequest>();
 
 				if (body->priority() < 1)
 				{
@@ -886,9 +874,9 @@ namespace RTC
 				this->priority = body->priority();
 
 				const auto responseOffset =
-				  FBS::Consumer::CreateSetPriorityResponse(request->GetBufferBuilder(), this->priority);
+				  FBS::RTC::CreateConsumerSetPriorityResponse(request->GetBufferBuilder(), this->priority);
 
-				request->Accept(FBS::Response::Body::Consumer_SetPriorityResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				// The priority is the weight the bitrate allocation gives this one
 				// against the others, so a new one is only worth anything once they are
@@ -901,9 +889,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::CONSUMER_ENABLE_TRACE_EVENT:
+			case Channel::ChannelRequest::Method::ConsumerEnableTraceEvent:
 			{
-				const auto* const body = request->data->body_as<FBS::Consumer::EnableTraceEventRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::ConsumerEnableTraceEventRequest>();
 
 				// Reset `traceEventTypes`.
 				TraceEventTypes newTraceEventTypes;
@@ -912,35 +900,35 @@ namespace RTC
 				{
 					switch (eventType)
 					{
-						case FBS::Consumer::TraceEventType::KEYFRAME:
+						case FBS::RTC::ConsumerTraceEventType::KEYFRAME:
 						{
 							newTraceEventTypes.keyframe = true;
 
 							break;
 						}
 
-						case FBS::Consumer::TraceEventType::FIR:
+						case FBS::RTC::ConsumerTraceEventType::FIR:
 						{
 							newTraceEventTypes.fir = true;
 
 							break;
 						}
 
-						case FBS::Consumer::TraceEventType::NACK:
+						case FBS::RTC::ConsumerTraceEventType::NACK:
 						{
 							newTraceEventTypes.nack = true;
 
 							break;
 						}
 
-						case FBS::Consumer::TraceEventType::PLI:
+						case FBS::RTC::ConsumerTraceEventType::PLI:
 						{
 							newTraceEventTypes.pli = true;
 
 							break;
 						}
 
-						case FBS::Consumer::TraceEventType::RTP:
+						case FBS::RTC::ConsumerTraceEventType::RTP:
 						{
 							newTraceEventTypes.rtp = true;
 
@@ -1042,7 +1030,9 @@ namespace RTC
 		}
 
 		this->shared->GetChannelNotifier()->Emit(
-		  this->id, FBS::Notification::Event::CONSUMER_PRODUCER_PAUSE);
+		  this->id,
+		  FBS::RTC::CreateConsumerProducerPauseNotification(
+		    this->shared->GetChannelNotifier()->GetBufferBuilder()));
 	}
 
 	void Consumer::ProducerResumed()
@@ -1064,7 +1054,9 @@ namespace RTC
 		}
 
 		this->shared->GetChannelNotifier()->Emit(
-		  this->id, FBS::Notification::Event::CONSUMER_PRODUCER_RESUME);
+		  this->id,
+		  FBS::RTC::CreateConsumerProducerResumeNotification(
+		    this->shared->GetChannelNotifier()->GetBufferBuilder()));
 	}
 
 	void Consumer::ProducerRtpStream(RTC::RTP::RtpStreamRecv* rtpStream, uint32_t mappedSsrc)
@@ -1126,7 +1118,9 @@ namespace RTC
 		MS_DEBUG_DEV("Producer closed [consumerId:%s]", this->id.c_str());
 
 		this->shared->GetChannelNotifier()->Emit(
-		  this->id, FBS::Notification::Event::CONSUMER_PRODUCER_CLOSE);
+		  this->id,
+		  FBS::RTC::CreateConsumerProducerCloseNotification(
+		    this->shared->GetChannelNotifier()->GetBufferBuilder()));
 
 		this->listener->OnConsumerProducerClosed(this);
 	}
@@ -1862,14 +1856,10 @@ namespace RTC
 		}
 
 		const auto scoreOffset = FillBufferScore(this->shared->GetChannelNotifier()->GetBufferBuilder());
-		const auto notificationOffset = FBS::Consumer::CreateScoreNotification(
+		const auto notificationOffset = FBS::RTC::CreateConsumerScoreNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), scoreOffset);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::CONSUMER_SCORE,
-		  FBS::Notification::Body::Consumer_ScoreNotification,
-		  notificationOffset);
+		this->shared->GetChannelNotifier()->Emit(this->id, notificationOffset);
 	}
 
 	void Consumer::EmitLayersChange() const
@@ -1882,24 +1872,20 @@ namespace RTC
 		  this->producerStreamManager->GetCurrentTemporalLayer(),
 		  this->id.c_str());
 
-		flatbuffers::Offset<FBS::Consumer::ConsumerLayers> layersOffset;
+		flatbuffers::Offset<FBS::RTC::ConsumerLayers> layersOffset;
 
 		if (this->producerStreamManager->GetCurrentSpatialLayer() >= 0)
 		{
-			layersOffset = FBS::Consumer::CreateConsumerLayers(
+			layersOffset = FBS::RTC::CreateConsumerLayers(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			  static_cast<uint8_t>(this->producerStreamManager->GetCurrentSpatialLayer()),
 			  static_cast<uint8_t>(this->producerStreamManager->GetCurrentTemporalLayer()));
 		}
 
-		const auto notificationOffset = FBS::Consumer::CreateLayersChangeNotification(
+		const auto notificationOffset = FBS::RTC::CreateConsumerLayersChangeNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), layersOffset);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::CONSUMER_LAYERS_CHANGE,
-		  FBS::Notification::Body::Consumer_LayersChangeNotification,
-		  notificationOffset);
+		this->shared->GetChannelNotifier()->Emit(this->id, notificationOffset);
 	}
 
 	void Consumer::EmitTraceEventRtpAndKeyFrameTypes(const RTC::RTP::Packet* packet, bool isRtx) const
@@ -1910,14 +1896,14 @@ namespace RTC
 		{
 			const auto rtpPacketDump =
 			  packet->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
-			const auto traceInfo = FBS::Consumer::CreateKeyFrameTraceInfo(
+			const auto traceInfo = FBS::RTC::CreateConsumerKeyFrameTraceInfo(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump, isRtx);
-			const auto notification = FBS::Consumer::CreateTraceNotification(
+			const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-			  FBS::Consumer::TraceEventType::KEYFRAME,
+			  FBS::RTC::ConsumerTraceEventType::KEYFRAME,
 			  static_cast<uint64_t>(this->shared->GetTimeMs()),
-			  FBS::Common::TraceDirection::DIRECTION_OUT,
-			  FBS::Consumer::TraceInfo::KeyFrameTraceInfo,
+			  FBS::RTC::ConsumerTraceDirection::DIRECTION_OUT,
+			  FBS::RTC::ConsumerTraceInfo::ConsumerKeyFrameTraceInfo,
 			  traceInfo.Union());
 
 			EmitTraceEvent(notification);
@@ -1926,14 +1912,14 @@ namespace RTC
 		{
 			const auto rtpPacketDump =
 			  packet->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
-			const auto traceInfo = FBS::Consumer::CreateRtpTraceInfo(
+			const auto traceInfo = FBS::RTC::CreateConsumerRtpTraceInfo(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump, isRtx);
-			const auto notification = FBS::Consumer::CreateTraceNotification(
+			const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-			  FBS::Consumer::TraceEventType::RTP,
+			  FBS::RTC::ConsumerTraceEventType::RTP,
 			  static_cast<uint64_t>(this->shared->GetTimeMs()),
-			  FBS::Common::TraceDirection::DIRECTION_OUT,
-			  FBS::Consumer::TraceInfo::RtpTraceInfo,
+			  FBS::RTC::ConsumerTraceDirection::DIRECTION_OUT,
+			  FBS::RTC::ConsumerTraceInfo::ConsumerRtpTraceInfo,
 			  traceInfo.Union());
 
 			EmitTraceEvent(notification);
@@ -1949,14 +1935,14 @@ namespace RTC
 			return;
 		}
 
-		const auto traceInfo = FBS::Consumer::CreatePliTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateConsumerPliTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), ssrc);
-		const auto notification = FBS::Consumer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Consumer::TraceEventType::PLI,
+		  FBS::RTC::ConsumerTraceEventType::PLI,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_IN,
-		  FBS::Consumer::TraceInfo::PliTraceInfo,
+		  FBS::RTC::ConsumerTraceDirection::DIRECTION_IN,
+		  FBS::RTC::ConsumerTraceInfo::ConsumerPliTraceInfo,
 		  traceInfo.Union());
 
 		EmitTraceEvent(notification);
@@ -1971,14 +1957,14 @@ namespace RTC
 			return;
 		}
 
-		const auto traceInfo = FBS::Consumer::CreateFirTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateConsumerFirTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), ssrc);
-		const auto notification = FBS::Consumer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Consumer::TraceEventType::FIR,
+		  FBS::RTC::ConsumerTraceEventType::FIR,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_IN,
-		  FBS::Consumer::TraceInfo::FirTraceInfo,
+		  FBS::RTC::ConsumerTraceDirection::DIRECTION_IN,
+		  FBS::RTC::ConsumerTraceInfo::ConsumerFirTraceInfo,
 		  traceInfo.Union());
 
 		EmitTraceEvent(notification);
@@ -1993,25 +1979,21 @@ namespace RTC
 			return;
 		}
 
-		const auto notification = FBS::Consumer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Consumer::TraceEventType::NACK,
+		  FBS::RTC::ConsumerTraceEventType::NACK,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_IN);
+		  FBS::RTC::ConsumerTraceDirection::DIRECTION_IN);
 
 		EmitTraceEvent(notification);
 	}
 
 	void Consumer::EmitTraceEvent(
-	  const flatbuffers::Offset<FBS::Consumer::TraceNotification>& notification) const
+	  const flatbuffers::Offset<FBS::RTC::ConsumerTraceNotification>& notification) const
 	{
 		MS_TRACE();
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::CONSUMER_TRACE,
-		  FBS::Notification::Body::Consumer_TraceNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void Consumer::OnRtpStreamScore(

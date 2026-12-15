@@ -9,8 +9,6 @@
 #include "RTC/SCTP/packet/Packet.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
-#include <FBS/srtpParameters.h>
-#include <FBS/transport.h>
 
 namespace RTC
 {
@@ -36,7 +34,7 @@ namespace RTC
 	  SharedInterface* shared,
 	  const std::string& id,
 	  RTC::Transport::Listener* listener,
-	  const FBS::PlainTransport::PlainTransportOptions* options)
+	  const FBS::RTC::PlainTransportOptions* options)
 	  // SCTP over PlainTransport is not protected by DTLS, so received State
 	  // Cookies must be authenticated to prevent forgery (RFC 9260 section 5.1.3).
 	  : RTC::Transport::Transport(
@@ -51,7 +49,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (options->listenInfo()->protocol() != FBS::Transport::Protocol::UDP)
+		if (options->listenInfo()->protocol() != FBS::RTC::TransportProtocol::UDP)
 		{
 			MS_THROW_TYPE_ERROR("unsupported listen protocol");
 		}
@@ -61,7 +59,7 @@ namespace RTC
 		// This may throw.
 		Utils::IP::NormalizeIp(this->listenInfo.ip);
 
-		if (flatbuffers::IsFieldPresent(options->listenInfo(), FBS::Transport::ListenInfo::VT_ANNOUNCEDADDRESS))
+		if (flatbuffers::IsFieldPresent(options->listenInfo(), FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
 		{
 			this->listenInfo.announcedAddress.assign(options->listenInfo()->announcedAddress()->str());
 		}
@@ -76,9 +74,9 @@ namespace RTC
 
 		if (!this->rtcpMux)
 		{
-			if (flatbuffers::IsFieldPresent(options, FBS::PlainTransport::PlainTransportOptions::VT_RTCPLISTENINFO))
+			if (flatbuffers::IsFieldPresent(options, FBS::RTC::PlainTransportOptions::VT_RTCPLISTENINFO))
 			{
-				if (options->rtcpListenInfo()->protocol() != FBS::Transport::Protocol::UDP)
+				if (options->rtcpListenInfo()->protocol() != FBS::RTC::TransportProtocol::UDP)
 				{
 					MS_THROW_TYPE_ERROR("unsupported RTCP listen protocol");
 				}
@@ -88,7 +86,7 @@ namespace RTC
 				// This may throw.
 				Utils::IP::NormalizeIp(this->rtcpListenInfo.ip);
 
-				if (flatbuffers::IsFieldPresent(options->rtcpListenInfo(), FBS::Transport::ListenInfo::VT_ANNOUNCEDADDRESS))
+				if (flatbuffers::IsFieldPresent(options->rtcpListenInfo(), FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
 				{
 					this->rtcpListenInfo.announcedAddress.assign(
 					  options->rtcpListenInfo()->announcedAddress()->str());
@@ -284,13 +282,13 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::PlainTransport::DumpResponse> PlainTransport::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::PlainTransportDump> PlainTransport::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
 		// Add tuple.
-		flatbuffers::Offset<FBS::Transport::Tuple> tuple;
+		flatbuffers::Offset<FBS::RTC::TransportTuple> tuple;
 
 		if (this->tuple)
 		{
@@ -302,17 +300,17 @@ namespace RTC
 			                               ? this->udpSocket->GetLocalIp()
 			                               : this->listenInfo.announcedAddress;
 
-			tuple = FBS::Transport::CreateTupleDirect(
+			tuple = FBS::RTC::CreateTransportTupleDirect(
 			  builder,
 			  localIp.c_str(),
 			  this->udpSocket->GetLocalPort(),
-			  nullptr,
-			  0,
-			  FBS::Transport::Protocol::UDP);
+			  /*remoteIp*/ nullptr,
+			  /*remotePort*/ flatbuffers::nullopt,
+			  FBS::RTC::TransportProtocol::UDP);
 		}
 
 		// Add rtcpTuple.
-		flatbuffers::Offset<FBS::Transport::Tuple> rtcpTuple;
+		flatbuffers::Offset<FBS::RTC::TransportTuple> rtcpTuple;
 
 		if (!this->rtcpMux)
 		{
@@ -326,29 +324,29 @@ namespace RTC
 				                               ? this->rtcpUdpSocket->GetLocalIp()
 				                               : this->rtcpListenInfo.announcedAddress;
 
-				rtcpTuple = FBS::Transport::CreateTupleDirect(
+				rtcpTuple = FBS::RTC::CreateTransportTupleDirect(
 				  builder,
 				  localIp.c_str(),
 				  this->rtcpUdpSocket->GetLocalPort(),
-				  nullptr,
-				  0,
-				  FBS::Transport::Protocol::UDP);
+				  /*remoteIp*/ nullptr,
+				  /*remotePort*/ flatbuffers::nullopt,
+				  FBS::RTC::TransportProtocol::UDP);
 			}
 		}
 
 		// Add srtpParameters.
-		flatbuffers::Offset<FBS::SrtpParameters::SrtpParameters> srtpParameters;
+		flatbuffers::Offset<FBS::RTC::SrtpParameters> srtpParameters;
 
 		if (HasSrtp())
 		{
-			srtpParameters = FBS::SrtpParameters::CreateSrtpParametersDirect(
+			srtpParameters = FBS::RTC::CreateSrtpParametersDirect(
 			  builder, SrtpSession::CryptoSuiteToFbs(this->srtpCryptoSuite), this->srtpKeyBase64.c_str());
 		}
 
 		// Add base transport dump.
 		const auto base = Transport::FillBufferBase(builder);
 
-		return FBS::PlainTransport::CreateDumpResponse(
+		return FBS::RTC::CreatePlainTransportDump(
 		  builder, base, this->rtcpMux, this->comedia, tuple, rtcpTuple, srtpParameters);
 	}
 
@@ -358,16 +356,16 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::TRANSPORT_DUMP:
+			case Channel::ChannelRequest::Method::TransportDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::PlainTransport_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::PLAINTRANSPORT_CONNECT:
+			case Channel::ChannelRequest::Method::PlainTransportConnect:
 			{
 				// Ensure this method is not called twice.
 				if (this->connectCalled)
@@ -387,10 +385,10 @@ namespace RTC
 
 				try
 				{
-					const auto* const body = request->data->body_as<FBS::PlainTransport::ConnectRequest>();
+					const auto* const body = request->data->body_as<FBS::RTC::PlainTransportConnectRequest>();
 
 					const bool srtpParametersPresent = flatbuffers::IsFieldPresent(
-					  body, FBS::PlainTransport::ConnectRequest::VT_SRTPPARAMETERS);
+					  body, FBS::RTC::PlainTransportConnectRequest::VT_SRTPPARAMETERS);
 
 					if (!HasSrtp() && srtpParametersPresent)
 					{
@@ -483,7 +481,7 @@ namespace RTC
 
 					if (!this->comedia)
 					{
-						if (!flatbuffers::IsFieldPresent(body, FBS::PlainTransport::ConnectRequest::VT_IP))
+						if (!flatbuffers::IsFieldPresent(body, FBS::RTC::PlainTransportConnectRequest::VT_IP))
 						{
 							MS_THROW_TYPE_ERROR("missing ip");
 						}
@@ -634,9 +632,9 @@ namespace RTC
 
 				this->connectCalled = true;
 
-				flatbuffers::Offset<FBS::Transport::Tuple> tupleOffset;
-				flatbuffers::Offset<FBS::Transport::Tuple> rtcpTupleOffset;
-				flatbuffers::Offset<FBS::SrtpParameters::SrtpParameters> srtpParametersOffset;
+				flatbuffers::Offset<FBS::RTC::TransportTuple> tupleOffset;
+				flatbuffers::Offset<FBS::RTC::TransportTuple> rtcpTupleOffset;
+				flatbuffers::Offset<FBS::RTC::SrtpParameters> srtpParametersOffset;
 
 				if (this->tuple)
 				{
@@ -650,16 +648,16 @@ namespace RTC
 
 				if (HasSrtp())
 				{
-					srtpParametersOffset = FBS::SrtpParameters::CreateSrtpParametersDirect(
+					srtpParametersOffset = FBS::RTC::CreateSrtpParametersDirect(
 					  request->GetBufferBuilder(),
 					  SrtpSession::CryptoSuiteToFbs(this->srtpCryptoSuite),
 					  this->srtpKeyBase64.c_str());
 				}
 
-				const auto responseOffset = FBS::PlainTransport::CreateConnectResponse(
+				const auto responseOffset = FBS::RTC::CreatePlainTransportConnectResponse(
 				  request->GetBufferBuilder(), tupleOffset, rtcpTupleOffset, srtpParametersOffset);
 
-				request->Accept(FBS::Response::Body::PlainTransport_ConnectResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				// Assume we are connected (there is not much more we can do to know it)
 				// and tell the parent class. In comedia mode the tuple is set later by a
@@ -1148,14 +1146,10 @@ namespace RTC
 
 		const auto tuple =
 		  this->tuple->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
-		const auto notification = FBS::PlainTransport::CreateTupleNotification(
+		const auto notification = FBS::RTC::CreatePlainTransportTupleNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), tuple);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::PLAINTRANSPORT_TUPLE,
-		  FBS::Notification::Body::PlainTransport_TupleNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void PlainTransport::EmitRtcpTuple() const
@@ -1164,14 +1158,10 @@ namespace RTC
 
 		const auto rtcpTuple =
 		  this->rtcpTuple->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
-		const auto notification = FBS::PlainTransport::CreateRtcpTupleNotification(
+		const auto notification = FBS::RTC::CreatePlainTransportRtcpTupleNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtcpTuple);
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::PLAINTRANSPORT_RTCP_TUPLE,
-		  FBS::Notification::Body::PlainTransport_RtcpTupleNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void PlainTransport::OnUdpSocketPacketReceived(

@@ -9,3 +9,7 @@
 ## Worker (C++)
 
 The rules for the C++ code of the mediasoup worker (its sources, headers, tests, mocks and fuzzers) live in [`worker/AGENTS.md`](worker/AGENTS.md). Read it before touching any file under `worker/`. They apply only to that C++ code, not to the Node.js or Rust code of this repository.
+
+## Node and Rust (common)
+
+- The Node tests (`node/src/test/`) and the Rust tests (`rust/tests/`) are equivalent: Every test added or changed in one of them gets its counterpart in the other, with the same scenario and the same checks, unless the feature does not exist in that language.

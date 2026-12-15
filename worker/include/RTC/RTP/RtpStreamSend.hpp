@@ -16,7 +16,7 @@
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
-#include <FBS/rtpStream.h>
+#include <FBS/RTC/RTP/RtpStreamSend.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <deque>
@@ -173,7 +173,7 @@ namespace RTC
 			~RtpStreamSend() override;
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::SendDump> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamSendDump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;

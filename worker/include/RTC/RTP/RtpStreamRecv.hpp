@@ -16,6 +16,7 @@
 #include "RTC/RateCalculator.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "Utils.hpp"
+#include <FBS/RTC/RTP/RtpStreamRecv.h>
 #include <string>
 #include <vector>
 
@@ -186,7 +187,7 @@ namespace RTC
 			~RtpStreamRecv() override;
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::RecvDump> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamRecvDump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			/**

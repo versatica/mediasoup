@@ -1,52 +1,84 @@
-flatbuffers_schemas = [
-  'activeSpeakerObserver.fbs',
-  'audioLevelObserver.fbs',
-  'common.fbs',
-  'consumer.fbs',
-  'dataConsumer.fbs',
-  'dataProducer.fbs',
-  'directTransport.fbs',
-  'log.fbs',
-  'message.fbs',
-  'notification.fbs',
-  'pipeTransport.fbs',
-  'plainTransport.fbs',
-  'producer.fbs',
-  'request.fbs',
-  'response.fbs',
-  'router.fbs',
-  'rtpObserver.fbs',
-  'rtpPacket.fbs',
-  'rtpParameters.fbs',
-  'rtpStream.fbs',
-  'rtxStream.fbs',
-  'sctpAssociation.fbs',
-  'sctpParameters.fbs',
-  'srtpParameters.fbs',
-  'stats.fbs',
-  'transport.fbs',
-  'webRtcServer.fbs',
-  'webRtcTransport.fbs',
-  'worker.fbs',
+flatc = find_program('flatc')
+
+# Schemas grouped by directory.
+flatbuffers_schemas = {
+  '.': [
+    'Worker.fbs',
+  ],
+  'RTC': [
+    'ActiveSpeakerObserver.fbs',
+    'AudioLevelObserver.fbs',
+    'Consumer.fbs',
+    'DataConsumer.fbs',
+    'DataProducer.fbs',
+    'DirectTransport.fbs',
+    'DtlsTransport.fbs',
+    'PipeTransport.fbs',
+    'PlainTransport.fbs',
+    'Producer.fbs',
+    'Router.fbs',
+    'RtpListener.fbs',
+    'RtpObserver.fbs',
+    'SctpListener.fbs',
+    'SrtpSession.fbs',
+    'StatsCollector.fbs',
+    'Transport.fbs',
+    'TransportTuple.fbs',
+    'WebRtcServer.fbs',
+    'WebRtcTransport.fbs',
+  ],
+  'RTC/ICE': [
+    'IceCandidate.fbs',
+    'IceServer.fbs',
+  ],
+  'RTC/RTP': [
+    'Packet.fbs',
+    'RtpStream.fbs',
+    'RtpStreamRecv.fbs',
+    'RtpStreamSend.fbs',
+    'RtxStreamRecv.fbs',
+    'rtpDictionaries.fbs',
+  ],
+  'RTC/SCTP': [
+    'sctpDictionaries.fbs',
+  ],
+  'channel': [
+    'ChannelMessageRegistrator.fbs',
+    'ChannelNotification.fbs',
+    'ChannelRequest.fbs',
+    'ChannelSocket.fbs',
+  ],
+}
+
+flatbuffers_schemas_dir = meson.current_source_dir()
+
+# The generator writes a single header per schema, with the same base name and
+# a .h extension since the empty --filename-suffix removes the default one.
+# --keep-prefix keeps the relative paths of the schema includes in the
+# generated headers (e.g. `#include "../Worker.h"`).
+flatbuffers_generator_command = [
+  flatc,
+  '--cpp',
+  '--cpp-field-case-style', 'lower',
+  '--reflect-names',
+  '--scoped-enums',
+  '--filename-suffix', '',
+  '--keep-prefix',
+  '-o', '@OUTDIR@',
+  '@INPUT@'
 ]
 
-# The schemas are turned into file objects here because the target that
-# consumes them is declared in the FBS subdirectory, where plain relative names
-# would no longer resolve.
-flatbuffers_schema_files = files(flatbuffers_schemas)
+# Generator targets, one per directory of schemas.
+flatbuffers_generators = []
 
-# FBS is the directory from which worker code includes the generated header
-# files. The generator target is declared from within that very subdirectory
-# because Meson does not allow path segments in the outputs of a custom target,
-# and the outputs must be the individual headers rather than the directory that
-# holds them. Declaring the directory as the output makes the target dirty
-# forever: running the generator rewrites the headers in place, which never
-# updates the modification time of the directory containing them, so the target
-# never becomes up to date and every build regenerates the headers and
-# recompiles every source file that includes them.
+# Each generator target is declared in its own subdirectory of FBS because
+# Meson does not allow path segments in the outputs of a custom target.
 subdir('FBS')
+
+# Single target that generates every header.
+alias_target('flatbuffers-generator', flatbuffers_generators)
 
 flatbuffers_generator_dep = declare_dependency(
   include_directories: '.',
-  sources: flatbuffers_generator,
+  sources: flatbuffers_generators,
 )

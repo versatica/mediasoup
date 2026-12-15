@@ -3,8 +3,6 @@ import { EnhancedEventEmitter } from './enhancedEvents';
 import type { Channel } from './Channel';
 import type {
 	WebRtcServer,
-	IpPort,
-	IceUserNameFragment,
 	WebRtcServerDump,
 	WebRtcServerEvents,
 	WebRtcServerObserver,
@@ -13,9 +11,10 @@ import type {
 import type { WebRtcTransport } from './WebRtcTransportTypes';
 import type { AppData } from './types';
 import * as fbsConversions from './fbsConversions';
-import { Body as RequestBody, Method } from './fbs/request';
-import * as FbsWorker from './fbs/worker';
-import * as FbsWebRtcServer from './fbs/web-rtc-server';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { WebRtcServerDump as FbsWebRtcServerDump } from './fbs/rtc/web-rtc-server-dump';
+import { WebRtcServerDumpRequest as FbsWebRtcServerDumpRequest } from './fbs/rtc/web-rtc-server-dump-request';
+import { WorkerCloseWebRtcServerRequestT as FbsWorkerCloseWebRtcServerRequestT } from './fbs/worker-close-web-rtc-server-request';
 
 type WebRtcServerInternal = {
 	webRtcServerId: string;
@@ -103,16 +102,12 @@ export class WebRtcServerImpl<WebRtcServerAppData extends AppData = AppData>
 		this.#closed = true;
 
 		// Build the request.
-		const requestOffset = new FbsWorker.CloseWebRtcServerRequestT(
+		const requestOffset = new FbsWorkerCloseWebRtcServerRequestT(
 			this.#internal.webRtcServerId
 		).pack(this.#channel.bufferBuilder);
 
 		this.#channel
-			.request(
-				Method.WORKER_WEBRTCSERVER_CLOSE,
-				RequestBody.Worker_CloseWebRtcServerRequest,
-				requestOffset
-			)
+			.request(FbsChannelRequestBody.WorkerCloseWebRtcServer, requestOffset)
 			.catch(() => {});
 
 		// Close every WebRtcTransport.
@@ -153,18 +148,19 @@ export class WebRtcServerImpl<WebRtcServerAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.#channel.request(
-			Method.WEBRTCSERVER_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.WebRtcServerDump,
+			FbsWebRtcServerDumpRequest.createWebRtcServerDumpRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.webRtcServerId
 		);
 
 		/* Decode Response. */
-		const dump = new FbsWebRtcServer.DumpResponse();
+		const dump = new FbsWebRtcServerDump();
 
 		response.body(dump);
 
-		return parseWebRtcServerDump(dump);
+		return fbsConversions.webRtcServerDumpFromFbs(dump);
 	}
 
 	handleWebRtcTransport(webRtcTransport: WebRtcTransport): void {
@@ -189,39 +185,4 @@ export class WebRtcServerImpl<WebRtcServerAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-function parseIpPort(binary: FbsWebRtcServer.IpPort): IpPort {
-	return {
-		ip: binary.ip()!,
-		port: binary.port(),
-	};
-}
-
-function parseIceUserNameFragment(
-	binary: FbsWebRtcServer.IceUserNameFragment
-): IceUserNameFragment {
-	return {
-		localIceUsernameFragment: binary.localIceUsernameFragment()!,
-		webRtcTransportId: binary.webRtcTransportId()!,
-	};
-}
-
-function parseWebRtcServerDump(
-	data: FbsWebRtcServer.DumpResponse
-): WebRtcServerDump {
-	return {
-		id: data.id()!,
-		udpSockets: fbsConversions.vectorFromFbs(data, 'udpSockets', parseIpPort),
-		tcpServers: fbsConversions.vectorFromFbs(data, 'tcpServers', parseIpPort),
-		webRtcTransportIds: fbsConversions.vectorFromFbs(
-			data,
-			'webRtcTransportIds'
-		),
-		localIceUsernameFragments: fbsConversions.vectorFromFbs(
-			data,
-			'localIceUsernameFragments',
-			parseIceUserNameFragment
-		),
-	};
 }

@@ -3,7 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/DataProducer.hpp"
-#include <FBS/transport.h>
+#include <FBS/RTC/SctpListener.h>
 #include <ankerl/unordered_dense.h>
 
 namespace RTC
@@ -11,7 +11,7 @@ namespace RTC
 	class SctpListener
 	{
 	public:
-		flatbuffers::Offset<FBS::Transport::SctpListener> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::SctpListenerDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		void AddDataProducer(RTC::DataProducer* dataProducer);

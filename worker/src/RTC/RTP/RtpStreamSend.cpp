@@ -65,7 +65,7 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::SendDump> RtpStreamSend::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamSendDump> RtpStreamSend::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -73,7 +73,7 @@ namespace RTC
 			// Call the base method.
 			const auto base = FillBufferBase(builder);
 
-			return FBS::RtpStream::CreateSendDump(builder, base);
+			return FBS::RTC::RTP::CreateRtpStreamSendDump(builder, base);
 		}
 
 		void RtpStreamSend::SetRtx(uint8_t payloadType, uint32_t ssrc)
@@ -497,8 +497,7 @@ namespace RTC
 			const int64_t nowUs = this->shared->GetTimeUs();
 			const int64_t nowMs = Utils::Time::TimeUsToMs(nowUs);
 			const bool isAudio  = GetMimeType().type == RTC::RTP::RtpCodecMimeType::Type::AUDIO;
-			const auto kind =
-			  isAudio ? FBS::RtpParameters::MediaKind::AUDIO : FBS::RtpParameters::MediaKind::VIDEO;
+			const auto kind = isAudio ? FBS::RTC::RTP::MediaKind::AUDIO : FBS::RTC::RTP::MediaKind::VIDEO;
 			const std::string outboundStatsId      = "outbound-rtp-" + std::to_string(GetSsrc());
 			const std::string remoteInboundStatsId = "remote-inbound-rtp-" + std::to_string(GetSsrc());
 			// The remote-inbound-rtp stats object exists since the first Receiver Report.
@@ -512,7 +511,7 @@ namespace RTC
 				  timestamp - Utils::Time::TimeUsToMs(nowUs - this->lastPacketAtUs.value());
 			}
 
-			const auto outboundOffset = FBS::Stats::CreateOutboundRtpStatsDirect(
+			const auto outboundOffset = FBS::RTC::RTP::CreateOutboundRtpStatsDirect(
 			  builder,
 			  outboundStatsId.c_str(),
 			  timestamp,
@@ -540,14 +539,15 @@ namespace RTC
 			  GetScore(),
 			  static_cast<uint64_t>(GetBitrate(nowMs)));
 
-			statsCollector.Add(builder, FBS::Stats::StatsData::OutboundRtpStats, outboundOffset.Union());
+			statsCollector.Add(
+			  builder, FBS::RTC::StatsCollectorStatsData::OutboundRtpStats, outboundOffset.Union());
 
 			if (!hasRemoteInbound)
 			{
 				return;
 			}
 
-			const auto remoteInboundOffset = FBS::Stats::CreateRemoteInboundRtpStatsDirect(
+			const auto remoteInboundOffset = FBS::RTC::RTP::CreateRemoteInboundRtpStatsDirect(
 			  builder,
 			  remoteInboundStatsId.c_str(),
 			  timestamp,
@@ -570,7 +570,9 @@ namespace RTC
 				                               : flatbuffers::nullopt);
 
 			statsCollector.Add(
-			  builder, FBS::Stats::StatsData::RemoteInboundRtpStats, remoteInboundOffset.Union());
+			  builder,
+			  FBS::RTC::StatsCollectorStatsData::RemoteInboundRtpStats,
+			  remoteInboundOffset.Union());
 		}
 
 		void RtpStreamSend::Pause()

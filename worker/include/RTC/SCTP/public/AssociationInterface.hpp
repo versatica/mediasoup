@@ -6,8 +6,7 @@
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
-#include <FBS/sctpAssociation.h>
-#include <FBS/sctpParameters.h>
+#include <FBS/RTC/SCTP/sctpDictionaries.h>
 #include <span>
 #include <vector>
 
@@ -24,30 +23,30 @@ namespace RTC
 		class AssociationInterface
 		{
 		public:
-			static FBS::SctpAssociation::SctpState AssociationStateToFbs(Types::AssociationState state)
+			static FBS::RTC::SCTP::SctpState AssociationStateToFbs(Types::AssociationState state)
 			{
 				// NOTE: There is never permanent FAILED state.
 				switch (state)
 				{
 					case Types::AssociationState::NEW:
 					{
-						return FBS::SctpAssociation::SctpState::NEW;
+						return FBS::RTC::SCTP::SctpState::NEW;
 					}
 
 					case Types::AssociationState::CONNECTING:
 					{
-						return FBS::SctpAssociation::SctpState::CONNECTING;
+						return FBS::RTC::SCTP::SctpState::CONNECTING;
 					}
 
 					case Types::AssociationState::CONNECTED:
 					{
-						return FBS::SctpAssociation::SctpState::CONNECTED;
+						return FBS::RTC::SCTP::SctpState::CONNECTED;
 					}
 
 					case Types::AssociationState::SHUTTING_DOWN:
 					case Types::AssociationState::CLOSED:
 					{
-						return FBS::SctpAssociation::SctpState::CLOSED;
+						return FBS::RTC::SCTP::SctpState::CLOSED;
 					}
 
 						NO_DEFAULT();
@@ -59,7 +58,7 @@ namespace RTC
 
 			virtual void Dump(int indentation = 0) const = 0;
 
-			virtual flatbuffers::Offset<FBS::SctpParameters::SctpParameters> FillBuffer(
+			virtual flatbuffers::Offset<FBS::RTC::SCTP::SctpParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const = 0;
 
 			virtual Types::AssociationState GetAssociationState() const = 0;

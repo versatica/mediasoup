@@ -12,63 +12,63 @@ namespace RTC
 		/* Class methods. */
 
 		RtpHeaderExtensionUri::Type RtpHeaderExtensionUri::TypeFromFbs(
-		  FBS::RtpParameters::RtpHeaderExtensionUri uri)
+		  FBS::RTC::RTP::RtpHeaderExtensionUriType uri)
 		{
 			MS_TRACE();
 
 			switch (uri)
 			{
-				case FBS::RtpParameters::RtpHeaderExtensionUri::Mid:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::MID:
 				{
 					return RtpHeaderExtensionUri::Type::MID;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::RtpStreamId:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::RTP_STREAM_ID:
 				{
 					return RtpHeaderExtensionUri::Type::RTP_STREAM_ID;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::RepairRtpStreamId:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::REPAIRED_RTP_STREAM_ID:
 				{
 					return RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::AbsSendTime:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::ABS_SEND_TIME:
 				{
 					return RtpHeaderExtensionUri::Type::ABS_SEND_TIME;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::TransportWideCcDraft01:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01:
 				{
 					return RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::SsrcAudioLevel:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::SSRC_AUDIO_LEVEL:
 				{
 					return RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::VideoOrientation:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::VIDEO_ORIENTATION:
 				{
 					return RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::PlayoutDelay:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::PLAYOUT_DELAY:
 				{
 					return RtpHeaderExtensionUri::Type::PLAYOUT_DELAY;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::AbsCaptureTime:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::ABS_CAPTURE_TIME:
 				{
 					return RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::DependencyDescriptor:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR:
 				{
 					return RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR;
 				}
 
-				case FBS::RtpParameters::RtpHeaderExtensionUri::MediasoupPacketId:
+				case FBS::RTC::RTP::RtpHeaderExtensionUriType::MEDIASOUP_PACKET_ID:
 				{
 					return RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID;
 				}
@@ -81,7 +81,7 @@ namespace RTC
 			}
 		}
 
-		FBS::RtpParameters::RtpHeaderExtensionUri RtpHeaderExtensionUri::TypeToFbs(
+		FBS::RTC::RTP::RtpHeaderExtensionUriType RtpHeaderExtensionUri::TypeToFbs(
 		  RtpHeaderExtensionUri::Type uri)
 		{
 			MS_TRACE();
@@ -90,57 +90,57 @@ namespace RTC
 			{
 				case RtpHeaderExtensionUri::Type::MID:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::Mid;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::MID;
 				}
 
 				case RtpHeaderExtensionUri::Type::RTP_STREAM_ID:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::RtpStreamId;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::RTP_STREAM_ID;
 				}
 
 				case RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::RepairRtpStreamId;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::REPAIRED_RTP_STREAM_ID;
 				}
 
 				case RtpHeaderExtensionUri::Type::ABS_SEND_TIME:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::AbsSendTime;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::ABS_SEND_TIME;
 				}
 
 				case RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::TransportWideCcDraft01;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01;
 				}
 
 				case RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::SsrcAudioLevel;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::SSRC_AUDIO_LEVEL;
 				}
 
 				case RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::DependencyDescriptor;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR;
 				}
 
 				case RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::VideoOrientation;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::VIDEO_ORIENTATION;
 				}
 
 				case RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::AbsCaptureTime;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::ABS_CAPTURE_TIME;
 				}
 
 				case RtpHeaderExtensionUri::Type::PLAYOUT_DELAY:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::PlayoutDelay;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::PLAYOUT_DELAY;
 				}
 
 				case RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID:
 				{
-					return FBS::RtpParameters::RtpHeaderExtensionUri::MediasoupPacketId;
+					return FBS::RTC::RTP::RtpHeaderExtensionUriType::MEDIASOUP_PACKET_ID;
 				}
 
 					NO_DEFAULT();

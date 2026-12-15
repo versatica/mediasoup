@@ -28,7 +28,7 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtxStream::RtxDump> RtxStreamRecv::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtxStreamRecvDump> RtxStreamRecv::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -36,7 +36,7 @@ namespace RTC
 			// Add params.
 			const auto params = this->params.FillBuffer(builder);
 
-			return FBS::RtxStream::CreateRtxDump(builder, params);
+			return FBS::RTC::RTP::CreateRtxStreamRecvDump(builder, params);
 		}
 
 		bool RtxStreamRecv::ReceivePacket(const RTP::Packet* packet, int64_t receivedAtUs)
@@ -304,18 +304,18 @@ namespace RTC
 			this->cycles = 0;
 		}
 
-		flatbuffers::Offset<FBS::RtxStream::Params> RtxStreamRecv::Params::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtxStreamRecvParams> RtxStreamRecv::Params::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::RtxStream::CreateParamsDirect(
+			return FBS::RTC::RTP::CreateRtxStreamRecvParamsDirect(
 			  builder,
 			  this->ssrc,
 			  this->payloadType,
 			  this->mimeType.ToString().c_str(),
 			  this->clockRate,
-			  this->rrid.c_str(),
+			  this->rrid.empty() ? nullptr : this->rrid.c_str(),
 			  this->cname.c_str());
 		}
 	} // namespace RTP

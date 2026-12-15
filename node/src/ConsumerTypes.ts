@@ -223,7 +223,7 @@ export type ConsumerTraceEventData = {
 	/**
 	 * Per type information.
 	 */
-	info: Record<string, unknown>;
+	info?: Record<string, unknown>;
 };
 
 export type ConsumerEvents = {

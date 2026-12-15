@@ -2,7 +2,7 @@
 #define MS_RTC_SRTP_SESSION_HPP
 
 #include "common.hpp"
-#include <FBS/srtpParameters.h>
+#include <FBS/RTC/SrtpSession.h>
 #include <srtp.h>
 
 namespace RTC
@@ -28,9 +28,9 @@ namespace RTC
 	public:
 		static void ClassInit();
 
-		static FBS::SrtpParameters::SrtpCryptoSuite CryptoSuiteToFbs(CryptoSuite cryptoSuite);
+		static FBS::RTC::SrtpCryptoSuite CryptoSuiteToFbs(CryptoSuite cryptoSuite);
 
-		static CryptoSuite CryptoSuiteFromFbs(FBS::SrtpParameters::SrtpCryptoSuite cryptoSuite);
+		static CryptoSuite CryptoSuiteFromFbs(FBS::RTC::SrtpCryptoSuite cryptoSuite);
 
 	private:
 		static void OnSrtpEvent(srtp_event_data_t* data);

@@ -12,7 +12,7 @@ namespace RTC
 		/* Instance methods. */
 
 		RtpHeaderExtensionParameters::RtpHeaderExtensionParameters(
-		  const FBS::RtpParameters::RtpHeaderExtensionParameters* data)
+		  const FBS::RTC::RTP::RtpHeaderExtensionParameters* data)
 		  : type(RTC::RTP::RtpHeaderExtensionUri::TypeFromFbs(data->uri())),
 		    id(data->id()),
 		    encrypt(data->encrypt())
@@ -26,20 +26,20 @@ namespace RTC
 			}
 
 			// `parameters` is optional.
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtpHeaderExtensionParameters::VT_PARAMETERS))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtpHeaderExtensionParameters::VT_PARAMETERS))
 			{
 				this->parameters.Set(data->parameters());
 			}
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::RtpHeaderExtensionParameters> RtpHeaderExtensionParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpHeaderExtensionParameters> RtpHeaderExtensionParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
 			const auto parameters = this->parameters.FillBuffer(builder);
 
-			return FBS::RtpParameters::CreateRtpHeaderExtensionParametersDirect(
+			return FBS::RTC::RTP::CreateRtpHeaderExtensionParametersDirect(
 			  builder,
 			  RTC::RTP::RtpHeaderExtensionUri::TypeToFbs(this->type),
 			  this->id,

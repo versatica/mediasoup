@@ -10,23 +10,22 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		RtcpFeedback::RtcpFeedback(const FBS::RtpParameters::RtcpFeedback* data)
-		  : type(data->type()->str())
+		RtcpFeedback::RtcpFeedback(const FBS::RTC::RTP::RtcpFeedback* data) : type(data->type()->str())
 		{
 			MS_TRACE();
 
-			if (flatbuffers::IsFieldPresent(data, FBS::RtpParameters::RtcpFeedback::VT_PARAMETER))
+			if (flatbuffers::IsFieldPresent(data, FBS::RTC::RTP::RtcpFeedback::VT_PARAMETER))
 			{
 				this->parameter = data->parameter()->str();
 			}
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::RtcpFeedback> RtcpFeedback::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtcpFeedback> RtcpFeedback::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::RtpParameters::CreateRtcpFeedbackDirect(
+			return FBS::RTC::RTP::CreateRtcpFeedbackDirect(
 			  builder, this->type.c_str(), this->parameter.empty() ? nullptr : this->parameter.c_str());
 		}
 	} // namespace RTP

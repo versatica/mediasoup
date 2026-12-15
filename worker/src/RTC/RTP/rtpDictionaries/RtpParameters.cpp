@@ -72,7 +72,7 @@ namespace RTC
 			return RtpParameters::Type2String.at(type);
 		}
 
-		FBS::RtpParameters::Type RtpParameters::TypeToFbs(RtpParameters::Type type)
+		FBS::RTC::RTP::RtpParametersType RtpParameters::TypeToFbs(RtpParameters::Type type)
 		{
 			MS_TRACE();
 
@@ -80,22 +80,22 @@ namespace RTC
 			{
 				case Type::SIMPLE:
 				{
-					return FBS::RtpParameters::Type::SIMPLE;
+					return FBS::RTC::RTP::RtpParametersType::SIMPLE;
 				}
 
 				case Type::SIMULCAST:
 				{
-					return FBS::RtpParameters::Type::SIMULCAST;
+					return FBS::RTC::RTP::RtpParametersType::SIMULCAST;
 				}
 
 				case Type::SVC:
 				{
-					return FBS::RtpParameters::Type::SVC;
+					return FBS::RTC::RTP::RtpParametersType::SVC;
 				}
 
 				case Type::PIPE:
 				{
-					return FBS::RtpParameters::Type::PIPE;
+					return FBS::RTC::RTP::RtpParametersType::PIPE;
 				}
 
 					NO_DEFAULT();
@@ -104,7 +104,7 @@ namespace RTC
 
 		/* Instance methods. */
 
-		RtpParameters::RtpParameters(const FBS::RtpParameters::RtpParameters* data)
+		RtpParameters::RtpParameters(const FBS::RTC::RTP::RtpParameters* data)
 		{
 			MS_TRACE();
 
@@ -162,13 +162,13 @@ namespace RTC
 			ValidateEncodings();
 		}
 
-		flatbuffers::Offset<FBS::RtpParameters::RtpParameters> RtpParameters::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpParameters> RtpParameters::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
 			// Add codecs.
-			std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpCodecParameters>> codecs;
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpCodecParameters>> codecs;
 
 			codecs.reserve(this->codecs.size());
 
@@ -178,7 +178,7 @@ namespace RTC
 			}
 
 			// Add encodings.
-			std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters>> encodings;
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters>> encodings;
 
 			encodings.reserve(this->encodings.size());
 
@@ -188,7 +188,7 @@ namespace RTC
 			}
 
 			// Add `headerExtensions`.
-			std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpHeaderExtensionParameters>> headerExtensions;
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpHeaderExtensionParameters>> headerExtensions;
 
 			headerExtensions.reserve(this->headerExtensions.size());
 
@@ -200,7 +200,7 @@ namespace RTC
 			// Add `rtcp`.
 			const auto rtcp = this->rtcp.FillBuffer(builder);
 
-			return FBS::RtpParameters::CreateRtpParametersDirect(
+			return FBS::RTC::RTP::CreateRtpParametersDirect(
 			  builder,
 			  !this->mid.empty() ? this->mid.c_str() : nullptr,
 			  std::addressof(codecs),

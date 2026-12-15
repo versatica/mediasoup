@@ -8,7 +8,7 @@
 #include "RTC/Router.hpp"
 #include "RTC/WebRtcServer.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/worker.h>
+#include <FBS/Worker.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
@@ -25,9 +25,9 @@ public:
 private:
 	void Close();
 
-	flatbuffers::Offset<FBS::Worker::DumpResponse> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+	flatbuffers::Offset<FBS::WorkerDump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
 
-	flatbuffers::Offset<FBS::Worker::ResourceUsageResponse> FillBufferResourceUsage(
+	flatbuffers::Offset<FBS::WorkerGetResourceUsageResponse> FillBufferResourceUsage(
 	  flatbuffers::FlatBufferBuilder& builder) const;
 
 	RTC::WebRtcServer* AssertAndGetWebRtcServerById(

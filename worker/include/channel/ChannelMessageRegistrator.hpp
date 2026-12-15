@@ -4,7 +4,7 @@
 #include "common.hpp"
 #include "channel/ChannelMessageRegistratorInterface.hpp"
 #include "channel/ChannelSocket.hpp"
-#include <FBS/worker.h>
+#include <FBS/channel/ChannelMessageRegistrator.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
@@ -19,7 +19,7 @@ namespace Channel
 		~ChannelMessageRegistrator() override;
 
 	public:
-		flatbuffers::Offset<FBS::Worker::ChannelMessageHandlers> FillBuffer(
+		flatbuffers::Offset<FBS::Channel::ChannelMessageRegistratorDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) override;
 
 		void RegisterHandler(

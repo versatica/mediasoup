@@ -11,15 +11,21 @@ import type {
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpParametersTypes';
-import { sctpStreamParametersFromFbs, statsFromFbs } from './fbsConversions';
+import * as fbsConversions from './fbsConversions';
 import type { DataProducerStats } from './statsTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
-import * as FbsTransport from './fbs/transport';
-import * as FbsNotification from './fbs/notification';
-import * as FbsRequest from './fbs/request';
-import * as FbsDataProducer from './fbs/data-producer';
-import * as FbsStats from './fbs/stats';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { DataProducerDump as FbsDataProducerDump } from './fbs/rtc/data-producer-dump';
+import { DataProducerDumpRequest as FbsDataProducerDumpRequest } from './fbs/rtc/data-producer-dump-request';
+import { DataProducerGetStatsRequest as FbsDataProducerGetStatsRequest } from './fbs/rtc/data-producer-get-stats-request';
+import { DataProducerPauseRequest as FbsDataProducerPauseRequest } from './fbs/rtc/data-producer-pause-request';
+import { DataProducerResumeRequest as FbsDataProducerResumeRequest } from './fbs/rtc/data-producer-resume-request';
+import { DataProducerSendNotification as FbsDataProducerSendNotification } from './fbs/rtc/data-producer-send-notification';
+import { DataProducerType as FbsDataProducerType } from './fbs/rtc/data-producer-type';
+import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
+import { TransportCloseDataProducerRequestT as FbsTransportCloseDataProducerRequestT } from './fbs/rtc/transport-close-data-producer-request';
 
 type DataProducerInternal = TransportInternal & {
 	dataProducerId: string;
@@ -140,14 +146,13 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		this.#channel.removeAllListeners(this.#internal.dataProducerId);
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.CloseDataProducerRequestT(
+		const requestOffset = new FbsTransportCloseDataProducerRequestT(
 			this.#internal.dataProducerId
 		).pack(this.#channel.bufferBuilder);
 
 		this.#channel
 			.request(
-				FbsRequest.Method.TRANSPORT_CLOSE_DATAPRODUCER,
-				FbsRequest.Body.Transport_CloseDataProducerRequest,
+				FbsChannelRequestBody.TransportCloseDataProducer,
 				requestOffset,
 				this.#internal.transportId
 			)
@@ -181,14 +186,15 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerDump,
+			FbsDataProducerDumpRequest.createDataProducerDumpRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
 		/* Decode Response. */
-		const produceResponse = new FbsDataProducer.DumpResponse();
+		const produceResponse = new FbsDataProducerDump();
 
 		response.body(produceResponse);
 
@@ -199,27 +205,29 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_GET_STATS,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerGetStats,
+			FbsDataProducerGetStatsRequest.createDataProducerGetStatsRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsStats.GetStatsResponse();
+		const data = new FbsStatsCollectorGetStatsResponse();
 
 		response.body(data);
 
-		return statsFromFbs<DataProducerStats>(data);
+		return fbsConversions.statsFromFbs<DataProducerStats>(data);
 	}
 
 	async pause(): Promise<void> {
 		logger.debug('pause()');
 
 		await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_PAUSE,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerPause,
+			FbsDataProducerPauseRequest.createDataProducerPauseRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
@@ -237,9 +245,10 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		logger.debug('resume()');
 
 		await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_RESUME,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerResume,
+			FbsDataProducerResumeRequest.createDataProducerResumeRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
@@ -301,7 +310,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		const builder = this.#channel.bufferBuilder;
 
 		const subchannelsOffset =
-			FbsDataProducer.SendNotification.createSubchannelsVector(
+			FbsDataProducerSendNotification.createSubchannelsVector(
 				builder,
 				subchannels ?? []
 			);
@@ -310,13 +319,13 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 			message = Buffer.from(message);
 		}
 
-		const dataOffset = FbsDataProducer.SendNotification.createDataVector(
+		const dataOffset = FbsDataProducerSendNotification.createDataVector(
 			builder,
 			message
 		);
 
 		const notificationOffset =
-			FbsDataProducer.SendNotification.createSendNotification(
+			FbsDataProducerSendNotification.createDataProducerSendNotification(
 				builder,
 				ppid,
 				dataOffset,
@@ -326,8 +335,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 			);
 
 		this.#channel.notify(
-			FbsNotification.Event.DATAPRODUCER_SEND,
-			FbsNotification.Body.DataProducer_SendNotification,
+			FbsChannelNotificationBody.DataProducerSend,
 			notificationOffset,
 			this.#internal.dataProducerId
 		);
@@ -349,14 +357,14 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 
 export function dataProducerTypeToFbs(
 	type: DataProducerType
-): FbsDataProducer.Type {
+): FbsDataProducerType {
 	switch (type) {
 		case 'sctp': {
-			return FbsDataProducer.Type.SCTP;
+			return FbsDataProducerType.SCTP;
 		}
 
 		case 'direct': {
-			return FbsDataProducer.Type.DIRECT;
+			return FbsDataProducerType.DIRECT;
 		}
 
 		default: {
@@ -365,27 +373,29 @@ export function dataProducerTypeToFbs(
 	}
 }
 
-function dataProducerTypeFromFbs(type: FbsDataProducer.Type): DataProducerType {
+function dataProducerTypeFromFbs(type: FbsDataProducerType): DataProducerType {
 	switch (type) {
-		case FbsDataProducer.Type.SCTP: {
+		case FbsDataProducerType.SCTP: {
 			return 'sctp';
 		}
 
-		case FbsDataProducer.Type.DIRECT: {
+		case FbsDataProducerType.DIRECT: {
 			return 'direct';
 		}
 	}
 }
 
 export function parseDataProducerDumpResponse(
-	data: FbsDataProducer.DumpResponse
+	data: FbsDataProducerDump
 ): DataProducerDump {
 	return {
 		id: data.id()!,
 		type: dataProducerTypeFromFbs(data.type()),
 		sctpStreamParameters:
 			data.sctpStreamParameters() !== null
-				? sctpStreamParametersFromFbs(data.sctpStreamParameters()!)
+				? fbsConversions.sctpStreamParametersFromFbs(
+						data.sctpStreamParameters()!
+					)
 				: undefined,
 		label: data.label()!,
 		protocol: data.protocol()!,

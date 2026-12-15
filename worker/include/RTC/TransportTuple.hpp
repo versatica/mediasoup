@@ -7,7 +7,7 @@
 #include "RTC/TcpConnection.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "Utils.hpp"
-#include <FBS/transport.h>
+#include <FBS/RTC/TransportTuple.h>
 #include <flatbuffers/flatbuffers.h>
 #include <uv.h>
 #include <string>
@@ -65,9 +65,9 @@ namespace RTC
 		};
 
 	public:
-		static Protocol ProtocolFromFbs(FBS::Transport::Protocol protocol);
+		static Protocol ProtocolFromFbs(FBS::RTC::TransportProtocol protocol);
 
-		static FBS::Transport::Protocol ProtocolToFbs(Protocol protocol);
+		static FBS::RTC::TransportProtocol ProtocolToFbs(Protocol protocol);
 
 	public:
 		TransportTuple(RTC::UdpSocket* udpSocket, const sockaddr* udpRemoteAddr)
@@ -104,7 +104,8 @@ namespace RTC
 	public:
 		void Dump(int indentation = 0) const;
 
-		flatbuffers::Offset<FBS::Transport::Tuple> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+		flatbuffers::Offset<FBS::RTC::TransportTuple> FillBuffer(
+		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		void CloseTcpConnection();
 

@@ -12,8 +12,10 @@ import { RtpObserverImpl, RtpObserverConstructorOptions } from './RtpObserver';
 import type { Producer } from './ProducerTypes';
 import type { AppData } from './types';
 import * as fbsConversions from './fbsConversions';
-import { Event, Notification } from './fbs/notification';
-import * as FbsAudioLevelObserver from './fbs/audio-level-observer';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import type { AudioLevelObserverVolume as FbsAudioLevelObserverVolume } from './fbs/rtc/audio-level-observer-volume';
+import { AudioLevelObserverVolumesNotification as FbsAudioLevelObserverVolumesNotification } from './fbs/rtc/audio-level-observer-volumes-notification';
 
 type AudioLevelObserverConstructorOptions<AudioLevelObserverAppData> =
 	RtpObserverConstructorOptions<AudioLevelObserverAppData>;
@@ -53,11 +55,10 @@ export class AudioLevelObserverImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.rtpObserverId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.AUDIOLEVELOBSERVER_VOLUMES: {
-						const notification =
-							new FbsAudioLevelObserver.VolumesNotification();
+					case FbsChannelNotificationBody.AudioLevelObserverVolumes: {
+						const notification = new FbsAudioLevelObserverVolumesNotification();
 
 						data!.body(notification);
 
@@ -89,7 +90,7 @@ export class AudioLevelObserverImpl<
 						break;
 					}
 
-					case Event.AUDIOLEVELOBSERVER_SILENCE: {
+					case FbsChannelNotificationBody.AudioLevelObserverSilence: {
 						this.safeEmit('silence');
 
 						// Emit observer event.
@@ -116,7 +117,7 @@ export class AudioLevelObserverImpl<
 	}
 }
 
-function parseVolume(binary: FbsAudioLevelObserver.Volume): {
+function parseVolume(binary: FbsAudioLevelObserverVolume): {
 	producerId: string;
 	volume: number;
 } {

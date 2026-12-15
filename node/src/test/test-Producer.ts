@@ -13,12 +13,10 @@ import type { ProducerImpl } from '../Producer';
 import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 import { createRtpPacket, createRtcpSenderReportPacket } from './testUtils';
-import {
-	Notification,
-	Body as NotificationBody,
-	Event,
-} from '../fbs/notification';
-import * as FbsProducer from '../fbs/producer';
+import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from '../fbs/channel/channel-notification-body';
+import { ProducerScoreT as FbsProducerScoreT } from '../fbs/rtc/producer-score';
+import { ProducerScoreNotificationT as FbsProducerScoreNotificationT } from '../fbs/rtc/producer-score-notification';
 
 type TestContext = {
 	mediaCodecs: mediasoup.types.RouterRtpCodecCapability[];
@@ -1122,37 +1120,48 @@ test('Producer emits "score"', async () => {
 
 	// Simulate a 'score' notification coming through the channel.
 	const builder = new flatbuffers.Builder();
-	const producerScoreNotification = new FbsProducer.ScoreNotificationT([
-		new FbsProducer.ScoreT(
+	const producerScoreNotification = new FbsProducerScoreNotificationT([
+		new FbsProducerScoreT(
 			/* encodingIdx */ 0,
 			/* ssrc */ 11,
 			/* rid */ undefined,
 			/* score */ 10
 		),
-		new FbsProducer.ScoreT(
+		new FbsProducerScoreT(
 			/* encodingIdx */ 1,
 			/* ssrc */ 22,
 			/* rid */ undefined,
 			/* score */ 9
 		),
 	]);
-	const notificationOffset = Notification.createNotification(
+	const notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(videoProducer.id),
-		Event.PRODUCER_SCORE,
-		NotificationBody.Producer_ScoreNotification,
+		FbsChannelNotificationBody.ProducerScore,
 		producerScoreNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	const notification = Notification.getRootAsNotification(
+	const notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(videoProducer.id, Event.PRODUCER_SCORE, notification);
-	channel.emit(videoProducer.id, Event.PRODUCER_SCORE, notification);
-	channel.emit(videoProducer.id, Event.PRODUCER_SCORE, notification);
+	channel.emit(
+		videoProducer.id,
+		FbsChannelNotificationBody.ProducerScore,
+		notification
+	);
+	channel.emit(
+		videoProducer.id,
+		FbsChannelNotificationBody.ProducerScore,
+		notification
+	);
+	channel.emit(
+		videoProducer.id,
+		FbsChannelNotificationBody.ProducerScore,
+		notification
+	);
 
 	expect(onScore).toHaveBeenCalledTimes(3);
 	expect(videoProducer.score).toEqual([

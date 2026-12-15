@@ -1,6 +1,6 @@
 #include "common.hpp"
 #include "RTC/RTP/rtpDictionaries.hpp"
-#include <FBS/rtpParameters.h>
+#include <FBS/RTC/RTP/rtpDictionaries.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
@@ -11,38 +11,38 @@ SCENARIO("RTC::RTP::Parameters")
 	{
 		RTC::RTP::Parameters parameters;
 		flatbuffers::FlatBufferBuilder builder;
-		std::vector<flatbuffers::Offset<FBS::RtpParameters::Parameter>> fbsParameters;
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::ParametersEntry>> fbsParameters;
 
 		fbsParameters.emplace_back(
-		  FBS::RtpParameters::CreateParameterDirect(
+		  FBS::RTC::RTP::CreateParametersEntryDirect(
 		    builder,
 		    "profile-level-id",
-		    FBS::RtpParameters::Value::String,
-		    FBS::RtpParameters::CreateStringDirect(builder, "42e01f").Union()));
+		    FBS::RTC::RTP::ParametersValue::ParametersString,
+		    FBS::RTC::RTP::CreateParametersStringDirect(builder, "42e01f").Union()));
 		fbsParameters.emplace_back(
-		  FBS::RtpParameters::CreateParameterDirect(
+		  FBS::RTC::RTP::CreateParametersEntryDirect(
 		    builder,
 		    "packetization-mode",
-		    FBS::RtpParameters::Value::Integer32,
-		    FBS::RtpParameters::CreateInteger32(builder, 1).Union()));
+		    FBS::RTC::RTP::ParametersValue::ParametersInteger,
+		    FBS::RTC::RTP::CreateParametersInteger(builder, 1).Union()));
 		fbsParameters.emplace_back(
-		  FBS::RtpParameters::CreateParameterDirect(
+		  FBS::RTC::RTP::CreateParametersEntryDirect(
 		    builder,
 		    "foo",
-		    FBS::RtpParameters::Value::Double,
-		    FBS::RtpParameters::CreateDouble(builder, 222.222).Union()));
+		    FBS::RTC::RTP::ParametersValue::ParametersDouble,
+		    FBS::RTC::RTP::CreateParametersDouble(builder, 222.222).Union()));
 		fbsParameters.emplace_back(
-		  FBS::RtpParameters::CreateParameterDirect(
+		  FBS::RTC::RTP::CreateParametersEntryDirect(
 		    builder,
 		    "bar",
-		    FBS::RtpParameters::Value::Integer32,
-		    FBS::RtpParameters::CreateInteger32(builder, -5).Union()));
+		    FBS::RTC::RTP::ParametersValue::ParametersInteger,
+		    FBS::RTC::RTP::CreateParametersInteger(builder, -5).Union()));
 		fbsParameters.emplace_back(
-		  FBS::RtpParameters::CreateParameterDirect(
+		  FBS::RTC::RTP::CreateParametersEntryDirect(
 		    builder,
 		    "baz",
-		    FBS::RtpParameters::Value::Double,
-		    FBS::RtpParameters::CreateDouble(builder, 0.1234567).Union()));
+		    FBS::RTC::RTP::ParametersValue::ParametersDouble,
+		    FBS::RTC::RTP::CreateParametersDouble(builder, 0.1234567).Union()));
 
 		parameters.Set(
 		  flatbuffers::GetMutableTemporaryPointer(builder, builder.CreateVector(fbsParameters)));

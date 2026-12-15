@@ -8,7 +8,7 @@
 #include "RTC/RTP/rtpDictionaries.hpp"
 #include "RTC/Serializable.hpp"
 #include "Utils.hpp"
-#include <FBS/rtpPacket.h>
+#include <FBS/RTC/RTP/Packet.h>
 #ifdef MS_RTC_LOGGER_RTP
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #endif
@@ -249,7 +249,8 @@ namespace RTC
 
 			Packet* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			flatbuffers::Offset<FBS::RtpPacket::Dump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+			flatbuffers::Offset<FBS::RTC::RTP::PacketDump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			uint8_t GetVersion() const
 			{

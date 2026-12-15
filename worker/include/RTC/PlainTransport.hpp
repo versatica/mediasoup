@@ -10,7 +10,7 @@
 #include "RTC/TransportTuple.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/plainTransport.h>
+#include <FBS/RTC/PlainTransport.h>
 #include <uv.h>
 #include <string>
 
@@ -23,12 +23,12 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::PlainTransport::PlainTransportOptions* options);
+		  const FBS::RTC::PlainTransportOptions* options);
 
 		~PlainTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::PlainTransport::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::PlainTransportDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 	public:

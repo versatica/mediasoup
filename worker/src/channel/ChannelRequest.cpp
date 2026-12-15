@@ -5,7 +5,7 @@
 #include "channel/ChannelSocket.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <FBS/message.h>
+#include <FBS/channel/ChannelSocket.h>
 #include <ankerl/unordered_dense.h>
 
 namespace Channel
@@ -13,78 +13,81 @@ namespace Channel
 	/* Static. */
 
 	// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-	static const ankerl::unordered_dense::map<FBS::Request::Method, const char*> Method2String = {
-		{ FBS::Request::Method::WORKER_DUMP,                                    "worker.dump"                     },
-		{ FBS::Request::Method::WORKER_GET_RESOURCE_USAGE,                      "worker.getResourceUsage"         },
-		{ FBS::Request::Method::WORKER_UPDATE_SETTINGS,                         "worker.updateSettings"           },
-		{ FBS::Request::Method::WORKER_CREATE_WEBRTCSERVER,                     "worker.createWebRtcServer"       },
-		{ FBS::Request::Method::WORKER_CREATE_ROUTER,                           "worker.createRouter"             },
-		{ FBS::Request::Method::WORKER_WEBRTCSERVER_CLOSE,                      "worker.closeWebRtcServer"        },
-		{ FBS::Request::Method::WORKER_CLOSE_ROUTER,                            "worker.closeRouter"              },
-		{ FBS::Request::Method::WEBRTCSERVER_DUMP,                              "webRtcServer.dump"               },
-		{ FBS::Request::Method::ROUTER_DUMP,                                    "router.dump"                     },
-		{ FBS::Request::Method::ROUTER_CREATE_WEBRTCTRANSPORT,                  "router.createWebRtcTransport"    },
-		{ FBS::Request::Method::ROUTER_CREATE_WEBRTCTRANSPORT_WITH_SERVER,
-		 "router.createWebRtcTransportWithServer"                                                                 },
-		{ FBS::Request::Method::ROUTER_CREATE_PLAINTRANSPORT,                   "router.createPlainTransport"     },
-		{ FBS::Request::Method::ROUTER_CREATE_PIPETRANSPORT,                    "router.createPipeTransport"      },
-		{ FBS::Request::Method::ROUTER_CREATE_DIRECTTRANSPORT,                  "router.createDirectTransport"    },
-		{ FBS::Request::Method::ROUTER_CLOSE_TRANSPORT,                         "router.closeTransport"           },
-		{ FBS::Request::Method::ROUTER_CREATE_ACTIVESPEAKEROBSERVER,
-		 "router.createActiveSpeakerObserver"                                                                     },
-		{ FBS::Request::Method::ROUTER_CREATE_AUDIOLEVELOBSERVER,               "router.createAudioLevelObserver" },
-		{ FBS::Request::Method::ROUTER_CLOSE_RTPOBSERVER,                       "router.closeRtpObserver"         },
-		{ FBS::Request::Method::TRANSPORT_DUMP,                                 "transport.dump"                  },
-		{ FBS::Request::Method::TRANSPORT_GET_STATS,                            "transport.getStats"              },
-		{ FBS::Request::Method::TRANSPORT_CONNECT,                              "transport.connect"               },
-		{ FBS::Request::Method::TRANSPORT_SET_MAX_INCOMING_BITRATE,             "transport.setMaxIncomingBitrate" },
-		{ FBS::Request::Method::TRANSPORT_SET_MAX_OUTGOING_BITRATE,             "transport.setMaxOutgoingBitrate" },
-		{ FBS::Request::Method::TRANSPORT_SET_MIN_OUTGOING_BITRATE,             "transport.setMinOutgoingBitrate" },
-		{ FBS::Request::Method::TRANSPORT_RESTART_ICE,                          "transport.restartIce"            },
-		{ FBS::Request::Method::TRANSPORT_PRODUCE,                              "transport.produce"               },
-		{ FBS::Request::Method::TRANSPORT_PRODUCE_DATA,                         "transport.produceData"           },
-		{ FBS::Request::Method::TRANSPORT_CONSUME,                              "transport.consume"               },
-		{ FBS::Request::Method::TRANSPORT_CONSUME_DATA,                         "transport.consumeData"           },
-		{ FBS::Request::Method::TRANSPORT_ENABLE_TRACE_EVENT,                   "transport.enableTraceEvent"      },
-		{ FBS::Request::Method::TRANSPORT_CLOSE_PRODUCER,                       "transport.closeProducer"         },
-		{ FBS::Request::Method::TRANSPORT_CLOSE_CONSUMER,                       "transport.closeConsumer"         },
-		{ FBS::Request::Method::TRANSPORT_CLOSE_DATAPRODUCER,                   "transport.closeDataProducer"     },
-		{ FBS::Request::Method::TRANSPORT_CLOSE_DATACONSUMER,                   "transport.closeDataConsumer"     },
-		{ FBS::Request::Method::PLAINTRANSPORT_CONNECT,                         "plainTransport.connect"          },
-		{ FBS::Request::Method::PIPETRANSPORT_CONNECT,                          "pipeTransport.connect"           },
-		{ FBS::Request::Method::WEBRTCTRANSPORT_CONNECT,                        "webRtcTransport.connect"         },
-		{ FBS::Request::Method::PRODUCER_DUMP,                                  "producer.dump"                   },
-		{ FBS::Request::Method::PRODUCER_GET_STATS,                             "producer.getStats"               },
-		{ FBS::Request::Method::PRODUCER_PAUSE,                                 "producer.pause"                  },
-		{ FBS::Request::Method::PRODUCER_RESUME,                                "producer.resume"                 },
-		{ FBS::Request::Method::PRODUCER_ENABLE_TRACE_EVENT,                    "producer.enableTraceEvent"       },
-		{ FBS::Request::Method::CONSUMER_DUMP,                                  "consumer.dump"                   },
-		{ FBS::Request::Method::CONSUMER_GET_STATS,                             "consumer.getStats"               },
-		{ FBS::Request::Method::CONSUMER_PAUSE,                                 "consumer.pause"                  },
-		{ FBS::Request::Method::CONSUMER_RESUME,                                "consumer.resume"                 },
-		{ FBS::Request::Method::CONSUMER_SET_PREFERRED_LAYERS,                  "consumer.setPreferredLayers"     },
-		{ FBS::Request::Method::CONSUMER_SET_PRIORITY,                          "consumer.setPriority"            },
-		{ FBS::Request::Method::CONSUMER_REQUEST_KEY_FRAME,                     "consumer.requestKeyFrame"        },
-		{ FBS::Request::Method::CONSUMER_ENABLE_TRACE_EVENT,                    "consumer.enableTraceEvent"       },
-		{ FBS::Request::Method::DATAPRODUCER_DUMP,                              "dataProducer.dump"               },
-		{ FBS::Request::Method::DATAPRODUCER_GET_STATS,                         "dataProducer.getStats"           },
-		{ FBS::Request::Method::DATAPRODUCER_PAUSE,                             "dataProducer.pause"              },
-		{ FBS::Request::Method::DATAPRODUCER_RESUME,                            "dataProducer.resume"             },
-		{ FBS::Request::Method::DATACONSUMER_DUMP,                              "dataConsumer.dump"               },
-		{ FBS::Request::Method::DATACONSUMER_GET_STATS,                         "dataConsumer.getStats"           },
-		{ FBS::Request::Method::DATACONSUMER_PAUSE,                             "dataConsumer.pause"              },
-		{ FBS::Request::Method::DATACONSUMER_RESUME,                            "dataConsumer.resume"             },
-		{ FBS::Request::Method::DATACONSUMER_GET_BUFFERED_AMOUNT,               "dataConsumer.getBufferedAmount"  },
-		{ FBS::Request::Method::DATACONSUMER_SET_BUFFERED_AMOUNT_LOW_THRESHOLD,
-		 "dataConsumer.setBufferedAmountLowThreshold"                                                             },
-		{ FBS::Request::Method::DATACONSUMER_SEND,                              "dataConsumer.send"               },
-		{ FBS::Request::Method::DATACONSUMER_SET_SUBCHANNELS,                   "dataConsumer.setSubchannels"     },
-		{ FBS::Request::Method::DATACONSUMER_ADD_SUBCHANNEL,                    "dataConsumer.addSubchannel"      },
-		{ FBS::Request::Method::DATACONSUMER_REMOVE_SUBCHANNEL,                 "dataConsumer.removeSubchannel"   },
-		{ FBS::Request::Method::RTPOBSERVER_PAUSE,                              "rtpObserver.pause"               },
-		{ FBS::Request::Method::RTPOBSERVER_RESUME,                             "rtpObserver.resume"              },
-		{ FBS::Request::Method::RTPOBSERVER_ADD_PRODUCER,                       "rtpObserver.addProducer"         },
-		{ FBS::Request::Method::RTPOBSERVER_REMOVE_PRODUCER,                    "rtpObserver.removeProducer"      }
+	static const ankerl::unordered_dense::map<FBS::Channel::ChannelRequestBody, const char*> Method2String = {
+		{ FBS::Channel::ChannelRequestBody::WorkerDump,                                "worker.dump"                  },
+		{ FBS::Channel::ChannelRequestBody::WorkerGetResourceUsage,                    "worker.getResourceUsage"      },
+		{ FBS::Channel::ChannelRequestBody::WorkerUpdateSettings,                      "worker.updateSettings"        },
+		{ FBS::Channel::ChannelRequestBody::WorkerCreateWebRtcServer,                  "worker.createWebRtcServer"    },
+		{ FBS::Channel::ChannelRequestBody::WorkerCreateRouter,                        "worker.createRouter"          },
+		{ FBS::Channel::ChannelRequestBody::WorkerCloseWebRtcServer,                   "worker.closeWebRtcServer"     },
+		{ FBS::Channel::ChannelRequestBody::WorkerCloseRouter,                         "worker.closeRouter"           },
+		{ FBS::Channel::ChannelRequestBody::WebRtcServerDump,                          "webRtcServer.dump"            },
+		{ FBS::Channel::ChannelRequestBody::RouterDump,                                "router.dump"                  },
+		{ FBS::Channel::ChannelRequestBody::RouterCreateWebRtcTransport,               "router.createWebRtcTransport" },
+		{ FBS::Channel::ChannelRequestBody::RouterCreatePlainTransport,                "router.createPlainTransport"  },
+		{ FBS::Channel::ChannelRequestBody::RouterCreatePipeTransport,                 "router.createPipeTransport"   },
+		{ FBS::Channel::ChannelRequestBody::RouterCreateDirectTransport,               "router.createDirectTransport" },
+		{ FBS::Channel::ChannelRequestBody::RouterCloseTransport,                      "router.closeTransport"        },
+		{ FBS::Channel::ChannelRequestBody::RouterCreateActiveSpeakerObserver,
+		 "router.createActiveSpeakerObserver"                                                                         },
+		{ FBS::Channel::ChannelRequestBody::RouterCreateAudioLevelObserver,
+		 "router.createAudioLevelObserver"                                                                            },
+		{ FBS::Channel::ChannelRequestBody::RouterCloseRtpObserver,                    "router.closeRtpObserver"      },
+		{ FBS::Channel::ChannelRequestBody::TransportDump,                             "transport.dump"               },
+		{ FBS::Channel::ChannelRequestBody::TransportGetStats,                         "transport.getStats"           },
+		{ FBS::Channel::ChannelRequestBody::TransportSetMaxIncomingBitrate,
+		 "transport.setMaxIncomingBitrate"                                                                            },
+		{ FBS::Channel::ChannelRequestBody::TransportSetMaxOutgoingBitrate,
+		 "transport.setMaxOutgoingBitrate"                                                                            },
+		{ FBS::Channel::ChannelRequestBody::TransportSetMinOutgoingBitrate,
+		 "transport.setMinOutgoingBitrate"                                                                            },
+		{ FBS::Channel::ChannelRequestBody::TransportProduce,                          "transport.produce"            },
+		{ FBS::Channel::ChannelRequestBody::TransportProduceData,                      "transport.produceData"        },
+		{ FBS::Channel::ChannelRequestBody::TransportConsume,                          "transport.consume"            },
+		{ FBS::Channel::ChannelRequestBody::TransportConsumeData,                      "transport.consumeData"        },
+		{ FBS::Channel::ChannelRequestBody::TransportEnableTraceEvent,                 "transport.enableTraceEvent"   },
+		{ FBS::Channel::ChannelRequestBody::TransportCloseProducer,                    "transport.closeProducer"      },
+		{ FBS::Channel::ChannelRequestBody::TransportCloseConsumer,                    "transport.closeConsumer"      },
+		{ FBS::Channel::ChannelRequestBody::TransportCloseDataProducer,                "transport.closeDataProducer"  },
+		{ FBS::Channel::ChannelRequestBody::TransportCloseDataConsumer,                "transport.closeDataConsumer"  },
+		{ FBS::Channel::ChannelRequestBody::PlainTransportConnect,                     "plainTransport.connect"       },
+		{ FBS::Channel::ChannelRequestBody::PipeTransportConnect,                      "pipeTransport.connect"        },
+		{ FBS::Channel::ChannelRequestBody::WebRtcTransportConnect,                    "webRtcTransport.connect"      },
+		{ FBS::Channel::ChannelRequestBody::WebRtcTransportRestartIce,                 "webRtcTransport.restartIce"   },
+		{ FBS::Channel::ChannelRequestBody::ProducerDump,                              "producer.dump"                },
+		{ FBS::Channel::ChannelRequestBody::ProducerGetStats,                          "producer.getStats"            },
+		{ FBS::Channel::ChannelRequestBody::ProducerPause,                             "producer.pause"               },
+		{ FBS::Channel::ChannelRequestBody::ProducerResume,                            "producer.resume"              },
+		{ FBS::Channel::ChannelRequestBody::ProducerEnableTraceEvent,                  "producer.enableTraceEvent"    },
+		{ FBS::Channel::ChannelRequestBody::ConsumerDump,                              "consumer.dump"                },
+		{ FBS::Channel::ChannelRequestBody::ConsumerGetStats,                          "consumer.getStats"            },
+		{ FBS::Channel::ChannelRequestBody::ConsumerPause,                             "consumer.pause"               },
+		{ FBS::Channel::ChannelRequestBody::ConsumerResume,                            "consumer.resume"              },
+		{ FBS::Channel::ChannelRequestBody::ConsumerSetPreferredLayers,                "consumer.setPreferredLayers"  },
+		{ FBS::Channel::ChannelRequestBody::ConsumerSetPriority,                       "consumer.setPriority"         },
+		{ FBS::Channel::ChannelRequestBody::ConsumerRequestKeyFrame,                   "consumer.requestKeyFrame"     },
+		{ FBS::Channel::ChannelRequestBody::ConsumerEnableTraceEvent,                  "consumer.enableTraceEvent"    },
+		{ FBS::Channel::ChannelRequestBody::DataProducerDump,                          "dataProducer.dump"            },
+		{ FBS::Channel::ChannelRequestBody::DataProducerGetStats,                      "dataProducer.getStats"        },
+		{ FBS::Channel::ChannelRequestBody::DataProducerPause,                         "dataProducer.pause"           },
+		{ FBS::Channel::ChannelRequestBody::DataProducerResume,                        "dataProducer.resume"          },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerDump,                          "dataConsumer.dump"            },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerGetStats,                      "dataConsumer.getStats"        },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerPause,                         "dataConsumer.pause"           },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerResume,                        "dataConsumer.resume"          },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerGetBufferedAmount,
+		 "dataConsumer.getBufferedAmount"                                                                             },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerSetBufferedAmountLowThreshold,
+		 "dataConsumer.setBufferedAmountLowThreshold"                                                                 },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerSend,                          "dataConsumer.send"            },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerSetSubchannels,                "dataConsumer.setSubchannels"  },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerAddSubchannel,                 "dataConsumer.addSubchannel"   },
+		{ FBS::Channel::ChannelRequestBody::DataConsumerRemoveSubchannel,
+		 "dataConsumer.removeSubchannel"                                                                              },
+		{ FBS::Channel::ChannelRequestBody::RtpObserverPause,                          "rtpObserver.pause"            },
+		{ FBS::Channel::ChannelRequestBody::RtpObserverResume,                         "rtpObserver.resume"           },
+		{ FBS::Channel::ChannelRequestBody::RtpObserverAddProducer,                    "rtpObserver.addProducer"      },
+		{ FBS::Channel::ChannelRequestBody::RtpObserverRemoveProducer,                 "rtpObserver.removeProducer"   }
 	};
 
 	/* Class variables. */
@@ -97,11 +100,12 @@ namespace Channel
 	/**
 	 * `request` contains the request flatbuffer.
 	 */
-	ChannelRequest::ChannelRequest(Channel::ChannelSocket* channel, const FBS::Request::Request* request)
+	ChannelRequest::ChannelRequest(
+	  Channel::ChannelSocket* channel, const FBS::Channel::ChannelRequest* request)
 	  : channel(channel),
 	    data(request),
 	    id(request->id()),
-	    method(request->method()),
+	    method(request->body_type()),
 	    handlerId(request->handlerId()->str())
 	{
 		MS_TRACE();
@@ -128,23 +132,7 @@ namespace Channel
 
 		auto& builder = ChannelRequest::bufferBuilder;
 
-		const auto response =
-		  FBS::Response::CreateResponse(builder, this->id, true, FBS::Response::Body::NONE, 0);
-
-		SendResponse(response);
-	}
-
-	void ChannelRequest::Accept(FBS::Response::Body type, flatbuffers::Offset<void> body)
-	{
-		MS_TRACE();
-
-		MS_ASSERT(!this->replied, "request already replied");
-
-		this->replied = true;
-
-		auto& builder = ChannelRequest::bufferBuilder;
-
-		const auto response = FBS::Response::CreateResponse(builder, this->id, true, type, body);
+		const auto response = FBS::Channel::CreateChannelRequestResponse(builder, this->id);
 
 		SendResponse(response);
 	}
@@ -159,8 +147,10 @@ namespace Channel
 
 		auto& builder = ChannelRequest::bufferBuilder;
 
-		const auto response = FBS::Response::CreateResponseDirect(
-		  builder, this->id, /*accepted*/ false, FBS::Response::Body::NONE, 0, /*error*/ "Error", reason);
+		const auto error = FBS::Channel::CreateChannelRequestErrorDirect(
+		  builder, FBS::Channel::ChannelRequestErrorType::ERROR, reason);
+		const auto response = FBS::Channel::CreateChannelRequestResponse(
+		  builder, this->id, FBS::Channel::ChannelRequestResponseBody::NONE, 0, error);
 
 		SendResponse(response);
 	}
@@ -175,8 +165,10 @@ namespace Channel
 
 		auto& builder = ChannelRequest::bufferBuilder;
 
-		const auto response = FBS::Response::CreateResponseDirect(
-		  builder, this->id, /*accepted*/ false, FBS::Response::Body::NONE, 0, /*error*/ "TypeError", reason);
+		const auto error = FBS::Channel::CreateChannelRequestErrorDirect(
+		  builder, FBS::Channel::ChannelRequestErrorType::TYPE_ERROR, reason);
+		const auto response = FBS::Channel::CreateChannelRequestResponse(
+		  builder, this->id, FBS::Channel::ChannelRequestResponseBody::NONE, 0, error);
 
 		SendResponse(response);
 	}
@@ -191,14 +183,26 @@ namespace Channel
 
 		auto& builder = ChannelRequest::bufferBuilder;
 
-		const auto response = FBS::Response::CreateResponseDirect(
-		  builder,
-		  this->id,
-		  /*accepted*/ false,
-		  FBS::Response::Body::NONE,
-		  0,
-		  /*error*/ "NotFoundError",
-		  reason);
+		const auto error = FBS::Channel::CreateChannelRequestErrorDirect(
+		  builder, FBS::Channel::ChannelRequestErrorType::NOT_FOUND_ERROR, reason);
+		const auto response = FBS::Channel::CreateChannelRequestResponse(
+		  builder, this->id, FBS::Channel::ChannelRequestResponseBody::NONE, 0, error);
+
+		SendResponse(response);
+	}
+
+	void ChannelRequest::Accept(
+	  FBS::Channel::ChannelRequestResponseBody type, flatbuffers::Offset<void> body)
+	{
+		MS_TRACE();
+
+		MS_ASSERT(!this->replied, "request already replied");
+
+		this->replied = true;
+
+		auto& builder = ChannelRequest::bufferBuilder;
+
+		const auto response = FBS::Channel::CreateChannelRequestResponse(builder, this->id, type, body);
 
 		SendResponse(response);
 	}
@@ -210,14 +214,15 @@ namespace Channel
 		this->channel->Send(buffer, size);
 	}
 
-	void ChannelRequest::SendResponse(const flatbuffers::Offset<FBS::Response::Response>& response) const
+	void ChannelRequest::SendResponse(
+	  const flatbuffers::Offset<FBS::Channel::ChannelRequestResponse>& response) const
 	{
 		MS_TRACE();
 
 		auto& builder = ChannelRequest::bufferBuilder;
 
-		const auto message =
-		  FBS::Message::CreateMessage(builder, FBS::Message::Body::Response, response.Union());
+		const auto message = FBS::Channel::CreateChannelSocketMessage(
+		  builder, FBS::Channel::ChannelSocketMessageBody::ChannelRequestResponse, response.Union());
 
 		builder.FinishSizePrefixed(message);
 

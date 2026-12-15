@@ -101,7 +101,7 @@ namespace RTC
 	  SharedInterface* shared,
 	  const std::string& id,
 	  RTC::RtpObserver::Listener* listener,
-	  const FBS::ActiveSpeakerObserver::ActiveSpeakerObserverOptions* options)
+	  const FBS::RTC::ActiveSpeakerObserverOptions* options)
 	  : RTC::RtpObserver(shared, id, listener),
 	    periodicTimer(shared->CreateTimer(this, "active-speaker-observer")),
 	    intervalMs(std::clamp<int64_t>(options->interval(), 100, 5000))
@@ -252,14 +252,11 @@ namespace RTC
 
 		if (!this->mapProducerSpeakers.empty() && CalculateActiveSpeaker())
 		{
-			const auto notification = FBS::ActiveSpeakerObserver::CreateDominantSpeakerNotificationDirect(
-			  this->shared->GetChannelNotifier()->GetBufferBuilder(), this->dominantId.c_str());
+			const auto notification =
+			  FBS::RTC::CreateActiveSpeakerObserverDominantSpeakerNotificationDirect(
+			    this->shared->GetChannelNotifier()->GetBufferBuilder(), this->dominantId.c_str());
 
-			this->shared->GetChannelNotifier()->Emit(
-			  this->id,
-			  FBS::Notification::Event::ACTIVESPEAKEROBSERVER_DOMINANT_SPEAKER,
-			  FBS::Notification::Body::ActiveSpeakerObserver_DominantSpeakerNotification,
-			  notification);
+			this->shared->GetChannelNotifier()->Emit(this->id, notification);
 		}
 	}
 

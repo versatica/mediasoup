@@ -5,6 +5,7 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "Utils.hpp"
+#include <FBS/Worker.h>
 #include <flatbuffers/flatbuffers.h>
 #include <cctype> // std::isprint()
 #include <exception>
@@ -384,11 +385,11 @@ void Settings::HandleRequest(Channel::ChannelRequest* request)
 	// NOLINTNEXTLINE(readability-trivial-switch)
 	switch (request->method)
 	{
-		case Channel::ChannelRequest::Method::WORKER_UPDATE_SETTINGS:
+		case Channel::ChannelRequest::Method::WorkerUpdateSettings:
 		{
-			const auto* const body = request->data->body_as<FBS::Worker::UpdateSettingsRequest>();
+			const auto* const body = request->data->body_as<FBS::WorkerUpdateSettingsRequest>();
 
-			if (flatbuffers::IsFieldPresent(body, FBS::Worker::UpdateSettingsRequest::VT_LOGLEVEL))
+			if (flatbuffers::IsFieldPresent(body, FBS::WorkerUpdateSettingsRequest::VT_LOGLEVEL))
 			{
 				std::string logLevel = body->logLevel()->str();
 
@@ -397,7 +398,7 @@ void Settings::HandleRequest(Channel::ChannelRequest* request)
 			}
 
 			// Update `logTags` if requested.
-			if (flatbuffers::IsFieldPresent(body, FBS::Worker::UpdateSettingsRequest::VT_LOGTAGS))
+			if (flatbuffers::IsFieldPresent(body, FBS::WorkerUpdateSettingsRequest::VT_LOGTAGS))
 			{
 				std::vector<std::string> logTags;
 

@@ -131,7 +131,7 @@ export type ProducerTraceEventData = {
 	/**
 	 * Per type information.
 	 */
-	info: Record<string, unknown>;
+	info?: Record<string, unknown>;
 };
 
 export type ProducerEvents = {

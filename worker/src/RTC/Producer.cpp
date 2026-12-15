@@ -31,7 +31,7 @@ namespace RTC
 	  const std::string& transportStatsId,
 	  RTC::Producer::Listener* listener,
 	  uint32_t rtcpSsrc,
-	  const FBS::Transport::ProduceRequest* data)
+	  const FBS::RTC::TransportProduceRequest* data)
 	  : id(id),
 	    transportStatsId(transportStatsId),
 	    shared(shared),
@@ -98,7 +98,7 @@ namespace RTC
 
 			// `rid` is optional.
 			const bool hasRid =
-			  flatbuffers::IsFieldPresent(encoding, FBS::RtpParameters::EncodingMapping::VT_RID);
+			  flatbuffers::IsFieldPresent(encoding, FBS::RTC::ProducerRtpEncodingMapping::VT_RID);
 
 			if (hasRid)
 			{
@@ -219,7 +219,7 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::Producer::DumpResponse> Producer::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::ProducerDump> Producer::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
@@ -228,23 +228,23 @@ namespace RTC
 		const auto rtpParameters = this->rtpParameters.FillBuffer(builder);
 
 		// Add rtpMapping.codecs.
-		std::vector<flatbuffers::Offset<FBS::RtpParameters::CodecMapping>> codecs;
+		std::vector<flatbuffers::Offset<FBS::RTC::ProducerRtpCodecMapping>> codecs;
 
 		for (const auto& [payloadType, mappedPayloadType] : this->rtpMapping.codecs)
 		{
 			codecs.emplace_back(
-			  FBS::RtpParameters::CreateCodecMapping(builder, payloadType, mappedPayloadType));
+			  FBS::RTC::CreateProducerRtpCodecMapping(builder, payloadType, mappedPayloadType));
 		}
 
 		// Add rtpMapping.encodings.
-		std::vector<flatbuffers::Offset<FBS::RtpParameters::EncodingMapping>> encodings;
+		std::vector<flatbuffers::Offset<FBS::RTC::ProducerRtpEncodingMapping>> encodings;
 
 		encodings.reserve(this->rtpMapping.encodings.size());
 
 		for (const auto& encodingMapping : this->rtpMapping.encodings)
 		{
 			encodings.emplace_back(
-			  FBS::RtpParameters::CreateEncodingMappingDirect(
+			  FBS::RTC::CreateProducerRtpEncodingMappingDirect(
 			    builder,
 			    encodingMapping.rid.empty() ? nullptr : encodingMapping.rid.c_str(),
 			    encodingMapping.ssrc,
@@ -252,11 +252,11 @@ namespace RTC
 		}
 
 		// Build rtpMapping.
-		const auto rtpMapping = FBS::RtpParameters::CreateRtpMappingDirect(
+		const auto rtpMapping = FBS::RTC::CreateProducerRtpMappingDirect(
 		  builder, std::addressof(codecs), std::addressof(encodings));
 
 		// Add rtpStreams.
-		std::vector<flatbuffers::Offset<FBS::RtpStream::RecvDump>> rtpStreams;
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpStreamRecvDump>> rtpStreams;
 
 		for (const auto* rtpStream : this->rtpStreamByEncodingIdx)
 		{
@@ -269,38 +269,38 @@ namespace RTC
 		}
 
 		// Add traceEventTypes.
-		std::vector<FBS::Producer::TraceEventType> traceEventTypes;
+		std::vector<FBS::RTC::ProducerTraceEventType> traceEventTypes;
 
 		if (this->traceEventTypes.rtp)
 		{
-			traceEventTypes.emplace_back(FBS::Producer::TraceEventType::RTP);
+			traceEventTypes.emplace_back(FBS::RTC::ProducerTraceEventType::RTP);
 		}
 		if (this->traceEventTypes.keyframe)
 		{
-			traceEventTypes.emplace_back(FBS::Producer::TraceEventType::KEYFRAME);
+			traceEventTypes.emplace_back(FBS::RTC::ProducerTraceEventType::KEYFRAME);
 		}
 		if (this->traceEventTypes.nack)
 		{
-			traceEventTypes.emplace_back(FBS::Producer::TraceEventType::NACK);
+			traceEventTypes.emplace_back(FBS::RTC::ProducerTraceEventType::NACK);
 		}
 		if (this->traceEventTypes.pli)
 		{
-			traceEventTypes.emplace_back(FBS::Producer::TraceEventType::PLI);
+			traceEventTypes.emplace_back(FBS::RTC::ProducerTraceEventType::PLI);
 		}
 		if (this->traceEventTypes.fir)
 		{
-			traceEventTypes.emplace_back(FBS::Producer::TraceEventType::FIR);
+			traceEventTypes.emplace_back(FBS::RTC::ProducerTraceEventType::FIR);
 		}
 		if (this->traceEventTypes.sr)
 		{
-			traceEventTypes.emplace_back(FBS::Producer::TraceEventType::SR);
+			traceEventTypes.emplace_back(FBS::RTC::ProducerTraceEventType::SR);
 		}
 
-		return FBS::Producer::CreateDumpResponseDirect(
+		return FBS::RTC::CreateProducerDumpDirect(
 		  builder,
 		  this->id.c_str(),
-		  this->kind == RTC::RTP::Media::Kind::AUDIO ? FBS::RtpParameters::MediaKind::AUDIO
-			                                           : FBS::RtpParameters::MediaKind::VIDEO,
+		  this->kind == RTC::RTP::Media::Kind::AUDIO ? FBS::RTC::RTP::MediaKind::AUDIO
+			                                           : FBS::RTC::RTP::MediaKind::VIDEO,
 		  RTC::RTP::RtpParameters::TypeToFbs(this->type),
 		  rtpParameters,
 		  rtpMapping,
@@ -368,16 +368,16 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::PRODUCER_DUMP:
+			case Channel::ChannelRequest::Method::ProducerDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::Producer_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::PRODUCER_GET_STATS:
+			case Channel::ChannelRequest::Method::ProducerGetStats:
 			{
 				RTC::StatsCollector statsCollector;
 
@@ -385,12 +385,12 @@ namespace RTC
 
 				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::Stats_GetStatsResponse, responseOffset);
+				request->Accept(responseOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::PRODUCER_PAUSE:
+			case Channel::ChannelRequest::Method::ProducerPause:
 			{
 				if (this->paused)
 				{
@@ -416,7 +416,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::PRODUCER_RESUME:
+			case Channel::ChannelRequest::Method::ProducerResume:
 			{
 				if (!this->paused)
 				{
@@ -453,9 +453,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::PRODUCER_ENABLE_TRACE_EVENT:
+			case Channel::ChannelRequest::Method::ProducerEnableTraceEvent:
 			{
-				const auto* const body = request->data->body_as<FBS::Producer::EnableTraceEventRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::ProducerEnableTraceEventRequest>();
 
 				// Reset `traceEventTypes`.
 				TraceEventTypes newTraceEventTypes;
@@ -464,37 +464,37 @@ namespace RTC
 				{
 					switch (type)
 					{
-						case FBS::Producer::TraceEventType::KEYFRAME:
+						case FBS::RTC::ProducerTraceEventType::KEYFRAME:
 						{
 							newTraceEventTypes.keyframe = true;
 
 							break;
 						}
-						case FBS::Producer::TraceEventType::FIR:
+						case FBS::RTC::ProducerTraceEventType::FIR:
 						{
 							newTraceEventTypes.fir = true;
 
 							break;
 						}
-						case FBS::Producer::TraceEventType::NACK:
+						case FBS::RTC::ProducerTraceEventType::NACK:
 						{
 							newTraceEventTypes.nack = true;
 
 							break;
 						}
-						case FBS::Producer::TraceEventType::PLI:
+						case FBS::RTC::ProducerTraceEventType::PLI:
 						{
 							newTraceEventTypes.pli = true;
 
 							break;
 						}
-						case FBS::Producer::TraceEventType::RTP:
+						case FBS::RTC::ProducerTraceEventType::RTP:
 						{
 							newTraceEventTypes.rtp = true;
 
 							break;
 						}
-						case FBS::Producer::TraceEventType::SR:
+						case FBS::RTC::ProducerTraceEventType::SR:
 						{
 							newTraceEventTypes.sr = true;
 
@@ -523,11 +523,11 @@ namespace RTC
 
 		// NOTE: We want a switch here, as in every other notification handler.
 		// NOLINTNEXTLINE(readability-trivial-switch)
-		switch (notification->data->event())
+		switch (notification->data->body_type())
 		{
-			case Channel::ChannelNotification::Event::PRODUCER_SEND:
+			case Channel::ChannelNotification::Event::ProducerSend:
 			{
-				const auto* const body = notification->data->body_as<FBS::Producer::SendNotification>();
+				const auto* const body = notification->data->body_as<FBS::RTC::ProducerSendNotification>();
 				const size_t len       = body->data()->size();
 
 				// Increase receive transmission.
@@ -1622,17 +1622,13 @@ namespace RTC
 				this->videoOrientation.flip     = flip;
 				this->videoOrientation.rotation = rotation;
 
-				const auto notification = FBS::Producer::CreateVideoOrientationChangeNotification(
+				const auto notification = FBS::RTC::CreateProducerVideoOrientationChangeNotification(
 				  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 				  this->videoOrientation.camera,
 				  this->videoOrientation.flip,
 				  this->videoOrientation.rotation);
 
-				this->shared->GetChannelNotifier()->Emit(
-				  this->id,
-				  FBS::Notification::Event::PRODUCER_VIDEO_ORIENTATION_CHANGE,
-				  FBS::Notification::Body::Producer_VideoOrientationChangeNotification,
-				  notification);
+				this->shared->GetChannelNotifier()->Emit(this->id, notification);
 			}
 		}
 	}
@@ -1641,7 +1637,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		std::vector<flatbuffers::Offset<FBS::Producer::Score>> scores;
+		std::vector<flatbuffers::Offset<FBS::RTC::ProducerScore>> scores;
 
 		for (const auto* rtpStream : this->rtpStreamByEncodingIdx)
 		{
@@ -1651,7 +1647,7 @@ namespace RTC
 			}
 
 			scores.emplace_back(
-			  FBS::Producer::CreateScoreDirect(
+			  FBS::RTC::CreateProducerScoreDirect(
 			    this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			    rtpStream->GetEncodingIdx(),
 			    rtpStream->GetSsrc(),
@@ -1659,14 +1655,10 @@ namespace RTC
 			    rtpStream->GetScore()));
 		}
 
-		const auto notification = FBS::Producer::CreateScoreNotificationDirect(
+		const auto notification = FBS::RTC::CreateProducerScoreNotificationDirect(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), std::addressof(scores));
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::PRODUCER_SCORE,
-		  FBS::Notification::Body::Producer_ScoreNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void Producer::EmitTraceEventRtpAndKeyFrameTypes(const RTC::RTP::Packet* packet, bool isRtx) const
@@ -1677,15 +1669,15 @@ namespace RTC
 		{
 			const auto rtpPacketDump =
 			  packet->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
-			const auto traceInfo = FBS::Producer::CreateKeyFrameTraceInfo(
+			const auto traceInfo = FBS::RTC::CreateProducerKeyFrameTraceInfo(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump, isRtx);
 
-			const auto notification = FBS::Producer::CreateTraceNotification(
+			const auto notification = FBS::RTC::CreateProducerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-			  FBS::Producer::TraceEventType::KEYFRAME,
+			  FBS::RTC::ProducerTraceEventType::KEYFRAME,
 			  static_cast<uint64_t>(this->shared->GetTimeMs()),
-			  FBS::Common::TraceDirection::DIRECTION_IN,
-			  FBS::Producer::TraceInfo::KeyFrameTraceInfo,
+			  FBS::RTC::ProducerTraceDirection::DIRECTION_IN,
+			  FBS::RTC::ProducerTraceInfo::ProducerKeyFrameTraceInfo,
 			  traceInfo.Union());
 
 			EmitTraceEvent(notification);
@@ -1694,15 +1686,15 @@ namespace RTC
 		{
 			const auto rtpPacketDump =
 			  packet->FillBuffer(this->shared->GetChannelNotifier()->GetBufferBuilder());
-			const auto traceInfo = FBS::Producer::CreateRtpTraceInfo(
+			const auto traceInfo = FBS::RTC::CreateProducerRtpTraceInfo(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump, isRtx);
 
-			const auto notification = FBS::Producer::CreateTraceNotification(
+			const auto notification = FBS::RTC::CreateProducerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-			  FBS::Producer::TraceEventType::RTP,
+			  FBS::RTC::ProducerTraceEventType::RTP,
 			  static_cast<uint64_t>(this->shared->GetTimeMs()),
-			  FBS::Common::TraceDirection::DIRECTION_IN,
-			  FBS::Producer::TraceInfo::RtpTraceInfo,
+			  FBS::RTC::ProducerTraceDirection::DIRECTION_IN,
+			  FBS::RTC::ProducerTraceInfo::ProducerRtpTraceInfo,
 			  traceInfo.Union());
 
 			EmitTraceEvent(notification);
@@ -1718,15 +1710,15 @@ namespace RTC
 			return;
 		}
 
-		const auto traceInfo = FBS::Producer::CreatePliTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateProducerPliTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), ssrc);
 
-		const auto notification = FBS::Producer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateProducerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Producer::TraceEventType::PLI,
+		  FBS::RTC::ProducerTraceEventType::PLI,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_OUT,
-		  FBS::Producer::TraceInfo::PliTraceInfo,
+		  FBS::RTC::ProducerTraceDirection::DIRECTION_OUT,
+		  FBS::RTC::ProducerTraceInfo::ProducerPliTraceInfo,
 		  traceInfo.Union());
 
 		EmitTraceEvent(notification);
@@ -1741,15 +1733,15 @@ namespace RTC
 			return;
 		}
 
-		const auto traceInfo = FBS::Producer::CreateFirTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateProducerFirTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), ssrc);
 
-		const auto notification = FBS::Producer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateProducerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Producer::TraceEventType::FIR,
+		  FBS::RTC::ProducerTraceEventType::FIR,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_OUT,
-		  FBS::Producer::TraceInfo::FirTraceInfo,
+		  FBS::RTC::ProducerTraceDirection::DIRECTION_OUT,
+		  FBS::RTC::ProducerTraceInfo::ProducerFirTraceInfo,
 		  traceInfo.Union());
 
 		EmitTraceEvent(notification);
@@ -1764,11 +1756,11 @@ namespace RTC
 			return;
 		}
 
-		const auto notification = FBS::Producer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateProducerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Producer::TraceEventType::NACK,
+		  FBS::RTC::ProducerTraceEventType::NACK,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_OUT);
+		  FBS::RTC::ProducerTraceDirection::DIRECTION_OUT);
 
 		EmitTraceEvent(notification);
 	}
@@ -1785,7 +1777,7 @@ namespace RTC
 
 		const Utils::Time::Ntp ntp = senderReportPacket->GetNtp();
 
-		const auto traceInfo = FBS::Producer::CreateSrTraceInfo(
+		const auto traceInfo = FBS::RTC::CreateProducerSrTraceInfo(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  senderReportPacket->GetSsrc(),
 		  ntp.seconds,
@@ -1794,27 +1786,23 @@ namespace RTC
 		  senderReportPacket->GetPacketCount(),
 		  senderReportPacket->GetOctetCount());
 
-		const auto notification = FBS::Producer::CreateTraceNotification(
+		const auto notification = FBS::RTC::CreateProducerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::Producer::TraceEventType::SR,
+		  FBS::RTC::ProducerTraceEventType::SR,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::Common::TraceDirection::DIRECTION_IN,
-		  FBS::Producer::TraceInfo::SrTraceInfo,
+		  FBS::RTC::ProducerTraceDirection::DIRECTION_IN,
+		  FBS::RTC::ProducerTraceInfo::ProducerSrTraceInfo,
 		  traceInfo.Union());
 
 		EmitTraceEvent(notification);
 	}
 
 	void Producer::EmitTraceEvent(
-	  const flatbuffers::Offset<FBS::Producer::TraceNotification>& notification) const
+	  const flatbuffers::Offset<FBS::RTC::ProducerTraceNotification>& notification) const
 	{
 		MS_TRACE();
 
-		this->shared->GetChannelNotifier()->Emit(
-		  this->id,
-		  FBS::Notification::Event::PRODUCER_TRACE,
-		  FBS::Notification::Body::Producer_TraceNotification,
-		  notification);
+		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
 	void Producer::OnRtpStreamScore(RTC::RTP::RtpStream* rtpStream, uint8_t score, uint8_t previousScore)

@@ -1,4 +1,3 @@
-import type * as flatbuffers from 'flatbuffers';
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
@@ -9,29 +8,27 @@ import type {
 	PlainTransportObserverEvents,
 } from './PlainTransportTypes';
 import type { Transport, TransportTuple, SctpState } from './TransportTypes';
-import {
-	TransportImpl,
-	TransportConstructorOptions,
-	parseBaseTransportDump,
-} from './Transport';
+import { TransportImpl, TransportConstructorOptions } from './Transport';
 import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 } from './sctpParametersTypes';
 import type { SrtpParameters } from './srtpParametersTypes';
-import {
-	sctpStateFromFbs,
-	srtpParametersFromFbs,
-	srtpParametersToFbs,
-	transportTraceEventDataFromFbs,
-	tupleFromFbs,
-} from './fbsConversions';
+import * as fbsConversions from './fbsConversions';
 import type { AppData } from './types';
 import * as utils from './utils';
-import { Event, Notification } from './fbs/notification';
-import * as FbsRequest from './fbs/request';
-import * as FbsTransport from './fbs/transport';
-import * as FbsPlainTransport from './fbs/plain-transport';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { PlainTransportConnectRequest as FbsPlainTransportConnectRequest } from './fbs/rtc/plain-transport-connect-request';
+import { PlainTransportConnectResponse as FbsPlainTransportConnectResponse } from './fbs/rtc/plain-transport-connect-response';
+import { PlainTransportDump as FbsPlainTransportDump } from './fbs/rtc/plain-transport-dump';
+import { PlainTransportRtcpTupleNotification as FbsPlainTransportRtcpTupleNotification } from './fbs/rtc/plain-transport-rtcp-tuple-notification';
+import { PlainTransportTupleNotification as FbsPlainTransportTupleNotification } from './fbs/rtc/plain-transport-tuple-notification';
+import { TransportDumpRequest as FbsTransportDumpRequest } from './fbs/rtc/transport-dump-request';
+import { TransportSctpNegotiatedCapabilitiesNotification as FbsTransportSctpNegotiatedCapabilitiesNotification } from './fbs/rtc/transport-sctp-negotiated-capabilities-notification';
+import { TransportSctpStateChangeNotification as FbsTransportSctpStateChangeNotification } from './fbs/rtc/transport-sctp-state-change-notification';
+import { TransportTraceNotification as FbsTransportTraceNotification } from './fbs/rtc/transport-trace-notification';
 
 type PlainTransportConstructorOptions<PlainTransportAppData> =
 	TransportConstructorOptions<PlainTransportAppData> & {
@@ -148,18 +145,19 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.TransportDump,
+			FbsTransportDumpRequest.createTransportDumpRequest(
+				this.channel.bufferBuilder
+			),
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsPlainTransport.DumpResponse();
+		const data = new FbsPlainTransportDump();
 
 		response.body(data);
 
-		return parsePlainTransportDumpResponse(data);
+		return fbsConversions.plainTransportDumpFromFbs(data);
 	}
 
 	async connect({
@@ -175,52 +173,82 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 	}): Promise<void> {
 		logger.debug('connect()');
 
-		const requestOffset = createConnectRequest({
-			builder: this.channel.bufferBuilder,
-			ip,
-			port,
-			rtcpPort,
-			srtpParameters,
-		});
+		/* Build Request. */
+		const builder = this.channel.bufferBuilder;
+		let ipOffset = 0;
+		let srtpParametersOffset = 0;
+
+		if (ip) {
+			ipOffset = builder.createString(ip);
+		}
+
+		if (srtpParameters) {
+			srtpParametersOffset = fbsConversions.srtpParametersToFbs(
+				builder,
+				srtpParameters
+			);
+		}
+
+		FbsPlainTransportConnectRequest.startPlainTransportConnectRequest(builder);
+		FbsPlainTransportConnectRequest.addIp(builder, ipOffset);
+
+		if (typeof port === 'number') {
+			FbsPlainTransportConnectRequest.addPort(builder, port);
+		}
+
+		if (typeof rtcpPort === 'number') {
+			FbsPlainTransportConnectRequest.addRtcpPort(builder, rtcpPort);
+		}
+
+		if (srtpParameters) {
+			FbsPlainTransportConnectRequest.addSrtpParameters(
+				builder,
+				srtpParametersOffset
+			);
+		}
+
+		const requestOffset =
+			FbsPlainTransportConnectRequest.endPlainTransportConnectRequest(builder);
 
 		// Wait for response.
 		const response = await this.channel.request(
-			FbsRequest.Method.PLAINTRANSPORT_CONNECT,
-			FbsRequest.Body.PlainTransport_ConnectRequest,
+			FbsChannelRequestBody.PlainTransportConnect,
 			requestOffset,
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsPlainTransport.ConnectResponse();
+		const data = new FbsPlainTransportConnectResponse();
 
 		response.body(data);
 
 		// Update data.
 		if (data.tuple()) {
-			this.#data.tuple = tupleFromFbs(data.tuple()!);
+			this.#data.tuple = fbsConversions.tupleFromFbs(data.tuple()!);
 		}
 
 		if (data.rtcpTuple()) {
-			this.#data.rtcpTuple = tupleFromFbs(data.rtcpTuple()!);
+			this.#data.rtcpTuple = fbsConversions.tupleFromFbs(data.rtcpTuple()!);
 		}
 
 		if (data.srtpParameters()) {
-			this.#data.srtpParameters = srtpParametersFromFbs(data.srtpParameters()!);
+			this.#data.srtpParameters = fbsConversions.srtpParametersFromFbs(
+				data.srtpParameters()!
+			);
 		}
 	}
 
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.PLAINTRANSPORT_TUPLE: {
-						const notification = new FbsPlainTransport.TupleNotification();
+					case FbsChannelNotificationBody.PlainTransportTuple: {
+						const notification = new FbsPlainTransportTupleNotification();
 
 						data!.body(notification);
 
-						const tuple = tupleFromFbs(notification.tuple()!);
+						const tuple = fbsConversions.tupleFromFbs(notification.tuple()!);
 
 						this.#data.tuple = tuple;
 
@@ -232,12 +260,14 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.PLAINTRANSPORT_RTCP_TUPLE: {
-						const notification = new FbsPlainTransport.RtcpTupleNotification();
+					case FbsChannelNotificationBody.PlainTransportRtcpTuple: {
+						const notification = new FbsPlainTransportRtcpTupleNotification();
 
 						data!.body(notification);
 
-						const rtcpTuple = tupleFromFbs(notification.tuple()!);
+						const rtcpTuple = fbsConversions.tupleFromFbs(
+							notification.tuple()!
+						);
 
 						this.#data.rtcpTuple = rtcpTuple;
 
@@ -249,12 +279,14 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.TRANSPORT_SCTP_STATE_CHANGE: {
-						const notification = new FbsTransport.SctpStateChangeNotification();
+					case FbsChannelNotificationBody.TransportSctpStateChange: {
+						const notification = new FbsTransportSctpStateChangeNotification();
 
 						data!.body(notification);
 
-						const sctpState = sctpStateFromFbs(notification.sctpState());
+						const sctpState = fbsConversions.sctpStateFromFbs(
+							notification.sctpState()
+						);
 
 						this.#data.sctpState = sctpState;
 
@@ -266,9 +298,9 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.TRANSPORT_SCTP_NEGOTIATED_CAPABILITIES: {
+					case FbsChannelNotificationBody.TransportSctpNegotiatedCapabilities: {
 						const notification =
-							new FbsTransport.SctpNegotiatedCapabilitiesNotification();
+							new FbsTransportSctpNegotiatedCapabilitiesNotification();
 
 						data!.body(notification);
 
@@ -288,12 +320,13 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.TRANSPORT_TRACE: {
-						const notification = new FbsTransport.TraceNotification();
+					case FbsChannelNotificationBody.TransportTrace: {
+						const notification = new FbsTransportTraceNotification();
 
 						data!.body(notification);
 
-						const trace = transportTraceEventDataFromFbs(notification);
+						const trace =
+							fbsConversions.transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -321,79 +354,3 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 	}
 }
 
-export function parsePlainTransportDumpResponse(
-	binary: FbsPlainTransport.DumpResponse
-): PlainTransportDump {
-	// Retrieve BaseTransportDump.
-	const baseTransportDump = parseBaseTransportDump(binary.base()!);
-	// Retrieve RTP Tuple.
-	const tuple = tupleFromFbs(binary.tuple()!);
-
-	// Retrieve RTCP Tuple.
-	let rtcpTuple: TransportTuple | undefined;
-
-	if (binary.rtcpTuple()) {
-		rtcpTuple = tupleFromFbs(binary.rtcpTuple()!);
-	}
-
-	// Retrieve SRTP Parameters.
-	let srtpParameters: SrtpParameters | undefined;
-
-	if (binary.srtpParameters()) {
-		srtpParameters = srtpParametersFromFbs(binary.srtpParameters()!);
-	}
-
-	return {
-		...baseTransportDump,
-		rtcpMux: binary.rtcpMux(),
-		comedia: binary.comedia(),
-		tuple: tuple,
-		rtcpTuple: rtcpTuple,
-		srtpParameters: srtpParameters,
-	};
-}
-
-function createConnectRequest({
-	builder,
-	ip,
-	port,
-	rtcpPort,
-	srtpParameters,
-}: {
-	builder: flatbuffers.Builder;
-	ip?: string;
-	port?: number;
-	rtcpPort?: number;
-	srtpParameters?: SrtpParameters;
-}): number {
-	let ipOffset = 0;
-	let srtpParametersOffset = 0;
-
-	if (ip) {
-		ipOffset = builder.createString(ip);
-	}
-
-	// Serialize SrtpParameters.
-	if (srtpParameters) {
-		srtpParametersOffset = srtpParametersToFbs(builder, srtpParameters);
-	}
-
-	// Create PlainTransportConnectData.
-	FbsPlainTransport.ConnectRequest.startConnectRequest(builder);
-	FbsPlainTransport.ConnectRequest.addIp(builder, ipOffset);
-
-	if (typeof port === 'number') {
-		FbsPlainTransport.ConnectRequest.addPort(builder, port);
-	}
-	if (typeof rtcpPort === 'number') {
-		FbsPlainTransport.ConnectRequest.addRtcpPort(builder, rtcpPort);
-	}
-	if (srtpParameters) {
-		FbsPlainTransport.ConnectRequest.addSrtpParameters(
-			builder,
-			srtpParametersOffset
-		);
-	}
-
-	return FbsPlainTransport.ConnectRequest.endConnectRequest(builder);
-}
