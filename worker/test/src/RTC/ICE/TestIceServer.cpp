@@ -304,6 +304,41 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 		REQUIRE(isSelectedTuple(iceServer, tuple));
 	}
 
+	SECTION("stored tuple has a stats id and keeps its own copy of the remote address")
+	{
+		auto remoteAddress = makeRemoteAddress(10001);
+		auto tuple         = makeTuple(remoteAddress);
+
+		RTC::ICE::IceServer iceServer(
+		  std::addressof(listener), std::addressof(shared), usernameFragment, password, ConsentTimeoutSec);
+
+		processRequest(
+		  iceServer,
+		  tuple,
+		  usernameFragment,
+		  password,
+		  /*useCandidate*/ true,
+		  /*nomination*/ std::nullopt);
+
+		const auto* const storedTuple = iceServer.GetSelectedTuple();
+
+		REQUIRE(storedTuple != nullptr);
+		REQUIRE(storedTuple != std::addressof(tuple));
+		REQUIRE(tuple.GetStatsId().empty());
+		REQUIRE(storedTuple->GetStatsId().starts_with("tuple-ice-"));
+		REQUIRE(storedTuple->GetStatsId().size() == 18);
+
+		// The address the received tuple pointed to changes, as the buffer of the
+		// next received packet would.
+		remoteAddress = makeRemoteAddress(20002);
+
+		const auto originalRemoteAddress = makeRemoteAddress(10001);
+		const auto originalTuple         = makeTuple(originalRemoteAddress);
+
+		REQUIRE(storedTuple->Compare(std::addressof(originalTuple)));
+		REQUIRE(!storedTuple->Compare(std::addressof(tuple)));
+	}
+
 	SECTION("invalid Binding request is replied with an error and changes nothing")
 	{
 		const auto remoteAddress = makeRemoteAddress(10001);
