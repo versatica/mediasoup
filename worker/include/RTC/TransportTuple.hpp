@@ -7,11 +7,11 @@
 #include "RTC/TcpConnection.hpp"
 #include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
-#include "Utils.hpp"
 #include <FBS/RTC/TransportTuple.h>
 #include <flatbuffers/flatbuffers.h>
 #include <uv.h>
 #include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -29,12 +29,7 @@ namespace RTC
 			TupleKey(
 			  RTC::TransportTypes::Protocol protocol,
 			  const void* udpSocketOrTcpConnection,
-			  const sockaddr* udpRemoteAddr)
-			  : protocol(protocol),
-			    udpSocketOrTcpConnection(udpSocketOrTcpConnection),
-			    udpRemoteAddr(udpRemoteAddr)
-			{
-			}
+			  const sockaddr* udpRemoteAddr);
 
 			bool operator==(const TupleKey& other) const noexcept;
 
@@ -61,36 +56,31 @@ namespace RTC
 		};
 
 	public:
-		TransportTuple(RTC::UdpSocket* udpSocket, const sockaddr* udpRemoteAddr)
-		  : udpSocket(udpSocket),
-		    udpRemoteAddr(const_cast<sockaddr*>(udpRemoteAddr)),
-		    protocol(RTC::TransportTypes::Protocol::UDP),
-		    tupleKey(RTC::TransportTypes::Protocol::UDP, udpSocket, udpRemoteAddr)
-		{
-		}
+		/**
+		 * @param statsId - Id of the tuple stats object. Empty for a tuple that is
+		 *   not stored.
+		 */
+		TransportTuple(
+		  RTC::UdpSocket* udpSocket, const sockaddr* udpRemoteAddr, std::string_view statsId = "");
 
-		explicit TransportTuple(RTC::TcpConnection* tcpConnection)
-		  : tcpConnection(tcpConnection),
-		    protocol(RTC::TransportTypes::Protocol::TCP),
-		    tupleKey(RTC::TransportTypes::Protocol::TCP, tcpConnection, nullptr)
-		{
-		}
+		/**
+		 * @param statsId - Id of the tuple stats object. Empty for a tuple that is
+		 *   not stored.
+		 */
+		explicit TransportTuple(RTC::TcpConnection* tcpConnection, std::string_view statsId = "");
 
-		explicit TransportTuple(const TransportTuple* tuple)
-		  : udpSocket(tuple->udpSocket),
-		    udpRemoteAddr(tuple->udpRemoteAddr),
-		    tcpConnection(tuple->tcpConnection),
-		    protocol(tuple->protocol)
-		{
-			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
-			{
-				StoreUdpRemoteAddress();
-			}
-			else
-			{
-				this->tupleKey = TupleKey(this->protocol, this->tcpConnection, nullptr);
-			}
-		}
+		/**
+		 * @param statsId - Id of the tuple stats object.
+		 */
+		TransportTuple(const TransportTuple* tuple, std::string_view statsId);
+
+		/**
+		 * A copy would keep pointing to the UDP remote address stored in the copied
+		 * tuple.
+		 */
+		TransportTuple(const TransportTuple&) = delete;
+
+		TransportTuple& operator=(const TransportTuple&) = delete;
 
 	public:
 		void Dump(int indentation = 0) const;
@@ -102,44 +92,9 @@ namespace RTC
 
 		void ValidateTcpConnection();
 
-		void StoreUdpRemoteAddress();
+		bool Compare(const TransportTuple* tuple) const;
 
-		bool Compare(const TransportTuple* tuple) const
-		{
-			if (this->protocol != tuple->protocol)
-			{
-				return false;
-			}
-
-			switch (this->protocol)
-			{
-				case RTC::TransportTypes::Protocol::UDP:
-				{
-					return (
-					  this->udpSocket == tuple->udpSocket &&
-					  Utils::IP::CompareAddresses(this->udpRemoteAddr, tuple->udpRemoteAddr));
-				}
-
-				case RTC::TransportTypes::Protocol::TCP:
-				{
-					return (this->tcpConnection == tuple->tcpConnection);
-				}
-			}
-
-			return true;
-		}
-
-		void Send(const uint8_t* data, size_t len, onSendCallback cb = {}) const
-		{
-			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
-			{
-				this->udpSocket->Send(data, len, this->udpRemoteAddr, std::move(cb));
-			}
-			else
-			{
-				this->tcpConnection->Send(data, len, std::move(cb));
-			}
-		}
+		void Send(const uint8_t* data, size_t len, onSendCallback cb = {}) const;
 
 		RTC::TransportTypes::Protocol GetProtocol() const
 		{
@@ -267,7 +222,19 @@ namespace RTC
 			return this->tupleKey;
 		}
 
+		const std::string& GetStatsId() const
+		{
+			return this->statsId;
+		}
+
 	private:
+		void StoreUdpRemoteAddress();
+
+	private:
+		/**
+		 * Id of the tuple stats object. Empty for a tuple that is not stored.
+		 */
+		const std::string statsId;
 		RTC::UdpSocket* udpSocket{ nullptr };
 		sockaddr* udpRemoteAddr{ nullptr };
 		RTC::TcpConnection* tcpConnection{ nullptr };

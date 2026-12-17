@@ -10,13 +10,6 @@ namespace RTC
 	{
 		/* VideoLayers instance methods. */
 
-		bool VideoLayers::operator==(const VideoLayers& other) const
-		{
-			MS_TRACE();
-
-			return this->spatial == other.spatial && this->temporal == other.temporal;
-		}
-
 		void VideoLayers::Reset()
 		{
 			MS_TRACE();

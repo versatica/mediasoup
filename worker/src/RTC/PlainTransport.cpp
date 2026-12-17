@@ -536,7 +536,8 @@ namespace RTC
 						// Create the tuple.
 						this->tuple = std::make_unique<RTC::TransportTuple>(
 						  this->udpSocket.get(),
-						  reinterpret_cast<sockaddr*>(std::addressof(this->remoteAddrStorage)));
+						  reinterpret_cast<sockaddr*>(std::addressof(this->remoteAddrStorage)),
+						  "tuple-rtp-" + Utils::Crypto::GetRandomString(8));
 
 						if (!this->rtcpMux)
 						{
@@ -581,7 +582,8 @@ namespace RTC
 							// Create the RTCP tuple.
 							this->rtcpTuple = std::make_unique<RTC::TransportTuple>(
 							  this->rtcpUdpSocket.get(),
-							  reinterpret_cast<sockaddr*>(std::addressof(this->rtcpRemoteAddrStorage)));
+							  reinterpret_cast<sockaddr*>(std::addressof(this->rtcpRemoteAddrStorage)),
+							  "tuple-rtcp-" + Utils::Crypto::GetRandomString(8));
 						}
 					}
 				}
@@ -1016,7 +1018,8 @@ namespace RTC
 		{
 			MS_DEBUG_TAG(rtp, "setting RTP tuple (comedia mode enabled)");
 
-			this->tuple = std::make_unique<RTC::TransportTuple>(tuple);
+			this->tuple = std::make_unique<RTC::TransportTuple>(
+			  tuple, "tuple-rtp-" + Utils::Crypto::GetRandomString(8));
 
 			EmitTuple();
 
@@ -1092,7 +1095,8 @@ namespace RTC
 		{
 			MS_DEBUG_TAG(rtp, "setting RTP tuple (comedia mode enabled)");
 
-			this->tuple = std::make_unique<RTC::TransportTuple>(tuple);
+			this->tuple = std::make_unique<RTC::TransportTuple>(
+			  tuple, "tuple-rtp-" + Utils::Crypto::GetRandomString(8));
 
 			EmitTuple();
 
@@ -1104,7 +1108,8 @@ namespace RTC
 		{
 			MS_DEBUG_TAG(rtcp, "setting RTCP tuple (comedia mode enabled)");
 
-			this->rtcpTuple = std::make_unique<RTC::TransportTuple>(tuple);
+			this->rtcpTuple = std::make_unique<RTC::TransportTuple>(
+			  tuple, "tuple-rtcp-" + Utils::Crypto::GetRandomString(8));
 
 			EmitRtcpTuple();
 		}
@@ -1137,7 +1142,8 @@ namespace RTC
 
 			MS_DEBUG_TAG(sctp, "setting RTP/SCTP tuple (comedia mode enabled)");
 
-			this->tuple = std::make_unique<RTC::TransportTuple>(tuple);
+			this->tuple = std::make_unique<RTC::TransportTuple>(
+			  tuple, "tuple-rtp-" + Utils::Crypto::GetRandomString(8));
 
 			EmitTuple();
 

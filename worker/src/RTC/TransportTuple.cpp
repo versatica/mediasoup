@@ -4,12 +4,24 @@
 #include "RTC/TransportTuple.hpp"
 #include "FbsConversions.hpp"
 #include "Logger.hpp"
+#include "Utils.hpp"
 #include <ankerl/unordered_dense.h>
 #include <cstring> // std::memcpy()
 
 namespace RTC
 {
 	/* TupleKey instance methods. */
+
+	TransportTuple::TupleKey::TupleKey(
+	  RTC::TransportTypes::Protocol protocol,
+	  const void* udpSocketOrTcpConnection,
+	  const sockaddr* udpRemoteAddr)
+	  : protocol(protocol),
+	    udpSocketOrTcpConnection(udpSocketOrTcpConnection),
+	    udpRemoteAddr(udpRemoteAddr)
+	{
+		MS_TRACE();
+	}
 
 	bool TransportTuple::TupleKey::operator==(const TupleKey& other) const noexcept
 	{
@@ -116,6 +128,45 @@ namespace RTC
 
 	/* Instance methods. */
 
+	TransportTuple::TransportTuple(
+	  RTC::UdpSocket* udpSocket, const sockaddr* udpRemoteAddr, std::string_view statsId)
+	  : statsId(statsId),
+	    udpSocket(udpSocket),
+	    udpRemoteAddr(const_cast<sockaddr*>(udpRemoteAddr)),
+	    protocol(RTC::TransportTypes::Protocol::UDP),
+	    tupleKey(RTC::TransportTypes::Protocol::UDP, udpSocket, udpRemoteAddr)
+	{
+		MS_TRACE();
+	}
+
+	TransportTuple::TransportTuple(RTC::TcpConnection* tcpConnection, std::string_view statsId)
+	  : statsId(statsId),
+	    tcpConnection(tcpConnection),
+	    protocol(RTC::TransportTypes::Protocol::TCP),
+	    tupleKey(RTC::TransportTypes::Protocol::TCP, tcpConnection, nullptr)
+	{
+		MS_TRACE();
+	}
+
+	TransportTuple::TransportTuple(const TransportTuple* tuple, std::string_view statsId)
+	  : statsId(statsId),
+	    udpSocket(tuple->udpSocket),
+	    udpRemoteAddr(tuple->udpRemoteAddr),
+	    tcpConnection(tuple->tcpConnection),
+	    protocol(tuple->protocol)
+	{
+		MS_TRACE();
+
+		if (this->protocol == RTC::TransportTypes::Protocol::UDP)
+		{
+			StoreUdpRemoteAddress();
+		}
+		else
+		{
+			this->tupleKey = TupleKey(this->protocol, this->tcpConnection, nullptr);
+		}
+	}
+
 	void TransportTuple::Dump(int indentation) const
 	{
 		MS_TRACE();
@@ -206,6 +257,47 @@ namespace RTC
 		}
 
 		this->tcpConnection->Validate();
+	}
+
+	bool TransportTuple::Compare(const TransportTuple* tuple) const
+	{
+		MS_TRACE();
+
+		if (this->protocol != tuple->protocol)
+		{
+			return false;
+		}
+
+		switch (this->protocol)
+		{
+			case RTC::TransportTypes::Protocol::UDP:
+			{
+				return (
+				  this->udpSocket == tuple->udpSocket &&
+				  Utils::IP::CompareAddresses(this->udpRemoteAddr, tuple->udpRemoteAddr));
+			}
+
+			case RTC::TransportTypes::Protocol::TCP:
+			{
+				return (this->tcpConnection == tuple->tcpConnection);
+			}
+		}
+
+		return true;
+	}
+
+	void TransportTuple::Send(const uint8_t* data, size_t len, onSendCallback cb) const
+	{
+		MS_TRACE();
+
+		if (this->protocol == RTC::TransportTypes::Protocol::UDP)
+		{
+			this->udpSocket->Send(data, len, this->udpRemoteAddr, std::move(cb));
+		}
+		else
+		{
+			this->tcpConnection->Send(data, len, std::move(cb));
+		}
 	}
 
 	void TransportTuple::StoreUdpRemoteAddress()

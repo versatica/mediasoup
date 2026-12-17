@@ -321,7 +321,8 @@ namespace RTC
 					// Create the tuple.
 					this->tuple = std::make_unique<RTC::TransportTuple>(
 					  this->udpSocket.get(),
-					  reinterpret_cast<sockaddr*>(std::addressof(this->remoteAddrStorage)));
+					  reinterpret_cast<sockaddr*>(std::addressof(this->remoteAddrStorage)),
+					  "tuple-rtp-" + Utils::Crypto::GetRandomString(8));
 				}
 				catch (const MediaSoupError&)
 				{

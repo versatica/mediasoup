@@ -12,7 +12,10 @@ namespace RTC
 		 */
 		struct VideoLayers
 		{
-			bool operator==(const VideoLayers& other) const;
+			bool operator==(const VideoLayers& other) const
+			{
+				return this->spatial == other.spatial && this->temporal == other.temporal;
+			}
 
 			/**
 			 * Sets both layers to -1.

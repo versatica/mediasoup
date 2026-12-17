@@ -6,6 +6,7 @@
 #include "mocks/include/MockShared.hpp"
 #include <uv.h>
 #include <catch2/catch_test_macros.hpp>
+#include <deque>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -541,16 +542,18 @@ SCENARIO("ICE IceServer", "[ice][iceserver]")
 	SECTION("too many tuples removes the oldest non-selected one")
 	{
 		std::vector<sockaddr_storage> remoteAddresses;
-		std::vector<RTC::TransportTuple> tuples;
+		// NOTE: A tuple cannot be copied, and `std::deque::emplace_back()` never
+		// moves the tuples already in it.
+		std::deque<RTC::TransportTuple> tuples;
 
 		// Reserve so that the tuples do not point to moved addresses.
 		remoteAddresses.reserve(TooManyTuples);
-		tuples.reserve(TooManyTuples);
 
 		for (size_t idx{ 0 }; idx < TooManyTuples; ++idx)
 		{
 			remoteAddresses.push_back(makeRemoteAddress(static_cast<uint16_t>(10001 + idx)));
-			tuples.push_back(makeTuple(remoteAddresses.back()));
+			tuples.emplace_back(
+			  nullptr, reinterpret_cast<const sockaddr*>(std::addressof(remoteAddresses.back())));
 		}
 
 		RTC::ICE::IceServer iceServer(

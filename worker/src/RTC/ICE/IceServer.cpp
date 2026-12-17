@@ -3,6 +3,7 @@
 
 #include "RTC/ICE/IceServer.hpp"
 #include "Logger.hpp"
+#include "Utils.hpp"
 
 namespace RTC
 {
@@ -738,16 +739,11 @@ namespace RTC
 			}
 
 			// Add the new tuple at the beginning of the list.
-			this->tuples.push_front(*tuple);
+			// NOTE: The tuple is built in place in the list node, which never moves,
+			// so the UDP remote address that its constructor stores stays valid.
+			this->tuples.emplace_front(tuple, "tuple-ice-" + Utils::Crypto::GetRandomString(8));
 
 			storedTuple = std::addressof(*this->tuples.begin());
-
-			// If it is UDP then we must store the remote address (until now it is
-			// just a pointer that will be freed soon).
-			if (storedTuple->GetProtocol() == RTC::TransportTypes::Protocol::UDP)
-			{
-				storedTuple->StoreUdpRemoteAddress();
-			}
 
 			// Notify the listener.
 			this->listener->OnIceServerTupleAdded(this, storedTuple);
