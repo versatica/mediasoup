@@ -643,6 +643,34 @@ namespace RTC
 		return overhead;
 	}
 
+	void WebRtcTransport::FillPerTransportStats(PerTransportStats& perTransportStats) const
+	{
+		MS_TRACE();
+
+		const auto& remoteCertificate = this->dtlsTransport->GetRemoteCertificate();
+
+		perTransportStats.iceRole                  = this->iceServer->GetRole();
+		perTransportStats.iceLocalUsernameFragment = this->iceServer->GetUsernameFragment();
+		perTransportStats.iceState                 = this->iceServer->GetState();
+		perTransportStats.dtlsState                = this->dtlsTransport->GetState();
+		perTransportStats.dtlsRole                 = this->dtlsTransport->GetLocalRole();
+		perTransportStats.tlsVersion               = this->dtlsTransport->GetNegotiatedDtlsVersion();
+		perTransportStats.dtlsCipher               = this->dtlsTransport->GetNegotiatedCipher();
+		perTransportStats.tlsGroup                 = this->dtlsTransport->GetNegotiatedGroup();
+		perTransportStats.localCertificateId       = this->dtlsTransport->GetLocalCertificate().statsId;
+		perTransportStats.selectedTupleChanges     = this->iceServer->GetSelectedTupleChanges();
+
+		if (remoteCertificate.has_value())
+		{
+			perTransportStats.remoteCertificateId = remoteCertificate.value().statsId;
+		}
+
+		if (this->srtpSendSession)
+		{
+			perTransportStats.srtpCipher = this->srtpSendSession->GetCryptoSuite();
+		}
+	}
+
 	void WebRtcTransport::MayRunDtlsTransport()
 	{
 		MS_TRACE();

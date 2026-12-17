@@ -7,9 +7,12 @@ include "Producer.fbs";
 include "RtpListener.fbs";
 include "SctpListener.fbs";
 include "TransportTypes.fbs";
+include "DTLS/DtlsTypes.fbs";
+include "ICE/IceTypes.fbs";
 include "RTP/Packet.fbs";
 include "RTP/RtpTypes.fbs";
 include "SCTP/SctpTypes.fbs";
+include "SRTP/SrtpTypes.fbs";
 
 namespace FBS.RTC;
 
@@ -54,6 +57,46 @@ table TransportBaseDump {
     sctp_negotiated_capabilities: FBS.RTC.SCTP.Types.SctpNegotiatedCapabilities;
     sctp_listener: SctpListenerDump;
     trace_event_types: [FBS.RTC.TransportTypes.TraceEventType] (required);
+}
+
+// TODO: Add `ccfb_messages_sent` and `ccfb_messages_received` when RFC 8888 is
+// implemented.
+table TransportStats {
+    id: string (required);
+    timestamp: int64;
+    packets_received: uint64;
+    packets_sent: uint64;
+    bytes_received: uint64;
+    bytes_sent: uint64;
+    recv_bitrate: uint64;
+    send_bitrate: uint64;
+    rtp_bytes_received: uint64;
+    rtp_bytes_sent: uint64;
+    recv_rtp_bitrate: uint64;
+    send_rtp_bitrate: uint64;
+    retransmitted_rtp_bytes_received: uint64;
+    retransmitted_rtp_bytes_sent: uint64;
+    recv_retransmitted_rtp_bitrate: uint64;
+    send_retransmitted_rtp_bitrate: uint64;
+    probation_rtp_bytes_sent: uint64;
+    send_probation_rtp_bitrate: uint64;
+    available_outgoing_bitrate: uint64 = null;
+    available_incoming_bitrate: uint64 = null;
+    round_trip_time: double = null;
+    sctp_state: FBS.RTC.SCTP.Types.SctpState = null;
+    ice_role: FBS.RTC.ICE.Types.IceRole = null;
+    ice_local_username_fragment: string;
+    ice_state: FBS.RTC.ICE.Types.IceState = null;
+    dtls_state: FBS.RTC.DTLS.Types.DtlsState = null;
+    dtls_role: FBS.RTC.DTLS.Types.DtlsRole = null;
+    tls_version: string;
+    dtls_cipher: string;
+    srtp_cipher: FBS.RTC.SRTP.Types.SrtpCryptoSuite = null;
+    tls_group: string;
+    local_certificate_id: string;
+    remote_certificate_id: string;
+    selected_tuple_id: string;
+    selected_tuple_changes: uint32 = null;
 }
 
 table SctpTransportStats {

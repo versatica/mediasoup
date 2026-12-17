@@ -13,18 +13,16 @@ namespace RTC
 		{
 			/* DtlsCertificate instance methods. */
 
-			std::string DtlsCertificate::FillBufferStats(
+			void DtlsCertificate::FillBufferStats(
 			  flatbuffers::FlatBufferBuilder& builder,
 			  RTC::StatsCollector& statsCollector,
 			  int64_t timestamp) const
 			{
 				MS_TRACE();
 
-				const std::string statsId = "certificate-" + this->fingerprint.value;
-
 				const auto statsOffset = FBS::RTC::DTLS::Types::CreateDtlsCertificateStatsDirect(
 				  builder,
-				  statsId.c_str(),
+				  this->statsId.c_str(),
 				  timestamp,
 				  this->fingerprint.value.c_str(),
 				  FbsConversions::DtlsFingerprintAlgorithmToFbs(this->fingerprint.algorithm),
@@ -32,8 +30,6 @@ namespace RTC
 
 				statsCollector.Add(
 				  builder, FBS::RTC::StatsCollectorStatsData::DtlsCertificateStats, statsOffset.Union());
-
-				return statsId;
 			}
 		} // namespace Types
 	} // namespace DTLS

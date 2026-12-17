@@ -154,6 +154,13 @@ namespace RTC
 		return 0;
 	}
 
+	void DirectTransport::FillPerTransportStats(PerTransportStats& /*perTransportStats*/) const
+	{
+		MS_TRACE();
+
+		// Nothing to fill, since this transport has no ICE, DTLS nor SRTP.
+	}
+
 	void DirectTransport::SendRtpPacket(
 	  RTC::Consumer* consumer, RTC::RTP::Packet* packet, onSendCallback cb)
 	{

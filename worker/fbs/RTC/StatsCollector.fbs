@@ -10,6 +10,7 @@ namespace FBS.RTC;
 
 union StatsCollectorStatsData {
     DtlsCertificateStats: FBS.RTC.DTLS.Types.DtlsCertificateStats,
+    TransportStats: TransportStats,
     SctpTransportStats: SctpTransportStats,
     InboundRtpStats: FBS.RTC.RTP.InboundRtpStats,
     RemoteOutboundRtpStats: FBS.RTC.RTP.RemoteOutboundRtpStats,

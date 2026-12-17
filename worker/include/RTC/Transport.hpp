@@ -11,8 +11,10 @@
 #include "RTC/BWE/ReceiverTransportCongestionController.hpp"
 #include "RTC/BWE/SenderTransportCongestionController.hpp"
 #include "RTC/Consumer.hpp"
+#include "RTC/DTLS/DtlsTypes.hpp"
 #include "RTC/DataConsumer.hpp"
 #include "RTC/DataProducer.hpp"
+#include "RTC/ICE/IceTypes.hpp"
 #include "RTC/Producer.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
@@ -28,6 +30,7 @@
 #include "RTC/SCTP/public/AssociationListenerInterface.hpp"
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
+#include "RTC/SRTP/SrtpTypes.hpp"
 #include "RTC/SctpListener.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "RTC/TransportTypes.hpp"
@@ -172,6 +175,28 @@ namespace RTC
 			int64_t receivedAtUs;
 		};
 
+	protected:
+		/**
+		 * Transport stats that depend on the kind of transport. Fields that do not
+		 * apply stay empty.
+		 */
+		struct PerTransportStats
+		{
+			std::optional<RTC::ICE::Types::IceRole> iceRole;
+			std::optional<std::string_view> iceLocalUsernameFragment;
+			std::optional<RTC::ICE::Types::IceState> iceState;
+			std::optional<RTC::DTLS::Types::DtlsState> dtlsState;
+			std::optional<RTC::DTLS::Types::DtlsRole> dtlsRole;
+			std::optional<RTC::DTLS::Types::DtlsVersion> tlsVersion;
+			std::optional<std::string_view> dtlsCipher;
+			std::optional<RTC::SRTP::Types::SrtpCryptoSuite> srtpCipher;
+			std::optional<std::string_view> tlsGroup;
+			std::optional<std::string_view> localCertificateId;
+			std::optional<std::string_view> remoteCertificateId;
+			std::optional<std::string_view> selectedTupleId;
+			std::optional<uint32_t> selectedTupleChanges;
+		};
+
 	public:
 		/**
 		 * @param requireSctpStateCookieAuthentication - Whether the SCTP association
@@ -304,6 +329,8 @@ namespace RTC
 		 *   `PacketOverheadChanged()`.
 		 */
 		virtual size_t GetPacketOverhead() const = 0;
+
+		virtual void FillPerTransportStats(PerTransportStats& perTransportStats) const = 0;
 
 		virtual void SendRtpPacket(
 		  RTC::Consumer* consumer, RTC::RTP::Packet* packet, onSendCallback cb = {}) = 0;

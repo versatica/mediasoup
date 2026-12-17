@@ -59,6 +59,8 @@ namespace RTC
 
 		size_t GetPacketOverhead() const override;
 
+		void FillPerTransportStats(PerTransportStats& perTransportStats) const override;
+
 		bool HasSrtp() const;
 
 		bool IsSrtpReady() const;

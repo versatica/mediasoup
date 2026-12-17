@@ -44,6 +44,8 @@ namespace RTC
 
 		size_t GetPacketOverhead() const override;
 
+		void FillPerTransportStats(PerTransportStats& perTransportStats) const override;
+
 		void SendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet, onSendCallback cb = {}) override;
 
 		void SendRtcpPacket(const RTC::RTCP::Packet* packet) override;

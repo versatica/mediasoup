@@ -11,6 +11,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace RTC
@@ -185,14 +186,14 @@ namespace RTC
 			 * @returns The standard (IANA) name of the cipher suite negotiated in the
 			 *   handshake, or `std::nullopt` if the handshake is not done.
 			 */
-			std::optional<std::string> GetNegotiatedCipher() const;
+			std::optional<std::string_view> GetNegotiatedCipher() const;
 
 			/**
 			 * @returns The (IANA) name of the group negotiated in the handshake for
 			 *   the key exchange, or `std::nullopt` if the handshake is not done or
 			 *   the key exchange used no group.
 			 */
-			std::optional<std::string> GetNegotiatedGroup() const;
+			std::optional<std::string_view> GetNegotiatedGroup() const;
 
 			const Types::DtlsCertificate& GetLocalCertificate() const
 			{

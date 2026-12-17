@@ -695,6 +695,16 @@ namespace RTC
 		return overhead;
 	}
 
+	void PlainTransport::FillPerTransportStats(PerTransportStats& perTransportStats) const
+	{
+		MS_TRACE();
+
+		if (this->srtpSendSession)
+		{
+			perTransportStats.srtpCipher = this->srtpSendSession->GetCryptoSuite();
+		}
+	}
+
 	bool PlainTransport::HasSrtp() const
 	{
 		MS_TRACE();

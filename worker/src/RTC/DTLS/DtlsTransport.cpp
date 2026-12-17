@@ -524,6 +524,7 @@ namespace RTC
 
 				if (algorithm == Types::DtlsFingerprintAlgorithm::SHA256)
 				{
+					DtlsTransport::localCertificate.statsId     = "certificate-" + fingerprint.value;
 					DtlsTransport::localCertificate.fingerprint = fingerprint;
 				}
 			}
@@ -796,6 +797,8 @@ namespace RTC
 			const auto stateStringView = Types::DtlsStateToString(this->state);
 			const std::string_view roleStringView =
 			  this->localRole.has_value() ? Types::DtlsRoleToString(this->localRole.value()) : "none";
+			const std::string_view negotiatedCipherStringView = GetNegotiatedCipher().value_or("none");
+			const std::string_view negotiatedGroupStringView  = GetNegotiatedGroup().value_or("none");
 
 			MS_DUMP_CLEAN(indentation, "<DtlsTransport>");
 
@@ -805,9 +808,15 @@ namespace RTC
 			  indentation, "  role: %.*s", static_cast<int>(roleStringView.size()), roleStringView.data());
 			MS_DUMP_CLEAN(indentation, "  handshake done: %s", this->handshakeDone ? "yes" : "no");
 			MS_DUMP_CLEAN(
-			  indentation, "  negotiated cipher: %s", GetNegotiatedCipher().value_or("none").c_str());
+			  indentation,
+			  "  negotiated cipher: %.*s",
+			  static_cast<int>(negotiatedCipherStringView.size()),
+			  negotiatedCipherStringView.data());
 			MS_DUMP_CLEAN(
-			  indentation, "  negotiated group: %s", GetNegotiatedGroup().value_or("none").c_str());
+			  indentation,
+			  "  negotiated group: %.*s",
+			  static_cast<int>(negotiatedGroupStringView.size()),
+			  negotiatedGroupStringView.data());
 			MS_DUMP_CLEAN(
 			  indentation,
 			  "  local certificate fingerprint (sha-256): %s",
@@ -1024,7 +1033,7 @@ namespace RTC
 			}
 		}
 
-		std::optional<std::string> DtlsTransport::GetNegotiatedCipher() const
+		std::optional<std::string_view> DtlsTransport::GetNegotiatedCipher() const
 		{
 			MS_TRACE();
 
@@ -1050,7 +1059,7 @@ namespace RTC
 			return name;
 		}
 
-		std::optional<std::string> DtlsTransport::GetNegotiatedGroup() const
+		std::optional<std::string_view> DtlsTransport::GetNegotiatedGroup() const
 		{
 			MS_TRACE();
 
@@ -1452,7 +1461,8 @@ namespace RTC
 			const Types::DtlsFingerprint fingerprint{ .algorithm = Types::DtlsFingerprintAlgorithm::SHA256,
 			                                          .value = sha256Fingerprint.value() };
 
-			this->remoteCertificate = Types::DtlsCertificate{ .fingerprint = fingerprint,
+			this->remoteCertificate = Types::DtlsCertificate{ .statsId = "certificate-" + fingerprint.value,
+			                                                  .fingerprint = fingerprint,
 			                                                  .base64      = base64.value(),
 			                                                  .pem         = pem.value() };
 

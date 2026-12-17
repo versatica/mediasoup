@@ -151,13 +151,16 @@ namespace RTC
 				 *
 				 * @param timestamp - Time of the stats, in milliseconds since the Unix
 				 *   epoch.
-				 * @returns The id of the certificate stats object.
 				 */
-				std::string FillBufferStats(
+				void FillBufferStats(
 				  flatbuffers::FlatBufferBuilder& builder,
 				  RTC::StatsCollector& statsCollector,
 				  int64_t timestamp) const;
 
+				/**
+				 * Id of the certificate stats object of this certificate.
+				 */
+				std::string statsId;
 				/**
 				 * SHA-256 fingerprint of the certificate.
 				 */
