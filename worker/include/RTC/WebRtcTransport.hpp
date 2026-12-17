@@ -10,6 +10,7 @@
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/SRTP/SrtpSession.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "RTC/TcpConnection.hpp"
 #include "RTC/TcpServer.hpp"
 #include "RTC/Transport.hpp"

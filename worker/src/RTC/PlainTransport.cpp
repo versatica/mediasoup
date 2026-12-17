@@ -671,6 +671,32 @@ namespace RTC
 		RTC::Transport::HandleNotification(notification);
 	}
 
+	void PlainTransport::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector)
+	{
+		MS_TRACE();
+
+		// Call the parent method.
+		RTC::Transport::FillBufferStats(builder, statsCollector);
+
+		const int64_t nowMs = this->shared->GetTimeEpochMs();
+
+		if (this->tuple)
+		{
+			this->tuple->FillBufferStats(
+			  builder,
+			  statsCollector,
+			  nowMs,
+			  this->statsId,
+			  this->rtcpMux ? std::nullopt : std::optional<bool>(false));
+		}
+
+		if (this->rtcpTuple)
+		{
+			this->rtcpTuple->FillBufferStats(builder, statsCollector, nowMs, this->statsId, true);
+		}
+	}
+
 	bool PlainTransport::IsConnected() const
 	{
 		MS_TRACE();

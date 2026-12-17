@@ -601,6 +601,11 @@ namespace RTC
 		const auto& localCertificate  = this->dtlsTransport->GetLocalCertificate();
 		const auto& remoteCertificate = this->dtlsTransport->GetRemoteCertificate();
 
+		for (const auto& tuple : this->iceServer->GetTuples())
+		{
+			tuple.FillBufferStats(builder, statsCollector, nowMs, this->statsId, std::nullopt);
+		}
+
 		localCertificate.FillBufferStats(builder, statsCollector, nowMs);
 
 		// NOTE: A remote certificate equal to the local one is the same stats object.
@@ -672,6 +677,7 @@ namespace RTC
 		MS_TRACE();
 
 		const auto& remoteCertificate = this->dtlsTransport->GetRemoteCertificate();
+		const auto* selectedTuple     = this->iceServer->GetSelectedTuple();
 
 		perTransportStats.iceRole                  = this->iceServer->GetRole();
 		perTransportStats.iceLocalUsernameFragment = this->iceServer->GetUsernameFragment();
@@ -687,6 +693,11 @@ namespace RTC
 		if (remoteCertificate.has_value())
 		{
 			perTransportStats.remoteCertificateId = remoteCertificate.value().statsId;
+		}
+
+		if (selectedTuple)
+		{
+			perTransportStats.selectedTupleId = selectedTuple->GetStatsId();
 		}
 
 		if (this->srtpSendSession)

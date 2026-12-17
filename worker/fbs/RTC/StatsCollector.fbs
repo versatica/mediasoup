@@ -1,6 +1,7 @@
 include "DataConsumer.fbs";
 include "DataProducer.fbs";
 include "Transport.fbs";
+include "TransportTuple.fbs";
 include "DTLS/DtlsTypes.fbs";
 include "RTP/RtpTypes.fbs";
 include "RTP/RtpStreamRecv.fbs";
@@ -9,14 +10,15 @@ include "RTP/RtpStreamSend.fbs";
 namespace FBS.RTC;
 
 union StatsCollectorStatsData {
-    DtlsCertificateStats: FBS.RTC.DTLS.Types.DtlsCertificateStats,
     TransportStats: TransportStats,
-    SctpTransportStats: SctpTransportStats,
+    TransportTupleStats: TransportTupleStats,
+    DtlsCertificateStats: FBS.RTC.DTLS.Types.DtlsCertificateStats,
     InboundRtpStats: FBS.RTC.RTP.InboundRtpStats,
     RemoteOutboundRtpStats: FBS.RTC.RTP.RemoteOutboundRtpStats,
     OutboundRtpStats: FBS.RTC.RTP.OutboundRtpStats,
     RemoteInboundRtpStats: FBS.RTC.RTP.RemoteInboundRtpStats,
     CodecStats: FBS.RTC.RTP.Types.CodecStats,
+    SctpTransportStats: SctpTransportStats,
     DataProducerStats: DataProducerStats,
     DataConsumerStats: DataConsumerStats
 }

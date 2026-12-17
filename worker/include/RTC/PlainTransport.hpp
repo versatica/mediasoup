@@ -6,6 +6,7 @@
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/SRTP/SrtpSession.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "RTC/Transport.hpp"
 #include "RTC/TransportTuple.hpp"
 #include "RTC/TransportTypes.hpp"
@@ -43,6 +44,14 @@ namespace RTC
 		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
 
 		void HandleNotification(Channel::ChannelNotification* notification) override;
+
+	protected:
+		/**
+		 * Adds the stats objects common to every transport and the ones of this
+		 * transport.
+		 */
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) override;
 
 	private:
 		bool IsCongestionControlSupported() const override

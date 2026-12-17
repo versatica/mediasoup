@@ -271,134 +271,6 @@ namespace RTC
 		this->listener->OnTransportListenServerClosed(this);
 	}
 
-	flatbuffers::Offset<FBS::RTC::TransportBaseDump> Transport::FillBufferBase(
-	  flatbuffers::FlatBufferBuilder& builder) const
-	{
-		MS_TRACE();
-
-		// Add producerIds.
-		std::vector<flatbuffers::Offset<flatbuffers::String>> producerIds;
-
-		for (const auto& [producerId, producer] : this->mapProducers)
-		{
-			producerIds.emplace_back(builder.CreateString(producerId));
-		}
-
-		// Add consumerIds.
-		std::vector<flatbuffers::Offset<flatbuffers::String>> consumerIds;
-
-		for (const auto& [consumerId, consumer] : this->mapConsumers)
-		{
-			consumerIds.emplace_back(builder.CreateString(consumerId));
-		}
-
-		// Add mapSsrcConsumerId.
-		std::vector<flatbuffers::Offset<FBS::RTC::TransportSsrcConsumerEntry>> mapSsrcConsumerId;
-
-		for (const auto& [ssrc, consumer] : this->mapSsrcConsumer)
-		{
-			mapSsrcConsumerId.emplace_back(
-			  FBS::RTC::CreateTransportSsrcConsumerEntryDirect(builder, ssrc, consumer->id.c_str()));
-		}
-
-		// Add mapRtxSsrcConsumerId.
-		std::vector<flatbuffers::Offset<FBS::RTC::TransportSsrcConsumerEntry>> mapRtxSsrcConsumerId;
-
-		for (const auto& [ssrc, consumer] : this->mapRtxSsrcConsumer)
-		{
-			mapRtxSsrcConsumerId.emplace_back(
-			  FBS::RTC::CreateTransportSsrcConsumerEntryDirect(builder, ssrc, consumer->id.c_str()));
-		}
-
-		// Add dataProducerIds.
-		std::vector<flatbuffers::Offset<flatbuffers::String>> dataProducerIds;
-
-		for (const auto& [dataProducerId, dataProducer] : this->mapDataProducers)
-		{
-			dataProducerIds.emplace_back(builder.CreateString(dataProducerId));
-		}
-
-		// Add dataConsumerIds.
-		std::vector<flatbuffers::Offset<flatbuffers::String>> dataConsumerIds;
-
-		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
-		{
-			dataConsumerIds.emplace_back(builder.CreateString(dataConsumerId));
-		}
-
-		// Add recvRtpExtensionMapping. An id of 0 means that the extension is not
-		// mapped, so it is not written.
-		const auto extensionId = [](uint8_t id) -> flatbuffers::Optional<uint8_t>
-		{
-			return id != 0 ? flatbuffers::Optional<uint8_t>(id) : flatbuffers::nullopt;
-		};
-		const auto& mapping                = this->recvRtpExtensionMapping;
-		const auto recvRtpExtensionMapping = FBS::RTC::RTP::Types::CreateExtensionMapping(
-		  builder,
-		  extensionId(mapping.mid),
-		  extensionId(mapping.rid),
-		  extensionId(mapping.rrid),
-		  extensionId(mapping.absSendTime),
-		  extensionId(mapping.transportWideCc01),
-		  extensionId(mapping.ssrcAudioLevel),
-		  extensionId(mapping.dependencyDescriptor),
-		  extensionId(mapping.videoOrientation),
-		  extensionId(mapping.absCaptureTime),
-		  extensionId(mapping.playoutDelay),
-		  extensionId(mapping.mediasoupPacketId));
-
-		const auto rtpListenerOffset = this->rtpListener.FillBuffer(builder);
-
-		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpParameters> sctpParameters;
-		FBS::RTC::SCTP::Types::SctpState sctpState{ FBS::RTC::SCTP::Types::SctpState::NEW };
-		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpNegotiatedCapabilities> sctpNegotiatedCapabilities;
-
-		// Add sctpListener.
-		flatbuffers::Offset<FBS::RTC::SctpListenerDump> sctpListener;
-
-		if (this->sctpAssociation)
-		{
-			// Add sctpParameters.
-			sctpParameters = this->sctpAssociation->FillBuffer(builder);
-
-			// Add sctpState.
-			sctpState = FbsConversions::SctpStateToFbs(this->sctpAssociation->GetAssociationState());
-
-			// Add sctpNegotiatedCapabilities.
-			sctpNegotiatedCapabilities = FBS::RTC::SCTP::Types::CreateSctpNegotiatedCapabilities(
-			  builder,
-			  this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
-			  this->sctpAssociation->GetNegotiatedMaxInboundStreams());
-
-			// Add sctpListener.
-			sctpListener = this->sctpListener.FillBuffer(builder);
-		}
-
-		// Add traceEventTypes.
-		const auto traceEventTypes = FbsConversions::TransportTraceEventTypesToFbs(this->traceEventTypes);
-
-		return FBS::RTC::CreateTransportBaseDumpDirect(
-		  builder,
-		  this->id.c_str(),
-		  this->direct,
-		  std::addressof(producerIds),
-		  std::addressof(consumerIds),
-		  std::addressof(mapSsrcConsumerId),
-		  std::addressof(mapRtxSsrcConsumerId),
-		  std::addressof(dataProducerIds),
-		  std::addressof(dataConsumerIds),
-		  recvRtpExtensionMapping,
-		  rtpListenerOffset,
-		  this->maxSendMessageSize,
-		  this->maxReceiveMessageSize,
-		  sctpParameters,
-		  this->sctpAssociation ? flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState>(sctpState)
-			                      : flatbuffers::nullopt,
-		  sctpNegotiatedCapabilities,
-		  sctpListener,
-		  std::addressof(traceEventTypes));
-	}
-
 	void Transport::HandleRequest(Channel::ChannelRequest* request)
 	{
 		MS_TRACE();
@@ -1150,6 +1022,134 @@ namespace RTC
 		  "unknown event '%.*s'",
 		  static_cast<int>(notification->eventStr.size()),
 		  notification->eventStr.data());
+	}
+
+	flatbuffers::Offset<FBS::RTC::TransportBaseDump> Transport::FillBufferBase(
+	  flatbuffers::FlatBufferBuilder& builder) const
+	{
+		MS_TRACE();
+
+		// Add producerIds.
+		std::vector<flatbuffers::Offset<flatbuffers::String>> producerIds;
+
+		for (const auto& [producerId, producer] : this->mapProducers)
+		{
+			producerIds.emplace_back(builder.CreateString(producerId));
+		}
+
+		// Add consumerIds.
+		std::vector<flatbuffers::Offset<flatbuffers::String>> consumerIds;
+
+		for (const auto& [consumerId, consumer] : this->mapConsumers)
+		{
+			consumerIds.emplace_back(builder.CreateString(consumerId));
+		}
+
+		// Add mapSsrcConsumerId.
+		std::vector<flatbuffers::Offset<FBS::RTC::TransportSsrcConsumerEntry>> mapSsrcConsumerId;
+
+		for (const auto& [ssrc, consumer] : this->mapSsrcConsumer)
+		{
+			mapSsrcConsumerId.emplace_back(
+			  FBS::RTC::CreateTransportSsrcConsumerEntryDirect(builder, ssrc, consumer->id.c_str()));
+		}
+
+		// Add mapRtxSsrcConsumerId.
+		std::vector<flatbuffers::Offset<FBS::RTC::TransportSsrcConsumerEntry>> mapRtxSsrcConsumerId;
+
+		for (const auto& [ssrc, consumer] : this->mapRtxSsrcConsumer)
+		{
+			mapRtxSsrcConsumerId.emplace_back(
+			  FBS::RTC::CreateTransportSsrcConsumerEntryDirect(builder, ssrc, consumer->id.c_str()));
+		}
+
+		// Add dataProducerIds.
+		std::vector<flatbuffers::Offset<flatbuffers::String>> dataProducerIds;
+
+		for (const auto& [dataProducerId, dataProducer] : this->mapDataProducers)
+		{
+			dataProducerIds.emplace_back(builder.CreateString(dataProducerId));
+		}
+
+		// Add dataConsumerIds.
+		std::vector<flatbuffers::Offset<flatbuffers::String>> dataConsumerIds;
+
+		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
+		{
+			dataConsumerIds.emplace_back(builder.CreateString(dataConsumerId));
+		}
+
+		// Add recvRtpExtensionMapping. An id of 0 means that the extension is not
+		// mapped, so it is not written.
+		const auto extensionId = [](uint8_t id) -> flatbuffers::Optional<uint8_t>
+		{
+			return id != 0 ? flatbuffers::Optional<uint8_t>(id) : flatbuffers::nullopt;
+		};
+		const auto& mapping                = this->recvRtpExtensionMapping;
+		const auto recvRtpExtensionMapping = FBS::RTC::RTP::Types::CreateExtensionMapping(
+		  builder,
+		  extensionId(mapping.mid),
+		  extensionId(mapping.rid),
+		  extensionId(mapping.rrid),
+		  extensionId(mapping.absSendTime),
+		  extensionId(mapping.transportWideCc01),
+		  extensionId(mapping.ssrcAudioLevel),
+		  extensionId(mapping.dependencyDescriptor),
+		  extensionId(mapping.videoOrientation),
+		  extensionId(mapping.absCaptureTime),
+		  extensionId(mapping.playoutDelay),
+		  extensionId(mapping.mediasoupPacketId));
+
+		const auto rtpListenerOffset = this->rtpListener.FillBuffer(builder);
+
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpParameters> sctpParameters;
+		FBS::RTC::SCTP::Types::SctpState sctpState{ FBS::RTC::SCTP::Types::SctpState::NEW };
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpNegotiatedCapabilities> sctpNegotiatedCapabilities;
+
+		// Add sctpListener.
+		flatbuffers::Offset<FBS::RTC::SctpListenerDump> sctpListener;
+
+		if (this->sctpAssociation)
+		{
+			// Add sctpParameters.
+			sctpParameters = this->sctpAssociation->FillBuffer(builder);
+
+			// Add sctpState.
+			sctpState = FbsConversions::SctpStateToFbs(this->sctpAssociation->GetAssociationState());
+
+			// Add sctpNegotiatedCapabilities.
+			sctpNegotiatedCapabilities = FBS::RTC::SCTP::Types::CreateSctpNegotiatedCapabilities(
+			  builder,
+			  this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
+			  this->sctpAssociation->GetNegotiatedMaxInboundStreams());
+
+			// Add sctpListener.
+			sctpListener = this->sctpListener.FillBuffer(builder);
+		}
+
+		// Add traceEventTypes.
+		const auto traceEventTypes = FbsConversions::TransportTraceEventTypesToFbs(this->traceEventTypes);
+
+		return FBS::RTC::CreateTransportBaseDumpDirect(
+		  builder,
+		  this->id.c_str(),
+		  this->direct,
+		  std::addressof(producerIds),
+		  std::addressof(consumerIds),
+		  std::addressof(mapSsrcConsumerId),
+		  std::addressof(mapRtxSsrcConsumerId),
+		  std::addressof(dataProducerIds),
+		  std::addressof(dataConsumerIds),
+		  recvRtpExtensionMapping,
+		  rtpListenerOffset,
+		  this->maxSendMessageSize,
+		  this->maxReceiveMessageSize,
+		  sctpParameters,
+		  this->sctpAssociation ? flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState>(sctpState)
+			                      : flatbuffers::nullopt,
+		  sctpNegotiatedCapabilities,
+		  sctpListener,
+		  std::addressof(traceEventTypes));
 	}
 
 	void Transport::FillBufferStats(

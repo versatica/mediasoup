@@ -9,3 +9,15 @@ table TransportTuple {
     remote_port: uint16 = null;
     protocol: FBS.RTC.TransportTypes.Protocol = UDP;
 }
+
+table TransportTupleStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    local_address: string (required);
+    local_port: uint16;
+    remote_ip: string (required);
+    remote_port: uint16;
+    protocol: FBS.RTC.TransportTypes.Protocol = UDP;
+    rtcp: bool = null;
+}

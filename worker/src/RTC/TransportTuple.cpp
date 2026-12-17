@@ -235,6 +235,53 @@ namespace RTC
 		  protocol);
 	}
 
+	void TransportTuple::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder,
+	  RTC::StatsCollector& statsCollector,
+	  int64_t timestamp,
+	  const std::string& transportStatsId,
+	  std::optional<bool> rtcp) const
+	{
+		MS_TRACE();
+
+		int family;
+		std::string localIp;
+		uint16_t localPort;
+
+		Utils::IP::GetAddressInfo(GetLocalAddress(), family, localIp, localPort);
+
+		std::string remoteIp;
+		uint16_t remotePort;
+
+		Utils::IP::GetAddressInfo(GetRemoteAddress(), family, remoteIp, remotePort);
+
+		const auto& localAnnouncedAddress = GetLocalAnnouncedAddress();
+
+		const auto statsOffset = FBS::RTC::CreateTransportTupleStatsDirect(
+		  builder,
+		  /*id*/
+		  this->statsId.c_str(),
+		  /*timestamp*/
+		  timestamp,
+		  /*transportId*/
+		  transportStatsId.c_str(),
+		  /*localAddress*/
+		  (localAnnouncedAddress.empty() ? localIp : localAnnouncedAddress).c_str(),
+		  /*localPort*/
+		  localPort,
+		  /*remoteIp*/
+		  remoteIp.c_str(),
+		  /*remotePort*/
+		  remotePort,
+		  /*protocol*/
+		  FbsConversions::TransportProtocolToFbs(GetProtocol()),
+		  /*rtcp*/
+		  rtcp);
+
+		statsCollector.Add(
+		  builder, FBS::RTC::StatsCollectorStatsData::TransportTupleStats, statsOffset.Union());
+	}
+
 	void TransportTuple::CloseTcpConnection()
 	{
 		MS_TRACE();

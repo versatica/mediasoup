@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "handles/SendCallbacks.hpp"
 #include "RTC/Consts.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "RTC/TcpConnection.hpp"
 #include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
@@ -87,6 +88,22 @@ namespace RTC
 
 		flatbuffers::Offset<FBS::RTC::TransportTuple> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		/**
+		 * Adds the tuple stats object of this tuple.
+		 *
+		 * @param timestamp - Time of the stats, in milliseconds since the Unix
+		 *   epoch.
+		 * @param transportStatsId - Id of the transport stats object.
+		 * @param rtcp - Whether this is the RTCP tuple of a transport with RTCP not
+		 *   multiplexed. Empty if the transport has no such tuple.
+		 */
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder,
+		  RTC::StatsCollector& statsCollector,
+		  int64_t timestamp,
+		  const std::string& transportStatsId,
+		  std::optional<bool> rtcp) const;
 
 		void CloseTcpConnection();
 

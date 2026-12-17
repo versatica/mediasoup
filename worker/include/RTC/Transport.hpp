@@ -225,9 +225,6 @@ namespace RTC
 
 		void ListenServerClosed();
 
-		flatbuffers::Offset<FBS::RTC::TransportBaseDump> FillBufferBase(
-		  flatbuffers::FlatBufferBuilder& builder) const;
-
 	public:
 		// Methods inherited from Channel::ChannelSocket::RequestHandler.
 
@@ -239,6 +236,9 @@ namespace RTC
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	protected:
+		flatbuffers::Offset<FBS::RTC::TransportBaseDump> FillBufferBase(
+		  flatbuffers::FlatBufferBuilder& builder) const;
+
 		/**
 		 * Adds the stats objects common to every transport. A subclass with stats
 		 * objects of its own overrides it, calls this one and adds them.

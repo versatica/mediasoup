@@ -362,6 +362,21 @@ namespace RTC
 		RTC::Transport::HandleNotification(notification);
 	}
 
+	void PipeTransport::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector)
+	{
+		MS_TRACE();
+
+		// Call the parent method.
+		RTC::Transport::FillBufferStats(builder, statsCollector);
+
+		if (this->tuple)
+		{
+			this->tuple->FillBufferStats(
+			  builder, statsCollector, this->shared->GetTimeEpochMs(), this->statsId, std::nullopt);
+		}
+	}
+
 	bool PipeTransport::IsConnected() const
 	{
 		MS_TRACE();
