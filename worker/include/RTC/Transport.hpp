@@ -20,6 +20,7 @@
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/RateCalculator.hpp"
@@ -243,7 +244,7 @@ namespace RTC
 		 * objects of its own overrides it, calls this one and adds them.
 		 */
 		virtual void FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector);
 
 		/**
 		 * Must be called from the subclass.
@@ -329,6 +330,18 @@ namespace RTC
 		 *   `PacketOverheadChanged()`.
 		 */
 		virtual size_t GetPacketOverhead() const = 0;
+
+		/**
+		 * Bytes that protecting a received RTP packet added to it (the SRTP
+		 * authentication tag), or 0 if received RTP is not protected.
+		 */
+		virtual size_t GetRecvRtpTrailerLength() const = 0;
+
+		/**
+		 * Bytes that protecting a sent RTP packet adds to it (the SRTP
+		 * authentication tag), or 0 if sent RTP is not protected.
+		 */
+		virtual size_t GetSendRtpTrailerLength() const = 0;
 
 		virtual void FillPerTransportStats(PerTransportStats& perTransportStats) const = 0;
 
@@ -627,29 +640,29 @@ namespace RTC
 		RTC::RateCalculator sendTransmission;
 		/**
 		 * RTP media packets accepted by a Producer, retransmissions excluded. Whole
-		 * packet (header and padding included), SRTP tag excluded.
+		 * packet (header and padding included), SRTP tag included.
 		 */
-		RTC::RtpDataCounter recvRtpTransmission;
+		RTC::RTP::RtpRateCalculator recvRtpTransmission;
 		/**
 		 * RTP media packets sent by a Consumer, retransmissions and probation
-		 * excluded. Whole packet (header and padding included), SRTP tag excluded.
+		 * excluded. Whole packet (header and padding included), SRTP tag included.
 		 */
-		RTC::RtpDataCounter sendRtpTransmission;
+		RTC::RTP::RtpRateCalculator sendRtpTransmission;
 		/**
 		 * RTP retransmissions accepted by a Producer, with or without RTX. Whole
-		 * packet (header and padding included), SRTP tag excluded.
+		 * packet (header and padding included), SRTP tag included.
 		 */
-		RTC::RtpDataCounter recvRetransmittedRtpTransmission;
+		RTC::RTP::RtpRateCalculator recvRetransmittedRtpTransmission;
 		/**
 		 * RTP retransmissions sent by a Consumer, with or without RTX. Whole packet
-		 * (header and padding included), SRTP tag excluded.
+		 * (header and padding included), SRTP tag included.
 		 */
-		RTC::RtpDataCounter sendRetransmittedRtpTransmission;
+		RTC::RTP::RtpRateCalculator sendRetransmittedRtpTransmission;
 		/**
 		 * RTP probation packets sent by the BWE. Whole packet (header and padding
-		 * included), SRTP tag excluded.
+		 * included), SRTP tag included.
 		 */
-		RTC::RtpDataCounter sendRtpProbationTransmission;
+		RTC::RTP::RtpRateCalculator sendRtpProbationTransmission;
 		/**
 		 * Shares the available outgoing bitrate out among the Consumers.
 		 */

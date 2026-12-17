@@ -590,7 +590,7 @@ namespace RTC
 	}
 
 	void WebRtcTransport::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector)
 	{
 		MS_TRACE();
 
@@ -641,6 +641,30 @@ namespace RTC
 		}
 
 		return overhead;
+	}
+
+	size_t WebRtcTransport::GetRecvRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		if (!this->srtpRecvSession)
+		{
+			return 0;
+		}
+
+		return this->srtpRecvSession->GetRtpProtectTrailerLength();
+	}
+
+	size_t WebRtcTransport::GetSendRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		if (!this->srtpSendSession)
+		{
+			return 0;
+		}
+
+		return this->srtpSendSession->GetRtpProtectTrailerLength();
 	}
 
 	void WebRtcTransport::FillPerTransportStats(PerTransportStats& perTransportStats) const

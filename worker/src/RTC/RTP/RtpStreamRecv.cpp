@@ -48,7 +48,8 @@ namespace RTC
 			MS_TRACE();
 
 			// Reserve vectors capacity.
-			this->spatialLayerCounters = std::vector<std::vector<RTC::RtpDataCounter>>(spatialLayers);
+			this->spatialLayerCounters =
+			  std::vector<std::vector<RTC::RTP::RtpRateCalculator>>(spatialLayers);
 
 			for (auto& spatialLayerCounter : this->spatialLayerCounters)
 			{
@@ -338,40 +339,72 @@ namespace RTC
 
 						recvBitrateByLayer.emplace_back(
 						  FBS::RTC::RTP::CreateBitrateByLayerDirect(
-						    builder, layer.c_str(), static_cast<uint64_t>(bitrate)));
+						    builder,
+						    /*layer*/
+						    layer.c_str(),
+						    /*bitrate*/
+						    static_cast<uint64_t>(bitrate)));
 					}
 				}
 			}
 
 			const auto inboundOffset = FBS::RTC::RTP::CreateInboundRtpStatsDirect(
 			  builder,
+			  /*id*/
 			  inboundStatsId.c_str(),
+			  /*timestamp*/
 			  timestamp,
+			  /*transportId*/
 			  transportStatsId.c_str(),
+			  /*codecId*/
 			  codecStatsId.c_str(),
+			  /*ssrc*/
 			  GetSsrc(),
+			  /*kind*/
 			  kind,
+			  /*remoteId*/
 			  hasRemoteOutbound ? remoteOutboundStatsId.c_str() : nullptr,
+			  /*mid*/
 			  !mid.empty() ? mid.c_str() : nullptr,
+			  /*rid*/
 			  !GetRid().empty() ? GetRid().c_str() : nullptr,
+			  /*rtxSsrc*/
 			  HasRtx() ? flatbuffers::Optional<uint32_t>(this->rtxStream->GetSsrc()) : flatbuffers::nullopt,
+			  /*packetsReceived*/
 			  packetsReceived,
+			  /*bytesReceived*/
 			  bytesReceived,
+			  /*headerBytesReceived*/
 			  headerBytesReceived,
+			  /*packetsLost*/
 			  this->packetsLost,
+			  /*fractionLost*/
 			  static_cast<double>(this->fractionLost) / 256.0,
+			  /*jitter*/
 			  static_cast<double>(this->jitter) / static_cast<double>(GetClockRate()),
+			  /*packetsDiscarded*/
 			  packetsDiscarded,
+			  /*retransmittedPacketsReceived*/
 			  retransmittedPacketsReceived,
+			  /*retransmittedBytesReceived*/
 			  retransmittedBytesReceived,
+			  /*packetsRepaired*/
 			  this->packetsRepaired,
+			  /*nackCount*/
 			  this->nackCount,
+			  /*pliCount*/
 			  this->pliCount,
+			  /*firCount*/
 			  this->firCount,
+			  /*lastPacketReceivedTimestamp*/
 			  lastPacketReceivedTimestamp,
+			  /*voiceActivityFlag*/
 			  this->lastVoiceActivityFlag,
+			  /*score*/
 			  GetScore(),
+			  /*recvBitrate*/
 			  static_cast<uint64_t>(this->transmissionCounter.GetBitrate(nowMs)),
+			  /*recvBitrateByLayer*/
 			  !recvBitrateByLayer.empty() ? std::addressof(recvBitrateByLayer) : nullptr);
 
 			statsCollector.Add(
@@ -384,25 +417,39 @@ namespace RTC
 
 			const auto remoteOutboundOffset = FBS::RTC::RTP::CreateRemoteOutboundRtpStatsDirect(
 			  builder,
+			  /*id*/
 			  remoteOutboundStatsId.c_str(),
+			  /*timestamp*/
 			  timestamp,
+			  /*transportId*/
 			  transportStatsId.c_str(),
+			  /*codecId*/
 			  codecStatsId.c_str(),
+			  /*ssrc*/
 			  GetSsrc(),
+			  /*kind*/
 			  kind,
+			  /*localId*/
 			  inboundStatsId.c_str(),
+			  /*packetsSent*/
 			  this->lastSenderReportPacketCount,
+			  /*bytesSent*/
 			  this->lastSenderReportOctetCount,
+			  /*remoteTimestamp*/
 			  this->lastSenderReportMapping.has_value()
 			    ? flatbuffers::Optional<int64_t>(Utils::Time::TimeUsToMs(
 			        Utils::Time::NtpToEpochUs(this->lastSenderReportMapping.value().ntpUs)))
 			    : flatbuffers::nullopt,
+			  /*reportsSent*/
 			  this->senderReportsCount,
+			  /*roundTripTime*/
 			  this->rttMs.has_value()
 			    ? flatbuffers::Optional<double>(static_cast<double>(this->rttMs.value()) / 1000.0)
 			    : flatbuffers::nullopt,
+			  /*totalRoundTripTime*/
 			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<double>(this->totalRttMs / 1000.0)
 				                               : flatbuffers::nullopt,
+			  /*roundTripTimeMeasurements*/
 			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<uint64_t>(this->rttMeasurementsCount)
 				                               : flatbuffers::nullopt);
 

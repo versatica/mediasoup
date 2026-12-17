@@ -505,30 +505,54 @@ namespace RTC
 
 			const auto outboundOffset = FBS::RTC::RTP::CreateOutboundRtpStatsDirect(
 			  builder,
+			  /*id*/
 			  outboundStatsId.c_str(),
+			  /*timestamp*/
 			  timestamp,
+			  /*transportId*/
 			  transportStatsId.c_str(),
+			  /*codecId*/
 			  codecStatsId.c_str(),
+			  /*ssrc*/
 			  GetSsrc(),
+			  /*kind*/
 			  kind,
+			  /*remoteId*/
 			  hasRemoteInbound ? remoteInboundStatsId.c_str() : nullptr,
+			  /*mid*/
 			  !this->mid.empty() ? this->mid.c_str() : nullptr,
+			  /*rid*/
 			  !GetRid().empty() ? GetRid().c_str() : nullptr,
+			  /*rtxSsrc*/
 			  this->rtx.has_value() ? flatbuffers::Optional<uint32_t>(this->rtx.value().ssrc)
 				                      : flatbuffers::nullopt,
+			  /*active*/
 			  active,
+			  /*scalabilityMode*/
 			  !isAudio ? scalabilityMode.c_str() : nullptr,
+			  /*lastPacketSentTimestamp*/
 			  lastPacketSentTimestamp,
+			  /*voiceActivityFlag*/
 			  this->lastVoiceActivityFlag,
+			  /*packetsSent*/
 			  this->mediaTransmissionCounter.GetPacketCount() + this->retransmissions.packetsCount,
+			  /*bytesSent*/
 			  this->payloadBytes + this->retransmissions.payloadBytes,
+			  /*headerBytesSent*/
 			  this->headerBytes + this->retransmissions.headerBytes,
+			  /*retransmittedPacketsSent*/
 			  this->retransmissions.packetsCount,
+			  /*retransmittedBytesSent*/
 			  this->retransmissions.payloadBytes,
+			  /*nackCount*/
 			  this->nackCount,
+			  /*pliCount*/
 			  this->pliCount,
+			  /*firCount*/
 			  this->firCount,
+			  /*score*/
 			  GetScore(),
+			  /*sendBitrate*/
 			  static_cast<uint64_t>(GetBitrate(nowMs)));
 
 			statsCollector.Add(
@@ -541,23 +565,38 @@ namespace RTC
 
 			const auto remoteInboundOffset = FBS::RTC::RTP::CreateRemoteInboundRtpStatsDirect(
 			  builder,
+			  /*id*/
 			  remoteInboundStatsId.c_str(),
+			  /*timestamp*/
 			  timestamp,
+			  /*transportId*/
 			  transportStatsId.c_str(),
+			  /*codecId*/
 			  codecStatsId.c_str(),
+			  /*ssrc*/
 			  GetSsrc(),
+			  /*kind*/
 			  kind,
+			  /*localId*/
 			  outboundStatsId.c_str(),
+			  /*packetsReceived*/
 			  this->remotePacketsReceived,
+			  /*packetsLost*/
 			  this->packetsLost,
+			  /*fractionLost*/
 			  static_cast<double>(this->fractionLost) / 256.0,
+			  /*reportsReceived*/
 			  this->receiverReportsCount,
+			  /*jitter*/
 			  static_cast<double>(this->jitter) / static_cast<double>(GetClockRate()),
+			  /*roundTripTime*/
 			  this->rttMs.has_value()
 			    ? flatbuffers::Optional<double>(static_cast<double>(this->rttMs.value()) / 1000.0)
 			    : flatbuffers::nullopt,
+			  /*totalRoundTripTime*/
 			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<double>(this->totalRttMs / 1000.0)
 				                               : flatbuffers::nullopt,
+			  /*roundTripTimeMeasurements*/
 			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<uint64_t>(this->rttMeasurementsCount)
 				                               : flatbuffers::nullopt);
 

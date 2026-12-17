@@ -240,6 +240,7 @@ common_sources = [
   'src/RTC/DTLS/DtlsTypes.cpp',
   'src/RTC/RTP/Packet.cpp',
   'src/RTC/RTP/RetransmissionBuffer.cpp',
+  'src/RTC/RTP/RtpRateCalculator.cpp',
   'src/RTC/RTP/RtpStream.cpp',
   'src/RTC/RTP/RtpStreamRecv.cpp',
   'src/RTC/RTP/RtpStreamSend.cpp',

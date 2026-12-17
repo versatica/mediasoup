@@ -11,8 +11,8 @@
 #include "RTC/RTCP/packet/SdesPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RetransmissionBuffer.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStream.hpp"
-#include "RTC/RateCalculator.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
@@ -335,7 +335,7 @@ namespace RTC
 			uint64_t sentPriorScore{ 0 };
 			const std::string mid;
 			uint16_t rtxSeq{ 0 };
-			RTC::RtpDataCounter mediaTransmissionCounter;
+			RTC::RTP::RtpRateCalculator mediaTransmissionCounter;
 			/**
 			 * Payload bytes of the packets sent, leaving out RTP headers, padding and
 			 * retransmissions.

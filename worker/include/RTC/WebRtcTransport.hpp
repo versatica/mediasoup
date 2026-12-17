@@ -112,7 +112,7 @@ namespace RTC
 		 * transport.
 		 */
 		void FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const override;
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) override;
 
 	private:
 		bool IsCongestionControlSupported() const override
@@ -128,6 +128,10 @@ namespace RTC
 		bool IsConnected() const override;
 
 		size_t GetPacketOverhead() const override;
+
+		size_t GetRecvRtpTrailerLength() const override;
+
+		size_t GetSendRtpTrailerLength() const override;
 
 		void FillPerTransportStats(PerTransportStats& perTransportStats) const override;
 

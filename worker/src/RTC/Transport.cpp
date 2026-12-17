@@ -1153,9 +1153,146 @@ namespace RTC
 	}
 
 	void Transport::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector)
 	{
 		MS_TRACE();
+
+		const int64_t nowMs     = this->shared->GetTimeMs();
+		const auto createString = [&builder](const std::optional<std::string_view>& value)
+		  -> flatbuffers::Offset<flatbuffers::String>
+		{
+			if (!value.has_value())
+			{
+				return 0;
+			}
+
+			return builder.CreateString(value.value());
+		};
+
+		PerTransportStats perTransportStats;
+
+		FillPerTransportStats(perTransportStats);
+
+		// Add transport stats.
+		const auto idOffset = builder.CreateString(this->statsId);
+		const auto iceLocalUsernameFragmentOffset =
+		  createString(perTransportStats.iceLocalUsernameFragment);
+		const auto tlsVersionOffset = createString(
+		  perTransportStats.tlsVersion.has_value()
+		    ? std::optional<std::string_view>(
+		        RTC::DTLS::Types::DtlsVersionToString(perTransportStats.tlsVersion.value()))
+		    : std::nullopt);
+		const auto dtlsCipherOffset          = createString(perTransportStats.dtlsCipher);
+		const auto tlsGroupOffset            = createString(perTransportStats.tlsGroup);
+		const auto localCertificateIdOffset  = createString(perTransportStats.localCertificateId);
+		const auto remoteCertificateIdOffset = createString(perTransportStats.remoteCertificateId);
+		const auto selectedTupleIdOffset     = createString(perTransportStats.selectedTupleId);
+		const auto availableIncomingBitrate =
+		  this->receiverTransportCongestionController
+		    ? this->receiverTransportCongestionController->GetAvailableBitrate()
+		    : std::nullopt;
+		const auto lastRttMs = this->rttCalculator.GetLastRttMs();
+
+		const auto transportStatsOffset = FBS::RTC::CreateTransportStats(
+		  builder,
+		  /*id*/
+		  idOffset,
+		  /*timestamp*/
+		  this->shared->GetTimeEpochMs(),
+		  /*packetsReceived*/
+		  this->packetsReceived,
+		  /*packetsSent*/
+		  this->packetsSent,
+		  /*bytesReceived*/
+		  this->recvTransmission.GetBytes(),
+		  /*bytesSent*/
+		  this->sendTransmission.GetBytes(),
+		  /*recvBitrate*/
+		  static_cast<uint64_t>(this->recvTransmission.GetRate(nowMs).value_or(0)),
+		  /*sendBitrate*/
+		  static_cast<uint64_t>(this->sendTransmission.GetRate(nowMs).value_or(0)),
+		  /*rtpBytesReceived*/
+		  this->recvRtpTransmission.GetBytes(),
+		  /*rtpBytesSent*/
+		  this->sendRtpTransmission.GetBytes(),
+		  /*recvRtpBitrate*/
+		  static_cast<uint64_t>(this->recvRtpTransmission.GetBitrate(nowMs).value_or(0)),
+		  /*sendRtpBitrate*/
+		  static_cast<uint64_t>(this->sendRtpTransmission.GetBitrate(nowMs).value_or(0)),
+		  /*retransmittedRtpBytesReceived*/
+		  this->recvRetransmittedRtpTransmission.GetBytes(),
+		  /*retransmittedRtpBytesSent*/
+		  this->sendRetransmittedRtpTransmission.GetBytes(),
+		  /*recvRetransmittedRtpBitrate*/
+		  static_cast<uint64_t>(this->recvRetransmittedRtpTransmission.GetBitrate(nowMs).value_or(0)),
+		  /*sendRetransmittedRtpBitrate*/
+		  static_cast<uint64_t>(this->sendRetransmittedRtpTransmission.GetBitrate(nowMs).value_or(0)),
+		  /*probationRtpBytesSent*/
+		  this->sendRtpProbationTransmission.GetBytes(),
+		  /*sendProbationRtpBitrate*/
+		  static_cast<uint64_t>(this->sendRtpProbationTransmission.GetBitrate(nowMs).value_or(0)),
+		  /*availableOutgoingBitrate*/
+		  this->senderTransportCongestionController
+		    ? flatbuffers::Optional<uint64_t>(
+		        static_cast<uint64_t>(this->senderTransportCongestionController->GetAvailableBitrate()))
+		    : flatbuffers::nullopt,
+		  /*availableIncomingBitrate*/
+		  availableIncomingBitrate.has_value()
+		    ? flatbuffers::Optional<uint64_t>(static_cast<uint64_t>(availableIncomingBitrate.value()))
+		    : flatbuffers::nullopt,
+		  /*roundTripTime*/
+		  lastRttMs.has_value()
+		    ? flatbuffers::Optional<double>(static_cast<double>(lastRttMs.value()) / 1000.0)
+		    : flatbuffers::nullopt,
+		  /*sctpState*/
+		  this->sctpAssociation
+		    ? flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState>(
+		        FbsConversions::SctpStateToFbs(this->sctpAssociation->GetAssociationState()))
+		    : flatbuffers::nullopt,
+		  /*iceRole*/
+		  perTransportStats.iceRole.has_value()
+		    ? flatbuffers::Optional<FBS::RTC::ICE::Types::IceRole>(
+		        FbsConversions::IceRoleToFbs(perTransportStats.iceRole.value()))
+		    : flatbuffers::nullopt,
+		  /*iceLocalUsernameFragment*/
+		  iceLocalUsernameFragmentOffset,
+		  /*iceState*/
+		  perTransportStats.iceState.has_value()
+		    ? flatbuffers::Optional<FBS::RTC::ICE::Types::IceState>(
+		        FbsConversions::IceStateToFbs(perTransportStats.iceState.value()))
+		    : flatbuffers::nullopt,
+		  /*dtlsState*/
+		  perTransportStats.dtlsState.has_value()
+		    ? flatbuffers::Optional<FBS::RTC::DTLS::Types::DtlsState>(
+		        FbsConversions::DtlsStateToFbs(perTransportStats.dtlsState.value()))
+		    : flatbuffers::nullopt,
+		  /*dtlsRole*/
+		  perTransportStats.dtlsRole.has_value()
+		    ? flatbuffers::Optional<FBS::RTC::DTLS::Types::DtlsRole>(
+		        FbsConversions::DtlsRoleToFbs(perTransportStats.dtlsRole.value()))
+		    : flatbuffers::nullopt,
+		  /*tlsVersion*/
+		  tlsVersionOffset,
+		  /*dtlsCipher*/
+		  dtlsCipherOffset,
+		  /*srtpCipher*/
+		  perTransportStats.srtpCipher.has_value()
+		    ? flatbuffers::Optional<FBS::RTC::SRTP::Types::SrtpCryptoSuite>(
+		        FbsConversions::SrtpCryptoSuiteToFbs(perTransportStats.srtpCipher.value()))
+		    : flatbuffers::nullopt,
+		  /*tlsGroup*/
+		  tlsGroupOffset,
+		  /*localCertificateId*/
+		  localCertificateIdOffset,
+		  /*remoteCertificateId*/
+		  remoteCertificateIdOffset,
+		  /*selectedTupleId*/
+		  selectedTupleIdOffset,
+		  /*selectedTupleChanges*/
+		  perTransportStats.selectedTupleChanges);
+
+		statsCollector.Add(
+		  builder, FBS::RTC::StatsCollectorStatsData::TransportStats, transportStatsOffset.Union());
 
 		// Add sctp-transport stats, only while the SCTP association is connected.
 		if (this->sctpAssociation && this->sctpAssociation->GetAssociationState() == RTC::SCTP::Types::AssociationState::CONNECTED)
@@ -1174,20 +1311,35 @@ namespace RTC
 
 			const auto statsOffset = FBS::RTC::CreateSctpTransportStatsDirect(
 			  builder,
+			  /*id*/
 			  sctpTransportStatsId.c_str(),
+			  /*timestamp*/
 			  this->shared->GetTimeEpochMs(),
+			  /*transportId*/
 			  this->statsId.c_str(),
+			  /*state*/
 			  FbsConversions::SctpStateToFbs(RTC::SCTP::Types::AssociationState::CONNECTED),
+			  /*smoothedRoundTripTime*/
 			  smoothedRoundTripTime,
+			  /*congestionWindow*/
 			  static_cast<uint64_t>(metricsValue.cwndBytes),
+			  /*receiverWindow*/
 			  metricsValue.peerRwndBytes,
+			  /*mtu*/
 			  static_cast<uint32_t>(RTC::Consts::OutgoingSctpPacketMaxSize),
+			  /*unackData*/
 			  static_cast<uint64_t>(metricsValue.unackDataCount),
+			  /*packetsSent*/
 			  metricsValue.txPacketsCount,
+			  /*packetsReceived*/
 			  metricsValue.rxPacketsCount,
+			  /*messagesSent*/
 			  metricsValue.txMessagesCount,
+			  /*messagesReceived*/
 			  metricsValue.rxMessagesCount,
+			  /*retransmittedPacketsSent*/
 			  metricsValue.rtxPacketsCount,
+			  /*retransmittedBytesSent*/
 			  metricsValue.rtxBytesCount);
 
 			statsCollector.Add(
@@ -1380,14 +1532,14 @@ namespace RTC
 		{
 			case RTC::Producer::ReceiveRtpPacketResult::MEDIA:
 			{
-				this->recvRtpTransmission.Update(packet);
+				this->recvRtpTransmission.Update(packet, GetRecvRtpTrailerLength());
 
 				break;
 			}
 
 			case RTC::Producer::ReceiveRtpPacketResult::RETRANSMISSION:
 			{
-				this->recvRetransmittedRtpTransmission.Update(packet);
+				this->recvRetransmittedRtpTransmission.Update(packet, GetRecvRtpTrailerLength());
 
 				break;
 			}
@@ -3009,7 +3161,7 @@ namespace RTC
 			SendRtpPacket(consumer, packet);
 		}
 
-		this->sendRtpTransmission.Update(packet);
+		this->sendRtpTransmission.Update(packet, GetSendRtpTrailerLength());
 	}
 
 	void Transport::OnConsumerRetransmitRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet)
@@ -3064,7 +3216,7 @@ namespace RTC
 			SendRtpPacket(consumer, packet);
 		}
 
-		this->sendRetransmittedRtpTransmission.Update(packet);
+		this->sendRetransmittedRtpTransmission.Update(packet, GetSendRtpTrailerLength());
 	}
 
 	void Transport::OnConsumerKeyFrameRequested(RTC::Consumer* consumer, uint32_t mappedSsrc)
@@ -3747,7 +3899,7 @@ namespace RTC
 			  }
 		  });
 
-		this->sendRtpProbationTransmission.Update(packet);
+		this->sendRtpProbationTransmission.Update(packet, GetSendRtpTrailerLength());
 
 		MS_DEBUG_DEV(
 		  "probation sent [seq:%" PRIu16 ", wideSeq:%" PRIi64 ", size:%zu, bitrate:%" PRIi64 "]",

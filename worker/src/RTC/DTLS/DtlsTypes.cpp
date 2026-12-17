@@ -22,10 +22,15 @@ namespace RTC
 
 				const auto statsOffset = FBS::RTC::DTLS::Types::CreateDtlsCertificateStatsDirect(
 				  builder,
+				  /*id*/
 				  this->statsId.c_str(),
+				  /*timestamp*/
 				  timestamp,
+				  /*fingerprint*/
 				  this->fingerprint.value.c_str(),
+				  /*fingerprintAlgorithm*/
 				  FbsConversions::DtlsFingerprintAlgorithmToFbs(this->fingerprint.algorithm),
+				  /*base64Certificate*/
 				  this->base64.c_str());
 
 				statsCollector.Add(

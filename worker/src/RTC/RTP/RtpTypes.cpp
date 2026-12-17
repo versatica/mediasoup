@@ -460,15 +460,23 @@ namespace RTC
 
 				const auto statsOffset = FBS::RTC::RTP::Types::CreateCodecStatsDirect(
 				  builder,
+				  /*id*/
 				  statsId.c_str(),
+				  /*timestamp*/
 				  timestamp,
+				  /*transportId*/
 				  transportStatsId.c_str(),
+				  /*payloadType*/
 				  this->payloadType,
+				  /*mimeType*/
 				  this->mimeType.ToString().c_str(),
+				  /*clockRate*/
 				  this->clockRate,
+				  /*channels*/
 				  this->mimeType.GetType() == MediaKind::AUDIO
 				    ? flatbuffers::Optional<uint8_t>(this->channels)
 				    : flatbuffers::nullopt,
+				  /*sdpFmtpLine*/
 				  sdpFmtpLine.empty() ? nullptr : sdpFmtpLine.c_str());
 
 				statsCollector.Add(

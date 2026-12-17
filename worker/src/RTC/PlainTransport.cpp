@@ -695,6 +695,30 @@ namespace RTC
 		return overhead;
 	}
 
+	size_t PlainTransport::GetRecvRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		if (!this->srtpRecvSession)
+		{
+			return 0;
+		}
+
+		return this->srtpRecvSession->GetRtpProtectTrailerLength();
+	}
+
+	size_t PlainTransport::GetSendRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		if (!this->srtpSendSession)
+		{
+			return 0;
+		}
+
+		return this->srtpSendSession->GetRtpProtectTrailerLength();
+	}
+
 	void PlainTransport::FillPerTransportStats(PerTransportStats& perTransportStats) const
 	{
 		MS_TRACE();

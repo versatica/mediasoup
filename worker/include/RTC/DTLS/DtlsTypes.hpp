@@ -64,6 +64,28 @@ namespace RTC
 				DTLS_1_3
 			};
 
+			/**
+			 * @returns The two bytes of the version in uppercase hexadecimal, as the
+			 *   `tlsVersion` stat of W3C.
+			 */
+			constexpr std::string_view DtlsVersionToString(DtlsVersion dtlsVersion)
+			{
+				switch (dtlsVersion)
+				{
+					case DtlsVersion::DTLS_1_2:
+					{
+						return "FEFD";
+					}
+
+					case DtlsVersion::DTLS_1_3:
+					{
+						return "FEFC";
+					}
+
+						NO_DEFAULT();
+				}
+			}
+
 			enum class DtlsRole : uint8_t
 			{
 				AUTO = 1,

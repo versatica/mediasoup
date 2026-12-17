@@ -96,21 +96,21 @@ namespace RTC
 
 		const auto statsOffset = FBS::RTC::CreateDataProducerStatsDirect(
 		  builder,
-		  // id.
+		  /*id*/
 		  statsId.c_str(),
-		  // timestamp.
+		  /*timestamp*/
 		  this->shared->GetTimeEpochMs(),
-		  // label.
+		  /*label*/
 		  this->label.c_str(),
-		  // protocol.
+		  /*protocol*/
 		  this->protocol.c_str(),
-		  // sctpStreamId.
+		  /*sctpStreamId*/
 		  sctpStreamId,
-		  // sctpState.
+		  /*sctpState*/
 		  sctpState,
-		  // messagesReceived.
+		  /*messagesReceived*/
 		  this->messagesReceived,
-		  // bytesReceived.
+		  /*bytesReceived*/
 		  this->bytesReceived);
 
 		statsCollector.Add(

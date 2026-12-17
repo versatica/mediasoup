@@ -154,6 +154,22 @@ namespace RTC
 		return 0;
 	}
 
+	size_t DirectTransport::GetRecvRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		// RTP received through the API is not protected.
+		return 0;
+	}
+
+	size_t DirectTransport::GetSendRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		// RTP sent through the API is not protected.
+		return 0;
+	}
+
 	void DirectTransport::FillPerTransportStats(PerTransportStats& /*perTransportStats*/) const
 	{
 		MS_TRACE();

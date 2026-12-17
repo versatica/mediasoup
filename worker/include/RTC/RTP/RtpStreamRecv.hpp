@@ -11,9 +11,9 @@
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PictureIdUnwrapper.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtxStreamRecv.hpp"
-#include "RTC/RateCalculator.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "Utils.hpp"
 #include <flatbuffers/flatbuffer_builder.h>
@@ -140,7 +140,7 @@ namespace RTC
 				uint64_t GetBytes() const;
 
 			private:
-				std::vector<std::vector<RTC::RtpDataCounter>> spatialLayerCounters;
+				std::vector<std::vector<RTC::RTP::RtpRateCalculator>> spatialLayerCounters;
 			};
 
 		private:
@@ -543,7 +543,7 @@ namespace RTC
 			/**
 			 * Just valid media.
 			 */
-			RTC::RtpDataCounter mediaTransmissionCounter;
+			RTC::RTP::RtpRateCalculator mediaTransmissionCounter;
 			/**
 			 * Payload bytes, leaving out RTP headers and padding, of every media packet
 			 * whose sequence number is valid, whether it is forwarded or not.

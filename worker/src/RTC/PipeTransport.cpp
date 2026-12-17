@@ -387,6 +387,30 @@ namespace RTC
 		return overhead;
 	}
 
+	size_t PipeTransport::GetRecvRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		if (!this->srtpRecvSession)
+		{
+			return 0;
+		}
+
+		return this->srtpRecvSession->GetRtpProtectTrailerLength();
+	}
+
+	size_t PipeTransport::GetSendRtpTrailerLength() const
+	{
+		MS_TRACE();
+
+		if (!this->srtpSendSession)
+		{
+			return 0;
+		}
+
+		return this->srtpSendSession->GetRtpProtectTrailerLength();
+	}
+
 	void PipeTransport::FillPerTransportStats(PerTransportStats& perTransportStats) const
 	{
 		MS_TRACE();
