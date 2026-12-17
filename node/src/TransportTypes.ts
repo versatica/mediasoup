@@ -202,7 +202,7 @@ export type TransportTraceEventData = {
 	type: TransportTraceEventType;
 
 	/**
-	 * Event timestamp.
+	 * Event timestamp (ms since the Unix epoch).
 	 */
 	timestamp: number;
 

@@ -153,7 +153,7 @@ export type ConsumerTraceEventData = {
 	type: ConsumerTraceEventType;
 
 	/**
-	 * Event timestamp.
+	 * Event timestamp (ms since the Unix epoch).
 	 */
 	timestamp: number;
 

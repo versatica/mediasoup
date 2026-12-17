@@ -2758,7 +2758,7 @@ namespace RTC
 		const auto notification = FBS::RTC::CreateTransportTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  FBS::RTC::TransportTypes::TraceEventType::PROBATION,
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
+		  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 		  FBS::RTC::TransportTypes::TraceDirection::DIRECTION_OUT,
 		  FBS::RTC::TransportTraceInfo::TransportProbationTraceInfo,
 		  traceInfo.Union());
@@ -2787,7 +2787,7 @@ namespace RTC
 		const auto notification = FBS::RTC::CreateTransportTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  FBS::RTC::TransportTypes::TraceEventType::BWE,
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
+		  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 		  FBS::RTC::TransportTypes::TraceDirection::DIRECTION_OUT,
 		  FBS::RTC::TransportTraceInfo::TransportBweTraceInfo,
 		  traceInfo.Union());

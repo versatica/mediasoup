@@ -1850,7 +1850,7 @@ namespace RTC
 			const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			  FBS::RTC::ConsumerTypes::TraceEventType::KEYFRAME,
-			  static_cast<uint64_t>(this->shared->GetTimeMs()),
+			  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 			  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_OUT,
 			  FBS::RTC::ConsumerTraceInfo::ConsumerKeyFrameTraceInfo,
 			  traceInfo.Union());
@@ -1866,7 +1866,7 @@ namespace RTC
 			const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 			  FBS::RTC::ConsumerTypes::TraceEventType::RTP,
-			  static_cast<uint64_t>(this->shared->GetTimeMs()),
+			  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 			  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_OUT,
 			  FBS::RTC::ConsumerTraceInfo::ConsumerRtpTraceInfo,
 			  traceInfo.Union());
@@ -1889,7 +1889,7 @@ namespace RTC
 		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  FBS::RTC::ConsumerTypes::TraceEventType::PLI,
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
+		  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 		  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_IN,
 		  FBS::RTC::ConsumerTraceInfo::ConsumerPliTraceInfo,
 		  traceInfo.Union());
@@ -1911,7 +1911,7 @@ namespace RTC
 		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  FBS::RTC::ConsumerTypes::TraceEventType::FIR,
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
+		  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 		  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_IN,
 		  FBS::RTC::ConsumerTraceInfo::ConsumerFirTraceInfo,
 		  traceInfo.Union());
@@ -1931,7 +1931,7 @@ namespace RTC
 		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
 		  FBS::RTC::ConsumerTypes::TraceEventType::NACK,
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
+		  static_cast<uint64_t>(this->shared->GetTimeEpochMs()),
 		  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_IN);
 
 		EmitTraceEvent(notification);

@@ -119,7 +119,7 @@ export type ProducerTraceEventData = {
 	type: ProducerTraceEventType;
 
 	/**
-	 * Event timestamp.
+	 * Event timestamp (ms since the Unix epoch).
 	 */
 	timestamp: number;
 
