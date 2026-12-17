@@ -65,7 +65,7 @@ namespace Channel
 		auto& builder = ChannelRequest::bufferBuilder;
 
 		const auto error = FBS::Channel::CreateChannelRequestErrorDirect(
-		  builder, FBS::Channel::ChannelRequestErrorType::ERROR, reason);
+		  builder, FBS::Channel::ChannelRequestErrorType::GENERIC_ERROR, reason);
 		const auto response = FBS::Channel::CreateChannelRequestResponse(
 		  builder, this->id, FBS::Channel::ChannelRequestResponseBody::NONE, 0, error);
 

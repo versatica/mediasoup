@@ -119,8 +119,9 @@ union ChannelRequestResponseBody {
     StatsCollectorGetStatsResponse: FBS.RTC.StatsCollectorGetStatsResponse
 }
 
+// NOTE (windows): ERROR is a macro defined in wingdi.h.
 enum ChannelRequestErrorType: uint8 {
-    ERROR = 0,
+    GENERIC_ERROR = 0,
     TYPE_ERROR,
     NOT_FOUND_ERROR
 }
