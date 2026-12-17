@@ -469,9 +469,6 @@ namespace RTC
 				const auto* const body = notification->data->body_as<FBS::RTC::ProducerSendNotification>();
 				const size_t len       = body->data()->size();
 
-				// Increase receive transmission.
-				this->listener->OnProducerReceiveData(this, len);
-
 				if (len > RTC::Consts::IncomingRtpPacketMaxSize)
 				{
 					MS_WARN_TAG(
@@ -495,6 +492,9 @@ namespace RTC
 
 					break;
 				}
+
+				// Increase receive transmission.
+				this->listener->OnProducerPacketReceived(this, len);
 
 				// Pass the packet to the parent transport.
 				this->listener->OnProducerReceiveRtpPacket(this, packet.get(), notification->receivedAtUs);

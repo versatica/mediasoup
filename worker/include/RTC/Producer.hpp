@@ -37,7 +37,7 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnProducerReceiveData(RTC::Producer* producer, size_t len) = 0;
+			virtual void OnProducerPacketReceived(RTC::Producer* producer, size_t len) = 0;
 
 			virtual void OnProducerReceiveRtpPacket(
 			  RTC::Producer* producer, RTC::RTP::Packet* packet, int64_t receivedAtUs) = 0;

@@ -99,9 +99,6 @@ namespace RTC
 				const auto* body = notification->data->body_as<FBS::RTC::TransportSendRtcpNotification>();
 				const size_t len = body->data()->size();
 
-				// Increase receive transmission.
-				RTC::Transport::DataReceived(len);
-
 				if (len > RTC::Consts::IncomingRtcpPacketMaxSize)
 				{
 					MS_WARN_TAG(
@@ -123,6 +120,9 @@ namespace RTC
 
 					return;
 				}
+
+				// Increase receive transmission.
+				RTC::Transport::PacketReceived(len);
 
 				// Pass the packet to the parent transport.
 				RTC::Transport::ReceiveRtcpCompoundPacket(compoundPacket.get(), notification->receivedAtUs);
@@ -184,7 +184,7 @@ namespace RTC
 		}
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(packet->GetLength());
+		RTC::Transport::PacketSent(packet->GetLength());
 	}
 
 	void DirectTransport::SendRtcpPacket(const RTC::RTCP::Packet* packet)
@@ -199,7 +199,7 @@ namespace RTC
 		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(packet->GetLength());
+		RTC::Transport::PacketSent(packet->GetLength());
 	}
 
 	void DirectTransport::SendRtcpCompoundPacket(const RTC::RTCP::CompoundPacket* compoundPacket)
@@ -214,7 +214,7 @@ namespace RTC
 		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(compoundPacket->GetLength());
+		RTC::Transport::PacketSent(compoundPacket->GetLength());
 	}
 
 	void DirectTransport::SendMessage(
@@ -235,7 +235,7 @@ namespace RTC
 		}
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(message.GetPayloadLength());
+		RTC::Transport::PacketSent(message.GetPayloadLength());
 	}
 
 	bool DirectTransport::SendData(const uint8_t* /*data*/, size_t /*len*/)

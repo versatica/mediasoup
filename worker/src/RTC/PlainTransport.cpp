@@ -740,7 +740,7 @@ namespace RTC
 		this->tuple->Send(data, len, std::move(cb));
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void PlainTransport::SendRtcpPacket(const RTC::RTCP::Packet* packet)
@@ -776,7 +776,7 @@ namespace RTC
 		}
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void PlainTransport::SendRtcpCompoundPacket(const RTC::RTCP::CompoundPacket* compoundPacket)
@@ -812,7 +812,7 @@ namespace RTC
 		}
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void PlainTransport::SendMessage(
@@ -837,7 +837,7 @@ namespace RTC
 		this->tuple->Send(data, len);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 
 		return true;
 	}
@@ -871,22 +871,28 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Increase receive transmission.
-		RTC::Transport::DataReceived(len);
-
 		// Check if it's RTCP.
 		if (RTC::RTCP::Packet::IsRtcp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnRtcpDataReceived(tuple, data, len, receivedAtUs);
 		}
 		// Check if it's RTP.
 		else if (RTC::RTP::Packet::IsRtp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnRtpDataReceived(tuple, data, len, bufferLen, receivedAtUs);
 		}
 		// Check if it's SCTP.
 		else if (RTC::SCTP::Packet::IsSctp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnSctpDataReceived(tuple, data, len, receivedAtUs);
 		}
 		else

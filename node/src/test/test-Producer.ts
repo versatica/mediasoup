@@ -917,7 +917,7 @@ test('producer.getStats() succeeds', async () => {
 			firCount: 0,
 			lastPacketReceivedTimestamp: expect.any(Number),
 			score: expect.any(Number),
-			bitrate: expect.any(Number),
+			recvBitrate: expect.any(Number),
 		},
 		{
 			id: expect.any(String),

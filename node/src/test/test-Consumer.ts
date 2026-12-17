@@ -975,7 +975,7 @@ test('consumer.getStats() succeeds', async () => {
 			pliCount: 0,
 			firCount: 0,
 			score: expect.any(Number),
-			bitrate: 0,
+			sendBitrate: 0,
 		},
 		{
 			id: expect.any(String),
@@ -1017,7 +1017,7 @@ test('consumer.getStats() succeeds', async () => {
 			pliCount: 0,
 			firCount: 0,
 			score: expect.any(Number),
-			bitrate: 0,
+			sendBitrate: 0,
 		},
 		{
 			id: expect.any(String),

@@ -248,7 +248,7 @@ export type InboundRtpStats = BaseStats & {
 	 * @remarks
 	 * - Not in the standard.
 	 */
-	bitrate: number;
+	recvBitrate: number;
 	/**
 	 * Bitrate received by layer ('spatial.temporal'), in bps. Only present with
 	 * several layers.
@@ -256,7 +256,7 @@ export type InboundRtpStats = BaseStats & {
 	 * @remarks
 	 * - Not in the standard.
 	 */
-	bitrateByLayer?: Record<string, number>;
+	recvBitrateByLayer?: Record<string, number>;
 };
 
 /**
@@ -431,7 +431,7 @@ export type OutboundRtpStats = BaseStats & {
 	 * @remarks
 	 * - Not in the standard.
 	 */
-	bitrate: number;
+	sendBitrate: number;
 };
 
 /**

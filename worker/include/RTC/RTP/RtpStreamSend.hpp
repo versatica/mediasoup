@@ -200,7 +200,7 @@ namespace RTC
 			 */
 			[[nodiscard]] bool HasRtcpSenderReport(int64_t nowUs) const
 			{
-				if (this->transmissionCounter.GetPacketCount() == 0)
+				if (this->mediaTransmissionCounter.GetPacketCount() == 0)
 				{
 					return false;
 				}
@@ -268,7 +268,7 @@ namespace RTC
 			 */
 			int64_t GetBitrate(int64_t nowMs) override
 			{
-				return this->transmissionCounter.GetBitrate(nowMs).value_or(0);
+				return this->mediaTransmissionCounter.GetBitrate(nowMs).value_or(0);
 			}
 
 		private:
@@ -335,7 +335,7 @@ namespace RTC
 			uint64_t sentPriorScore{ 0 };
 			const std::string mid;
 			uint16_t rtxSeq{ 0 };
-			RTC::RtpDataCounter transmissionCounter;
+			RTC::RtpDataCounter mediaTransmissionCounter;
 			/**
 			 * Payload bytes of the packets sent, leaving out RTP headers, padding and
 			 * retransmissions.

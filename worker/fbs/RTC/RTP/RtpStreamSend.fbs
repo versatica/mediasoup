@@ -26,7 +26,7 @@ table OutboundRtpStats {
     pli_count: uint64;
     fir_count: uint64;
     score: uint8;
-    bitrate: uint64;
+    send_bitrate: uint64;
 }
 
 table RemoteInboundRtpStats {

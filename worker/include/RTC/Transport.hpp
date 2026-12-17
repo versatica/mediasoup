@@ -238,15 +238,9 @@ namespace RTC
 		 */
 		virtual void PacketOverheadChanged() final;
 
-		virtual void DataReceived(size_t len) final
-		{
-			this->recvTransmission.Update(len, this->shared->GetTimeMs());
-		}
+		virtual void PacketReceived(size_t len) final;
 
-		virtual void DataSent(size_t len) final
-		{
-			this->sendTransmission.Update(len, this->shared->GetTimeMs());
-		}
+		virtual void PacketSent(size_t len) final;
 
 		virtual void ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs) final;
 
@@ -388,16 +382,10 @@ namespace RTC
 	public:
 		// Pure virtual methods inherited from RTC::Producer::Listener.
 
-		void OnProducerReceiveData(RTC::Producer* /*producer*/, size_t len) override
-		{
-			DataReceived(len);
-		}
+		void OnProducerPacketReceived(RTC::Producer* producer, size_t len) override;
 
 		void OnProducerReceiveRtpPacket(
-		  RTC::Producer* /*producer*/, RTC::RTP::Packet* packet, int64_t receivedAtUs) override
-		{
-			ReceiveRtpPacket(packet, receivedAtUs);
-		}
+		  RTC::Producer* producer, RTC::RTP::Packet* packet, int64_t receivedAtUs) override;
 
 		void OnProducerPaused(RTC::Producer* producer) override;
 
@@ -448,10 +436,7 @@ namespace RTC
 	public:
 		// Pure virtual methods inherited from RTC::DataProducer::Listener.
 
-		void OnDataProducerReceiveData(RTC::DataProducer* /*dataProducer*/, size_t len) override
-		{
-			DataReceived(len);
-		}
+		void OnDataProducerPacketReceived(RTC::DataProducer* dataProducer, size_t len) override;
 
 		void OnDataProducerMessageReceived(
 		  RTC::DataProducer* dataProducer,
@@ -592,13 +577,52 @@ namespace RTC
 		RTC::RTP::Types::ExtensionMapping recvRtpExtensionMapping;
 		RTC::RtpListener rtpListener;
 		RTC::SctpListener sctpListener;
+		/**
+		 * Packets received: RTP, RTCP, DTLS and SCTP. A packet is a UDP datagram or
+		 * a framed TCP message, whatever it carries. Without network, an RTP or RTCP
+		 * packet or a data message received through the API. STUN and unknown
+		 * packets are not counted.
+		 */
+		uint64_t packetsReceived{ 0 };
+		/**
+		 * Packets sent: RTP, RTCP, DTLS and SCTP. A packet is a UDP datagram or a
+		 * framed TCP message, whatever it carries. Without network, an RTP or RTCP
+		 * packet or a data message sent through the API. STUN is not counted.
+		 */
+		uint64_t packetsSent{ 0 };
+		/**
+		 * Bytes and bitrate of the same packets as `packetsReceived`.
+		 */
 		RTC::RateCalculator recvTransmission;
+		/**
+		 * Bytes and bitrate of the same packets as `packetsSent`.
+		 */
 		RTC::RateCalculator sendTransmission;
+		/**
+		 * RTP media packets accepted by a Producer, retransmissions excluded. Whole
+		 * packet (header and padding included), SRTP tag excluded.
+		 */
 		RTC::RtpDataCounter recvRtpTransmission;
+		/**
+		 * RTP media packets sent by a Consumer, retransmissions and probation
+		 * excluded. Whole packet (header and padding included), SRTP tag excluded.
+		 */
 		RTC::RtpDataCounter sendRtpTransmission;
-		RTC::RtpDataCounter recvRtxTransmission;
-		RTC::RtpDataCounter sendRtxTransmission;
-		RTC::RtpDataCounter sendProbationTransmission;
+		/**
+		 * RTP retransmissions accepted by a Producer, with or without RTX. Whole
+		 * packet (header and padding included), SRTP tag excluded.
+		 */
+		RTC::RtpDataCounter recvRetransmittedRtpTransmission;
+		/**
+		 * RTP retransmissions sent by a Consumer, with or without RTX. Whole packet
+		 * (header and padding included), SRTP tag excluded.
+		 */
+		RTC::RtpDataCounter sendRetransmittedRtpTransmission;
+		/**
+		 * RTP probation packets sent by the BWE. Whole packet (header and padding
+		 * included), SRTP tag excluded.
+		 */
+		RTC::RtpDataCounter sendRtpProbationTransmission;
 		/**
 		 * Shares the available outgoing bitrate out among the Consumers.
 		 */

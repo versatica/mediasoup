@@ -303,7 +303,7 @@ namespace RTC
 			flatbuffers::Optional<uint64_t> retransmittedPacketsReceived{ flatbuffers::nullopt };
 			flatbuffers::Optional<uint64_t> retransmittedBytesReceived{ flatbuffers::nullopt };
 			flatbuffers::Optional<int64_t> lastPacketReceivedTimestamp{ flatbuffers::nullopt };
-			std::vector<flatbuffers::Offset<FBS::RTC::RTP::BitrateByLayer>> bitrateByLayer;
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::BitrateByLayer>> recvBitrateByLayer;
 
 			// Retransmissions received over RTX count in the stream too.
 			if (HasRtx())
@@ -336,7 +336,7 @@ namespace RTC
 						const int64_t bitrate = IsKSvc() ? GetCumulativeTemporalLayerBitrate(nowMs, sIdx, tIdx)
 						                                 : GetCumulativeBitrate(nowMs, sIdx, tIdx);
 
-						bitrateByLayer.emplace_back(
+						recvBitrateByLayer.emplace_back(
 						  FBS::RTC::RTP::CreateBitrateByLayerDirect(
 						    builder, layer.c_str(), static_cast<uint64_t>(bitrate)));
 					}
@@ -372,7 +372,7 @@ namespace RTC
 			  this->lastVoiceActivityFlag,
 			  GetScore(),
 			  static_cast<uint64_t>(this->transmissionCounter.GetBitrate(nowMs)),
-			  !bitrateByLayer.empty() ? std::addressof(bitrateByLayer) : nullptr);
+			  !recvBitrateByLayer.empty() ? std::addressof(recvBitrateByLayer) : nullptr);
 
 			statsCollector.Add(
 			  builder, FBS::RTC::StatsCollectorStatsData::InboundRtpStats, inboundOffset.Union());

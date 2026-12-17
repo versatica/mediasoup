@@ -34,8 +34,8 @@ table InboundRtpStats {
     last_packet_received_timestamp: int64 = null;
     voice_activity_flag: bool = null;
     score: uint8;
-    bitrate: uint64;
-    bitrate_by_layer: [BitrateByLayer];
+    recv_bitrate: uint64;
+    recv_bitrate_by_layer: [BitrateByLayer];
 }
 
 table RemoteOutboundRtpStats {

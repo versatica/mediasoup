@@ -432,22 +432,28 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Increase receive transmission.
-		RTC::Transport::DataReceived(len);
-
 		// Check if it's RTCP.
 		if (RTC::RTCP::Packet::IsRtcp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnRtcpDataReceived(tuple, data, len, receivedAtUs);
 		}
 		// Check if it's RTP.
 		else if (RTC::RTP::Packet::IsRtp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnRtpDataReceived(tuple, data, len, bufferLen, receivedAtUs);
 		}
 		// Check if it's DTLS.
 		else if (RTC::DTLS::DtlsTransport::IsDtls(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnDtlsDataReceived(tuple, data, len, receivedAtUs);
 		}
 		else
@@ -758,7 +764,7 @@ namespace RTC
 		this->iceServer->GetSelectedTuple()->Send(data, len, std::move(cb));
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void WebRtcTransport::SendRtcpPacket(const RTC::RTCP::Packet* packet)
@@ -789,7 +795,7 @@ namespace RTC
 		this->iceServer->GetSelectedTuple()->Send(data, len);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void WebRtcTransport::SendRtcpCompoundPacket(const RTC::RTCP::CompoundPacket* compoundPacket)
@@ -820,7 +826,7 @@ namespace RTC
 		this->iceServer->GetSelectedTuple()->Send(data, len);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void WebRtcTransport::SendMessage(
@@ -870,27 +876,34 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		// Increase receive transmission.
-		RTC::Transport::DataReceived(len);
-
 		// Check if it's STUN.
 		if (RTC::ICE::StunPacket::IsStun(data, len))
 		{
+			// NOTE: STUN packets are not accounted in the receive transmission.
 			OnStunDataReceived(tuple, data, len, receivedAtUs);
 		}
 		// Check if it's RTCP.
 		else if (RTC::RTCP::Packet::IsRtcp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnRtcpDataReceived(tuple, data, len, receivedAtUs);
 		}
 		// Check if it's RTP.
 		else if (RTC::RTP::Packet::IsRtp(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnRtpDataReceived(tuple, data, len, bufferLen, receivedAtUs);
 		}
 		// Check if it's DTLS.
 		else if (RTC::DTLS::DtlsTransport::IsDtls(data, len))
 		{
+			// Increase receive transmission.
+			RTC::Transport::PacketReceived(len);
+
 			OnDtlsDataReceived(tuple, data, len, receivedAtUs);
 		}
 		else
@@ -1146,10 +1159,8 @@ namespace RTC
 		MS_TRACE();
 
 		// Send the STUN response over the same transport tuple.
+		// NOTE: STUN packets are not accounted in the send transmission.
 		tuple->Send(packet->GetBuffer(), packet->GetLength());
-
-		// Increase send transmission.
-		RTC::Transport::DataSent(packet->GetLength());
 	}
 
 	void WebRtcTransport::OnIceServerLocalUsernameFragmentAdded(
@@ -1410,7 +1421,7 @@ namespace RTC
 		this->iceServer->GetSelectedTuple()->Send(data, len);
 
 		// Increase send transmission.
-		RTC::Transport::DataSent(len);
+		RTC::Transport::PacketSent(len);
 	}
 
 	void WebRtcTransport::OnDtlsTransportApplicationDataReceived(

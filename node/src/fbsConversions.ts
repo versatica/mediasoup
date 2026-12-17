@@ -2425,15 +2425,15 @@ export function statsFromFbs<T extends Stats>(
 
 			case FbsStatsCollectorStatsData.InboundRtpStats: {
 				const stat: FbsInboundRtpStats = item.data(new FbsInboundRtpStats());
-				let bitrateByLayer: Record<string, number> | undefined;
+				let recvBitrateByLayer: Record<string, number> | undefined;
 
-				if (stat.bitrateByLayerLength() > 0) {
-					bitrateByLayer = {};
+				if (stat.recvBitrateByLayerLength() > 0) {
+					recvBitrateByLayer = {};
 
-					for (let j = 0; j < stat.bitrateByLayerLength(); ++j) {
-						const entry = stat.bitrateByLayer(j)!;
+					for (let j = 0; j < stat.recvBitrateByLayerLength(); ++j) {
+						const entry = stat.recvBitrateByLayer(j)!;
 
-						bitrateByLayer[entry.layer()!] = Number(entry.bitrate());
+						recvBitrateByLayer[entry.layer()!] = Number(entry.bitrate());
 					}
 				}
 
@@ -2471,8 +2471,8 @@ export function statsFromFbs<T extends Stats>(
 					),
 					voiceActivityFlag: stat.voiceActivityFlag() ?? undefined,
 					score: stat.score(),
-					bitrate: Number(stat.bitrate()),
-					bitrateByLayer,
+					recvBitrate: Number(stat.recvBitrate()),
+					recvBitrateByLayer,
 				};
 
 				stats.push(inboundRtpStats);
@@ -2538,7 +2538,7 @@ export function statsFromFbs<T extends Stats>(
 					pliCount: Number(stat.pliCount()),
 					firCount: Number(stat.firCount()),
 					score: stat.score(),
-					bitrate: Number(stat.bitrate()),
+					sendBitrate: Number(stat.sendBitrate()),
 				};
 
 				stats.push(outboundRtpStats);

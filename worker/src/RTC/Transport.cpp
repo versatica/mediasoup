@@ -79,9 +79,9 @@ namespace RTC
 	    direct(options->direct()),
 	    recvRtpTransmission(shared, /*ignorePaddingOnlyPackets*/ false),
 	    sendRtpTransmission(shared, /*ignorePaddingOnlyPackets*/ false),
-	    recvRtxTransmission(shared, /*ignorePaddingOnlyPackets*/ false, 1000),
-	    sendRtxTransmission(shared, /*ignorePaddingOnlyPackets*/ false, 1000),
-	    sendProbationTransmission(shared, /*ignorePaddingOnlyPackets*/ false, 100),
+	    recvRetransmittedRtpTransmission(shared, /*ignorePaddingOnlyPackets*/ false, 1000),
+	    sendRetransmittedRtpTransmission(shared, /*ignorePaddingOnlyPackets*/ false, 1000),
+	    sendRtpProbationTransmission(shared, /*ignorePaddingOnlyPackets*/ false, 100),
 	    rttCalculator(this, shared),
 	    rtcpSsrc(Utils::Crypto::GetRandomUInt<uint32_t>(0, 0xFFFFFFFF)),
 	    rtcpCname(Utils::Crypto::GetRandomString(19)),
@@ -1302,6 +1302,22 @@ namespace RTC
 		}
 	}
 
+	void Transport::PacketReceived(size_t len)
+	{
+		MS_TRACE();
+
+		++this->packetsReceived;
+		this->recvTransmission.Update(len, this->shared->GetTimeMs());
+	}
+
+	void Transport::PacketSent(size_t len)
+	{
+		MS_TRACE();
+
+		++this->packetsSent;
+		this->sendTransmission.Update(len, this->shared->GetTimeMs());
+	}
+
 	void Transport::ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs)
 	{
 		MS_TRACE();
@@ -1371,7 +1387,7 @@ namespace RTC
 
 			case RTC::Producer::ReceiveRtpPacketResult::RETRANSMISSION:
 			{
-				this->recvRtxTransmission.Update(packet);
+				this->recvRetransmittedRtpTransmission.Update(packet);
 
 				break;
 			}
@@ -2795,6 +2811,21 @@ namespace RTC
 		this->shared->GetChannelNotifier()->Emit(this->id, notification);
 	}
 
+	void Transport::OnProducerPacketReceived(RTC::Producer* /*producer*/, size_t len)
+	{
+		MS_TRACE();
+
+		PacketReceived(len);
+	}
+
+	void Transport::OnProducerReceiveRtpPacket(
+	  RTC::Producer* /*producer*/, RTC::RTP::Packet* packet, int64_t receivedAtUs)
+	{
+		MS_TRACE();
+
+		ReceiveRtpPacket(packet, receivedAtUs);
+	}
+
 	void Transport::OnProducerPaused(RTC::Producer* producer)
 	{
 		MS_TRACE();
@@ -3033,7 +3064,7 @@ namespace RTC
 			SendRtpPacket(consumer, packet);
 		}
 
-		this->sendRtxTransmission.Update(packet);
+		this->sendRetransmittedRtpTransmission.Update(packet);
 	}
 
 	void Transport::OnConsumerKeyFrameRequested(RTC::Consumer* consumer, uint32_t mappedSsrc)
@@ -3097,6 +3128,13 @@ namespace RTC
 			DistributeAvailableOutgoingBitrate();
 			ComputeOutgoingDesiredBitrate();
 		}
+	}
+
+	void Transport::OnDataProducerPacketReceived(RTC::DataProducer* /*dataProducer*/, size_t len)
+	{
+		MS_TRACE();
+
+		PacketReceived(len);
 	}
 
 	void Transport::OnDataProducerMessageReceived(
@@ -3709,14 +3747,14 @@ namespace RTC
 			  }
 		  });
 
-		this->sendProbationTransmission.Update(packet);
+		this->sendRtpProbationTransmission.Update(packet);
 
 		MS_DEBUG_DEV(
 		  "probation sent [seq:%" PRIu16 ", wideSeq:%" PRIi64 ", size:%zu, bitrate:%" PRIi64 "]",
 		  packet->GetSequenceNumber(),
 		  sequenceNumber.value_or(-1),
 		  packet->GetLength(),
-		  this->sendProbationTransmission.GetBitrate(this->shared->GetTimeMs()).value_or(0));
+		  this->sendRtpProbationTransmission.GetBitrate(this->shared->GetTimeMs()).value_or(0));
 	}
 
 	void Transport::OnReceiverTransportCongestionControllerSendRtcpPacket(

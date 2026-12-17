@@ -46,7 +46,7 @@ namespace RTC
 		  const std::string& mid)
 		  : RTP::RtpStream::RtpStream(listener, shared, params, 10),
 		    mid(mid),
-		    transmissionCounter(shared, /*ignorePaddingOnlyPackets*/ true),
+		    mediaTransmissionCounter(shared, /*ignorePaddingOnlyPackets*/ true),
 		    retransmissionBuffer(
 		      params.useNack ? std::make_unique<RTP::RetransmissionBuffer>(
 		                         RetransmissionBufferMaxItems,
@@ -117,7 +117,7 @@ namespace RTC
 			}
 
 			// Increase transmission counters.
-			this->transmissionCounter.Update(packet);
+			this->mediaTransmissionCounter.Update(packet);
 			this->payloadBytes += packet->GetPayloadLength();
 			this->headerBytes += packet->GetLength() - packet->GetPayloadLength();
 			this->lastPacketAtUs = this->shared->GetTimeUs();
@@ -423,7 +423,7 @@ namespace RTC
 
 			// Retransmissions sent in this stream count, the ones sent in the RTX
 			// stream do not.
-			const uint64_t packetCount = this->transmissionCounter.GetPacketCount() +
+			const uint64_t packetCount = this->mediaTransmissionCounter.GetPacketCount() +
 			                             (HasRtx() ? 0 : this->retransmissions.packetsCount);
 			const uint64_t octetCount =
 			  this->payloadBytes + (HasRtx() ? 0 : this->retransmissions.payloadBytes);
@@ -520,7 +520,7 @@ namespace RTC
 			  !isAudio ? scalabilityMode.c_str() : nullptr,
 			  lastPacketSentTimestamp,
 			  this->lastVoiceActivityFlag,
-			  this->transmissionCounter.GetPacketCount() + this->retransmissions.packetsCount,
+			  this->mediaTransmissionCounter.GetPacketCount() + this->retransmissions.packetsCount,
 			  this->payloadBytes + this->retransmissions.payloadBytes,
 			  this->headerBytes + this->retransmissions.headerBytes,
 			  this->retransmissions.packetsCount,
@@ -815,7 +815,7 @@ namespace RTC
 
 			// Calculate the packets of this interval, which is what each counter has
 			// grown by since the previous score update.
-			const auto totalSentPackets          = this->transmissionCounter.GetPacketCount();
+			const auto totalSentPackets          = this->mediaTransmissionCounter.GetPacketCount();
 			const auto totalRepairedPackets      = this->packetsRepaired;
 			const auto totalRetransmittedPackets = this->packetsRetransmitted;
 			const auto sentPackets               = totalSentPackets - this->sentPriorScore;
