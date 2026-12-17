@@ -17,7 +17,7 @@ namespace rtpTypesHelpers
 	 * @param entries - Key and value of each parameter, in the order they are
 	 *   given.
 	 */
-	RTC::RTP::Types::KeyValueParameters CreateParameters(
+	RTC::RTP::Types::KeyValueParameters CreateKeyValueParameters(
 	  const std::vector<std::pair<std::string, std::variant<int32_t, double, std::string>>>& entries);
 
 	RTC::RTP::Types::RtpCodecParameters CreateRtpCodecParameters(

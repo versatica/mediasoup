@@ -6,11 +6,11 @@
 
 namespace rtpTypesHelpers
 {
-	RTC::RTP::Types::KeyValueParameters CreateParameters(
+	RTC::RTP::Types::KeyValueParameters CreateKeyValueParameters(
 	  const std::vector<std::pair<std::string, std::variant<int32_t, double, std::string>>>& entries)
 	{
 		flatbuffers::FlatBufferBuilder builder;
-		std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::ParametersEntry>> fbsEntries;
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::KeyValueParametersEntry>> fbsEntries;
 
 		fbsEntries.reserve(entries.size());
 
@@ -19,29 +19,29 @@ namespace rtpTypesHelpers
 			if (const auto* const integerValue = std::get_if<int32_t>(std::addressof(value)))
 			{
 				fbsEntries.emplace_back(
-				  FBS::RTC::RTP::Types::CreateParametersEntryDirect(
+				  FBS::RTC::RTP::Types::CreateKeyValueParametersEntryDirect(
 				    builder,
 				    key.c_str(),
-				    FBS::RTC::RTP::Types::ParametersValue::ParametersInteger,
-				    FBS::RTC::RTP::Types::CreateParametersInteger(builder, *integerValue).Union()));
+				    FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersInteger,
+				    FBS::RTC::RTP::Types::CreateKeyValueParametersInteger(builder, *integerValue).Union()));
 			}
 			else if (const auto* const doubleValue = std::get_if<double>(std::addressof(value)))
 			{
 				fbsEntries.emplace_back(
-				  FBS::RTC::RTP::Types::CreateParametersEntryDirect(
+				  FBS::RTC::RTP::Types::CreateKeyValueParametersEntryDirect(
 				    builder,
 				    key.c_str(),
-				    FBS::RTC::RTP::Types::ParametersValue::ParametersDouble,
-				    FBS::RTC::RTP::Types::CreateParametersDouble(builder, *doubleValue).Union()));
+				    FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersDouble,
+				    FBS::RTC::RTP::Types::CreateKeyValueParametersDouble(builder, *doubleValue).Union()));
 			}
 			else
 			{
 				fbsEntries.emplace_back(
-				  FBS::RTC::RTP::Types::CreateParametersEntryDirect(
+				  FBS::RTC::RTP::Types::CreateKeyValueParametersEntryDirect(
 				    builder,
 				    key.c_str(),
-				    FBS::RTC::RTP::Types::ParametersValue::ParametersString,
-				    FBS::RTC::RTP::Types::CreateParametersStringDirect(
+				    FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersString,
+				    FBS::RTC::RTP::Types::CreateKeyValueParametersStringDirect(
 				      builder, std::get<std::string>(value).c_str())
 				      .Union()));
 			}

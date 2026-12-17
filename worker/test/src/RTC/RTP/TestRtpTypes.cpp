@@ -8,7 +8,7 @@ SCENARIO("RTP Types", "[rtp][types]")
 {
 	SECTION("KeyValueParameters::Stringify() serializes the parameters in the order they were given")
 	{
-		const auto parameters = rtpTypesHelpers::CreateParameters(
+		const auto parameters = rtpTypesHelpers::CreateKeyValueParameters(
 		  {
 		    { "profile-level-id",   "42e01f"  },
 		    { "packetization-mode", 1         },

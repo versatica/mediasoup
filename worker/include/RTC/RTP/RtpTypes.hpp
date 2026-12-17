@@ -50,9 +50,10 @@ namespace RTC
 				KeyValueParameters() = default;
 
 				explicit KeyValueParameters(
-				  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::RTP::Types::ParametersEntry>>* data);
+				  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::RTP::Types::KeyValueParametersEntry>>*
+				    data);
 
-				std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::ParametersEntry>> FillBuffer(
+				std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::KeyValueParametersEntry>> FillBuffer(
 				  flatbuffers::FlatBufferBuilder& builder) const;
 
 				bool HasInteger(std::string_view key) const;

@@ -25,7 +25,7 @@ namespace RTC
 			/* KeyValueParameters instance methods. */
 
 			KeyValueParameters::KeyValueParameters(
-			  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::RTP::Types::ParametersEntry>>* data)
+			  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::RTP::Types::KeyValueParametersEntry>>* data)
 			{
 				MS_TRACE();
 
@@ -35,23 +35,25 @@ namespace RTC
 
 					switch (parameter->value_type())
 					{
-						case FBS::RTC::RTP::Types::ParametersValue::ParametersInteger:
+						case FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersInteger:
 						{
-							this->mapKeyValues.emplace(key, parameter->value_as_ParametersInteger()->value());
+							this->mapKeyValues.emplace(
+							  key, parameter->value_as_KeyValueParametersInteger()->value());
 
 							break;
 						}
 
-						case FBS::RTC::RTP::Types::ParametersValue::ParametersDouble:
+						case FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersDouble:
 						{
-							this->mapKeyValues.emplace(key, parameter->value_as_ParametersDouble()->value());
+							this->mapKeyValues.emplace(key, parameter->value_as_KeyValueParametersDouble()->value());
 
 							break;
 						}
 
-						case FBS::RTC::RTP::Types::ParametersValue::ParametersString:
+						case FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersString:
 						{
-							this->mapKeyValues.emplace(key, parameter->value_as_ParametersString()->value()->str());
+							this->mapKeyValues.emplace(
+							  key, parameter->value_as_KeyValueParametersString()->value()->str());
 
 							break;
 						}
@@ -61,50 +63,50 @@ namespace RTC
 				}
 			}
 
-			std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::ParametersEntry>> KeyValueParameters::FillBuffer(
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::KeyValueParametersEntry>> KeyValueParameters::FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const
 			{
 				MS_TRACE();
 
-				std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::ParametersEntry>> parameters;
+				std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::KeyValueParametersEntry>> parameters;
 
 				for (const auto& [key, value] : this->mapKeyValues)
 				{
 					if (const auto* integerValue = std::get_if<int32_t>(std::addressof(value)))
 					{
 						const auto valueOffset =
-						  FBS::RTC::RTP::Types::CreateParametersInteger(builder, *integerValue);
+						  FBS::RTC::RTP::Types::CreateKeyValueParametersInteger(builder, *integerValue);
 
 						parameters.emplace_back(
-						  FBS::RTC::RTP::Types::CreateParametersEntryDirect(
+						  FBS::RTC::RTP::Types::CreateKeyValueParametersEntryDirect(
 						    builder,
 						    key.c_str(),
-						    FBS::RTC::RTP::Types::ParametersValue::ParametersInteger,
+						    FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersInteger,
 						    valueOffset.Union()));
 					}
 					else if (const auto* doubleValue = std::get_if<double>(std::addressof(value)))
 					{
 						const auto valueOffset =
-						  FBS::RTC::RTP::Types::CreateParametersDouble(builder, *doubleValue);
+						  FBS::RTC::RTP::Types::CreateKeyValueParametersDouble(builder, *doubleValue);
 
 						parameters.emplace_back(
-						  FBS::RTC::RTP::Types::CreateParametersEntryDirect(
+						  FBS::RTC::RTP::Types::CreateKeyValueParametersEntryDirect(
 						    builder,
 						    key.c_str(),
-						    FBS::RTC::RTP::Types::ParametersValue::ParametersDouble,
+						    FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersDouble,
 						    valueOffset.Union()));
 					}
 					else
 					{
 						const auto& stringValue = std::get<std::string>(value);
-						const auto valueOffset =
-						  FBS::RTC::RTP::Types::CreateParametersStringDirect(builder, stringValue.c_str());
+						const auto valueOffset  = FBS::RTC::RTP::Types::CreateKeyValueParametersStringDirect(
+						  builder, stringValue.c_str());
 
 						parameters.emplace_back(
-						  FBS::RTC::RTP::Types::CreateParametersEntryDirect(
+						  FBS::RTC::RTP::Types::CreateKeyValueParametersEntryDirect(
 						    builder,
 						    key.c_str(),
-						    FBS::RTC::RTP::Types::ParametersValue::ParametersString,
+						    FBS::RTC::RTP::Types::KeyValueParametersValue::KeyValueParametersString,
 						    valueOffset.Union()));
 					}
 				}

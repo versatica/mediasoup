@@ -5,27 +5,27 @@ enum MediaKind: uint8 {
     VIDEO
 }
 
-table ParametersInteger {
+table KeyValueParametersInteger {
     value: int32;
 }
 
-table ParametersDouble {
+table KeyValueParametersDouble {
     value: double;
 }
 
-table ParametersString {
+table KeyValueParametersString {
     value: string (required);
 }
 
-union ParametersValue {
-    ParametersInteger,
-    ParametersDouble,
-    ParametersString,
+union KeyValueParametersValue {
+    KeyValueParametersInteger,
+    KeyValueParametersDouble,
+    KeyValueParametersString,
 }
 
-table ParametersEntry {
+table KeyValueParametersEntry {
     key: string (required);
-    value: ParametersValue (required);
+    value: KeyValueParametersValue (required);
 }
 
 table RtcpFeedback {
@@ -38,7 +38,7 @@ table RtpCodecParameters {
     payload_type: uint8;
     clock_rate: uint32;
     channels: uint8 = null;
-    parameters: [ParametersEntry];
+    parameters: [KeyValueParametersEntry];
     rtcp_feedback: [RtcpFeedback];
 }
 
@@ -85,7 +85,7 @@ table RtpHeaderExtensionParameters {
     uri: RtpHeaderExtensionUriType;
     id: uint8;
     encrypt: bool = false;
-    parameters: [ParametersEntry];
+    parameters: [KeyValueParametersEntry];
 }
 
 table RtcpParameters {
