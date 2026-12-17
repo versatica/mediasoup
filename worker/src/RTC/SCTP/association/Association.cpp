@@ -153,12 +153,12 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "</SCTP::Association>");
 		}
 
-		flatbuffers::Offset<FBS::RTC::SCTP::SctpParameters> Association::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpParameters> Association::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
 
-			return FBS::RTC::SCTP::CreateSctpParameters(
+			return FBS::RTC::SCTP::Types::CreateSctpParameters(
 			  builder,
 			  /*port*/ this->sctpOptions.sourcePort,
 			  /*maxSendMessageSize*/ this->sctpOptions.maxSendMessageSize,

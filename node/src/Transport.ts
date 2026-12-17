@@ -24,21 +24,13 @@ import type {
 	DataProducerOptions,
 	DataProducerType,
 } from './DataProducerTypes';
-import {
-	DataProducerImpl,
-	dataProducerTypeToFbs,
-	parseDataProducerDumpResponse,
-} from './DataProducer';
+import { DataProducerImpl } from './DataProducer';
 import type {
 	DataConsumer,
 	DataConsumerOptions,
 	DataConsumerType,
 } from './DataConsumerTypes';
-import {
-	DataConsumerImpl,
-	dataConsumerTypeToFbs,
-	parseDataConsumerDumpResponse,
-} from './DataConsumer';
+import { DataConsumerImpl } from './DataConsumer';
 import type { RtpCapabilities, RtpParameters } from './rtpParametersTypes';
 import type {
 	SctpNegotiatedCapabilities,
@@ -51,11 +43,10 @@ import * as utils from './utils';
 import * as fbsConversions from './fbsConversions';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
 import type { ChannelRequestResponse as FbsChannelRequestResponse } from './fbs/channel/channel-request-response';
-import { ConsumerLayers as FbsConsumerLayers } from './fbs/rtc/consumer-layers';
 import { DataConsumerDump as FbsDataConsumerDump } from './fbs/rtc/data-consumer-dump';
 import { DataProducerDump as FbsDataProducerDump } from './fbs/rtc/data-producer-dump';
 import { RouterCloseTransportRequestT as FbsRouterCloseTransportRequestT } from './fbs/rtc/router-close-transport-request';
-import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/rtp-parameters-type';
+import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/types/rtp-parameters-type';
 import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
 import { TransportConsumeDataRequest as FbsTransportConsumeDataRequest } from './fbs/rtc/transport-consume-data-request';
 import { TransportConsumeRequest as FbsTransportConsumeRequest } from './fbs/rtc/transport-consume-request';
@@ -68,7 +59,7 @@ import { TransportProduceResponse as FbsTransportProduceResponse } from './fbs/r
 import { TransportSetMaxIncomingBitrateRequest as FbsTransportSetMaxIncomingBitrateRequest } from './fbs/rtc/transport-set-max-incoming-bitrate-request';
 import { TransportSetMaxOutgoingBitrateRequestT as FbsTransportSetMaxOutgoingBitrateRequestT } from './fbs/rtc/transport-set-max-outgoing-bitrate-request';
 import { TransportSetMinOutgoingBitrateRequestT as FbsTransportSetMinOutgoingBitrateRequestT } from './fbs/rtc/transport-set-min-outgoing-bitrate-request';
-import type { TransportTraceEventType as FbsTransportTraceEventType } from './fbs/rtc/transport-trace-event-type';
+import type { TraceEventType as FbsTransportTraceEventType } from './fbs/rtc/transport-types/trace-event-type';
 
 export type TransportConstructorOptions<TransportAppData> = {
 	internal: TransportInternal;
@@ -558,7 +549,7 @@ export abstract class TransportImpl<
 			builder,
 			clonedRtpParameters
 		);
-		const rtpMappingOffset = fbsConversions.rtpMappingToFbs(
+		const rtpMappingOffset = fbsConversions.producerRtpMappingToFbs(
 			builder,
 			rtpMapping
 		);
@@ -595,12 +586,10 @@ export abstract class TransportImpl<
 
 		response.body(produceResponse);
 
-		const status = produceResponse.unpack();
-
 		const data = {
 			kind,
 			rtpParameters: clonedRtpParameters,
-			type: fbsConversions.producerTypeFromFbs(status.type),
+			type: fbsConversions.producerTypeFromFbs(produceResponse.type()),
 			consumableRtpParameters,
 		};
 
@@ -705,29 +694,14 @@ export abstract class TransportImpl<
 		);
 		const consumerIdOffset = builder.createString(consumerId);
 		const producerIdOffset = builder.createString(producer.id);
-		let consumableRtpEncodingsOffset: number | undefined;
-		let preferredLayersOffset: number | undefined;
-
-		if (producer.consumableRtpParameters.encodings) {
-			consumableRtpEncodingsOffset = fbsConversions.rtpEncodingParametersToFbs(
+		const consumableRtpEncodingsOffset =
+			fbsConversions.rtpEncodingParametersToFbs(
 				builder,
 				producer.consumableRtpParameters.encodings
 			);
-		}
-
-		if (preferredLayers) {
-			FbsConsumerLayers.startConsumerLayers(builder);
-			FbsConsumerLayers.addSpatialLayer(builder, preferredLayers.spatialLayer);
-
-			if (preferredLayers.temporalLayer !== undefined) {
-				FbsConsumerLayers.addTemporalLayer(
-					builder,
-					preferredLayers.temporalLayer
-				);
-			}
-
-			preferredLayersOffset = FbsConsumerLayers.endConsumerLayers(builder);
-		}
+		const preferredLayersOffset = preferredLayers
+			? fbsConversions.consumerLayersToFbs(builder, preferredLayers)
+			: undefined;
 
 		FbsTransportConsumeRequest.startTransportConsumeRequest(builder);
 		FbsTransportConsumeRequest.addConsumerId(builder, consumerIdOffset);
@@ -744,13 +718,10 @@ export abstract class TransportImpl<
 				: fbsConversions.producerTypeToFbs(producer.type)
 		);
 
-		if (consumableRtpEncodingsOffset) {
-			FbsTransportConsumeRequest.addConsumableRtpEncodings(
-				builder,
-				consumableRtpEncodingsOffset
-			);
-		}
-
+		FbsTransportConsumeRequest.addConsumableRtpEncodings(
+			builder,
+			consumableRtpEncodingsOffset
+		);
 		FbsTransportConsumeRequest.addPaused(builder, paused);
 
 		if (preferredLayersOffset) {
@@ -776,8 +747,6 @@ export abstract class TransportImpl<
 
 		response.body(consumeResponse);
 
-		const status = consumeResponse.unpack();
-
 		const data = {
 			producerId,
 			kind: producer.kind,
@@ -793,14 +762,15 @@ export abstract class TransportImpl<
 			data,
 			channel: this.channel,
 			appData,
-			paused: status.paused,
-			producerPaused: status.producerPaused,
-			score: status.score ?? undefined,
-			preferredLayers: status.preferredLayers
-				? {
-						spatialLayer: status.preferredLayers.spatialLayer,
-						temporalLayer: status.preferredLayers.temporalLayer ?? undefined,
-					}
+			paused: consumeResponse.paused(),
+			producerPaused: consumeResponse.producerPaused(),
+			score: consumeResponse.score()
+				? fbsConversions.consumerScoreFromFbs(consumeResponse.score()!)
+				: undefined,
+			preferredLayers: consumeResponse.preferredLayers()
+				? fbsConversions.consumerLayersFromFbs(
+						consumeResponse.preferredLayers()!
+					)
 				: undefined,
 		});
 
@@ -885,7 +855,7 @@ export abstract class TransportImpl<
 		);
 		FbsTransportProduceDataRequest.addType(
 			builder,
-			dataProducerTypeToFbs(type)
+			fbsConversions.dataProducerTypeToFbs(type)
 		);
 
 		if (sctpStreamParametersOffset) {
@@ -913,7 +883,7 @@ export abstract class TransportImpl<
 
 		response.body(produceDataResponse);
 
-		const dump = parseDataProducerDumpResponse(produceDataResponse);
+		const dump = fbsConversions.dataProducerDumpFromFbs(produceDataResponse);
 
 		const dataProducer: DataProducer<DataProducerAppData> =
 			new DataProducerImpl({
@@ -1068,7 +1038,7 @@ export abstract class TransportImpl<
 			);
 			FbsTransportConsumeDataRequest.addType(
 				builder,
-				dataConsumerTypeToFbs(type)
+				fbsConversions.dataConsumerTypeToFbs(type)
 			);
 
 			if (sctpStreamParametersOffset) {
@@ -1105,7 +1075,7 @@ export abstract class TransportImpl<
 
 		response.body(consumeDataResponse);
 
-		const dump = parseDataConsumerDumpResponse(consumeDataResponse);
+		const dump = fbsConversions.dataConsumerDumpFromFbs(consumeDataResponse);
 
 		const dataConsumer: DataConsumer<DataConsumerAppData> =
 			new DataConsumerImpl({

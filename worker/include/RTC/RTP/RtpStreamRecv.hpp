@@ -16,7 +16,7 @@
 #include "RTC/RateCalculator.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "Utils.hpp"
-#include <FBS/RTC/RTP/RtpStreamRecv.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 #include <vector>
 
@@ -187,9 +187,6 @@ namespace RTC
 			~RtpStreamRecv() override;
 
 		public:
-			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamRecvDump> FillBuffer(
-			  flatbuffers::FlatBufferBuilder& builder) const;
-
 			/**
 			 * Adds the inbound-rtp stats object of this stream and, once a Sender
 			 * Report has been received, its remote-outbound-rtp stats object.

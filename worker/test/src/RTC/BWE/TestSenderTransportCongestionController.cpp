@@ -4,9 +4,8 @@
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
@@ -109,17 +108,17 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 		packet->SetSsrc(Ssrc);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01,
 			 TransportWideCc01Id, /*len*/ 2,
 			 rtpCommon::DataBuffer },
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME,
 			 AbsSendTimeId,			 /*len*/ 3,
 			 rtpCommon::DataBuffer }
 		};
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::ExtensionMapping extensionMapping;
+		RTC::RTP::Types::ExtensionMapping extensionMapping;
 
 		extensionMapping.transportWideCc01 = TransportWideCc01Id;
 		extensionMapping.absSendTime       = AbsSendTimeId;
@@ -467,7 +466,7 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 
 		audioPacket->SetSsrc(Ssrc);
 
-		RTC::RTP::ExtensionMapping extensionMapping;
+		RTC::RTP::Types::ExtensionMapping extensionMapping;
 
 		extensionMapping.transportWideCc01 = TransportWideCc01Id;
 		extensionMapping.absSendTime       = AbsSendTimeId;

@@ -232,6 +232,7 @@ fn audio_producer_options() -> ProducerOptions {
                     ("usedtx", 1_u32.into()),
                     ("foo", "222.222".into()),
                     ("bar", "333".into()),
+                    ("baz", "".into()),
                 ]),
                 rtcp_feedback: vec![],
             }],
@@ -607,6 +608,7 @@ fn consume_succeeds() {
                         ("usedtx", 1_u32.into()),
                         ("foo", "222.222".into()),
                         ("bar", "333".into()),
+                        ("baz", "".into()),
                     ]),
                     rtcp_feedback: vec![],
                 }]
@@ -944,6 +946,7 @@ fn consume_with_enable_rtx_succeeds() {
                     ("usedtx", 1_u32.into()),
                     ("foo", "222.222".into()),
                     ("bar", "333".into()),
+                    ("baz", "".into()),
                 ]),
                 rtcp_feedback: vec![RtcpFeedback::Nack],
             }]
@@ -1300,6 +1303,7 @@ fn dump_succeeds() {
                         ("usedtx", 1_u32.into()),
                         ("foo", "222.222".into()),
                         ("bar", "333".into()),
+                        ("baz", "".into()),
                     ]),
                     rtcp_feedback: vec![],
                 }],
@@ -1546,7 +1550,7 @@ fn get_stats_succeeds() {
                     mime_type: MimeType::Audio(MimeTypeAudio::Opus),
                     clock_rate: 48000,
                     channels: Some(2),
-                    sdp_fmtp_line: Some("bar=333;foo=222.222;usedtx=1;useinbandfec=1".to_string()),
+                    sdp_fmtp_line: Some("bar=333;baz=;foo=222.222;usedtx=1;useinbandfec=1".to_string()),
                 }
             );
 

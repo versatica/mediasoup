@@ -224,11 +224,13 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 		// Update data.
 		if (data.tuple()) {
-			this.#data.tuple = fbsConversions.tupleFromFbs(data.tuple()!);
+			this.#data.tuple = fbsConversions.transportTupleFromFbs(data.tuple()!);
 		}
 
 		if (data.rtcpTuple()) {
-			this.#data.rtcpTuple = fbsConversions.tupleFromFbs(data.rtcpTuple()!);
+			this.#data.rtcpTuple = fbsConversions.transportTupleFromFbs(
+				data.rtcpTuple()!
+			);
 		}
 
 		if (data.srtpParameters()) {
@@ -248,7 +250,9 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const tuple = fbsConversions.tupleFromFbs(notification.tuple()!);
+						const tuple = fbsConversions.transportTupleFromFbs(
+							notification.tuple()!
+						);
 
 						this.#data.tuple = tuple;
 
@@ -265,7 +269,7 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 
 						data!.body(notification);
 
-						const rtcpTuple = fbsConversions.tupleFromFbs(
+						const rtcpTuple = fbsConversions.transportTupleFromFbs(
 							notification.tuple()!
 						);
 

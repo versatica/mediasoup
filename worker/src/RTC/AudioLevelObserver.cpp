@@ -4,7 +4,8 @@
 #include "RTC/AudioLevelObserver.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
+#include <flatbuffers/buffer.h>
 #include <cmath> // std::lround()
 #include <map>   // std::multimap
 #include <vector>
@@ -51,7 +52,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (producer->GetKind() != RTC::RTP::Media::Kind::AUDIO)
+		if (producer->GetKind() != RTC::RTP::Types::MediaKind::AUDIO)
 		{
 			MS_THROW_TYPE_ERROR("not an audio Producer");
 		}

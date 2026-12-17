@@ -2,6 +2,7 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/PlainTransport.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/Consts.hpp"
@@ -9,6 +10,7 @@
 #include "RTC/SCTP/packet/Packet.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
+#include <flatbuffers/flatbuffers.h>
 
 namespace RTC
 {
@@ -44,61 +46,29 @@ namespace RTC
 	      options->base(),
 	      /*requireSctpStateCookieAuthentication*/ true,
 	      /*maxSubchannelsHeaderLen*/ 0),
+	    // This may throw.
+	    listenInfo(FbsConversions::TransportListenInfoFromFbs(options->listenInfo())),
 	    rtcpMux(options->rtcpMux()),
 	    comedia(options->comedia())
 	{
 		MS_TRACE();
 
-		if (options->listenInfo()->protocol() != FBS::RTC::TransportProtocol::UDP)
+		if (this->listenInfo.protocol != RTC::TransportTypes::Protocol::UDP)
 		{
 			MS_THROW_TYPE_ERROR("unsupported listen protocol");
 		}
-
-		this->listenInfo.ip.assign(options->listenInfo()->ip()->str());
-
-		// This may throw.
-		Utils::IP::NormalizeIp(this->listenInfo.ip);
-
-		if (flatbuffers::IsFieldPresent(options->listenInfo(), FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
-		{
-			this->listenInfo.announcedAddress.assign(options->listenInfo()->announcedAddress()->str());
-		}
-
-		this->listenInfo.port               = options->listenInfo()->port();
-		this->listenInfo.portRange.min      = options->listenInfo()->portRange()->min();
-		this->listenInfo.portRange.max      = options->listenInfo()->portRange()->max();
-		this->listenInfo.sendBufferSize     = options->listenInfo()->sendBufferSize();
-		this->listenInfo.recvBufferSize     = options->listenInfo()->recvBufferSize();
-		this->listenInfo.flags.ipv6Only     = options->listenInfo()->flags()->ipv6Only();
-		this->listenInfo.flags.udpReusePort = options->listenInfo()->flags()->udpReusePort();
 
 		if (!this->rtcpMux)
 		{
 			if (flatbuffers::IsFieldPresent(options, FBS::RTC::PlainTransportOptions::VT_RTCPLISTENINFO))
 			{
-				if (options->rtcpListenInfo()->protocol() != FBS::RTC::TransportProtocol::UDP)
+				// This may throw.
+				this->rtcpListenInfo = FbsConversions::TransportListenInfoFromFbs(options->rtcpListenInfo());
+
+				if (this->rtcpListenInfo.protocol != RTC::TransportTypes::Protocol::UDP)
 				{
 					MS_THROW_TYPE_ERROR("unsupported RTCP listen protocol");
 				}
-
-				this->rtcpListenInfo.ip.assign(options->rtcpListenInfo()->ip()->str());
-
-				// This may throw.
-				Utils::IP::NormalizeIp(this->rtcpListenInfo.ip);
-
-				if (flatbuffers::IsFieldPresent(options->rtcpListenInfo(), FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
-				{
-					this->rtcpListenInfo.announcedAddress.assign(
-					  options->rtcpListenInfo()->announcedAddress()->str());
-				}
-
-				this->rtcpListenInfo.port           = options->rtcpListenInfo()->port();
-				this->rtcpListenInfo.portRange.min  = options->rtcpListenInfo()->portRange()->min();
-				this->rtcpListenInfo.portRange.max  = options->rtcpListenInfo()->portRange()->max();
-				this->rtcpListenInfo.sendBufferSize = options->rtcpListenInfo()->sendBufferSize();
-				this->rtcpListenInfo.recvBufferSize = options->rtcpListenInfo()->recvBufferSize();
-				this->rtcpListenInfo.flags.ipv6Only = options->rtcpListenInfo()->flags()->ipv6Only();
-				this->rtcpListenInfo.flags.udpReusePort = options->rtcpListenInfo()->flags()->udpReusePort();
 			}
 			// If `rtcpListenInfo` is not given, just clone `listenInfo`.
 			else
@@ -117,26 +87,26 @@ namespace RTC
 			}
 
 			// NOTE: The SRTP crypto suite may change later on connect().
-			this->srtpCryptoSuite = SrtpSession::CryptoSuiteFromFbs(srtpCryptoSuite.value());
+			this->srtpCryptoSuite = FbsConversions::SrtpCryptoSuiteFromFbs(srtpCryptoSuite.value());
 
 			switch (this->srtpCryptoSuite)
 			{
-				case RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM:
+				case RTC::SRTP::Types::SrtpCryptoSuite::AEAD_AES_256_GCM:
 				{
 					this->srtpMasterLength = SrtpAesGcm256MasterLength;
 
 					break;
 				}
 
-				case RTC::SrtpSession::CryptoSuite::AEAD_AES_128_GCM:
+				case RTC::SRTP::Types::SrtpCryptoSuite::AEAD_AES_128_GCM:
 				{
 					this->srtpMasterLength = SrtpAesGcm128MasterLength;
 
 					break;
 				}
 
-				case RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80:
-				case RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32:
+				case RTC::SRTP::Types::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80:
+				case RTC::SRTP::Types::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_32:
 				{
 					this->srtpMasterLength = SrtpMasterLength;
 
@@ -306,7 +276,7 @@ namespace RTC
 			  this->udpSocket->GetLocalPort(),
 			  /*remoteIp*/ nullptr,
 			  /*remotePort*/ flatbuffers::nullopt,
-			  FBS::RTC::TransportProtocol::UDP);
+			  FBS::RTC::TransportTypes::Protocol::UDP);
 		}
 
 		// Add rtcpTuple.
@@ -330,17 +300,19 @@ namespace RTC
 				  this->rtcpUdpSocket->GetLocalPort(),
 				  /*remoteIp*/ nullptr,
 				  /*remotePort*/ flatbuffers::nullopt,
-				  FBS::RTC::TransportProtocol::UDP);
+				  FBS::RTC::TransportTypes::Protocol::UDP);
 			}
 		}
 
 		// Add srtpParameters.
-		flatbuffers::Offset<FBS::RTC::SrtpParameters> srtpParameters;
+		flatbuffers::Offset<FBS::RTC::SRTP::Types::SrtpParameters> srtpParameters;
 
 		if (HasSrtp())
 		{
-			srtpParameters = FBS::RTC::CreateSrtpParametersDirect(
-			  builder, SrtpSession::CryptoSuiteToFbs(this->srtpCryptoSuite), this->srtpKeyBase64.c_str());
+			srtpParameters = FBS::RTC::SRTP::Types::CreateSrtpParametersDirect(
+			  builder,
+			  FbsConversions::SrtpCryptoSuiteToFbs(this->srtpCryptoSuite),
+			  this->srtpKeyBase64.c_str());
 		}
 
 		// Add base transport dump.
@@ -404,26 +376,27 @@ namespace RTC
 						const auto* const srtpParameters = body->srtpParameters();
 
 						// Update our SRTP crypto suite with the one used by the remote.
-						this->srtpCryptoSuite = SrtpSession::CryptoSuiteFromFbs(srtpParameters->cryptoSuite());
+						this->srtpCryptoSuite =
+						  FbsConversions::SrtpCryptoSuiteFromFbs(srtpParameters->cryptoSuite());
 
 						switch (this->srtpCryptoSuite)
 						{
-							case RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM:
+							case RTC::SRTP::Types::SrtpCryptoSuite::AEAD_AES_256_GCM:
 							{
 								this->srtpMasterLength = SrtpAesGcm256MasterLength;
 
 								break;
 							}
 
-							case RTC::SrtpSession::CryptoSuite::AEAD_AES_128_GCM:
+							case RTC::SRTP::Types::SrtpCryptoSuite::AEAD_AES_128_GCM:
 							{
 								this->srtpMasterLength = SrtpAesGcm128MasterLength;
 
 								break;
 							}
 
-							case RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80:
-							case RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_32:
+							case RTC::SRTP::Types::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80:
+							case RTC::SRTP::Types::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_32:
 							{
 								this->srtpMasterLength = SrtpMasterLength;
 
@@ -457,8 +430,8 @@ namespace RTC
 
 						try
 						{
-							this->srtpSendSession = std::make_unique<RTC::SrtpSession>(
-							  RTC::SrtpSession::Type::OUTBOUND,
+							this->srtpSendSession = std::make_unique<RTC::SRTP::SrtpSession>(
+							  RTC::SRTP::SrtpSession::Type::OUTBOUND,
 							  this->srtpCryptoSuite,
 							  reinterpret_cast<const uint8_t*>(this->srtpKey.c_str()),
 							  this->srtpMasterLength);
@@ -470,8 +443,11 @@ namespace RTC
 
 						try
 						{
-							this->srtpRecvSession = std::make_unique<RTC::SrtpSession>(
-							  RTC::SrtpSession::Type::INBOUND, this->srtpCryptoSuite, srtpKey, this->srtpMasterLength);
+							this->srtpRecvSession = std::make_unique<RTC::SRTP::SrtpSession>(
+							  RTC::SRTP::SrtpSession::Type::INBOUND,
+							  this->srtpCryptoSuite,
+							  srtpKey,
+							  this->srtpMasterLength);
 						}
 						catch (const MediaSoupError& error)
 						{
@@ -634,7 +610,7 @@ namespace RTC
 
 				flatbuffers::Offset<FBS::RTC::TransportTuple> tupleOffset;
 				flatbuffers::Offset<FBS::RTC::TransportTuple> rtcpTupleOffset;
-				flatbuffers::Offset<FBS::RTC::SrtpParameters> srtpParametersOffset;
+				flatbuffers::Offset<FBS::RTC::SRTP::Types::SrtpParameters> srtpParametersOffset;
 
 				if (this->tuple)
 				{
@@ -648,9 +624,9 @@ namespace RTC
 
 				if (HasSrtp())
 				{
-					srtpParametersOffset = FBS::RTC::CreateSrtpParametersDirect(
+					srtpParametersOffset = FBS::RTC::SRTP::Types::CreateSrtpParametersDirect(
 					  request->GetBufferBuilder(),
-					  SrtpSession::CryptoSuiteToFbs(this->srtpCryptoSuite),
+					  FbsConversions::SrtpCryptoSuiteToFbs(this->srtpCryptoSuite),
 					  this->srtpKeyBase64.c_str());
 				}
 

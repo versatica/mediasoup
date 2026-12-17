@@ -23,7 +23,6 @@ import { DataProducerGetStatsRequest as FbsDataProducerGetStatsRequest } from '.
 import { DataProducerPauseRequest as FbsDataProducerPauseRequest } from './fbs/rtc/data-producer-pause-request';
 import { DataProducerResumeRequest as FbsDataProducerResumeRequest } from './fbs/rtc/data-producer-resume-request';
 import { DataProducerSendNotification as FbsDataProducerSendNotification } from './fbs/rtc/data-producer-send-notification';
-import { DataProducerType as FbsDataProducerType } from './fbs/rtc/data-producer-type';
 import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
 import { TransportCloseDataProducerRequestT as FbsTransportCloseDataProducerRequestT } from './fbs/rtc/transport-close-data-producer-request';
 
@@ -198,7 +197,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 
 		response.body(produceResponse);
 
-		return parseDataProducerDumpResponse(produceResponse);
+		return fbsConversions.dataProducerDumpFromFbs(produceResponse);
 	}
 
 	async getStats(): Promise<DataProducerStats[]> {
@@ -353,52 +352,4 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-export function dataProducerTypeToFbs(
-	type: DataProducerType
-): FbsDataProducerType {
-	switch (type) {
-		case 'sctp': {
-			return FbsDataProducerType.SCTP;
-		}
-
-		case 'direct': {
-			return FbsDataProducerType.DIRECT;
-		}
-
-		default: {
-			throw new TypeError('invalid DataConsumerType: ${type}');
-		}
-	}
-}
-
-function dataProducerTypeFromFbs(type: FbsDataProducerType): DataProducerType {
-	switch (type) {
-		case FbsDataProducerType.SCTP: {
-			return 'sctp';
-		}
-
-		case FbsDataProducerType.DIRECT: {
-			return 'direct';
-		}
-	}
-}
-
-export function parseDataProducerDumpResponse(
-	data: FbsDataProducerDump
-): DataProducerDump {
-	return {
-		id: data.id()!,
-		type: dataProducerTypeFromFbs(data.type()),
-		sctpStreamParameters:
-			data.sctpStreamParameters() !== null
-				? fbsConversions.sctpStreamParametersFromFbs(
-						data.sctpStreamParameters()!
-					)
-				: undefined,
-		label: data.label()!,
-		protocol: data.protocol()!,
-		paused: data.paused(),
-	};
 }

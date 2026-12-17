@@ -29,7 +29,7 @@ import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/chann
 import { PipeTransportConnectRequest as FbsPipeTransportConnectRequest } from './fbs/rtc/pipe-transport-connect-request';
 import { PipeTransportConnectResponse as FbsPipeTransportConnectResponse } from './fbs/rtc/pipe-transport-connect-response';
 import { PipeTransportDump as FbsPipeTransportDump } from './fbs/rtc/pipe-transport-dump';
-import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/rtp-parameters-type';
+import { RtpParametersType as FbsRtpParametersType } from './fbs/rtc/rtp/types/rtp-parameters-type';
 import { TransportConsumeRequest as FbsTransportConsumeRequest } from './fbs/rtc/transport-consume-request';
 import { TransportConsumeResponse as FbsTransportConsumeResponse } from './fbs/rtc/transport-consume-response';
 import { TransportDumpRequest as FbsTransportDumpRequest } from './fbs/rtc/transport-dump-request';
@@ -215,7 +215,7 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 
 		// Update data.
 		if (data.tuple()) {
-			this.#data.tuple = fbsConversions.tupleFromFbs(data.tuple()!);
+			this.#data.tuple = fbsConversions.transportTupleFromFbs(data.tuple()!);
 		}
 	}
 
@@ -253,14 +253,11 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 			builder,
 			rtpParameters
 		);
-		let consumableRtpEncodingsOffset: number | undefined;
-
-		if (producer.consumableRtpParameters.encodings) {
-			consumableRtpEncodingsOffset = fbsConversions.rtpEncodingParametersToFbs(
+		const consumableRtpEncodingsOffset =
+			fbsConversions.rtpEncodingParametersToFbs(
 				builder,
 				producer.consumableRtpParameters.encodings
 			);
-		}
 
 		FbsTransportConsumeRequest.startTransportConsumeRequest(builder);
 		FbsTransportConsumeRequest.addConsumerId(builder, consumerIdOffset);
@@ -271,13 +268,10 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 		);
 		FbsTransportConsumeRequest.addRtpParameters(builder, rtpParametersOffset);
 		FbsTransportConsumeRequest.addType(builder, FbsRtpParametersType.PIPE);
-
-		if (consumableRtpEncodingsOffset) {
-			FbsTransportConsumeRequest.addConsumableRtpEncodings(
-				builder,
-				consumableRtpEncodingsOffset
-			);
-		}
+		FbsTransportConsumeRequest.addConsumableRtpEncodings(
+			builder,
+			consumableRtpEncodingsOffset
+		);
 
 		const requestOffset =
 			FbsTransportConsumeRequest.endTransportConsumeRequest(builder);
@@ -292,8 +286,6 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 		const consumeResponse = new FbsTransportConsumeResponse();
 
 		response.body(consumeResponse);
-
-		const status = consumeResponse.unpack();
 
 		const data = {
 			producerId,
@@ -310,8 +302,8 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 			data,
 			channel: this.channel,
 			appData,
-			paused: status.paused,
-			producerPaused: status.producerPaused,
+			paused: consumeResponse.paused(),
+			producerPaused: consumeResponse.producerPaused(),
 		});
 
 		this.consumers.set(consumer.id, consumer);

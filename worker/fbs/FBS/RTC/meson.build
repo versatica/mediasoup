@@ -15,5 +15,7 @@ flatbuffers_generators += custom_target('flatbuffers-generator-FBS-RTC',
 )
 
 subdir('ICE')
+subdir('DTLS')
 subdir('RTP')
+subdir('SRTP')
 subdir('SCTP')

@@ -3,6 +3,8 @@
 
 #include "common.hpp"
 #include <FBS/RTC/StatsCollector.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <vector>
 
 namespace RTC

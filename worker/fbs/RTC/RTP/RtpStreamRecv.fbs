@@ -1,13 +1,6 @@
-include "rtpDictionaries.fbs";
-include "RtpStream.fbs";
-include "RtxStreamRecv.fbs";
+include "RtpTypes.fbs";
 
 namespace FBS.RTC.RTP;
-
-table RtpStreamRecvDump {
-    base: RtpStreamBaseDump (required);
-    rtx_stream: RtxStreamRecvDump;
-}
 
 table BitrateByLayer {
     layer: string (required);
@@ -20,7 +13,7 @@ table InboundRtpStats {
     transport_id: string (required);
     codec_id: string (required);
     ssrc: uint32;
-    kind: MediaKind;
+    kind: FBS.RTC.RTP.Types.MediaKind;
     remote_id: string;
     mid: string;
     rid: string;
@@ -51,7 +44,7 @@ table RemoteOutboundRtpStats {
     transport_id: string (required);
     codec_id: string (required);
     ssrc: uint32;
-    kind: MediaKind;
+    kind: FBS.RTC.RTP.Types.MediaKind;
     local_id: string (required);
     packets_sent: uint64;
     bytes_sent: uint64;

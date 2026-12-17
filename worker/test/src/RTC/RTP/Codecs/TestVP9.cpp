@@ -6,7 +6,7 @@
 #include "RTC/RTP/Codecs/Tools.hpp"
 #include "RTC/RTP/Codecs/VP9.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy()
@@ -17,7 +17,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 {
 	constexpr uint16_t MaxPictureId = (uint32_t{ 1 } << 15) - 1;
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR) };
 
 	const auto createVP9PayloadDescriptor =
 	  [](uint8_t* buffer, size_t bufferLen, uint16_t pictureId, uint8_t tlIndex)
@@ -97,7 +97,7 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 		std::memcpy(value, dependencyDescriptor, len);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, reservedLen,
 			 value }
 		};
@@ -225,13 +225,11 @@ SCENARIO("process VP9 payload descriptor", "[rtp][codecs][vp9]")
 	// chooses its spatial layer and its target spatial layer is never set.
 	SECTION("a simulcast Consumer filters no spatial layer")
 	{
-		RTC::RTP::RtpCodecMimeType mimeType;
-
-		mimeType.SetMimeType("video/VP9");
+		const RTC::RTP::Types::RtpCodecMimeType mimeType("video/VP9");
 
 		REQUIRE(
 		  RTC::RTP::Codecs::Tools::IsValidTypeForCodec(
-		    RTC::RTP::RtpParameters::Type::SIMULCAST, mimeType));
+		    RTC::RTP::Types::RtpParametersType::SIMULCAST, mimeType));
 
 		const RTC::RTP::Codecs::EncodingContext::Params params{ .spatialLayers  = 3,
 		                                                        .temporalLayers = 3,

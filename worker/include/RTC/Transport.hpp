@@ -17,9 +17,9 @@
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "RTC/RemoteCaptureTimeEstimator.hpp"
 #include "RTC/RtpListener.hpp"
@@ -30,11 +30,14 @@
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include "RTC/SctpListener.hpp"
 #include "RTC/StatsCollector.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/Transport.h>
 #ifdef MS_RTC_LOGGER_SEND_BURST
 #include "RTC/RtcLogger/SendBurst.hpp"
 #endif
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <span>
 #include <string>
@@ -151,39 +154,6 @@ namespace RTC
 			virtual void OnTransportListenServerClosed(RTC::Transport* transport) = 0;
 		};
 
-	public:
-		struct SocketFlags
-		{
-			bool ipv6Only{ false };
-			bool udpReusePort{ false };
-		};
-
-	public:
-		struct PortRange
-		{
-			uint16_t min{ 0 };
-			uint16_t max{ 0 };
-		};
-
-	public:
-		struct ListenInfo
-		{
-			std::string ip;
-			std::string announcedAddress;
-			uint16_t port{ 0 };
-			PortRange portRange;
-			SocketFlags flags;
-			uint32_t sendBufferSize{ 0 };
-			uint32_t recvBufferSize{ 0 };
-		};
-
-	private:
-		struct TraceEventTypes
-		{
-			bool probation{ false };
-			bool bwe{ false };
-		};
-
 	private:
 		/**
 		 * RTCP Receiver Reference Time Extended Report received from a remote
@@ -296,34 +266,34 @@ namespace RTC
 		virtual bool IsPipe() const = 0;
 
 		virtual RTC::Producer* AssertAndGetProducerById(
-		  const std::string& producerId, const std::string& method) const final;
+		  const std::string& producerId, std::string_view method) const final;
 
 		virtual RTC::Consumer* AssertAndGetConsumerById(
-		  const std::string& consumerId, const std::string& method) const final;
+		  const std::string& consumerId, std::string_view method) const final;
 
 		virtual RTC::Consumer* GetConsumerByMediaSsrc(uint32_t ssrc) const final;
 
 		virtual RTC::Consumer* GetConsumerByRtxSsrc(uint32_t ssrc) const final;
 
 		virtual RTC::DataProducer* AssertAndGetDataProducerById(
-		  const std::string& dataProducerId, const std::string& method) const final;
+		  const std::string& dataProducerId, std::string_view method) const final;
 
 		virtual RTC::DataConsumer* AssertAndGetDataConsumerById(
-		  const std::string& dataConsumerId, const std::string& method) const final;
+		  const std::string& dataConsumerId, std::string_view method) const final;
 
 		virtual RTC::DataConsumer* GetSctpDataConsumerByStreamId(uint16_t streamId) const final;
 
-		virtual void CheckNoProducer(const std::string& producerId, const std::string& method) const final;
+		virtual void CheckNoProducer(const std::string& producerId, std::string_view method) const final;
 
-		virtual void CheckNoConsumer(const std::string& consumerId, const std::string& method) const final;
+		virtual void CheckNoConsumer(const std::string& consumerId, std::string_view method) const final;
 
 		virtual void CheckNoDataProducer(
-		  const std::string& dataProducerId, const std::string& method) const final;
+		  const std::string& dataProducerId, std::string_view method) const final;
 
 		virtual void CheckNoDataConsumer(
-		  const std::string& dataConsumerId, const std::string& method) const final;
+		  const std::string& dataConsumerId, std::string_view method) const final;
 
-		virtual void CheckNoSctpDataConsumer(uint16_t streamId, const std::string& method) const final;
+		virtual void CheckNoSctpDataConsumer(uint16_t streamId, std::string_view method) const final;
 
 		virtual bool IsConnected() const = 0;
 
@@ -619,7 +589,7 @@ namespace RTC
 		 */
 		const bool direct;
 		bool isDestroying{ false };
-		RTC::RTP::ExtensionMapping recvRtpExtensionMapping;
+		RTC::RTP::Types::ExtensionMapping recvRtpExtensionMapping;
 		RTC::RtpListener rtpListener;
 		RTC::SctpListener sctpListener;
 		RTC::RateCalculator recvTransmission;
@@ -670,7 +640,7 @@ namespace RTC
 		 * For SCTP capable transports.
 		 */
 		const size_t sctpPerStreamSendQueueLimit;
-		TraceEventTypes traceEventTypes;
+		RTC::TransportTypes::TraceEventTypes traceEventTypes;
 #ifdef MS_RTC_LOGGER_SEND_BURST
 		RTC::RtcLogger::SendBurst sendBurstLogger;
 		const std::unique_ptr<TimerHandleInterface> sendBurstLoggerTimer;

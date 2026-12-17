@@ -3,9 +3,11 @@
 
 #include "common.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/RTP/RtpStream.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 #include <vector>
 
@@ -61,7 +63,7 @@ namespace RTC
 				size_t encodingIdx{ 0 };
 				uint32_t ssrc{ 0 };
 				uint8_t payloadType{ 0 };
-				RTC::RTP::RtpCodecMimeType mimeType;
+				RTC::RTP::Types::RtpCodecMimeType mimeType;
 				uint32_t clockRate{ 0 };
 				std::string rid;
 				std::string cname;
@@ -121,6 +123,9 @@ namespace RTC
 			virtual ~RtpStream();
 
 		public:
+			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamDump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const;
+
 			uint32_t GetEncodingIdx() const
 			{
 				return this->params.encodingIdx;
@@ -136,7 +141,7 @@ namespace RTC
 				return this->params.payloadType;
 			}
 
-			const RTC::RTP::RtpCodecMimeType& GetMimeType() const
+			const RTC::RTP::Types::RtpCodecMimeType& GetMimeType() const
 			{
 				return this->params.mimeType;
 			}
@@ -282,9 +287,6 @@ namespace RTC
 			}
 
 		protected:
-			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamBaseDump> FillBufferBase(
-			  flatbuffers::FlatBufferBuilder& builder) const;
-
 			bool UpdateSeq(const RTP::Packet* packet);
 
 			/**

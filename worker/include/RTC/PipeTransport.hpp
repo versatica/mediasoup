@@ -5,12 +5,15 @@
 #include "handles/SendCallbacks.hpp"
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
-#include "RTC/SrtpSession.hpp"
+#include "RTC/SRTP/SrtpSession.hpp"
 #include "RTC/Transport.hpp"
 #include "RTC/TransportTuple.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/PipeTransport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <uv.h>
 #include <string>
 
@@ -22,8 +25,8 @@ namespace RTC
 		/**
 		 * `PipeTransport` just allows AEAD_AES_256_GCM SRTP crypto suite.
 		 */
-		static constexpr RTC::SrtpSession::CryptoSuite SrtpCryptoSuite{
-			RTC::SrtpSession::CryptoSuite::AEAD_AES_256_GCM
+		static constexpr RTC::SRTP::Types::SrtpCryptoSuite SrtpCryptoSuite{
+			RTC::SRTP::Types::SrtpCryptoSuite::AEAD_AES_256_GCM
 		};
 		/**
 		 * Master length of AEAD_AES_256_GCM.
@@ -121,9 +124,9 @@ namespace RTC
 	private:
 		std::unique_ptr<RTC::UdpSocket> udpSocket;
 		std::unique_ptr<RTC::TransportTuple> tuple;
-		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
-		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
-		ListenInfo listenInfo;
+		std::unique_ptr<RTC::SRTP::SrtpSession> srtpRecvSession;
+		std::unique_ptr<RTC::SRTP::SrtpSession> srtpSendSession;
+		RTC::TransportTypes::ListenInfo listenInfo;
 		sockaddr_storage remoteAddrStorage{};
 		const bool rtx;
 		std::string srtpKey;

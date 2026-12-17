@@ -4,6 +4,7 @@
 #include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include <flatbuffers/string.h>
 #include <vector>
 
 namespace mocks

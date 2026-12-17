@@ -378,3 +378,21 @@ export type RtcpParameters = {
 	 */
 	reducedSize?: boolean;
 };
+
+/**
+ * Ids of the RTP header extensions read from RTP packets. An extension that is
+ * not mapped has no id.
+ */
+export type RtpExtensionMapping = {
+	mid?: number;
+	rid?: number;
+	rrid?: number;
+	absSendTime?: number;
+	transportWideCc01?: number;
+	ssrcAudioLevel?: number;
+	dependencyDescriptor?: number;
+	videoOrientation?: number;
+	absCaptureTime?: number;
+	playoutDelay?: number;
+	mediasoupPacketId?: number;
+};

@@ -1,0 +1,6 @@
+namespace FBS.RTC.DataProducerTypes;
+
+enum Type: uint8 {
+    SCTP = 0,
+    DIRECT
+}

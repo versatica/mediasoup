@@ -5,6 +5,7 @@
 // TODO: We should have a ChannelSocketInterface class instead.
 #include "channel/ChannelSocket.hpp"
 #include <FBS/channel/ChannelMessageRegistrator.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 

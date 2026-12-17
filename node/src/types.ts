@@ -15,6 +15,7 @@ export type * from './RtpObserverTypes';
 export type * from './ActiveSpeakerObserverTypes';
 export type * from './AudioLevelObserverTypes';
 export type * from './rtpParametersTypes';
+export type * from './rtpTypes';
 export type * from './statsTypes';
 export type * from './sctpParametersTypes';
 export type * from './srtpParametersTypes';

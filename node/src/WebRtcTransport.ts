@@ -314,7 +314,7 @@ export class WebRtcTransportImpl<
 
 						data!.body(notification);
 
-						const iceSelectedTuple = fbsConversions.tupleFromFbs(
+						const iceSelectedTuple = fbsConversions.transportTupleFromFbs(
 							notification.tuple()!
 						);
 

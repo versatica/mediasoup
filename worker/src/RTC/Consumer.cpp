@@ -2,6 +2,7 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/Consumer.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/Consts.hpp"
@@ -14,6 +15,8 @@
 #ifdef MS_RTC_LOGGER_RTP
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #endif
+#include <FBS/RTC/ConsumerTypes.h>
+#include <flatbuffers/flatbuffers.h>
 #include <limits> // std::numeric_limits
 
 namespace RTC
@@ -73,13 +76,17 @@ namespace RTC
 	    producerId(producerId),
 	    shared(shared),
 	    listener(listener),
-	    kind(static_cast<RTC::RTP::Media::Kind>(data->kind())),
+	    // This may throw.
+	    kind(FbsConversions::MediaKindFromFbs(data->kind())),
 	    // This may throw.
 	    rtpParameters(data->rtpParameters()),
 	    maxRtcpIntervalMs(
-	      this->kind == RTC::RTP::Media::Kind::AUDIO ? RTC::Consts::MaxAudioRtcpIntervalMs
-				                                           : RTC::Consts::MaxVideoRtcpIntervalMs),
-	    pipe(data->type() == FBS::RTC::RTP::RtpParametersType::PIPE),
+	      this->kind == RTC::RTP::Types::MediaKind::AUDIO ? RTC::Consts::MaxAudioRtcpIntervalMs
+				                                                : RTC::Consts::MaxVideoRtcpIntervalMs),
+	    // This may throw.
+	    pipe(
+	      FbsConversions::RtpParametersTypeFromFbs(data->type()) ==
+	      RTC::RTP::Types::RtpParametersType::PIPE),
 	    paused(data->paused())
 	{
 		MS_TRACE();
@@ -102,11 +109,11 @@ namespace RTC
 		// All encodings must have SSRCs.
 		for (const auto& encoding : this->rtpParameters.encodings)
 		{
-			if (encoding.ssrc == 0)
+			if (!encoding.ssrc.has_value())
 			{
 				MS_THROW_TYPE_ERROR("invalid encoding in rtpParameters (missing ssrc)");
 			}
-			else if (encoding.hasRtx && encoding.rtx.ssrc == 0)
+			else if (encoding.rtx.has_value() && encoding.rtx.value().ssrc == 0)
 			{
 				MS_THROW_TYPE_ERROR("invalid encoding in rtpParameters (missing rtx.ssrc)");
 			}
@@ -128,13 +135,13 @@ namespace RTC
 
 		for (const auto* entry : *data->consumableRtpEncodings())
 		{
-			// This may throw due the constructor of RTC::RTP::RtpEncodingParameters.
+			// This may throw due the constructor of RTC::RTP::Types::RtpEncodingParameters.
 			this->consumableRtpEncodings.emplace_back(entry);
 
 			// Verify that it has ssrc field.
 			const auto& encoding = this->consumableRtpEncodings.back();
 
-			if (encoding.ssrc == 0)
+			if (!encoding.ssrc.has_value())
 			{
 				MS_THROW_TYPE_ERROR("wrong encoding in consumableRtpEncodings (missing ssrc)");
 			}
@@ -155,63 +162,63 @@ namespace RTC
 				MS_THROW_TYPE_ERROR("RTP extension id cannot be 0");
 			}
 
-			if (this->rtpExtensionMapping.mid == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::MID)
+			if (this->rtpExtensionMapping.mid == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::MID)
 			{
 				this->rtpExtensionMapping.mid = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.rid == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID)
+			if (this->rtpExtensionMapping.rid == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::RTP_STREAM_ID)
 			{
 				this->rtpExtensionMapping.rid = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.rrid == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID)
+			if (this->rtpExtensionMapping.rrid == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::REPAIRED_RTP_STREAM_ID)
 			{
 				this->rtpExtensionMapping.rrid = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.absSendTime == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME)
+			if (this->rtpExtensionMapping.absSendTime == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME)
 			{
 				this->rtpExtensionMapping.absSendTime = exten.id;
 			}
 
 			if (
 			  this->rtpExtensionMapping.transportWideCc01 == 0 &&
-			  exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01)
+			  exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01)
 			{
 				this->rtpExtensionMapping.transportWideCc01 = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.ssrcAudioLevel == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL)
+			if (this->rtpExtensionMapping.ssrcAudioLevel == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::SSRC_AUDIO_LEVEL)
 			{
 				this->rtpExtensionMapping.ssrcAudioLevel = exten.id;
 			}
 
 			if (
 			  this->rtpExtensionMapping.dependencyDescriptor == 0 &&
-			  exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR)
+			  exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR)
 			{
 				this->rtpExtensionMapping.dependencyDescriptor = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.videoOrientation == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION)
+			if (this->rtpExtensionMapping.videoOrientation == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::VIDEO_ORIENTATION)
 			{
 				this->rtpExtensionMapping.videoOrientation = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.absCaptureTime == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME)
+			if (this->rtpExtensionMapping.absCaptureTime == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_CAPTURE_TIME)
 			{
 				this->rtpExtensionMapping.absCaptureTime = exten.id;
 			}
 
-			if (this->rtpExtensionMapping.playoutDelay == 0 && exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY)
+			if (this->rtpExtensionMapping.playoutDelay == 0 && exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::PLAYOUT_DELAY)
 			{
 				this->rtpExtensionMapping.playoutDelay = exten.id;
 			}
 
 			if (
 			  this->rtpExtensionMapping.mediasoupPacketId == 0 &&
-			  exten.type == RTC::RTP::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID)
+			  exten.type == RTC::RTP::Types::RtpHeaderExtensionUriType::MEDIASOUP_PACKET_ID)
 			{
 				this->rtpExtensionMapping.mediasoupPacketId = exten.id;
 			}
@@ -222,7 +229,7 @@ namespace RTC
 		{
 			if (codec.mimeType.IsMediaCodec())
 			{
-				// NOTE: RTC::RTP::RtpCodecParameters constructor validates that payloadType
+				// NOTE: RTC::RTP::Types::RtpCodecParameters constructor validates that payloadType
 				// is <= 127.
 				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 				this->supportedCodecPayloadTypes[codec.payloadType] = true;
@@ -232,15 +239,15 @@ namespace RTC
 		// Fill media SSRCs vector.
 		for (const auto& encoding : this->rtpParameters.encodings)
 		{
-			this->mediaSsrcs.push_back(encoding.ssrc);
+			this->mediaSsrcs.push_back(encoding.ssrc.value());
 		}
 
 		// Fill RTX SSRCs vector.
 		for (const auto& encoding : this->rtpParameters.encodings)
 		{
-			if (encoding.hasRtx)
+			if (encoding.rtx.has_value())
 			{
-				this->rtxSsrcs.push_back(encoding.rtx.ssrc);
+				this->rtxSsrcs.push_back(encoding.rtx.value().ssrc);
 			}
 		}
 
@@ -248,8 +255,8 @@ namespace RTC
 		const auto& encoding = this->rtpParameters.encodings[0];
 
 		// Determine keyFrameSupported.
-		const auto* const mediaCodec = this->rtpParameters.GetCodecForEncoding(encoding);
-		const bool keyFrameSupported = RTC::RTP::Codecs::Tools::CanBeKeyFrame(mediaCodec->mimeType);
+		const auto& mediaCodec       = this->rtpParameters.GetCodecForEncoding(encoding);
+		const bool keyFrameSupported = RTC::RTP::Codecs::Tools::CanBeKeyFrame(mediaCodec.mimeType);
 
 		// Build preferred layers from FBS data.
 		RTC::ConsumerTypes::VideoLayers preferredLayers;
@@ -257,27 +264,27 @@ namespace RTC
 		// Derive the stream type from consumableRtpEncodings.
 		if (this->pipe)
 		{
-			this->type = RTC::RTP::RtpParameters::Type::PIPE;
+			this->type = RTC::RTP::Types::RtpParametersType::PIPE;
 		}
 		else if (this->consumableRtpEncodings.size() > 1)
 		{
-			this->type = RTC::RTP::RtpParameters::Type::SIMULCAST;
+			this->type = RTC::RTP::Types::RtpParametersType::SIMULCAST;
 		}
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		else if (this->consumableRtpEncodings[0].spatialLayers > 1 || this->consumableRtpEncodings[0].temporalLayers > 1)
 		{
 			// Single encoding with multiple layers is always SVC.
-			this->type = RTC::RTP::RtpParameters::Type::SVC;
+			this->type = RTC::RTP::Types::RtpParametersType::SVC;
 		}
 		else
 		{
-			this->type = RTC::RTP::RtpParameters::Type::SIMPLE;
+			this->type = RTC::RTP::Types::RtpParametersType::SIMPLE;
 		}
 
 		// Create the appropriate ProducerStreamManager subclass based on type.
 		switch (this->type)
 		{
-			case RTC::RTP::RtpParameters::Type::SIMPLE:
+			case RTC::RTP::Types::RtpParametersType::SIMPLE:
 			{
 				// Ensure there is a single encoding.
 				if (this->consumableRtpEncodings.size() != 1)
@@ -289,15 +296,15 @@ namespace RTC
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext;
 
 				if (
-				  mediaCodec->mimeType.type == RTC::RTP::RtpCodecMimeType::Type::AUDIO &&
-				  (mediaCodec->mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::OPUS ||
-					 mediaCodec->mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS))
+				  mediaCodec.mimeType.GetType() == RTC::RTP::Types::MediaKind::AUDIO &&
+				  (mediaCodec.mimeType.GetSubtype() == RTC::RTP::Types::RtpCodecMimeSubtype::OPUS ||
+					 mediaCodec.mimeType.GetSubtype() == RTC::RTP::Types::RtpCodecMimeSubtype::MULTIOPUS))
 				{
 					const RTC::RTP::Codecs::EncodingContext::Params params{ .preferDependencyDescriptor =
 					                                                          PrefersDependencyDescriptor() };
 
 					encodingContext.reset(
-					  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
+					  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec.mimeType, params));
 
 					// ignoreDtx is set to false by default.
 					encodingContext->SetIgnoreDtx(data->ignoreDtx());
@@ -315,7 +322,7 @@ namespace RTC
 				break;
 			}
 
-			case RTC::RTP::RtpParameters::Type::SIMULCAST:
+			case RTC::RTP::Types::RtpParametersType::SIMULCAST:
 			{
 				// We allow a single encoding in simulcast (so we can enable temporal
 				// layers with a single simulcast stream).
@@ -364,10 +371,10 @@ namespace RTC
 				}
 
 				// Create the encoding context.
-				if (!RTC::RTP::Codecs::Tools::IsValidTypeForCodec(this->type, mediaCodec->mimeType))
+				if (!RTC::RTP::Codecs::Tools::IsValidTypeForCodec(this->type, mediaCodec.mimeType))
 				{
 					MS_THROW_TYPE_ERROR(
-					  "%s codec not supported for simulcast", mediaCodec->mimeType.ToString().c_str());
+					  "%s codec not supported for simulcast", mediaCodec.mimeType.ToString().c_str());
 				}
 
 				const RTC::RTP::Codecs::EncodingContext::Params params{
@@ -378,7 +385,7 @@ namespace RTC
 				};
 
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext(
-				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
+				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec.mimeType, params));
 
 				MS_ASSERT(encodingContext, "no encoding context for this codec");
 
@@ -394,7 +401,7 @@ namespace RTC
 				break;
 			}
 
-			case RTC::RTP::RtpParameters::Type::SVC:
+			case RTC::RTP::Types::RtpParametersType::SVC:
 			{
 				// Ensure there is a single encoding.
 				if (this->consumableRtpEncodings.size() != 1)
@@ -444,10 +451,10 @@ namespace RTC
 				}
 
 				// Create the encoding context.
-				if (!RTC::RTP::Codecs::Tools::IsValidTypeForCodec(this->type, mediaCodec->mimeType))
+				if (!RTC::RTP::Codecs::Tools::IsValidTypeForCodec(this->type, mediaCodec.mimeType))
 				{
 					MS_THROW_TYPE_ERROR(
-					  "%s codec not supported for svc", mediaCodec->mimeType.ToString().c_str());
+					  "%s codec not supported for svc", mediaCodec.mimeType.ToString().c_str());
 				}
 
 				const RTC::RTP::Codecs::EncodingContext::Params params{
@@ -458,7 +465,7 @@ namespace RTC
 				};
 
 				std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext(
-				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec->mimeType, params));
+				  RTC::RTP::Codecs::Tools::CreateEncodingContext(mediaCodec.mimeType, params));
 
 				MS_ASSERT(encodingContext, "no encoding context for this codec");
 
@@ -474,7 +481,7 @@ namespace RTC
 				break;
 			}
 
-			case RTC::RTP::RtpParameters::Type::PIPE:
+			case RTC::RTP::Types::RtpParametersType::PIPE:
 			{
 				// Pipe consumer: no layer management, N streams.
 				this->producerStreamManager = std::make_unique<PipeProducerStreamManager>(
@@ -521,7 +528,7 @@ namespace RTC
 		const auto rtpParametersOffset = this->rtpParameters.FillBuffer(builder);
 
 		// Add consumableRtpEncodings.
-		std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpEncodingParameters>> consumableRtpEncodingsOffsets;
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::RtpEncodingParameters>> consumableRtpEncodingsOffsets;
 
 		consumableRtpEncodingsOffsets.reserve(this->consumableRtpEncodings.size());
 
@@ -543,31 +550,11 @@ namespace RTC
 		}
 
 		// Add traceEventTypes.
-		std::vector<FBS::RTC::ConsumerTraceEventType> traceEventTypesVector;
-
-		if (this->traceEventTypes.rtp)
-		{
-			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::RTP);
-		}
-		if (this->traceEventTypes.keyframe)
-		{
-			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::KEYFRAME);
-		}
-		if (this->traceEventTypes.nack)
-		{
-			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::NACK);
-		}
-		if (this->traceEventTypes.pli)
-		{
-			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::PLI);
-		}
-		if (this->traceEventTypes.fir)
-		{
-			traceEventTypesVector.emplace_back(FBS::RTC::ConsumerTraceEventType::FIR);
-		}
+		const auto traceEventTypesVector =
+		  FbsConversions::ConsumerTraceEventTypesToFbs(this->traceEventTypes);
 
 		// Add rtpStreams.
-		std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpStreamSendDump>> rtpStreams;
+		std::vector<flatbuffers::Offset<FBS::RTC::RTP::RtpStreamDump>> rtpStreams;
 
 		rtpStreams.reserve(this->rtpStreams.size());
 
@@ -581,10 +568,9 @@ namespace RTC
 		return FBS::RTC::CreateConsumerDumpDirect(
 		  builder,
 		  this->id.c_str(),
-		  RTC::RTP::RtpParameters::TypeToFbs(this->type),
+		  FbsConversions::RtpParametersTypeToFbs(this->type),
 		  this->producerId.c_str(),
-		  this->kind == RTC::RTP::Media::Kind::AUDIO ? FBS::RTC::RTP::MediaKind::AUDIO
-			                                           : FBS::RTC::RTP::MediaKind::VIDEO,
+		  FbsConversions::MediaKindToFbs(this->kind),
 		  rtpParametersOffset,
 		  std::addressof(consumableRtpEncodingsOffsets),
 		  std::addressof(supportedCodecPayloadTypesVector),
@@ -616,15 +602,15 @@ namespace RTC
 		for (size_t i{ 0 }; i < this->rtpStreams.size(); ++i)
 		{
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-			const auto& encoding    = this->rtpParameters.encodings[i];
-			const auto* const codec = this->rtpParameters.GetCodecForEncoding(encoding);
-			const auto it           = std::ranges::find_if(
+			const auto& encoding = this->rtpParameters.encodings[i];
+			const auto& codec    = this->rtpParameters.GetCodecForEncoding(encoding);
+			const auto it        = std::ranges::find_if(
 			  codecStatsIds,
-			  [codec](const std::pair<uint8_t, std::string>& entry) -> bool
+			  [&codec](const std::pair<uint8_t, std::string>& entry) -> bool
 			  {
 				  const auto& [payloadType, statsId] = entry;
 
-				  return payloadType == codec->payloadType;
+				  return payloadType == codec.payloadType;
 			  });
 
 			std::string codecStatsId;
@@ -638,9 +624,9 @@ namespace RTC
 			else
 			{
 				codecStatsId =
-				  codec->FillBufferStats(builder, statsCollector, nowMs, this->transportStatsId, this->id);
+				  codec.FillBufferStats(builder, statsCollector, nowMs, this->transportStatsId, this->id);
 
-				codecStatsIds.emplace_back(codec->payloadType, codecStatsId);
+				codecStatsIds.emplace_back(codec.payloadType, codecStatsId);
 			}
 
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
@@ -704,11 +690,11 @@ namespace RTC
 				{
 					if (this->pipe)
 					{
-						if (this->kind == RTC::RTP::Media::Kind::VIDEO)
+						if (this->kind == RTC::RTP::Types::MediaKind::VIDEO)
 						{
 							for (const auto& consumableRtpEncoding : this->consumableRtpEncodings)
 							{
-								const uint32_t mappedSsrc = consumableRtpEncoding.ssrc;
+								const uint32_t mappedSsrc = consumableRtpEncoding.ssrc.value();
 
 								this->listener->OnConsumerKeyFrameRequested(this, mappedSsrc);
 							}
@@ -728,7 +714,7 @@ namespace RTC
 			case Channel::ChannelRequest::Method::ConsumerSetPreferredLayers:
 			{
 				// Simple consumers and pipes have no layers concept.
-				if (this->type == RTC::RTP::RtpParameters::Type::SIMPLE || this->pipe)
+				if (this->type == RTC::RTP::Types::RtpParametersType::SIMPLE || this->pipe)
 				{
 					// Accept with empty preferred layers object.
 					const auto responseOffset =
@@ -893,51 +879,8 @@ namespace RTC
 			{
 				const auto* const body = request->data->body_as<FBS::RTC::ConsumerEnableTraceEventRequest>();
 
-				// Reset `traceEventTypes`.
-				TraceEventTypes newTraceEventTypes;
-
-				for (const auto& eventType : *body->events())
-				{
-					switch (eventType)
-					{
-						case FBS::RTC::ConsumerTraceEventType::KEYFRAME:
-						{
-							newTraceEventTypes.keyframe = true;
-
-							break;
-						}
-
-						case FBS::RTC::ConsumerTraceEventType::FIR:
-						{
-							newTraceEventTypes.fir = true;
-
-							break;
-						}
-
-						case FBS::RTC::ConsumerTraceEventType::NACK:
-						{
-							newTraceEventTypes.nack = true;
-
-							break;
-						}
-
-						case FBS::RTC::ConsumerTraceEventType::PLI:
-						{
-							newTraceEventTypes.pli = true;
-
-							break;
-						}
-
-						case FBS::RTC::ConsumerTraceEventType::RTP:
-						{
-							newTraceEventTypes.rtp = true;
-
-							break;
-						}
-					}
-				}
-
-				this->traceEventTypes = newTraceEventTypes;
+				// This may throw.
+				this->traceEventTypes = FbsConversions::ConsumerTraceEventTypesFromFbs(body->events());
 
 				request->Accept();
 
@@ -946,7 +889,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}
@@ -958,7 +904,7 @@ namespace RTC
 		return this->rtpExtensionMapping.transportWideCc01 != 0 &&
 		       std::ranges::any_of(
 		         this->rtpParameters.codecs,
-		         [](const RTC::RTP::RtpCodecParameters& codec) -> bool
+		         [](const RTC::RTP::Types::RtpCodecParameters& codec) -> bool
 		         {
 			         return codec.HasRtcpFeedbackType("transport-cc");
 		         });
@@ -971,7 +917,7 @@ namespace RTC
 		return this->rtpExtensionMapping.absSendTime != 0 &&
 		       std::ranges::any_of(
 		         this->rtpParameters.codecs,
-		         [](const RTC::RTP::RtpCodecParameters& codec) -> bool
+		         [](const RTC::RTP::Types::RtpCodecParameters& codec) -> bool
 		         {
 			         return codec.HasRtcpFeedbackType("goog-remb");
 		         });
@@ -1193,9 +1139,9 @@ namespace RTC
 		// If consumer.rtpParameters.encodings[0].maxBitrate was given and it's
 		// greater than computed one, then use it.
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		const auto maxBitrate = this->rtpParameters.encodings[0].maxBitrate;
+		const auto& maxBitrate = this->rtpParameters.encodings[0].maxBitrate;
 
-		return std::max(maxBitrate, desiredBitrate);
+		return std::max(maxBitrate.value_or(0), desiredBitrate);
 	}
 
 	// NOLINTNEXTLINE(misc-no-recursion)
@@ -1364,7 +1310,7 @@ namespace RTC
 		// Rewrite packet.
 		// For pipe each stream has its own SSRC; for non-pipe always encodings[0].
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		packet->SetSsrc(this->pipe ? rtpStream->GetSsrc() : this->rtpParameters.encodings[0].ssrc);
+		packet->SetSsrc(this->pipe ? rtpStream->GetSsrc() : this->rtpParameters.encodings[0].ssrc.value());
 		packet->SetSequenceNumber(seq);
 		packet->SetTimestamp(timestamp);
 		packet->SetMarker(action.marker);
@@ -1571,7 +1517,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->kind != RTC::RTP::Media::Kind::VIDEO)
+		if (this->kind != RTC::RTP::Types::MediaKind::VIDEO)
 		{
 			return;
 		}
@@ -1605,7 +1551,7 @@ namespace RTC
 			{
 				for (const auto& consumableRtpEncoding : this->consumableRtpEncodings)
 				{
-					const uint32_t mappedSsrc = consumableRtpEncoding.ssrc;
+					const uint32_t mappedSsrc = consumableRtpEncoding.ssrc.value();
 
 					this->listener->OnConsumerKeyFrameRequested(this, mappedSsrc);
 				}
@@ -1746,27 +1692,30 @@ namespace RTC
 		for (size_t idx{ 0 }; idx < numStreams; ++idx)
 		{
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-			const auto& encoding         = this->rtpParameters.encodings[idx];
-			const auto* const mediaCodec = this->rtpParameters.GetCodecForEncoding(encoding);
+			const auto& encoding   = this->rtpParameters.encodings[idx];
+			const auto& mediaCodec = this->rtpParameters.GetCodecForEncoding(encoding);
 
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			const auto& consumableEncoding = this->consumableRtpEncodings[idx];
 
 			MS_DEBUG_TAG(
-			  rtp, "[ssrc:%" PRIu32 ", payloadType:%" PRIu8 "]", encoding.ssrc, mediaCodec->payloadType);
+			  rtp,
+			  "[ssrc:%" PRIu32 ", payloadType:%" PRIu8 "]",
+			  encoding.ssrc.value(),
+			  mediaCodec.payloadType);
 
 			// Set stream params.
 			RTC::RTP::RtpStream::Params params{ .encodingIdx    = idx,
-			                                    .ssrc           = encoding.ssrc,
-			                                    .payloadType    = mediaCodec->payloadType,
-			                                    .mimeType       = mediaCodec->mimeType,
-			                                    .clockRate      = mediaCodec->clockRate,
+			                                    .ssrc           = encoding.ssrc.value(),
+			                                    .payloadType    = mediaCodec.payloadType,
+			                                    .mimeType       = mediaCodec.mimeType,
+			                                    .clockRate      = mediaCodec.clockRate,
 			                                    .cname          = this->rtpParameters.rtcp.cname,
 			                                    .spatialLayers  = encoding.spatialLayers,
 			                                    .temporalLayers = encoding.temporalLayers };
 
 			// Check in band FEC in codec parameters.
-			if (mediaCodec->parameters.HasInteger("useinbandfec") && mediaCodec->parameters.GetInteger("useinbandfec") == 1)
+			if (mediaCodec.parameters.HasInteger("useinbandfec") && mediaCodec.parameters.GetInteger("useinbandfec") == 1)
 			{
 				MS_DEBUG_TAG(rtp, "in band FEC enabled");
 
@@ -1774,7 +1723,7 @@ namespace RTC
 			}
 
 			// Check DTX in codec parameters.
-			if (mediaCodec->parameters.HasInteger("usedtx") && mediaCodec->parameters.GetInteger("usedtx") == 1)
+			if (mediaCodec.parameters.HasInteger("usedtx") && mediaCodec.parameters.GetInteger("usedtx") == 1)
 			{
 				MS_DEBUG_TAG(rtp, "DTX enabled");
 
@@ -1789,7 +1738,7 @@ namespace RTC
 				params.useDtx = true;
 			}
 
-			for (const auto& fb : mediaCodec->rtcpFeedback)
+			for (const auto& fb : mediaCodec.rtcpFeedback)
 			{
 				if (!params.useNack && fb.type == "nack" && fb.parameter.empty())
 				{
@@ -1824,14 +1773,14 @@ namespace RTC
 
 			const auto* const rtxCodec = this->rtpParameters.GetRtxCodecForEncoding(encoding);
 
-			if (rtxCodec && encoding.hasRtx)
+			if (rtxCodec && encoding.rtx.has_value())
 			{
-				rtpStream->SetRtx(rtxCodec->payloadType, encoding.rtx.ssrc);
+				rtpStream->SetRtx(rtxCodec->payloadType, encoding.rtx.value().ssrc);
 			}
 
 			this->rtpStreams.push_back(std::move(rtpStreamUniquePtr));
-			this->mapMappedSsrcSsrc[consumableEncoding.ssrc] = encoding.ssrc;
-			this->mapSsrcRtpStream[encoding.ssrc]            = rtpStream;
+			this->mapMappedSsrcSsrc[consumableEncoding.ssrc.value()] = encoding.ssrc.value();
+			this->mapSsrcRtpStream[encoding.ssrc.value()]            = rtpStream;
 
 			// Let's choose an initial output seq number between 1000 and 32768 to avoid
 			// libsrtp bug:
@@ -1900,9 +1849,9 @@ namespace RTC
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump, isRtx);
 			const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-			  FBS::RTC::ConsumerTraceEventType::KEYFRAME,
+			  FBS::RTC::ConsumerTypes::TraceEventType::KEYFRAME,
 			  static_cast<uint64_t>(this->shared->GetTimeMs()),
-			  FBS::RTC::ConsumerTraceDirection::DIRECTION_OUT,
+			  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_OUT,
 			  FBS::RTC::ConsumerTraceInfo::ConsumerKeyFrameTraceInfo,
 			  traceInfo.Union());
 
@@ -1916,9 +1865,9 @@ namespace RTC
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(), rtpPacketDump, isRtx);
 			const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 			  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-			  FBS::RTC::ConsumerTraceEventType::RTP,
+			  FBS::RTC::ConsumerTypes::TraceEventType::RTP,
 			  static_cast<uint64_t>(this->shared->GetTimeMs()),
-			  FBS::RTC::ConsumerTraceDirection::DIRECTION_OUT,
+			  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_OUT,
 			  FBS::RTC::ConsumerTraceInfo::ConsumerRtpTraceInfo,
 			  traceInfo.Union());
 
@@ -1939,9 +1888,9 @@ namespace RTC
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), ssrc);
 		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::RTC::ConsumerTraceEventType::PLI,
+		  FBS::RTC::ConsumerTypes::TraceEventType::PLI,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::RTC::ConsumerTraceDirection::DIRECTION_IN,
+		  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_IN,
 		  FBS::RTC::ConsumerTraceInfo::ConsumerPliTraceInfo,
 		  traceInfo.Union());
 
@@ -1961,9 +1910,9 @@ namespace RTC
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(), ssrc);
 		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::RTC::ConsumerTraceEventType::FIR,
+		  FBS::RTC::ConsumerTypes::TraceEventType::FIR,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::RTC::ConsumerTraceDirection::DIRECTION_IN,
+		  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_IN,
 		  FBS::RTC::ConsumerTraceInfo::ConsumerFirTraceInfo,
 		  traceInfo.Union());
 
@@ -1981,9 +1930,9 @@ namespace RTC
 
 		const auto notification = FBS::RTC::CreateConsumerTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::RTC::ConsumerTraceEventType::NACK,
+		  FBS::RTC::ConsumerTypes::TraceEventType::NACK,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::RTC::ConsumerTraceDirection::DIRECTION_IN);
+		  FBS::RTC::ConsumerTypes::TraceDirection::DIRECTION_IN);
 
 		EmitTraceEvent(notification);
 	}

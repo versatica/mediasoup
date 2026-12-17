@@ -14,7 +14,7 @@ namespace RTC
 	  std::string& ip,
 	  const std::string& announcedAddress,
 	  uint16_t port,
-	  const RTC::Transport::SocketFlags& flags)
+	  const RTC::TransportTypes::SocketFlags& flags)
 	  : // This may throw.
 	    UdpSocketHandle::UdpSocketHandle(RTC::PortManager::BindUdp(ip, port, flags)),
 	    listener(listener),
@@ -32,7 +32,7 @@ namespace RTC
 	  const std::string& announcedAddress,
 	  uint16_t minPort,
 	  uint16_t maxPort,
-	  const RTC::Transport::SocketFlags& flags,
+	  const RTC::TransportTypes::SocketFlags& flags,
 	  RTC::PortManager::PortRangeKey& portRangeKey)
 	  : // This may throw.
 	    UdpSocketHandle::UdpSocketHandle(

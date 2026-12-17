@@ -9,9 +9,11 @@
 #include "RTC/WebRtcServer.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/Worker.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
+#include <string_view>
 
 class Worker : public Channel::ChannelSocket::Listener,
                public SignalHandle::Listener,
@@ -31,13 +33,13 @@ private:
 	  flatbuffers::FlatBufferBuilder& builder) const;
 
 	RTC::WebRtcServer* AssertAndGetWebRtcServerById(
-	  const std::string& webRtcServerId, const std::string& method) const;
+	  const std::string& webRtcServerId, std::string_view method) const;
 
-	RTC::Router* AssertAndGetRouterById(const std::string& routerId, const std::string& method) const;
+	RTC::Router* AssertAndGetRouterById(const std::string& routerId, std::string_view method) const;
 
-	void CheckNoWebRtcServer(const std::string& webRtcServerId, const std::string& method) const;
+	void CheckNoWebRtcServer(const std::string& webRtcServerId, std::string_view method) const;
 
-	void CheckNoRouter(const std::string& routerId, const std::string& method) const;
+	void CheckNoRouter(const std::string& routerId, std::string_view method) const;
 
 public:
 	// Methods inherited from Channel::ChannelSocket::RequestHandler.

@@ -5,6 +5,7 @@
 #include "channel/ChannelSocket.hpp"
 #include <FBS/channel/ChannelNotification.h>
 #include <FBS/channel/ChannelSocket.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 

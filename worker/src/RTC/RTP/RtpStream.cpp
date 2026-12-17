@@ -4,6 +4,7 @@
 #include "RTC/RTP/RtpStream.hpp"
 #include "Logger.hpp"
 #include "Utils.hpp"
+#include <flatbuffers/stl_emulation.h>
 #include <cmath> // std::round()
 
 namespace RTC
@@ -126,7 +127,7 @@ namespace RTC
 			}
 		}
 
-		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamBaseDump> RtpStream::FillBufferBase(
+		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamDump> RtpStream::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -134,7 +135,7 @@ namespace RTC
 			// Add params.
 			const auto params = this->params.FillBuffer(builder, this->rtx);
 
-			return FBS::RTC::RTP::CreateRtpStreamBaseDump(builder, params, this->score);
+			return FBS::RTC::RTP::CreateRtpStreamDump(builder, params, this->score);
 		}
 
 		bool RtpStream::UpdateSeq(const RTP::Packet* packet)

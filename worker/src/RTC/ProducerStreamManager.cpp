@@ -9,10 +9,10 @@ namespace RTC
 	/* Instance methods. */
 
 	ProducerStreamManager::ProducerStreamManager(
-	  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
+	  const std::vector<RTC::RTP::Types::RtpEncodingParameters>& consumableRtpEncodings,
 	  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-	  RTC::RTP::Media::Kind kind,
+	  RTC::RTP::Types::MediaKind kind,
 	  bool keyFrameSupported,
 	  Listener* listener,
 	  SharedInterface* shared)

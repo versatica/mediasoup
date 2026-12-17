@@ -6,11 +6,13 @@
 #include "MediaSoupErrors.hpp"
 #include "RTC/ActiveSpeakerObserver.hpp"
 #include "RTC/AudioLevelObserver.hpp"
+#include "RTC/DataConsumerTypes.hpp"
 #include "RTC/DirectTransport.hpp"
 #include "RTC/PipeTransport.hpp"
 #include "RTC/PlainTransport.hpp"
 #include "RTC/RTP/PacketUtils.hpp"
 #include "RTC/WebRtcTransport.hpp"
+#include <flatbuffers/string.h>
 
 namespace RTC
 {
@@ -183,7 +185,7 @@ namespace RTC
 				const auto* const options = body->options();
 
 				// This may throw.
-				CheckNoTransport(transportId, request->methodCStr);
+				CheckNoTransport(transportId, request->methodStr);
 
 				std::unique_ptr<RTC::WebRtcTransport> webRtcTransportUniquePtr;
 
@@ -250,7 +252,7 @@ namespace RTC
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
-				CheckNoTransport(transportId, request->methodCStr);
+				CheckNoTransport(transportId, request->methodStr);
 
 				auto plainTransportUniquePtr =
 				  std::make_unique<RTC::PlainTransport>(this->shared, transportId, this, body->options());
@@ -275,7 +277,7 @@ namespace RTC
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
-				CheckNoTransport(transportId, request->methodCStr);
+				CheckNoTransport(transportId, request->methodStr);
 
 				auto pipeTransportUniquePtr =
 				  std::make_unique<RTC::PipeTransport>(this->shared, transportId, this, body->options());
@@ -301,7 +303,7 @@ namespace RTC
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
-				CheckNoTransport(transportId, request->methodCStr);
+				CheckNoTransport(transportId, request->methodStr);
 
 				auto directTransportUniquePtr =
 				  std::make_unique<RTC::DirectTransport>(this->shared, transportId, this, body->options());
@@ -327,7 +329,7 @@ namespace RTC
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.
-				CheckNoRtpObserver(rtpObserverId, request->methodCStr);
+				CheckNoRtpObserver(rtpObserverId, request->methodStr);
 
 				// Insert into the map.
 				this->mapRtpObservers[rtpObserverId] = std::make_unique<RTC::ActiveSpeakerObserver>(
@@ -347,7 +349,7 @@ namespace RTC
 				const auto rtpObserverId = body->rtpObserverId()->str();
 
 				// This may throw.
-				CheckNoRtpObserver(rtpObserverId, request->methodCStr);
+				CheckNoRtpObserver(rtpObserverId, request->methodStr);
 
 				// Insert into the map.
 				this->mapRtpObservers[rtpObserverId] = std::make_unique<RTC::AudioLevelObserver>(
@@ -366,7 +368,7 @@ namespace RTC
 				const auto transportId = body->transportId()->str();
 
 				// This may throw.
-				RTC::Transport* const transport = AssertAndGetTransportById(transportId, request->methodCStr);
+				RTC::Transport* const transport = AssertAndGetTransportById(transportId, request->methodStr);
 
 				// Remove it from the map. The extracted entry also keeps the Transport
 				// alive, so `transport` remains valid below, and deletes it when leaving
@@ -391,7 +393,7 @@ namespace RTC
 
 				// This may throw.
 				RTC::RtpObserver* const rtpObserver =
-				  AssertAndGetRtpObserverById(rtpObserverId, request->methodCStr);
+				  AssertAndGetRtpObserverById(rtpObserverId, request->methodStr);
 
 				// Remove it from the map. The extracted entry also keeps the RtpObserver
 				// alive, so `rtpObserver` remains valid below, and deletes it when
@@ -413,13 +415,16 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}
 
 	RTC::Transport* Router::AssertAndGetTransportById(
-	  const std::string& transportId, const std::string& method) const
+	  const std::string& transportId, std::string_view method) const
 	{
 		MS_TRACE();
 
@@ -427,7 +432,8 @@ namespace RTC
 
 		if (it == this->mapTransports.end())
 		{
-			MS_THROW_NOT_FOUND_ERROR("Transport not found [method:%s]", method.c_str());
+			MS_THROW_NOT_FOUND_ERROR(
+			  "Transport not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 		}
 
 		auto* const transport = it->second.get();
@@ -436,7 +442,7 @@ namespace RTC
 	}
 
 	RTC::RtpObserver* Router::AssertAndGetRtpObserverById(
-	  const std::string& rtpObserverId, const std::string& method) const
+	  const std::string& rtpObserverId, std::string_view method) const
 	{
 		MS_TRACE();
 
@@ -444,7 +450,8 @@ namespace RTC
 
 		if (it == this->mapRtpObservers.end())
 		{
-			MS_THROW_NOT_FOUND_ERROR("RtpObserver not found [method:%s]", method.c_str());
+			MS_THROW_NOT_FOUND_ERROR(
+			  "RtpObserver not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 		}
 
 		auto* const rtpObserver = it->second.get();
@@ -452,23 +459,29 @@ namespace RTC
 		return rtpObserver;
 	}
 
-	void Router::CheckNoTransport(const std::string& transportId, const std::string& method) const
+	void Router::CheckNoTransport(const std::string& transportId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapTransports.contains(transportId))
 		{
-			MS_THROW_ERROR("a Transport with same id already exists [method:%s]", method.c_str());
+			MS_THROW_ERROR(
+			  "a Transport with same id already exists [method:%.*s]",
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
-	void Router::CheckNoRtpObserver(const std::string& rtpObserverId, const std::string& method) const
+	void Router::CheckNoRtpObserver(const std::string& rtpObserverId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapRtpObservers.contains(rtpObserverId))
 		{
-			MS_THROW_ERROR("an RtpObserver with same id already exists [method:%s]", method.c_str());
+			MS_THROW_ERROR(
+			  "an RtpObserver with same id already exists [method:%.*s]",
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
@@ -755,11 +768,13 @@ namespace RTC
 
 		for (const auto& consumableRtpEncoding : consumableRtpEncodings)
 		{
-			if (std::ranges::find(mappedSsrcs, consumableRtpEncoding.ssrc) == mappedSsrcs.end())
+			const uint32_t ssrc = consumableRtpEncoding.ssrc.value();
+
+			if (std::ranges::find(mappedSsrcs, ssrc) == mappedSsrcs.end())
 			{
 				MS_THROW_TYPE_ERROR(
 				  "SSRC in consumableRtpEncodings is not a mapped SSRC of the Producer [ssrc:%" PRIu32 "]",
-				  consumableRtpEncoding.ssrc);
+				  ssrc);
 			}
 		}
 
@@ -941,7 +956,7 @@ namespace RTC
 
 		const auto getStreamId = [](const RTC::DataConsumer* dataConsumer) -> uint16_t
 		{
-			return dataConsumer->GetType() == DataConsumer::Type::SCTP
+			return dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP
 			         ? dataConsumer->GetSctpStreamParameters().streamId
 							 : 0;
 		};

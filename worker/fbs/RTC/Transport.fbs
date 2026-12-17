@@ -1,38 +1,17 @@
 include "Consumer.fbs";
 include "DataConsumer.fbs";
+include "DataConsumerTypes.fbs";
 include "DataProducer.fbs";
+include "DataProducerTypes.fbs";
 include "Producer.fbs";
 include "RtpListener.fbs";
 include "SctpListener.fbs";
-include "TransportTuple.fbs";
+include "TransportTypes.fbs";
 include "RTP/Packet.fbs";
-include "RTP/rtpDictionaries.fbs";
-include "SCTP/sctpDictionaries.fbs";
+include "RTP/RtpTypes.fbs";
+include "SCTP/SctpTypes.fbs";
 
 namespace FBS.RTC;
-
-table TransportPortRange {
-    min: uint16 = 0;
-    max: uint16 = 0;
-}
-
-table TransportSocketFlags {
-    ipv6_only: bool = false;
-    udp_reuse_port: bool = false;
-}
-
-table TransportListenInfo {
-    protocol: TransportProtocol = UDP;
-    ip: string (required);
-    announced_address: string;
-    expose_internal_ip: bool;
-    port: uint16 = 0;
-    port_range: TransportPortRange (required);
-    flags: TransportSocketFlags (required);
-    send_buffer_size: uint32 = 0;
-    recv_buffer_size: uint32 = 0;
-    tcp_validation_timeout_ms: uint32 = 10000;
-}
 
 table TransportOptions {
     direct: bool = false;
@@ -48,27 +27,8 @@ table TransportOptions {
     sctp_per_stream_send_queue_limit: uint32;
     sctp_max_receiver_window_buffer_size: uint32;
     sctp_default_stream_buffered_amount_low_threshold: uint32;
-    sctp_zero_checksum: FBS.RTC.SCTP.SctpZeroChecksum = NONE;
+    sctp_zero_checksum: FBS.RTC.SCTP.Types.SctpZeroChecksum = NONE;
     is_data_channel: bool = false;
-}
-
-enum TransportTraceEventType: uint8 {
-    PROBATION = 0,
-    BWE
-}
-
-// NOTE (windows): IN|OUT are macros defined in windef.h.
-enum TransportTraceDirection: uint8 {
-    DIRECTION_IN = 0,
-    DIRECTION_OUT
-}
-
-table TransportRecvRtpHeaderExtensions {
-    mid: uint8 = null;
-    rid: uint8 = null;
-    rrid: uint8 = null;
-    abs_send_time: uint8 = null;
-    transport_wide_cc01: uint8 = null;
 }
 
 table TransportSsrcConsumerEntry {
@@ -85,22 +45,22 @@ table TransportBaseDump {
     map_rtx_ssrc_consumer_id: [TransportSsrcConsumerEntry] (required);
     data_producer_ids: [string] (required);
     data_consumer_ids: [string] (required);
-    recv_rtp_header_extensions: TransportRecvRtpHeaderExtensions (required);
+    recv_rtp_extension_mapping: FBS.RTC.RTP.Types.ExtensionMapping (required);
     rtp_listener: RtpListenerDump (required);
     max_send_message_size: uint32;
     max_receive_message_size: uint32;
-    sctp_parameters: FBS.RTC.SCTP.SctpParameters;
-    sctp_state: FBS.RTC.SCTP.SctpState = null;
-    sctp_negotiated_capabilities: FBS.RTC.SCTP.SctpNegotiatedCapabilities;
+    sctp_parameters: FBS.RTC.SCTP.Types.SctpParameters;
+    sctp_state: FBS.RTC.SCTP.Types.SctpState = null;
+    sctp_negotiated_capabilities: FBS.RTC.SCTP.Types.SctpNegotiatedCapabilities;
     sctp_listener: SctpListenerDump;
-    trace_event_types: [TransportTraceEventType] (required);
+    trace_event_types: [FBS.RTC.TransportTypes.TraceEventType] (required);
 }
 
 table SctpTransportStats {
     id: string (required);
     timestamp: int64;
     transport_id: string (required);
-    state: FBS.RTC.SCTP.SctpState;
+    state: FBS.RTC.SCTP.Types.SctpState;
     smoothed_round_trip_time: double = null;
     congestion_window: uint64;
     receiver_window: uint32;
@@ -134,8 +94,8 @@ table TransportSetMinOutgoingBitrateRequest {
 
 table TransportProduceRequest {
     producer_id: string (required);
-    kind: FBS.RTC.RTP.MediaKind;
-    rtp_parameters: FBS.RTC.RTP.RtpParameters (required);
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    rtp_parameters: FBS.RTC.RTP.Types.RtpParameters (required);
     rtp_mapping: ProducerRtpMapping (required);
     paused: bool = false;
     key_frame_request_delay: uint32;
@@ -143,16 +103,16 @@ table TransportProduceRequest {
 }
 
 table TransportProduceResponse {
-    type: FBS.RTC.RTP.RtpParametersType;
+    type: FBS.RTC.RTP.Types.RtpParametersType;
 }
 
 table TransportConsumeRequest {
     consumer_id: string (required);
     producer_id: string (required);
-    kind: FBS.RTC.RTP.MediaKind;
-    rtp_parameters: FBS.RTC.RTP.RtpParameters (required);
-    type: FBS.RTC.RTP.RtpParametersType;
-    consumable_rtp_encodings: [FBS.RTC.RTP.RtpEncodingParameters] (required);
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    rtp_parameters: FBS.RTC.RTP.Types.RtpParameters (required);
+    type: FBS.RTC.RTP.Types.RtpParametersType;
+    consumable_rtp_encodings: [FBS.RTC.RTP.Types.RtpEncodingParameters] (required);
     paused: bool = false;
     preferred_layers: ConsumerLayers;
     ignore_dtx: bool = false;
@@ -167,8 +127,8 @@ table TransportConsumeResponse {
 
 table TransportProduceDataRequest {
     data_producer_id: string (required);
-    type: DataProducerType;
-    sctp_stream_parameters: FBS.RTC.SCTP.SctpStreamParameters;
+    type: FBS.RTC.DataProducerTypes.Type;
+    sctp_stream_parameters: FBS.RTC.SCTP.Types.SctpStreamParameters;
     label: string;
     protocol: string;
     paused: bool = false;
@@ -177,8 +137,8 @@ table TransportProduceDataRequest {
 table TransportConsumeDataRequest {
     data_consumer_id: string (required);
     data_producer_id: string (required);
-    type: DataConsumerType;
-    sctp_stream_parameters: FBS.RTC.SCTP.SctpStreamParameters;
+    type: FBS.RTC.DataConsumerTypes.Type;
+    sctp_stream_parameters: FBS.RTC.SCTP.Types.SctpStreamParameters;
     label: string;
     protocol: string;
     paused: bool = false;
@@ -186,7 +146,7 @@ table TransportConsumeDataRequest {
 }
 
 table TransportEnableTraceEventRequest {
-    events: [TransportTraceEventType] (required);
+    events: [FBS.RTC.TransportTypes.TraceEventType] (required);
 }
 
 table TransportCloseProducerRequest {
@@ -214,11 +174,11 @@ table TransportSendRtcpNotification {
 // Notifications from Worker.
 
 table TransportSctpStateChangeNotification {
-    sctp_state: FBS.RTC.SCTP.SctpState;
+    sctp_state: FBS.RTC.SCTP.Types.SctpState;
 }
 
 table TransportSctpNegotiatedCapabilitiesNotification {
-    negotiated_capabilities: FBS.RTC.SCTP.SctpNegotiatedCapabilities (required);
+    negotiated_capabilities: FBS.RTC.SCTP.Types.SctpNegotiatedCapabilities (required);
 }
 
 table TransportProbationTraceInfo {
@@ -238,8 +198,8 @@ union TransportTraceInfo {
 }
 
 table TransportTraceNotification {
-    type: TransportTraceEventType;
+    type: FBS.RTC.TransportTypes.TraceEventType;
     timestamp: uint64;
-    direction: TransportTraceDirection;
+    direction: FBS.RTC.TransportTypes.TraceDirection;
     info: TransportTraceInfo;
 }

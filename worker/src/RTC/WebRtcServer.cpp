@@ -2,11 +2,12 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/WebRtcServer.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/Consts.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "Settings.hpp"
-#include "Utils.hpp"
 
 namespace RTC
 {
@@ -59,7 +60,7 @@ namespace RTC
 	WebRtcServer::WebRtcServer(
 	  SharedInterface* shared,
 	  const std::string& id,
-	  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::TransportListenInfo>>* listenInfos)
+	  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::TransportTypes::ListenInfo>>* listenInfos)
 	  : id(id), shared(shared)
 	{
 		MS_TRACE();
@@ -75,50 +76,39 @@ namespace RTC
 			  "too many listenInfos [max:%zu]", RTC::Consts::MaxNumberOfTransportListenInfos);
 		}
 
-		for (const auto* const listenInfo : *listenInfos)
+		for (const auto* const fbsListenInfo : *listenInfos)
 		{
-			auto ip = listenInfo->ip()->str();
-
 			// This may throw.
-			Utils::IP::NormalizeIp(ip);
+			auto listenInfo = FbsConversions::TransportListenInfoFromFbs(fbsListenInfo);
 
-			std::string announcedAddress;
-
-			if (flatbuffers::IsFieldPresent(listenInfo, FBS::RTC::TransportListenInfo::VT_ANNOUNCEDADDRESS))
-			{
-				announcedAddress = listenInfo->announcedAddress()->str();
-			}
-
-			const bool exposeInternalIp = listenInfo->exposeInternalIp();
-
-			RTC::Transport::SocketFlags flags;
-
-			flags.ipv6Only     = listenInfo->flags()->ipv6Only();
-			flags.udpReusePort = listenInfo->flags()->udpReusePort();
-
-			if (listenInfo->protocol() == FBS::RTC::TransportProtocol::UDP)
+			if (listenInfo.protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				// This may throw.
 				std::unique_ptr<RTC::UdpSocket> udpSocketUniquePtr;
 
-				if (listenInfo->portRange()->min() != 0 && listenInfo->portRange()->max() != 0)
+				if (listenInfo.portRange.min != 0 && listenInfo.portRange.max != 0)
 				{
 					RTC::PortManager::PortRangeKey portRangeKey{};
 
 					udpSocketUniquePtr = std::make_unique<RTC::UdpSocket>(
 					  this,
 					  this->shared,
-					  ip,
-					  announcedAddress,
-					  listenInfo->portRange()->min(),
-					  listenInfo->portRange()->max(),
-					  flags,
+					  listenInfo.ip,
+					  listenInfo.announcedAddress,
+					  listenInfo.portRange.min,
+					  listenInfo.portRange.max,
+					  listenInfo.flags,
 					  portRangeKey);
 				}
-				else if (listenInfo->port() != 0)
+				else if (listenInfo.port != 0)
 				{
 					udpSocketUniquePtr = std::make_unique<RTC::UdpSocket>(
-					  this, this->shared, ip, announcedAddress, listenInfo->port(), flags);
+					  this,
+					  this->shared,
+					  listenInfo.ip,
+					  listenInfo.announcedAddress,
+					  listenInfo.port,
+					  listenInfo.flags);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
 				// In the future this should throw since `port` or `portRange` will be
@@ -130,27 +120,27 @@ namespace RTC
 					udpSocketUniquePtr = std::make_unique<RTC::UdpSocket>(
 					  this,
 					  this->shared,
-					  ip,
-					  announcedAddress,
+					  listenInfo.ip,
+					  listenInfo.announcedAddress,
 					  Settings::configuration.rtcMinPort,
 					  Settings::configuration.rtcMaxPort,
-					  flags,
+					  listenInfo.flags,
 					  portRangeKey);
 				}
 
 				auto* const udpSocket = udpSocketUniquePtr.get();
 
 				this->udpSocketOrTcpServers.emplace_back(
-				  std::move(udpSocketUniquePtr), nullptr, exposeInternalIp);
+				  std::move(udpSocketUniquePtr), nullptr, listenInfo.exposeInternalIp);
 
-				if (listenInfo->sendBufferSize() != 0)
+				if (listenInfo.sendBufferSize != 0)
 				{
-					udpSocket->SetSendBufferSize(listenInfo->sendBufferSize());
+					udpSocket->SetSendBufferSize(listenInfo.sendBufferSize);
 				}
 
-				if (listenInfo->recvBufferSize() != 0)
+				if (listenInfo.recvBufferSize != 0)
 				{
-					udpSocket->SetRecvBufferSize(listenInfo->recvBufferSize());
+					udpSocket->SetRecvBufferSize(listenInfo.recvBufferSize);
 				}
 
 				MS_DEBUG_TAG(
@@ -159,12 +149,12 @@ namespace RTC
 				  udpSocket->GetSendBufferSize(),
 				  udpSocket->GetRecvBufferSize());
 			}
-			else if (listenInfo->protocol() == FBS::RTC::TransportProtocol::TCP)
+			else if (listenInfo.protocol == RTC::TransportTypes::Protocol::TCP)
 			{
 				// This may throw.
 				std::unique_ptr<RTC::TcpServer> tcpServerUniquePtr;
 
-				if (listenInfo->portRange()->min() != 0 && listenInfo->portRange()->max() != 0)
+				if (listenInfo.portRange.min != 0 && listenInfo.portRange.max != 0)
 				{
 					RTC::PortManager::PortRangeKey portRangeKey{};
 
@@ -172,25 +162,25 @@ namespace RTC
 					  this,
 					  this,
 					  this->shared,
-					  ip,
-					  announcedAddress,
-					  listenInfo->portRange()->min(),
-					  listenInfo->portRange()->max(),
-					  flags,
-					  listenInfo->tcpValidationTimeoutMs(),
+					  listenInfo.ip,
+					  listenInfo.announcedAddress,
+					  listenInfo.portRange.min,
+					  listenInfo.portRange.max,
+					  listenInfo.flags,
+					  listenInfo.tcpValidationTimeoutMs,
 					  portRangeKey);
 				}
-				else if (listenInfo->port() != 0)
+				else if (listenInfo.port != 0)
 				{
 					tcpServerUniquePtr = std::make_unique<RTC::TcpServer>(
 					  this,
 					  this,
 					  this->shared,
-					  ip,
-					  announcedAddress,
-					  listenInfo->port(),
-					  flags,
-					  listenInfo->tcpValidationTimeoutMs());
+					  listenInfo.ip,
+					  listenInfo.announcedAddress,
+					  listenInfo.port,
+					  listenInfo.flags,
+					  listenInfo.tcpValidationTimeoutMs);
 				}
 				// NOTE: This is temporal to allow deprecated usage of worker port range.
 				// In the future this should throw since `port` or `portRange` will be
@@ -203,28 +193,28 @@ namespace RTC
 					  this,
 					  this,
 					  this->shared,
-					  ip,
-					  announcedAddress,
+					  listenInfo.ip,
+					  listenInfo.announcedAddress,
 					  Settings::configuration.rtcMinPort,
 					  Settings::configuration.rtcMaxPort,
-					  flags,
-					  listenInfo->tcpValidationTimeoutMs(),
+					  listenInfo.flags,
+					  listenInfo.tcpValidationTimeoutMs,
 					  portRangeKey);
 				}
 
 				auto* const tcpServer = tcpServerUniquePtr.get();
 
 				this->udpSocketOrTcpServers.emplace_back(
-				  nullptr, std::move(tcpServerUniquePtr), exposeInternalIp);
+				  nullptr, std::move(tcpServerUniquePtr), listenInfo.exposeInternalIp);
 
-				if (listenInfo->sendBufferSize() != 0)
+				if (listenInfo.sendBufferSize != 0)
 				{
-					tcpServer->SetSendBufferSize(listenInfo->sendBufferSize());
+					tcpServer->SetSendBufferSize(listenInfo.sendBufferSize);
 				}
 
-				if (listenInfo->recvBufferSize() != 0)
+				if (listenInfo.recvBufferSize != 0)
 				{
-					tcpServer->SetRecvBufferSize(listenInfo->recvBufferSize());
+					tcpServer->SetRecvBufferSize(listenInfo.recvBufferSize);
 				}
 
 				MS_DEBUG_TAG(
@@ -405,7 +395,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}

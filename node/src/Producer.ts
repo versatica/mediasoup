@@ -34,7 +34,7 @@ import { ProducerPauseRequest as FbsProducerPauseRequest } from './fbs/rtc/produ
 import { ProducerResumeRequest as FbsProducerResumeRequest } from './fbs/rtc/producer-resume-request';
 import { ProducerScoreNotification as FbsProducerScoreNotification } from './fbs/rtc/producer-score-notification';
 import { ProducerSendNotification as FbsProducerSendNotification } from './fbs/rtc/producer-send-notification';
-import type { ProducerTraceEventType as FbsProducerTraceEventType } from './fbs/rtc/producer-trace-event-type';
+import type { TraceEventType as FbsProducerTraceEventType } from './fbs/rtc/producer-types/trace-event-type';
 import { ProducerTraceNotification as FbsProducerTraceNotification } from './fbs/rtc/producer-trace-notification';
 import { ProducerVideoOrientationChangeNotification as FbsProducerVideoOrientationChangeNotification } from './fbs/rtc/producer-video-orientation-change-notification';
 import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
@@ -227,7 +227,7 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 
 		response.body(dumpResponse);
 
-		return parseProducerDump(dumpResponse);
+		return fbsConversions.producerDumpFromFbs(dumpResponse);
 	}
 
 	async getStats(): Promise<
@@ -386,7 +386,7 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 						data!.body(notification);
 
 						const videoOrientation: ProducerVideoOrientation =
-							notification.unpack();
+							fbsConversions.producerVideoOrientationFromFbs(notification);
 
 						this.safeEmit('videoorientationchange', videoOrientation);
 
@@ -428,25 +428,4 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-function parseProducerDump(data: FbsProducerDump): ProducerDump {
-	return {
-		id: data.id()!,
-		kind: fbsConversions.mediaKindFromFbs(data.kind()),
-		type: fbsConversions.producerTypeFromFbs(data.type()),
-		rtpParameters: fbsConversions.rtpParametersFromFbs(data.rtpParameters()!),
-		rtpMapping: fbsConversions.rtpMappingFromFbs(data.rtpMapping()!),
-		rtpStreams: fbsConversions.vectorFromFbs(
-			data,
-			'rtpStreams',
-			fbsConversions.rtpStreamRecvFromFbs
-		),
-		traceEventTypes: fbsConversions.vectorFromFbs<ProducerTraceEventType>(
-			data,
-			'traceEventTypes',
-			fbsConversions.producerTraceEventTypeFromFbs
-		),
-		paused: data.paused(),
-	};
 }

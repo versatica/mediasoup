@@ -4,8 +4,7 @@
 #include "common.hpp"
 #include "RTC/Serializable.hpp"
 #include "Utils.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -94,7 +93,7 @@ namespace RTC
 				/**
 				 * RTCP Extended Report.
 				 */
-				XR = 207,
+				XR = 207
 			};
 
 			/**
@@ -124,7 +123,51 @@ namespace RTC
 			 */
 			static bool IsRtcp(const uint8_t* buffer, size_t bufferLength);
 
-			static const std::string& PacketTypeToString(PacketType packetType);
+			static constexpr std::string_view PacketTypeToString(PacketType packetType)
+			{
+				switch (packetType)
+				{
+					case PacketType::SR:
+					{
+						return "SR";
+					}
+
+					case PacketType::RR:
+					{
+						return "RR";
+					}
+
+					case PacketType::SDES:
+					{
+						return "SDES";
+					}
+
+					case PacketType::BYE:
+					{
+						return "BYE";
+					}
+
+					case PacketType::RTPFB:
+					{
+						return "RTPFB";
+					}
+
+					case PacketType::PSFB:
+					{
+						return "PSFB";
+					}
+
+					case PacketType::XR:
+					{
+						return "XR";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		protected:
 			/**
@@ -147,9 +190,6 @@ namespace RTC
 			  PacketType& packetType,
 			  size_t& packetLength,
 			  uint8_t& padding);
-
-		private:
-			static const ankerl::unordered_dense::map<PacketType, std::string> PacketType2String;
 
 		protected:
 			/**

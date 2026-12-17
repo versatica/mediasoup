@@ -39,7 +39,9 @@
 #include "RTC/SCTP/public/SctpTypes.hpp"
 #include "RTC/SCTP/tx/RoundRobinSendQueue.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/RTC/SCTP/sctpDictionaries.h>
+#include <FBS/RTC/SCTP/SctpTypes.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -198,7 +200,7 @@ namespace RTC
 		public:
 			void Dump(int indentation = 0) const override;
 
-			flatbuffers::Offset<FBS::RTC::SCTP::SctpParameters> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpParameters> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const override;
 
 			Types::AssociationState GetAssociationState() const override;

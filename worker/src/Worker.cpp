@@ -6,6 +6,7 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "Settings.hpp"
+#include <flatbuffers/string.h>
 #include <uv.h>
 #include <csignal> // SIGINT, SIGTERM
 #include <vector>
@@ -170,7 +171,7 @@ flatbuffers::Offset<FBS::WorkerGetResourceUsageResponse> Worker::FillBufferResou
 }
 
 RTC::WebRtcServer* Worker::AssertAndGetWebRtcServerById(
-  const std::string& webRtcServerId, const std::string& method) const
+  const std::string& webRtcServerId, std::string_view method) const
 {
 	MS_TRACE();
 
@@ -178,7 +179,8 @@ RTC::WebRtcServer* Worker::AssertAndGetWebRtcServerById(
 
 	if (it == this->mapWebRtcServers.end())
 	{
-		MS_THROW_NOT_FOUND_ERROR("WebRtcServer not found [method:%s]", method.c_str());
+		MS_THROW_NOT_FOUND_ERROR(
+		  "WebRtcServer not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 	}
 
 	const auto& webRtcServer = it->second;
@@ -186,7 +188,7 @@ RTC::WebRtcServer* Worker::AssertAndGetWebRtcServerById(
 	return webRtcServer.get();
 }
 
-RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, const std::string& method) const
+RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, std::string_view method) const
 {
 	MS_TRACE();
 
@@ -194,7 +196,8 @@ RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, const s
 
 	if (it == this->mapRouters.end())
 	{
-		MS_THROW_NOT_FOUND_ERROR("Router not found [method:%s]", method.c_str());
+		MS_THROW_NOT_FOUND_ERROR(
+		  "Router not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 	}
 
 	const auto& router = it->second;
@@ -202,24 +205,29 @@ RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, const s
 	return router.get();
 }
 
-void Worker::CheckNoWebRtcServer(const std::string& webRtcServerId, const std::string& method) const
+void Worker::CheckNoWebRtcServer(const std::string& webRtcServerId, std::string_view method) const
 {
 	MS_TRACE();
 
 	if (this->mapWebRtcServers.contains(webRtcServerId))
 	{
 		MS_THROW_ERROR(
-		  "a WebRtcServer with same webRtcServerId already exists [method:%s]", method.c_str());
+		  "a WebRtcServer with same webRtcServerId already exists [method:%.*s]",
+		  static_cast<int>(method.size()),
+		  method.data());
 	}
 }
 
-void Worker::CheckNoRouter(const std::string& routerId, const std::string& method) const
+void Worker::CheckNoRouter(const std::string& routerId, std::string_view method) const
 {
 	MS_TRACE();
 
 	if (this->mapRouters.contains(routerId))
 	{
-		MS_THROW_ERROR("a Router with same routerId already exists [method:%s]", method.c_str());
+		MS_THROW_ERROR(
+		  "a Router with same routerId already exists [method:%.*s]",
+		  static_cast<int>(method.size()),
+		  method.data());
 	}
 }
 
@@ -228,7 +236,10 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 	MS_TRACE();
 
 	MS_DEBUG_DEV(
-	  "Channel request received [method:%s, id:%" PRIu32 "]", request->methodCStr, request->id);
+	  "Channel request received [method:%.*s, id:%" PRIu32 "]",
+	  static_cast<int>(request->methodStr.size()),
+	  request->methodStr.data(),
+	  request->id);
 
 	switch (request->method)
 	{
@@ -262,7 +273,7 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			const auto* const body    = request->data->body_as<FBS::WorkerCreateWebRtcServerRequest>();
 			const auto webRtcServerId = body->webRtcServerId()->str();
 
-			CheckNoWebRtcServer(webRtcServerId, request->methodCStr);
+			CheckNoWebRtcServer(webRtcServerId, request->methodStr);
 
 			this->mapWebRtcServers[webRtcServerId] =
 			  std::make_unique<RTC::WebRtcServer>(this->shared, webRtcServerId, body->listenInfos());
@@ -279,7 +290,7 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			const auto* const body    = request->data->body_as<FBS::WorkerCloseWebRtcServerRequest>();
 			const auto webRtcServerId = body->webRtcServerId()->str();
 			const auto* const webRtcServer =
-			  AssertAndGetWebRtcServerById(webRtcServerId, request->methodCStr);
+			  AssertAndGetWebRtcServerById(webRtcServerId, request->methodStr);
 
 			// Remove it from the map. The extracted entry also keeps the WebRtcServer
 			// alive, so `webRtcServer` remains valid below, and deletes it when leaving
@@ -298,7 +309,7 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			const auto* const body = request->data->body_as<FBS::WorkerCreateRouterRequest>();
 			const auto routerId    = body->routerId()->str();
 
-			CheckNoRouter(routerId, request->methodCStr);
+			CheckNoRouter(routerId, request->methodStr);
 
 			this->mapRouters[routerId] = std::make_unique<RTC::Router>(this->shared, routerId, this);
 
@@ -313,7 +324,7 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 		{
 			const auto* const body   = request->data->body_as<FBS::WorkerCloseRouterRequest>();
 			const auto routerId      = body->routerId()->str();
-			const auto* const router = AssertAndGetRouterById(routerId, request->methodCStr);
+			const auto* const router = AssertAndGetRouterById(routerId, request->methodStr);
 
 			// Remove it from the map. The extracted entry also keeps the Router alive,
 			// so `router` remains valid below, and deletes it when leaving this block.
@@ -335,9 +346,10 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			if (!handler)
 			{
 				MS_THROW_NOT_FOUND_ERROR(
-				  "Channel request handler with ID %s not found [method:%s]",
+				  "Channel request handler with ID %s not found [method:%.*s]",
 				  request->handlerId.c_str(),
-				  request->methodCStr);
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 
 			handler->HandleRequest(request);
@@ -351,7 +363,10 @@ void Worker::HandleNotification(Channel::ChannelNotification* notification)
 {
 	MS_TRACE();
 
-	MS_DEBUG_DEV("Channel notification received [event:%s]", notification->eventCStr);
+	MS_DEBUG_DEV(
+	  "Channel notification received [event:%.*s]",
+	  static_cast<int>(notification->eventStr.size()),
+	  notification->eventStr.data());
 
 	// NOTE: We want a switch here, as in every other notification handler.
 	// NOLINTNEXTLINE(readability-trivial-switch)

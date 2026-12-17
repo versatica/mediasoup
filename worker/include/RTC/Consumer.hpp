@@ -10,17 +10,18 @@
 #include "RTC/RTCP/packet/AnyPayloadSpecificFeedbackPacket.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/NackPacket.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/SeqManager.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/RTC/Consumer.h>
 #include <FBS/RTC/Transport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <bitset>
 #include <map>
@@ -57,16 +58,6 @@ namespace RTC
 		};
 
 	private:
-		struct TraceEventTypes
-		{
-			bool rtp{ false };
-			bool keyframe{ false };
-			bool nack{ false };
-			bool pli{ false };
-			bool fir{ false };
-		};
-
-	private:
 		static void StorePacketInTargetLayerRetransmissionBuffer(
 		  RetransmissionBuffer& targetLayerRetransmissionBuffer,
 		  RTC::RTP::Packet* packet,
@@ -91,17 +82,17 @@ namespace RTC
 		flatbuffers::Offset<FBS::RTC::ConsumerScore> FillBufferScore(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		RTC::RTP::Media::Kind GetKind() const
+		RTC::RTP::Types::MediaKind GetKind() const
 		{
 			return this->kind;
 		}
 
-		const RTC::RTP::RtpParameters& GetRtpParameters() const
+		const RTC::RTP::Types::RtpParameters& GetRtpParameters() const
 		{
 			return this->rtpParameters;
 		}
 
-		const RTC::RTP::ExtensionMapping& GetRtpExtensionMapping() const
+		const RTC::RTP::Types::ExtensionMapping& GetRtpExtensionMapping() const
 		{
 			return this->rtpExtensionMapping;
 		}
@@ -116,7 +107,7 @@ namespace RTC
 			return this->rtpExtensionMapping.dependencyDescriptor != 0;
 		}
 
-		RTC::RTP::RtpParameters::Type GetType() const
+		RTC::RTP::Types::RtpParametersType GetType() const
 		{
 			return this->type;
 		}
@@ -148,7 +139,7 @@ namespace RTC
 			return this->rtxSsrcs;
 		}
 
-		const std::vector<RTC::RTP::RtpEncodingParameters>& GetConsumableRtpEncodings() const
+		const std::vector<RTC::RTP::Types::RtpEncodingParameters>& GetConsumableRtpEncodings() const
 		{
 			return this->consumableRtpEncodings;
 		}
@@ -343,11 +334,11 @@ namespace RTC
 	private:
 		SharedInterface* const shared;
 		RTC::Consumer::Listener* const listener;
-		const RTC::RTP::Media::Kind kind;
-		const RTC::RTP::RtpParameters rtpParameters;
-		RTC::RTP::RtpParameters::Type type;
-		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
-		RTC::RTP::ExtensionMapping rtpExtensionMapping;
+		const RTC::RTP::Types::MediaKind kind;
+		const RTC::RTP::Types::RtpParameters rtpParameters;
+		RTC::RTP::Types::RtpParametersType type;
+		std::vector<RTC::RTP::Types::RtpEncodingParameters> consumableRtpEncodings;
+		RTC::RTP::Types::ExtensionMapping rtpExtensionMapping;
 		const std::vector<uint8_t>* producerRtpStreamScores{ nullptr };
 		std::bitset<128> supportedCodecPayloadTypes;
 		int64_t lastRtcpSentAtUs{ 0 };
@@ -359,7 +350,7 @@ namespace RTC
 		 */
 		bool bweManaged{ false };
 		uint8_t priority{ 1 };
-		TraceEventTypes traceEventTypes;
+		RTC::ConsumerTypes::TraceEventTypes traceEventTypes;
 		const bool pipe;
 		std::vector<std::unique_ptr<RTC::RTP::RtpStreamSend>> rtpStreams;
 		ankerl::unordered_dense::map<uint32_t, uint32_t> mapMappedSsrcSsrc;

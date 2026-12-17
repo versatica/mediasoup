@@ -56,10 +56,10 @@ namespace RTC
 		for (const auto& encoding : rtpParameters.encodings)
 		{
 			// Check `encoding.ssrc`.
-			const uint32_t ssrc = encoding.ssrc;
-
-			if (ssrc != 0)
+			if (encoding.ssrc.has_value())
 			{
+				const uint32_t ssrc = encoding.ssrc.value();
+
 				if (!this->ssrcTable.contains(ssrc))
 				{
 					this->ssrcTable[ssrc] = producer;
@@ -72,11 +72,11 @@ namespace RTC
 				}
 			}
 
-			// Check `encoding.rtx.ssrc`.
-			const uint32_t rtxSsrc = encoding.rtx.ssrc;
-
-			if (rtxSsrc != 0)
+			// Check the `ssrc` of `encoding.rtx`.
+			if (encoding.rtx.has_value() && encoding.rtx.value().ssrc != 0)
 			{
+				const uint32_t rtxSsrc = encoding.rtx.value().ssrc;
+
 				if (!this->ssrcTable.contains(rtxSsrc))
 				{
 					this->ssrcTable[rtxSsrc] = producer;
@@ -197,7 +197,7 @@ namespace RTC
 		// else would lead to the Producer for it.
 		for (const auto& encoding : producer->GetRtpParameters().encodings)
 		{
-			if (encoding.ssrc == ssrc || encoding.rtx.ssrc == ssrc)
+			if (encoding.ssrc == ssrc || (encoding.rtx.has_value() && encoding.rtx.value().ssrc == ssrc))
 			{
 				return;
 			}

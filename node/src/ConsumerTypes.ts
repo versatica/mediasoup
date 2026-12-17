@@ -5,6 +5,7 @@ import type {
 	RtpEncodingParameters,
 	RtpParameters,
 } from './rtpParametersTypes';
+import type { RtpStreamDump } from './rtpTypes';
 import type {
 	OutboundRtpStats,
 	RemoteInboundRtpStats,
@@ -115,84 +116,25 @@ export type ConsumerLayers = {
 	temporalLayer?: number;
 };
 
-export type ConsumerDump =
-	| SimpleConsumerDump
-	| SimulcastConsumerDump
-	| SvcConsumerDump
-	| PipeConsumerDump;
-
-export type SimpleConsumerDump = BaseConsumerDump & {
-	type: string;
-	rtpStream: RtpStreamDump;
-};
-
-export type SimulcastConsumerDump = BaseConsumerDump & {
-	type: string;
-	rtpStream: RtpStreamDump;
+export type ConsumerDump = {
+	id: string;
+	type: ConsumerType;
+	producerId: string;
+	kind: MediaKind;
+	rtpParameters: RtpParameters;
+	consumableRtpEncodings: RtpEncodingParameters[];
+	supportedCodecPayloadTypes: number[];
+	traceEventTypes: ConsumerTraceEventType[];
+	paused: boolean;
+	producerPaused: boolean;
+	priority: number;
+	rtpStreams: RtpStreamDump[];
 	preferredSpatialLayer: number;
 	targetSpatialLayer: number;
 	currentSpatialLayer: number;
 	preferredTemporalLayer: number;
 	targetTemporalLayer: number;
 	currentTemporalLayer: number;
-};
-
-export type SvcConsumerDump = SimulcastConsumerDump;
-
-export type PipeConsumerDump = BaseConsumerDump & {
-	type: string;
-	rtpStreams: RtpStreamDump[];
-};
-
-export type BaseConsumerDump = {
-	id: string;
-	producerId: string;
-	kind: MediaKind;
-	rtpParameters: RtpParameters;
-	consumableRtpEncodings?: RtpEncodingParameters[];
-	supportedCodecPayloadTypes: number[];
-	traceEventTypes: string[];
-	paused: boolean;
-	producerPaused: boolean;
-	priority: number;
-};
-
-export type RtpStreamDump = {
-	params: RtpStreamParametersDump;
-	score: number;
-	rtxStream?: RtxStreamDump;
-};
-
-export type RtpStreamParametersDump = {
-	encodingIdx: number;
-	ssrc: number;
-	payloadType: number;
-	mimeType: string;
-	clockRate: number;
-	rid?: string;
-	cname: string;
-	rtxSsrc?: number;
-	rtxPayloadType?: number;
-	useNack: boolean;
-	usePli: boolean;
-	useFir: boolean;
-	useInBandFec: boolean;
-	useDtx: boolean;
-	spatialLayers: number;
-	temporalLayers: number;
-};
-
-export type RtxStreamDump = {
-	params: RtxStreamParameters;
-};
-
-export type RtxStreamParameters = {
-	ssrc: number;
-	payloadType: number;
-	mimeType: string;
-	clockRate: number;
-	rrid?: string;
-	cname: string;
 };
 
 /**

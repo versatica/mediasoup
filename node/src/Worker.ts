@@ -447,7 +447,7 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 
 		/* Build Request. */
 		const fbsListenInfos = listenInfos.map(listenInfo =>
-			fbsConversions.listenInfoToFbs(listenInfo)
+			fbsConversions.transportListenInfoToFbs(listenInfo)
 		);
 		const requestOffset = new FbsWorkerCreateWebRtcServerRequestT(
 			webRtcServerId,

@@ -41,51 +41,7 @@ namespace RTC
 {
 	namespace SCTP
 	{
-		/* Static. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		static const std::string UnknownChunkType{ "UNKNOWN" };
-
-		/* Class variables. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<Chunk::ChunkType, std::string> Chunk::ChunkType2String = {
-			{ Chunk::ChunkType::DATA,              "DATA"              },
-			{ Chunk::ChunkType::INIT,              "INIT"              },
-			{ Chunk::ChunkType::INIT_ACK,          "INIT-ACK"          },
-			{ Chunk::ChunkType::SACK,              "SACK"              },
-			{ Chunk::ChunkType::HEARTBEAT_REQUEST, "HEARTBEAT-REQUEST" },
-			{ Chunk::ChunkType::HEARTBEAT_ACK,     "HEARTBEAT-ACK"     },
-			{ Chunk::ChunkType::ABORT,             "ABORT"             },
-			{ Chunk::ChunkType::SHUTDOWN,          "SHUTDOWN"          },
-			{ Chunk::ChunkType::SHUTDOWN_ACK,      "SHUTDOWN-ACK"      },
-			{ Chunk::ChunkType::OPERATION_ERROR,   "OPERATION-ERROR"   },
-			{ Chunk::ChunkType::COOKIE_ECHO,       "COOKIE-ECHO"       },
-			{ Chunk::ChunkType::COOKIE_ACK,        "COOKIE-ACK"        },
-			{ Chunk::ChunkType::SHUTDOWN_COMPLETE, "SHUTDOWN-COMPLETE" },
-			{ Chunk::ChunkType::FORWARD_TSN,       "FORWARD-TSN"       },
-			{ Chunk::ChunkType::RE_CONFIG,         "RE-CONFIG"         },
-			{ Chunk::ChunkType::I_DATA,            "I-DATA"            },
-			{ Chunk::ChunkType::I_FORWARD_TSN,     "I-FORWARD-TSN"     }
-		};
-
 		/* Class methods. */
-
-		const std::string& Chunk::ChunkTypeToString(ChunkType chunkType)
-		{
-			MS_TRACE();
-
-			const auto it = Chunk::ChunkType2String.find(chunkType);
-
-			if (it == Chunk::ChunkType2String.end())
-			{
-				return UnknownChunkType;
-			}
-
-			const std::string& chunkTypeString = it->second;
-
-			return chunkTypeString;
-		}
 
 		bool Chunk::IsChunk(
 		  const uint8_t* buffer,
@@ -238,11 +194,14 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			const auto typeStringView = Chunk::ChunkTypeToString(GetType());
+
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  type: %" PRIu8 " (%s) (unknown: %s)",
+			  "  type: %" PRIu8 " (%.*s) (unknown: %s)",
 			  static_cast<uint8_t>(GetType()),
-			  Chunk::ChunkTypeToString(GetType()).c_str(),
+			  static_cast<int>(typeStringView.size()),
+			  typeStringView.data(),
 			  HasUnknownType() ? "yes" : "no");
 			MS_DUMP_CLEAN(
 			  indentation, "  flags: " MS_UINT8_TO_BINARY_PATTERN, MS_UINT8_TO_BINARY(GetFlags()));

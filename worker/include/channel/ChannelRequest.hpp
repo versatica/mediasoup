@@ -3,8 +3,10 @@
 
 #include "common.hpp"
 #include <FBS/channel/ChannelRequest.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <string>
+#include <string_view>
 
 namespace Channel
 {
@@ -64,7 +66,7 @@ namespace Channel
 		const FBS::Channel::ChannelRequest* const data;
 		const uint32_t id;
 		const Method method;
-		const char* methodCStr;
+		const std::string_view methodStr;
 		const std::string handlerId;
 		bool replied{ false };
 	};

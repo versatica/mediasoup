@@ -1,5 +1,5 @@
 include "channel/ChannelMessageRegistrator.fbs";
-include "RTC/Transport.fbs";
+include "RTC/TransportTypes.fbs";
 
 namespace FBS;
 
@@ -42,7 +42,7 @@ table WorkerUpdateSettingsRequest {
 
 table WorkerCreateWebRtcServerRequest {
     web_rtc_server_id: string (required);
-    listen_infos: [FBS.RTC.TransportListenInfo] (required);
+    listen_infos: [FBS.RTC.TransportTypes.ListenInfo] (required);
 }
 
 table WorkerCloseWebRtcServerRequest {

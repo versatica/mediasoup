@@ -4,7 +4,7 @@
 #include "RTC/BWE/ProbePacketGenerator.hpp"
 #include "Logger.hpp"
 #include "RTC/Consts.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "Utils.hpp"
 #include <cstring> // std::memcpy()
 #include <vector>
@@ -42,8 +42,8 @@ namespace RTC
 				extenLen = RTC::Consts::BweProbeRtpMid.size();
 
 				extensions.emplace_back(
-				  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::MID,
-				  /*id*/ static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::MID),
+				  /*type*/ RTC::RTP::Types::RtpHeaderExtensionUriType::MID,
+				  /*id*/ static_cast<uint8_t>(RTC::RTP::Types::RtpHeaderExtensionUriType::MID),
 				  /*len*/ extenLen,
 				  /*value*/ bufferPtr);
 
@@ -60,8 +60,8 @@ namespace RTC
 				extenLen = 3;
 
 				extensions.emplace_back(
-				  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
-				  /*id*/ static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME),
+				  /*type*/ RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME,
+				  /*id*/ static_cast<uint8_t>(RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME),
 				  /*len*/ extenLen,
 				  /*value*/ bufferPtr);
 
@@ -75,8 +75,8 @@ namespace RTC
 				extenLen = 2;
 
 				extensions.emplace_back(
-				  /*type*/ RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
-				  /*id*/ static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01),
+				  /*type*/ RTC::RTP::Types::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01,
+				  /*id*/ static_cast<uint8_t>(RTC::RTP::Types::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01),
 				  /*len*/ extenLen,
 				  /*value*/ bufferPtr);
 			}

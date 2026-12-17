@@ -36,7 +36,6 @@ import { DataConsumerSendResponse as FbsDataConsumerSendResponse } from './fbs/r
 import { DataConsumerSetBufferedAmountLowThresholdRequest as FbsDataConsumerSetBufferedAmountLowThresholdRequest } from './fbs/rtc/data-consumer-set-buffered-amount-low-threshold-request';
 import { DataConsumerSetSubchannelsRequestT as FbsDataConsumerSetSubchannelsRequestT } from './fbs/rtc/data-consumer-set-subchannels-request';
 import { DataConsumerSetSubchannelsResponse as FbsDataConsumerSetSubchannelsResponse } from './fbs/rtc/data-consumer-set-subchannels-response';
-import { DataConsumerType as FbsDataConsumerType } from './fbs/rtc/data-consumer-type';
 import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
 import { TransportCloseDataConsumerRequestT as FbsTransportCloseDataConsumerRequestT } from './fbs/rtc/transport-close-data-consumer-request';
 
@@ -237,7 +236,7 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 
 		response.body(dumpResponse);
 
-		return parseDataConsumerDumpResponse(dumpResponse);
+		return fbsConversions.dataConsumerDumpFromFbs(dumpResponse);
 	}
 
 	async getStats(): Promise<DataConsumerStats[]> {
@@ -590,57 +589,4 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-export function dataConsumerTypeToFbs(
-	type: DataConsumerType
-): FbsDataConsumerType {
-	switch (type) {
-		case 'sctp': {
-			return FbsDataConsumerType.SCTP;
-		}
-
-		case 'direct': {
-			return FbsDataConsumerType.DIRECT;
-		}
-
-		default: {
-			throw new TypeError('invalid DataConsumerType: ${type}');
-		}
-	}
-}
-
-function dataConsumerTypeFromFbs(type: FbsDataConsumerType): DataConsumerType {
-	switch (type) {
-		case FbsDataConsumerType.SCTP: {
-			return 'sctp';
-		}
-
-		case FbsDataConsumerType.DIRECT: {
-			return 'direct';
-		}
-	}
-}
-
-export function parseDataConsumerDumpResponse(
-	data: FbsDataConsumerDump
-): DataConsumerDump {
-	return {
-		id: data.id()!,
-		dataProducerId: data.dataProducerId()!,
-		type: dataConsumerTypeFromFbs(data.type()),
-		sctpStreamParameters:
-			data.sctpStreamParameters() !== null
-				? fbsConversions.sctpStreamParametersFromFbs(
-						data.sctpStreamParameters()!
-					)
-				: undefined,
-		label: data.label()!,
-		protocol: data.protocol()!,
-		bufferedAmount: data.bufferedAmount(),
-		bufferedAmountLowThreshold: data.bufferedAmountLowThreshold(),
-		paused: data.paused(),
-		dataProducerPaused: data.dataProducerPaused(),
-		subchannels: fbsConversions.vectorFromFbs(data, 'subchannels'),
-	};
 }

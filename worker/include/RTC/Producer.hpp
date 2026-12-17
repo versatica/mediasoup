@@ -5,18 +5,20 @@
 #include "channel/ChannelRequest.hpp"
 #include "channel/ChannelSocket.hpp"
 #include "RTC/KeyFrameRequestManager.hpp"
+#include "RTC/ProducerTypes.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
 #include <FBS/RTC/Producer.h>
 #include <FBS/RTC/Transport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <vector>
@@ -125,17 +127,6 @@ namespace RTC
 			RETRANSMISSION
 		};
 
-	private:
-		struct TraceEventTypes
-		{
-			bool rtp{ false };
-			bool keyframe{ false };
-			bool nack{ false };
-			bool pli{ false };
-			bool fir{ false };
-			bool sr{ false };
-		};
-
 	public:
 		/**
 		 * @param rtcpSsrc - SSRC of the RTCP the Transport sends on its own behalf,
@@ -157,22 +148,22 @@ namespace RTC
 		void FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
-		RTC::RTP::Media::Kind GetKind() const
+		RTC::RTP::Types::MediaKind GetKind() const
 		{
 			return this->kind;
 		}
 
-		const RTC::RTP::RtpParameters& GetRtpParameters() const
+		const RTC::RTP::Types::RtpParameters& GetRtpParameters() const
 		{
 			return this->rtpParameters;
 		}
 
-		const RTC::RTP::ExtensionMapping& GetRtpExtensionMapping() const
+		const RTC::RTP::Types::ExtensionMapping& GetRtpExtensionMapping() const
 		{
 			return this->rtpExtensionMapping;
 		}
 
-		RTC::RTP::RtpParameters::Type GetType() const
+		RTC::RTP::Types::RtpParametersType GetType() const
 		{
 			return this->type;
 		}
@@ -281,7 +272,7 @@ namespace RTC
 
 		RTC::RTP::RtpStreamRecv* CreateRtpStream(
 		  const RTC::RTP::Packet* packet,
-		  const RTC::RTP::RtpCodecParameters& mediaCodec,
+		  const RTC::RTP::Types::RtpCodecParameters& mediaCodec,
 		  size_t encodingIdx);
 
 		void NotifyNewRtpStream(RTC::RTP::RtpStreamRecv* rtpStream);
@@ -351,16 +342,16 @@ namespace RTC
 		const uint32_t rtcpSsrc;
 		ankerl::unordered_dense::map<uint32_t, std::unique_ptr<RTC::RTP::RtpStreamRecv>> mapSsrcRtpStream;
 		const std::unique_ptr<RTC::KeyFrameRequestManager> keyFrameRequestManager;
-		const RTC::RTP::Media::Kind kind;
-		const RTC::RTP::RtpParameters rtpParameters;
-		RTC::RTP::RtpParameters::Type type;
+		const RTC::RTP::Types::MediaKind kind;
+		const RTC::RTP::Types::RtpParameters rtpParameters;
+		RTC::RTP::Types::RtpParametersType type;
 		RtpMapping rtpMapping;
 		std::vector<RTC::RTP::RtpStreamRecv*> rtpStreamByEncodingIdx;
 		std::vector<uint8_t> rtpStreamScores;
 		ankerl::unordered_dense::map<uint32_t, RTC::RTP::RtpStreamRecv*> mapRtxSsrcRtpStream;
 		ankerl::unordered_dense::map<RTC::RTP::RtpStreamRecv*, uint32_t> mapRtpStreamMappedSsrc;
 		ankerl::unordered_dense::map<uint32_t, uint32_t> mapMappedSsrcSsrc;
-		RTC::RTP::ExtensionMapping rtpExtensionMapping;
+		RTC::RTP::Types::ExtensionMapping rtpExtensionMapping;
 		bool paused;
 		const bool enableMediasoupPacketIdHeaderExtension;
 		RTC::RTP::Packet* currentRtpPacket{ nullptr };
@@ -374,7 +365,7 @@ namespace RTC
 		 */
 		bool videoOrientationDetected{ false };
 		VideoOrientation videoOrientation;
-		TraceEventTypes traceEventTypes;
+		RTC::ProducerTypes::TraceEventTypes traceEventTypes;
 	};
 } // namespace RTC
 

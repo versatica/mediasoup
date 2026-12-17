@@ -77,6 +77,7 @@ const ctx: TestContext = {
 						usedtx: 1,
 						foo: 222.222,
 						bar: '333',
+						baz: '',
 					},
 				},
 			],
@@ -402,6 +403,7 @@ test('transport.consume() succeeds', async () => {
 			usedtx: 1,
 			foo: 222.222,
 			bar: '333',
+			baz: '',
 		},
 		rtcpFeedback: [],
 	});
@@ -638,6 +640,7 @@ test('transport.consume() with enableRtx succeeds', async () => {
 			usedtx: 1,
 			foo: 222.222,
 			bar: '333',
+			baz: '',
 		},
 		rtcpFeedback: [{ type: 'nack', parameter: '' }],
 	});
@@ -809,6 +812,7 @@ test('consumer.dump() succeeds', async () => {
 		usedtx: 1,
 		foo: 222.222,
 		bar: '333',
+		baz: '',
 	});
 	expect(dump1.rtpParameters.codecs[0]!.rtcpFeedback).toEqual([]);
 	expect(Array.isArray(dump1.rtpParameters.headerExtensions)).toBe(true);
@@ -840,7 +844,7 @@ test('consumer.dump() succeeds', async () => {
 	);
 	expect(dump1.type).toBe('simple');
 	expect(Array.isArray(dump1.consumableRtpEncodings)).toBe(true);
-	expect(dump1.consumableRtpEncodings!.length).toBe(1);
+	expect(dump1.consumableRtpEncodings.length).toBe(1);
 	expect(dump1.consumableRtpEncodings).toEqual([
 		expect.objectContaining({
 			ssrc: ctx.audioProducer!.consumableRtpParameters.encodings![0]!.ssrc,
@@ -914,26 +918,26 @@ test('consumer.dump() succeeds', async () => {
 	]);
 	expect(dump2.rtpParameters.msid).toBe(undefined);
 	expect(Array.isArray(dump2.consumableRtpEncodings)).toBe(true);
-	expect(dump2.consumableRtpEncodings!.length).toBe(4);
-	expect(dump2.consumableRtpEncodings![0]).toEqual(
+	expect(dump2.consumableRtpEncodings.length).toBe(4);
+	expect(dump2.consumableRtpEncodings[0]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![0]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
-	expect(dump2.consumableRtpEncodings![1]).toEqual(
+	expect(dump2.consumableRtpEncodings[1]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![1]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
-	expect(dump2.consumableRtpEncodings![2]).toEqual(
+	expect(dump2.consumableRtpEncodings[2]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![2]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
-	expect(dump2.consumableRtpEncodings![3]).toEqual(
+	expect(dump2.consumableRtpEncodings[3]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![3]!.ssrc,
 			scalabilityMode: 'L1T5',
@@ -982,7 +986,7 @@ test('consumer.getStats() succeeds', async () => {
 			mimeType: 'audio/opus',
 			clockRate: 48000,
 			channels: 2,
-			sdpFmtpLine: 'useinbandfec=1;usedtx=1;foo=222.222;bar=333',
+			sdpFmtpLine: 'useinbandfec=1;usedtx=1;foo=222.222;bar=333;baz=',
 		},
 	]);
 

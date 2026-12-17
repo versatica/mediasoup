@@ -12,7 +12,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
@@ -179,11 +179,19 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	packet->SetSequenceNumber(1);
 	packet->SetTimestamp(4);
 	packet->SetSsrc(5);
-	packet->SetPayloadLength(4);
+	// The payload is the smallest valid VP8 one, a payload descriptor with no
+	// optional fields.
+	packet->SetPayloadLength(1);
+	packet->GetPayload()[0] = 0x00;
 
-	RTC::RTP::RtpStream::Params params{
-		.ssrc = packet->GetSsrc(), .clockRate = 90000, .useNack = true, .usePli = true, .useFir = false
-	};
+	RTC::RTP::RtpStream::Params params{ .ssrc     = packet->GetSsrc(),
+	                                    .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+		                                    RTC::RTP::Types::MediaKind::VIDEO,
+		                                    RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+	                                    .clockRate = 90000,
+	                                    .useNack   = true,
+	                                    .usePli    = true,
+	                                    .useFir    = false };
 
 	SECTION("NACK one packet")
 	{
@@ -629,11 +637,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	SECTION(
 	  "RtpStreamRecv::AddRtxRtcpReportBlock() reports about the RTX stream once it receives packets")
 	{
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
@@ -706,11 +709,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		                                  {
 			                                  return nowUs;
 		                                  });
-
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
@@ -877,11 +875,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	SECTION(
 	  "RtpStreamRecv::ReceiveRtxRtcpBye() stops the report blocks of the RTX stream and forgets its last Sender Report")
 	{
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
@@ -944,11 +937,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 	SECTION("a stream whose first RTP packet has sequence number 0 reports no loss")
 	{
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
@@ -1200,11 +1188,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 	SECTION("a packet recovered by RTX too late is not forwarded and never restarts the stream")
 	{
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
@@ -1270,11 +1253,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 	SECTION("late copies of a packet recovered by RTX are not counted as discarded twice")
 	{
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
@@ -1319,11 +1297,6 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 	SECTION("a packet recovered by RTX whose payload the codec cannot parse is not requested anymore")
 	{
-		// Needed by the RTX stream to tell its MIME type, and by the codec
-		// processing of the packets it carries.
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
 		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
@@ -1682,9 +1655,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	SECTION("a packet whose payload the codec cannot parse is not forwarded but is not lost either")
 	{
 		// Needed by the codec processing of the packets.
-		params.payloadType      = packet->GetPayloadType();
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+		params.payloadType = packet->GetPayloadType();
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
@@ -1730,9 +1701,7 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	SECTION("a stream that only receives packets the codec cannot parse is reported about")
 	{
 		// Needed by the codec processing of the packets.
-		params.payloadType      = packet->GetPayloadType();
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
+		params.payloadType = packet->GetPayloadType();
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(
@@ -1754,9 +1723,9 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 	SECTION("a VP9 packet whose payload descriptor cannot be parsed is not forwarded")
 	{
 		// Needed by the codec processing of the packets.
-		params.payloadType      = packet->GetPayloadType();
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP9;
+		params.payloadType = packet->GetPayloadType();
+		params.mimeType    = RTC::RTP::Types::RtpCodecMimeType(
+		  RTC::RTP::Types::MediaKind::VIDEO, RTC::RTP::Types::RtpCodecMimeSubtype::VP9);
 
 		RtpStreamRecvListener listener;
 		RTC::RTP::RtpStreamRecv rtpStream(

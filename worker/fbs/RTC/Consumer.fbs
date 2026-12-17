@@ -1,22 +1,9 @@
+include "ConsumerTypes.fbs";
 include "RTP/Packet.fbs";
-include "RTP/rtpDictionaries.fbs";
-include "RTP/RtpStreamSend.fbs";
+include "RTP/RtpTypes.fbs";
+include "RTP/RtpStream.fbs";
 
 namespace FBS.RTC;
-
-enum ConsumerTraceEventType: uint8 {
-    KEYFRAME = 0,
-    FIR,
-    NACK,
-    PLI,
-    RTP
-}
-
-// NOTE (windows): IN|OUT are macros defined in windef.h.
-enum ConsumerTraceDirection: uint8 {
-    DIRECTION_IN = 0,
-    DIRECTION_OUT
-}
 
 table ConsumerLayers {
     spatial_layer: uint8;
@@ -31,17 +18,17 @@ table ConsumerScore {
 
 table ConsumerDump {
     id: string (required);
-    type: FBS.RTC.RTP.RtpParametersType;
+    type: FBS.RTC.RTP.Types.RtpParametersType;
     producer_id: string (required);
-    kind: FBS.RTC.RTP.MediaKind;
-    rtp_parameters: FBS.RTC.RTP.RtpParameters (required);
-    consumable_rtp_encodings: [FBS.RTC.RTP.RtpEncodingParameters] (required);
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    rtp_parameters: FBS.RTC.RTP.Types.RtpParameters (required);
+    consumable_rtp_encodings: [FBS.RTC.RTP.Types.RtpEncodingParameters] (required);
     supported_codec_payload_types: [uint8] (required);
-    trace_event_types: [ConsumerTraceEventType] (required);
+    trace_event_types: [FBS.RTC.ConsumerTypes.TraceEventType] (required);
     paused: bool;
     producer_paused: bool;
     priority: uint8;
-    rtp_streams: [FBS.RTC.RTP.RtpStreamSendDump] (required);
+    rtp_streams: [FBS.RTC.RTP.RtpStreamDump] (required);
     preferred_spatial_layer: int16;
     target_spatial_layer: int16;
     current_spatial_layer: int16;
@@ -79,7 +66,7 @@ table ConsumerSetPriorityResponse {
 table ConsumerRequestKeyFrameRequest {}
 
 table ConsumerEnableTraceEventRequest {
-    events: [ConsumerTraceEventType] (required);
+    events: [FBS.RTC.ConsumerTypes.TraceEventType] (required);
 }
 
 // Notifications from Worker.
@@ -128,8 +115,8 @@ union ConsumerTraceInfo {
 }
 
 table ConsumerTraceNotification {
-    type: ConsumerTraceEventType;
+    type: FBS.RTC.ConsumerTypes.TraceEventType;
     timestamp: uint64;
-    direction: ConsumerTraceDirection;
+    direction: FBS.RTC.ConsumerTypes.TraceDirection;
     info: ConsumerTraceInfo;
 }

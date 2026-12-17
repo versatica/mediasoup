@@ -1,7 +1,7 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type { MediaKind, RtpParameters } from './rtpParametersTypes';
 import type { RtpCodecsEncodingsMapping } from './ortc';
-import type { RtpStreamDump } from './ConsumerTypes';
+import type { RtpStreamDump } from './rtpTypes';
 import type {
 	InboundRtpStats,
 	RemoteOutboundRtpStats,
@@ -94,12 +94,12 @@ export type ProducerVideoOrientation = {
 
 export type ProducerDump = {
 	id: string;
-	kind: string;
+	kind: MediaKind;
 	type: ProducerType;
 	rtpParameters: RtpParameters;
 	rtpMapping: RtpCodecsEncodingsMapping;
 	rtpStreams: RtpStreamDump[];
-	traceEventTypes: string[];
+	traceEventTypes: ProducerTraceEventType[];
 	paused: boolean;
 };
 

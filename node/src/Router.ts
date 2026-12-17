@@ -424,7 +424,7 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 		} else {
 			webRtcTransportListenIndividual = new FbsWebRtcTransportListenIndividualT(
 				listenInfos!.map(listenInfo =>
-					fbsConversions.listenInfoToFbs(listenInfo)
+					fbsConversions.transportListenInfoToFbs(listenInfo)
 				)
 			);
 		}
@@ -644,14 +644,14 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 
 		const plainTransportOptions = new FbsPlainTransportOptionsT(
 			baseTransportOptions,
-			fbsConversions.listenInfoToFbs(listenInfo!),
+			fbsConversions.transportListenInfoToFbs(listenInfo!),
 			rtcpListenInfo
-				? fbsConversions.listenInfoToFbs(rtcpListenInfo)
+				? fbsConversions.transportListenInfoToFbs(rtcpListenInfo)
 				: undefined,
 			rtcpMux,
 			comedia,
 			enableSrtp,
-			fbsConversions.cryptoSuiteToFbs(srtpCryptoSuite)
+			fbsConversions.srtpCryptoSuiteToFbs(srtpCryptoSuite)
 		);
 
 		const requestOffset = new FbsRouterCreatePlainTransportRequestT(
@@ -783,7 +783,7 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 
 		const pipeTransportOptions = new FbsPipeTransportOptionsT(
 			baseTransportOptions,
-			fbsConversions.listenInfoToFbs(listenInfo!),
+			fbsConversions.transportListenInfoToFbs(listenInfo!),
 			enableRtx,
 			enableSrtp
 		);

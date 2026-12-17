@@ -5,12 +5,15 @@
 #include "handles/SendCallbacks.hpp"
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
-#include "RTC/SrtpSession.hpp"
+#include "RTC/SRTP/SrtpSession.hpp"
 #include "RTC/Transport.hpp"
 #include "RTC/TransportTuple.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/PlainTransport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <uv.h>
 #include <string>
 
@@ -117,16 +120,16 @@ namespace RTC
 		std::unique_ptr<RTC::UdpSocket> rtcpUdpSocket;
 		std::unique_ptr<RTC::TransportTuple> tuple;
 		std::unique_ptr<RTC::TransportTuple> rtcpTuple;
-		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
-		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
-		ListenInfo listenInfo;
-		ListenInfo rtcpListenInfo;
+		std::unique_ptr<RTC::SRTP::SrtpSession> srtpRecvSession;
+		std::unique_ptr<RTC::SRTP::SrtpSession> srtpSendSession;
+		RTC::TransportTypes::ListenInfo listenInfo;
+		RTC::TransportTypes::ListenInfo rtcpListenInfo;
 		const bool rtcpMux;
 		const bool comedia;
 		sockaddr_storage remoteAddrStorage{};
 		sockaddr_storage rtcpRemoteAddrStorage{};
-		RTC::SrtpSession::CryptoSuite srtpCryptoSuite{
-			RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80
+		RTC::SRTP::Types::SrtpCryptoSuite srtpCryptoSuite{
+			RTC::SRTP::Types::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80
 		};
 		std::string srtpKey;
 		size_t srtpMasterLength{ 0 };

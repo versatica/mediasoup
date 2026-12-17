@@ -2,9 +2,10 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/DataProducer.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/SCTP/public/AssociationInterface.hpp"
+#include <flatbuffers/flatbuffers.h>
 
 namespace RTC
 {
@@ -20,35 +21,15 @@ namespace RTC
 	    shared(shared),
 	    maxMessageSize(maxMessageSize),
 	    listener(listener),
+	    // This may throw.
+	    type(FbsConversions::DataProducerTypeFromFbs(data->type())),
 	    label(flatbuffers::GetString(data->label())),
 	    protocol(flatbuffers::GetString(data->protocol())),
 	    paused(data->paused())
 	{
 		MS_TRACE();
 
-		switch (data->type())
-		{
-			case FBS::RTC::DataProducerType::SCTP:
-			{
-				this->type = DataProducer::Type::SCTP;
-
-				break;
-			}
-
-			case FBS::RTC::DataProducerType::DIRECT:
-			{
-				this->type = DataProducer::Type::DIRECT;
-
-				break;
-			}
-
-			default:
-			{
-				MS_THROW_TYPE_ERROR("invalid type");
-			}
-		}
-
-		if (this->type == DataProducer::Type::SCTP)
+		if (this->type == RTC::DataProducerTypes::Type::SCTP)
 		{
 			if (!flatbuffers::IsFieldPresent(
 			      data, FBS::RTC::TransportProduceDataRequest::VT_SCTPSTREAMPARAMETERS))
@@ -57,7 +38,7 @@ namespace RTC
 			}
 
 			// This may throw.
-			this->sctpStreamParameters = RTC::SCTP::SctpStreamParameters(data->sctpStreamParameters());
+			this->sctpStreamParameters.emplace(data->sctpStreamParameters());
 		}
 
 		// NOTE: This may throw.
@@ -79,19 +60,18 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		flatbuffers::Offset<FBS::RTC::SCTP::SctpStreamParameters> sctpStreamParametersOffset;
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpStreamParameters> sctpStreamParametersOffset;
 
 		// Add sctpStreamParameters.
-		if (this->type == DataProducer::Type::SCTP)
+		if (this->type == RTC::DataProducerTypes::Type::SCTP)
 		{
-			sctpStreamParametersOffset = this->sctpStreamParameters.FillBuffer(builder);
+			sctpStreamParametersOffset = this->sctpStreamParameters.value().FillBuffer(builder);
 		}
 
 		return FBS::RTC::CreateDataProducerDumpDirect(
 		  builder,
 		  this->id.c_str(),
-		  this->type == DataProducer::Type::SCTP ? FBS::RTC::DataProducerType::SCTP
-			                                       : FBS::RTC::DataProducerType::DIRECT,
+		  FbsConversions::DataProducerTypeToFbs(this->type),
 		  sctpStreamParametersOffset,
 		  this->label.c_str(),
 		  this->protocol.c_str(),
@@ -106,13 +86,12 @@ namespace RTC
 		const std::string statsId = "data-producer-" + this->id;
 
 		flatbuffers::Optional<uint16_t> sctpStreamId{ flatbuffers::nullopt };
-		flatbuffers::Optional<FBS::RTC::SCTP::SctpState> sctpState{ flatbuffers::nullopt };
+		flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState> sctpState{ flatbuffers::nullopt };
 
-		if (this->type == DataProducer::Type::SCTP)
+		if (this->type == RTC::DataProducerTypes::Type::SCTP)
 		{
-			sctpStreamId = this->sctpStreamParameters.streamId;
-			sctpState    = RTC::SCTP::AssociationInterface::AssociationStateToFbs(
-			  this->listener->OnDataProducerNeedSctpState(this));
+			sctpStreamId = this->sctpStreamParameters.value().streamId;
+			sctpState = FbsConversions::SctpStateToFbs(this->listener->OnDataProducerNeedSctpState(this));
 		}
 
 		const auto statsOffset = FBS::RTC::CreateDataProducerStatsDirect(
@@ -136,6 +115,15 @@ namespace RTC
 
 		statsCollector.Add(
 		  builder, FBS::RTC::StatsCollectorStatsData::DataProducerStats, statsOffset.Union());
+	}
+
+	const RTC::SCTP::Types::SctpStreamParameters& DataProducer::GetSctpStreamParameters() const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->type == RTC::DataProducerTypes::Type::SCTP, "DataProducer type is not SCTP");
+
+		return this->sctpStreamParameters.value();
 	}
 
 	void DataProducer::HandleRequest(Channel::ChannelRequest* request)
@@ -208,7 +196,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}
@@ -256,8 +247,9 @@ namespace RTC
 
 				const std::optional<uint16_t> requiredSubchannel = body->requiredSubchannel();
 				const std::optional<uint16_t> ignoredSubchannel  = body->ignoredSubchannel();
-				const uint16_t streamId =
-				  this->type == DataProducer::Type::SCTP ? this->sctpStreamParameters.streamId : 0;
+				const uint16_t streamId = this->type == RTC::DataProducerTypes::Type::SCTP
+				                            ? this->sctpStreamParameters.value().streamId
+				                            : 0;
 
 				// NOTE: We are creating a copy of the data here, otherwise we cannot
 				// move the message and pass its ownership to the SCTP stack.
@@ -273,7 +265,10 @@ namespace RTC
 
 			default:
 			{
-				MS_ERROR("unknown event '%s'", notification->eventCStr);
+				MS_ERROR(
+				  "unknown event '%.*s'",
+				  static_cast<int>(notification->eventStr.size()),
+				  notification->eventStr.data());
 			}
 		}
 	}

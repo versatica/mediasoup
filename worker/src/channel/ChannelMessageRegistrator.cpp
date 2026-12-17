@@ -4,6 +4,7 @@
 #include "channel/ChannelMessageRegistrator.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include <flatbuffers/string.h>
 #include <vector>
 
 namespace Channel

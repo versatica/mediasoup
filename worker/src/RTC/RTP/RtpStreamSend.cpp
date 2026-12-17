@@ -2,9 +2,12 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/RTP/RtpStreamSend.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
+#include <FBS/RTC/RTP/RtpStreamSend.h>
+#include <flatbuffers/stl_emulation.h>
 #include <cmath>    // std::pow(), std::round()
 #include <iterator> // std::distance()
 #include <limits>   // std::numeric_limits
@@ -49,7 +52,7 @@ namespace RTC
 		                         RetransmissionBufferMaxItems,
 		                         RetransmissionBufferAbsoluteMaxItems,
 		                         RetransmissionBufferMinRetentionMs,
-		                         params.mimeType.type == RTC::RTP::RtpCodecMimeType::Type::VIDEO
+		                         params.mimeType.GetType() == RTC::RTP::Types::MediaKind::VIDEO
 		                           ? RtpStreamSend::MaxRetransmissionDelayForVideoMs
 															 : RtpStreamSend::MaxRetransmissionDelayForAudioMs,
 		                         params.clockRate)
@@ -63,17 +66,6 @@ namespace RTC
 		RtpStreamSend::~RtpStreamSend()
 		{
 			MS_TRACE();
-		}
-
-		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamSendDump> RtpStreamSend::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
-		{
-			MS_TRACE();
-
-			// Call the base method.
-			const auto base = FillBufferBase(builder);
-
-			return FBS::RTC::RTP::CreateRtpStreamSendDump(builder, base);
 		}
 
 		void RtpStreamSend::SetRtx(uint8_t payloadType, uint32_t ssrc)
@@ -496,8 +488,8 @@ namespace RTC
 
 			const int64_t nowUs = this->shared->GetTimeUs();
 			const int64_t nowMs = Utils::Time::TimeUsToMs(nowUs);
-			const bool isAudio  = GetMimeType().type == RTC::RTP::RtpCodecMimeType::Type::AUDIO;
-			const auto kind = isAudio ? FBS::RTC::RTP::MediaKind::AUDIO : FBS::RTC::RTP::MediaKind::VIDEO;
+			const bool isAudio  = GetMimeType().GetType() == RTC::RTP::Types::MediaKind::AUDIO;
+			const auto kind     = FbsConversions::MediaKindToFbs(GetMimeType().GetType());
 			const std::string outboundStatsId      = "outbound-rtp-" + std::to_string(GetSsrc());
 			const std::string remoteInboundStatsId = "remote-inbound-rtp-" + std::to_string(GetSsrc());
 			// The remote-inbound-rtp stats object exists since the first Receiver Report.

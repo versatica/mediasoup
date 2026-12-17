@@ -19,7 +19,7 @@ table RtpStreamParams {
     temporal_layers: uint8;
 }
 
-table RtpStreamBaseDump {
+table RtpStreamDump {
     params: RtpStreamParams (required);
     score: uint8;
 }

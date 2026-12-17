@@ -1,11 +1,10 @@
 #include "common.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/RemoteCaptureTimeEstimator.hpp"
 #include "RTC/RemoteClockOffsetEstimator.hpp"
 #include "Utils.hpp"
@@ -62,6 +61,14 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 		}
 	};
 
+	RTC::RemoteCaptureTimeEstimator estimator;
+
+	const RTC::RTP::RtpStream::Params params{ .ssrc     = Ssrc,
+	                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+		                                          RTC::RTP::Types::MediaKind::VIDEO,
+		                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+	                                          .clockRate = ClockRate };
+
 	int64_t nowUs{ LocalBaseUs };
 
 	mocks::MockShared shared(/*getTimeUs*/
@@ -70,13 +77,6 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 		                         return nowUs;
 	                         });
 
-	RTC::RTP::RtpStream::Params params;
-
-	params.ssrc             = Ssrc;
-	params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-	params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-	params.clockRate        = ClockRate;
-
 	RtpStreamRecvListener listener;
 	RTC::RTP::RtpStreamRecv rtpStream(
 	  std::addressof(listener),
@@ -84,8 +84,6 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 	  params,
 	  /*sendNackDelayMs*/ 0,
 	  /*useRtpInactivityCheck*/ false);
-
-	RTC::RemoteCaptureTimeEstimator estimator;
 
 	// Makes the Sender Report about `RemoteBaseTs` plus `idx` seconds of media reach
 	// us with no delay at all, and feeds it to the estimator.
@@ -124,14 +122,14 @@ SCENARIO("RemoteCaptureTimeEstimator", "[rtp][rtcp][remotecapturetimeestimator]"
 		packet->SetTimestamp(RemoteBaseTs);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_CAPTURE_TIME,
 			 AbsCaptureTimeId, /*len*/ 8,
 			 rtpCommon::DataBuffer }
 		};
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::ExtensionMapping extensionMapping;
+		RTC::RTP::Types::ExtensionMapping extensionMapping;
 
 		extensionMapping.absCaptureTime = AbsCaptureTimeId;
 

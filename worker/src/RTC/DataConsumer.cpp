@@ -2,10 +2,11 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/DataConsumer.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/SCTP/public/AssociationInterface.hpp"
 #include "RTC/SubchannelsCodec.hpp"
+#include <flatbuffers/flatbuffers.h>
 
 namespace RTC
 {
@@ -29,35 +30,15 @@ namespace RTC
 	    listener(listener),
 	    maxMessageSize(maxMessageSize),
 	    pipe(pipe),
+	    // This may throw.
+	    type(FbsConversions::DataConsumerTypeFromFbs(data->type())),
 	    label(flatbuffers::GetString(data->label())),
 	    protocol(flatbuffers::GetString(data->protocol())),
 	    paused(data->paused())
 	{
 		MS_TRACE();
 
-		switch (data->type())
-		{
-			case FBS::RTC::DataConsumerType::SCTP:
-			{
-				this->type = DataConsumer::Type::SCTP;
-
-				break;
-			}
-
-			case FBS::RTC::DataConsumerType::DIRECT:
-			{
-				this->type = DataConsumer::Type::DIRECT;
-
-				break;
-			}
-
-			default:
-			{
-				MS_THROW_TYPE_ERROR("invalid type");
-			}
-		}
-
-		if (this->type == DataConsumer::Type::SCTP)
+		if (this->type == RTC::DataConsumerTypes::Type::SCTP)
 		{
 			if (!flatbuffers::IsFieldPresent(
 			      data, FBS::RTC::TransportConsumeDataRequest::VT_SCTPSTREAMPARAMETERS))
@@ -66,7 +47,7 @@ namespace RTC
 			}
 
 			// This may throw.
-			this->sctpStreamParameters = RTC::SCTP::SctpStreamParameters(data->sctpStreamParameters());
+			this->sctpStreamParameters.emplace(data->sctpStreamParameters());
 		}
 
 		if (flatbuffers::IsFieldPresent(data, FBS::RTC::TransportConsumeDataRequest::VT_SUBCHANNELS))
@@ -96,12 +77,12 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		flatbuffers::Offset<FBS::RTC::SCTP::SctpStreamParameters> sctpStreamParameters;
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpStreamParameters> sctpStreamParameters;
 
 		// Add sctpStreamParameters.
-		if (this->type == DataConsumer::Type::SCTP)
+		if (this->type == RTC::DataConsumerTypes::Type::SCTP)
 		{
-			sctpStreamParameters = this->sctpStreamParameters.FillBuffer(builder);
+			sctpStreamParameters = this->sctpStreamParameters.value().FillBuffer(builder);
 		}
 
 		std::vector<uint16_t> subchannels;
@@ -119,7 +100,7 @@ namespace RTC
 
 		uint32_t bufferedAmountLowThreshold{ 0 };
 
-		if (this->type == DataConsumer::Type::SCTP)
+		if (this->type == RTC::DataConsumerTypes::Type::SCTP)
 		{
 			this->listener->OnDataConsumerNeedBufferedAmountLowThreshold(this, bufferedAmountLowThreshold);
 		}
@@ -128,8 +109,7 @@ namespace RTC
 		  builder,
 		  this->id.c_str(),
 		  this->dataProducerId.c_str(),
-		  this->type == DataConsumer::Type::SCTP ? FBS::RTC::DataConsumerType::SCTP
-			                                       : FBS::RTC::DataConsumerType::DIRECT,
+		  FbsConversions::DataConsumerTypeToFbs(this->type),
 		  sctpStreamParameters,
 		  this->label.c_str(),
 		  this->protocol.c_str(),
@@ -148,14 +128,13 @@ namespace RTC
 		const std::string statsId = "data-consumer-" + this->id;
 
 		flatbuffers::Optional<uint16_t> sctpStreamId{ flatbuffers::nullopt };
-		flatbuffers::Optional<FBS::RTC::SCTP::SctpState> sctpState{ flatbuffers::nullopt };
+		flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState> sctpState{ flatbuffers::nullopt };
 		uint32_t bufferedAmount{ 0 };
 
-		if (this->type == DataConsumer::Type::SCTP)
+		if (this->type == RTC::DataConsumerTypes::Type::SCTP)
 		{
-			sctpStreamId = this->sctpStreamParameters.streamId;
-			sctpState    = RTC::SCTP::AssociationInterface::AssociationStateToFbs(
-			  this->listener->OnDataConsumerNeedSctpState(this));
+			sctpStreamId = this->sctpStreamParameters.value().streamId;
+			sctpState = FbsConversions::SctpStateToFbs(this->listener->OnDataConsumerNeedSctpState(this));
 		}
 
 		this->listener->OnDataConsumerNeedBufferedAmount(this, bufferedAmount);
@@ -183,6 +162,15 @@ namespace RTC
 
 		statsCollector.Add(
 		  builder, FBS::RTC::StatsCollectorStatsData::DataConsumerStats, statsOffset.Union());
+	}
+
+	const RTC::SCTP::Types::SctpStreamParameters& DataConsumer::GetSctpStreamParameters() const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->type == RTC::DataConsumerTypes::Type::SCTP, "DataConsumer type is not SCTP");
+
+		return this->sctpStreamParameters.value();
 	}
 
 	void DataConsumer::HandleRequest(Channel::ChannelRequest* request)
@@ -251,7 +239,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DataConsumerGetBufferedAmount:
 			{
-				if (GetType() != RTC::DataConsumer::Type::SCTP)
+				if (GetType() != RTC::DataConsumerTypes::Type::SCTP)
 				{
 					MS_THROW_TYPE_ERROR("invalid DataConsumer type");
 				}
@@ -270,7 +258,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DataConsumerSetBufferedAmountLowThreshold:
 			{
-				if (GetType() != DataConsumer::Type::SCTP)
+				if (GetType() != RTC::DataConsumerTypes::Type::SCTP)
 				{
 					MS_THROW_TYPE_ERROR("invalid DataConsumer type");
 				}
@@ -288,7 +276,7 @@ namespace RTC
 
 			case Channel::ChannelRequest::Method::DataConsumerSend:
 			{
-				if (GetType() != RTC::DataConsumer::Type::SCTP)
+				if (GetType() != RTC::DataConsumerTypes::Type::SCTP)
 				{
 					MS_THROW_TYPE_ERROR("invalid DataConsumer type");
 				}
@@ -328,8 +316,9 @@ namespace RTC
 					  }
 				  });
 
-				const uint16_t streamId =
-				  this->type == DataConsumer::Type::SCTP ? this->sctpStreamParameters.streamId : 0;
+				const uint16_t streamId = this->type == RTC::DataConsumerTypes::Type::SCTP
+				                            ? this->sctpStreamParameters.value().streamId
+				                            : 0;
 
 				// NOTE: We are creating a copy of the data here, otherwise we cannot
 				// move the message and pass its ownership to the SCTP stack.
@@ -421,7 +410,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}

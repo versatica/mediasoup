@@ -2,9 +2,12 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/Transport.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "RTC/Consts.hpp"
+#include "RTC/DataConsumerTypes.hpp"
+#include "RTC/DataProducerTypes.hpp"
 #include "RTC/RTCP/packet/AnyPayloadSpecificFeedbackPacket.hpp"
 #include "RTC/RTCP/packet/AnyTransportLayerFeedbackPacket.hpp"
 #include "RTC/RTCP/packet/ByePacket.hpp"
@@ -20,13 +23,16 @@
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
 #include "RTC/RTCP/packet/extendedReports/RrtExtendedReport.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/SCTP/association/Association.hpp"
-#include "RTC/SCTP/packet/parameters/ZeroChecksumAcceptableParameter.hpp"
 #include "RTC/SCTP/public/SctpOptions.hpp"
 #include "RTC/SubchannelsCodec.hpp"
 #include "Utils.hpp"
-#include <FBS/RTC/SCTP/sctpDictionaries.h>
+#include <FBS/RTC/RTP/RtpTypes.h>
+#include <FBS/RTC/SCTP/SctpTypes.h>
+#include <FBS/RTC/TransportTypes.h>
+#include <flatbuffers/stl_emulation.h>
+#include <flatbuffers/string.h>
 #ifdef MS_RTC_LOGGER_RTP
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #endif
@@ -169,31 +175,9 @@ namespace RTC
 				  options->sctpPerStreamSendQueueLimit());
 			}
 
-			RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod
-			  zeroChecksumAlternateErrorDetectionMethod{
-				  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE
-			  };
-
-			switch (options->sctpZeroChecksum())
-			{
-				case FBS::RTC::SCTP::SctpZeroChecksum::SCTP_OVER_DTLS:
-				{
-					zeroChecksumAlternateErrorDetectionMethod =
-					  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::SCTP_OVER_DTLS;
-
-					break;
-				}
-
-				case FBS::RTC::SCTP::SctpZeroChecksum::TRUSTED_NETWORK:
-				{
-					zeroChecksumAlternateErrorDetectionMethod =
-					  RTC::SCTP::ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::TRUSTED_NETWORK;
-
-					break;
-				}
-
-				default:;
-			}
+			// This may throw.
+			const auto zeroChecksumAlternateErrorDetectionMethod =
+			  FbsConversions::SctpZeroChecksumFromFbs(options->sctpZeroChecksum());
 
 			const RTC::SCTP::SctpOptions sctpOptions = {
 				.mtu                         = RTC::Consts::OutgoingSctpPacketMaxSize,
@@ -342,30 +326,32 @@ namespace RTC
 			dataConsumerIds.emplace_back(builder.CreateString(dataConsumerId));
 		}
 
-		// Add recvRtpExtensionMapping.
-		const auto recvRtpHeaderExtensions = FBS::RTC::CreateTransportRecvRtpHeaderExtensions(
+		// Add recvRtpExtensionMapping. An id of 0 means that the extension is not
+		// mapped, so it is not written.
+		const auto extensionId = [](uint8_t id) -> flatbuffers::Optional<uint8_t>
+		{
+			return id != 0 ? flatbuffers::Optional<uint8_t>(id) : flatbuffers::nullopt;
+		};
+		const auto& mapping                = this->recvRtpExtensionMapping;
+		const auto recvRtpExtensionMapping = FBS::RTC::RTP::Types::CreateExtensionMapping(
 		  builder,
-		  this->recvRtpExtensionMapping.mid != 0
-		    ? flatbuffers::Optional<uint8_t>(this->recvRtpExtensionMapping.mid)
-		    : flatbuffers::nullopt,
-		  this->recvRtpExtensionMapping.rid != 0
-		    ? flatbuffers::Optional<uint8_t>(this->recvRtpExtensionMapping.rid)
-		    : flatbuffers::nullopt,
-		  this->recvRtpExtensionMapping.rrid != 0
-		    ? flatbuffers::Optional<uint8_t>(this->recvRtpExtensionMapping.rrid)
-		    : flatbuffers::nullopt,
-		  this->recvRtpExtensionMapping.absSendTime != 0
-		    ? flatbuffers::Optional<uint8_t>(this->recvRtpExtensionMapping.absSendTime)
-		    : flatbuffers::nullopt,
-		  this->recvRtpExtensionMapping.transportWideCc01 != 0
-		    ? flatbuffers::Optional<uint8_t>(this->recvRtpExtensionMapping.transportWideCc01)
-		    : flatbuffers::nullopt);
+		  extensionId(mapping.mid),
+		  extensionId(mapping.rid),
+		  extensionId(mapping.rrid),
+		  extensionId(mapping.absSendTime),
+		  extensionId(mapping.transportWideCc01),
+		  extensionId(mapping.ssrcAudioLevel),
+		  extensionId(mapping.dependencyDescriptor),
+		  extensionId(mapping.videoOrientation),
+		  extensionId(mapping.absCaptureTime),
+		  extensionId(mapping.playoutDelay),
+		  extensionId(mapping.mediasoupPacketId));
 
 		const auto rtpListenerOffset = this->rtpListener.FillBuffer(builder);
 
-		flatbuffers::Offset<FBS::RTC::SCTP::SctpParameters> sctpParameters;
-		FBS::RTC::SCTP::SctpState sctpState{ FBS::RTC::SCTP::SctpState::NEW };
-		flatbuffers::Offset<FBS::RTC::SCTP::SctpNegotiatedCapabilities> sctpNegotiatedCapabilities;
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpParameters> sctpParameters;
+		FBS::RTC::SCTP::Types::SctpState sctpState{ FBS::RTC::SCTP::Types::SctpState::NEW };
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpNegotiatedCapabilities> sctpNegotiatedCapabilities;
 
 		// Add sctpListener.
 		flatbuffers::Offset<FBS::RTC::SctpListenerDump> sctpListener;
@@ -376,11 +362,10 @@ namespace RTC
 			sctpParameters = this->sctpAssociation->FillBuffer(builder);
 
 			// Add sctpState.
-			sctpState = RTC::SCTP::AssociationInterface::AssociationStateToFbs(
-			  this->sctpAssociation->GetAssociationState());
+			sctpState = FbsConversions::SctpStateToFbs(this->sctpAssociation->GetAssociationState());
 
 			// Add sctpNegotiatedCapabilities.
-			sctpNegotiatedCapabilities = FBS::RTC::SCTP::CreateSctpNegotiatedCapabilities(
+			sctpNegotiatedCapabilities = FBS::RTC::SCTP::Types::CreateSctpNegotiatedCapabilities(
 			  builder,
 			  this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
 			  this->sctpAssociation->GetNegotiatedMaxInboundStreams());
@@ -390,16 +375,7 @@ namespace RTC
 		}
 
 		// Add traceEventTypes.
-		std::vector<FBS::RTC::TransportTraceEventType> traceEventTypes;
-
-		if (this->traceEventTypes.probation)
-		{
-			traceEventTypes.emplace_back(FBS::RTC::TransportTraceEventType::PROBATION);
-		}
-		if (this->traceEventTypes.bwe)
-		{
-			traceEventTypes.emplace_back(FBS::RTC::TransportTraceEventType::BWE);
-		}
+		const auto traceEventTypes = FbsConversions::TransportTraceEventTypesToFbs(this->traceEventTypes);
 
 		return FBS::RTC::CreateTransportBaseDumpDirect(
 		  builder,
@@ -411,12 +387,12 @@ namespace RTC
 		  std::addressof(mapRtxSsrcConsumerId),
 		  std::addressof(dataProducerIds),
 		  std::addressof(dataConsumerIds),
-		  recvRtpHeaderExtensions,
+		  recvRtpExtensionMapping,
 		  rtpListenerOffset,
 		  this->maxSendMessageSize,
 		  this->maxReceiveMessageSize,
 		  sctpParameters,
-		  this->sctpAssociation ? flatbuffers::Optional<FBS::RTC::SCTP::SctpState>(sctpState)
+		  this->sctpAssociation ? flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState>(sctpState)
 			                      : flatbuffers::nullopt,
 		  sctpNegotiatedCapabilities,
 		  sctpListener,
@@ -542,7 +518,7 @@ namespace RTC
 				const auto* const body = request->data->body_as<FBS::RTC::TransportProduceRequest>();
 				const auto producerId  = body->producerId()->str();
 
-				CheckNoProducer(producerId, request->methodCStr);
+				CheckNoProducer(producerId, request->methodStr);
 
 				// This may throw.
 				auto producerUniquePtr = std::make_unique<RTC::Producer>(
@@ -635,7 +611,7 @@ namespace RTC
 
 				// Create status response.
 				const auto responseOffset = FBS::RTC::CreateTransportProduceResponse(
-				  request->GetBufferBuilder(), FBS::RTC::RTP::RtpParametersType(producer->GetType()));
+				  request->GetBufferBuilder(), FbsConversions::RtpParametersTypeToFbs(producer->GetType()));
 
 				request->Accept(responseOffset);
 
@@ -680,7 +656,7 @@ namespace RTC
 				const auto producerId  = body->producerId()->str();
 				const auto consumerId  = body->consumerId()->str();
 
-				CheckNoConsumer(consumerId, request->methodCStr);
+				CheckNoConsumer(consumerId, request->methodStr);
 
 				// This may throw.
 				auto consumerUniquePtr = std::make_unique<RTC::Consumer>(
@@ -780,7 +756,7 @@ namespace RTC
 				const auto dataProducerId = body->dataProducerId()->str();
 
 				// This may throw.
-				CheckNoDataProducer(dataProducerId, request->methodCStr);
+				CheckNoDataProducer(dataProducerId, request->methodStr);
 
 				// This may throw.
 				auto dataProducerUniquePtr = std::make_unique<RTC::DataProducer>(
@@ -791,7 +767,7 @@ namespace RTC
 				// Verify the type of the DataProducer.
 				switch (dataProducer->GetType())
 				{
-					case RTC::DataProducer::Type::SCTP:
+					case RTC::DataProducerTypes::Type::SCTP:
 					{
 						if (!this->sctpAssociation)
 						{
@@ -802,7 +778,7 @@ namespace RTC
 						break;
 					}
 
-					case RTC::DataProducer::Type::DIRECT:
+					case RTC::DataProducerTypes::Type::DIRECT:
 					{
 						if (!this->direct)
 						{
@@ -814,7 +790,7 @@ namespace RTC
 					}
 				}
 
-				if (dataProducer->GetType() == RTC::DataProducer::Type::SCTP)
+				if (dataProducer->GetType() == RTC::DataProducerTypes::Type::SCTP)
 				{
 					// Insert the DataProducer into the SctpListener.
 					// This may throw.
@@ -829,7 +805,7 @@ namespace RTC
 				}
 				catch (const MediaSoupError&)
 				{
-					if (dataProducer->GetType() == RTC::DataProducer::Type::SCTP)
+					if (dataProducer->GetType() == RTC::DataProducerTypes::Type::SCTP)
 					{
 						this->sctpListener.RemoveDataProducer(dataProducer);
 					}
@@ -846,7 +822,7 @@ namespace RTC
 
 				request->Accept(dumpOffset);
 
-				if (dataProducer->GetType() == RTC::DataProducer::Type::SCTP)
+				if (dataProducer->GetType() == RTC::DataProducerTypes::Type::SCTP)
 				{
 					// Tell to the SCTP association.
 					this->sctpAssociation->MayConnect();
@@ -868,7 +844,7 @@ namespace RTC
 				const auto dataConsumerId = body->dataConsumerId()->str();
 
 				// This may throw.
-				CheckNoDataConsumer(dataConsumerId, request->methodCStr);
+				CheckNoDataConsumer(dataConsumerId, request->methodStr);
 
 				// This may throw.
 				auto dataConsumerUniquePtr = std::make_unique<RTC::DataConsumer>(
@@ -879,7 +855,7 @@ namespace RTC
 				// Verify the type of the DataConsumer.
 				switch (dataConsumer->GetType())
 				{
-					case RTC::DataConsumer::Type::SCTP:
+					case RTC::DataConsumerTypes::Type::SCTP:
 					{
 						if (!this->sctpAssociation)
 						{
@@ -889,12 +865,12 @@ namespace RTC
 
 						// This may throw.
 						CheckNoSctpDataConsumer(
-						  dataConsumer->GetSctpStreamParameters().streamId, request->methodCStr);
+						  dataConsumer->GetSctpStreamParameters().streamId, request->methodStr);
 
 						break;
 					}
 
-					case RTC::DataConsumer::Type::DIRECT:
+					case RTC::DataConsumerTypes::Type::DIRECT:
 					{
 						if (!this->direct)
 						{
@@ -913,7 +889,7 @@ namespace RTC
 				// Insert into the maps.
 				this->mapDataConsumers[dataConsumerId] = std::move(dataConsumerUniquePtr);
 
-				if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+				if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 				{
 					this->mapSctpStreamIdDataConsumers[dataConsumer->GetSctpStreamParameters().streamId] =
 					  dataConsumer;
@@ -928,7 +904,7 @@ namespace RTC
 
 				request->Accept(dumpOffset);
 
-				if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+				if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 				{
 					// Tell to the SCTP association.
 					this->sctpAssociation->MayConnect();
@@ -941,30 +917,8 @@ namespace RTC
 			{
 				const auto* const body = request->data->body_as<FBS::RTC::TransportEnableTraceEventRequest>();
 
-				// Reset `traceEventTypes`.
-				TraceEventTypes newTraceEventTypes;
-
-				for (const auto& type : *body->events())
-				{
-					switch (type)
-					{
-						case FBS::RTC::TransportTraceEventType::PROBATION:
-						{
-							newTraceEventTypes.probation = true;
-
-							break;
-						}
-
-						case FBS::RTC::TransportTraceEventType::BWE:
-						{
-							newTraceEventTypes.bwe = true;
-
-							break;
-						}
-					}
-				}
-
-				this->traceEventTypes = newTraceEventTypes;
+				// This may throw.
+				this->traceEventTypes = FbsConversions::TransportTraceEventTypesFromFbs(body->events());
 
 				request->Accept();
 
@@ -977,7 +931,7 @@ namespace RTC
 
 				// This may throw.
 				RTC::Producer* const producer =
-				  AssertAndGetProducerById(body->producerId()->str(), request->methodCStr);
+				  AssertAndGetProducerById(body->producerId()->str(), request->methodStr);
 
 				// Remove it from the map. The extracted entry also keeps the Producer
 				// alive, so `producer` remains valid below, and deletes it when leaving
@@ -1044,7 +998,7 @@ namespace RTC
 
 				// This may throw.
 				RTC::Consumer* const consumer =
-				  AssertAndGetConsumerById(body->consumerId()->str(), request->methodCStr);
+				  AssertAndGetConsumerById(body->consumerId()->str(), request->methodStr);
 
 				// Remove it from the maps. The extracted entry also keeps the Consumer
 				// alive, so `consumer` remains valid below, and deletes it when leaving
@@ -1098,14 +1052,14 @@ namespace RTC
 
 				// This may throw.
 				RTC::DataProducer* const dataProducer =
-				  AssertAndGetDataProducerById(body->dataProducerId()->str(), request->methodCStr);
+				  AssertAndGetDataProducerById(body->dataProducerId()->str(), request->methodStr);
 
 				// Remove it from the map. The extracted entry also keeps the
 				// DataProducer alive, so `dataProducer` remains valid below, and deletes
 				// it when leaving this block.
 				const auto extractedDataProducer = this->mapDataProducers.extract(dataProducer->id);
 
-				if (dataProducer->GetType() == RTC::DataProducer::Type::SCTP)
+				if (dataProducer->GetType() == RTC::DataProducerTypes::Type::SCTP)
 				{
 					// Remove it from the SctpListener.
 					this->sctpListener.RemoveDataProducer(dataProducer);
@@ -1146,14 +1100,14 @@ namespace RTC
 
 				// This may throw.
 				RTC::DataConsumer* const dataConsumer =
-				  AssertAndGetDataConsumerById(body->dataConsumerId()->str(), request->methodCStr);
+				  AssertAndGetDataConsumerById(body->dataConsumerId()->str(), request->methodStr);
 
 				// Remove it from the maps. The extracted entry also keeps the
 				// DataConsumer alive, so `dataConsumer` remains valid below, and deletes
 				// it when leaving this block.
 				const auto extractedDataConsumer = this->mapDataConsumers.extract(dataConsumer->id);
 
-				if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+				if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 				{
 					this->mapSctpStreamIdDataConsumers.erase(dataConsumer->GetSctpStreamParameters().streamId);
 				}
@@ -1180,7 +1134,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}
@@ -1189,7 +1146,10 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		MS_ERROR("unknown event '%s'", notification->eventCStr);
+		MS_ERROR(
+		  "unknown event '%.*s'",
+		  static_cast<int>(notification->eventStr.size()),
+		  notification->eventStr.data());
 	}
 
 	void Transport::FillBufferStats(
@@ -1217,8 +1177,7 @@ namespace RTC
 			  sctpTransportStatsId.c_str(),
 			  this->shared->GetTimeEpochMs(),
 			  this->statsId.c_str(),
-			  RTC::SCTP::AssociationInterface::AssociationStateToFbs(
-			    RTC::SCTP::Types::AssociationState::CONNECTED),
+			  FbsConversions::SctpStateToFbs(RTC::SCTP::Types::AssociationState::CONNECTED),
 			  smoothedRoundTripTime,
 			  static_cast<uint64_t>(metricsValue.cwndBytes),
 			  metricsValue.peerRwndBytes,
@@ -1370,7 +1329,7 @@ namespace RTC
 		{
 			this->receiverTransportCongestionController->ReceiveRtpPacket(
 			  packet,
-			  producer ? std::optional<RTC::RTP::Media::Kind>(producer->GetKind()) : std::nullopt,
+			  producer ? std::optional<RTC::RTP::Types::MediaKind>(producer->GetKind()) : std::nullopt,
 			  receivedAtUs);
 		}
 
@@ -1546,7 +1505,7 @@ namespace RTC
 	}
 
 	RTC::Producer* Transport::AssertAndGetProducerById(
-	  const std::string& producerId, const std::string& method) const
+	  const std::string& producerId, std::string_view method) const
 	{
 		MS_TRACE();
 
@@ -1554,7 +1513,8 @@ namespace RTC
 
 		if (it == this->mapProducers.end())
 		{
-			MS_THROW_NOT_FOUND_ERROR("Producer not found [method:%s]", method.c_str());
+			MS_THROW_NOT_FOUND_ERROR(
+			  "Producer not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 		}
 
 		auto* const producer = it->second.get();
@@ -1563,7 +1523,7 @@ namespace RTC
 	}
 
 	RTC::Consumer* Transport::AssertAndGetConsumerById(
-	  const std::string& consumerId, const std::string& method) const
+	  const std::string& consumerId, std::string_view method) const
 	{
 		MS_TRACE();
 
@@ -1571,7 +1531,8 @@ namespace RTC
 
 		if (it == this->mapConsumers.end())
 		{
-			MS_THROW_NOT_FOUND_ERROR("Consumer not found [method:%s]", method.c_str());
+			MS_THROW_NOT_FOUND_ERROR(
+			  "Consumer not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 		}
 
 		auto* const consumer = it->second.get();
@@ -1612,7 +1573,7 @@ namespace RTC
 	}
 
 	RTC::DataProducer* Transport::AssertAndGetDataProducerById(
-	  const std::string& dataProducerId, const std::string& method) const
+	  const std::string& dataProducerId, std::string_view method) const
 	{
 		MS_TRACE();
 
@@ -1620,7 +1581,8 @@ namespace RTC
 
 		if (it == this->mapDataProducers.end())
 		{
-			MS_THROW_NOT_FOUND_ERROR("DataProducer not found [method:%s]", method.c_str());
+			MS_THROW_NOT_FOUND_ERROR(
+			  "DataProducer not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 		}
 
 		auto* const dataProducer = it->second.get();
@@ -1629,7 +1591,7 @@ namespace RTC
 	}
 
 	RTC::DataConsumer* Transport::AssertAndGetDataConsumerById(
-	  const std::string& dataConsumerId, const std::string& method) const
+	  const std::string& dataConsumerId, std::string_view method) const
 	{
 		MS_TRACE();
 
@@ -1637,7 +1599,8 @@ namespace RTC
 
 		if (it == this->mapDataConsumers.end())
 		{
-			MS_THROW_NOT_FOUND_ERROR("DataConsumer not found [method:%s]", method.c_str());
+			MS_THROW_NOT_FOUND_ERROR(
+			  "DataConsumer not found [method:%.*s]", static_cast<int>(method.size()), method.data());
 		}
 
 		auto* const dataConsumer = it->second.get();
@@ -1661,58 +1624,69 @@ namespace RTC
 		return dataConsumer;
 	}
 
-	void Transport::CheckNoProducer(const std::string& producerId, const std::string& method) const
+	void Transport::CheckNoProducer(const std::string& producerId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapProducers.contains(producerId))
 		{
-			MS_THROW_ERROR("a Producer with same producerId already exists [method:%s]", method.c_str());
+			MS_THROW_ERROR(
+			  "a Producer with same producerId already exists [method:%.*s]",
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
-	void Transport::CheckNoConsumer(const std::string& consumerId, const std::string& method) const
+	void Transport::CheckNoConsumer(const std::string& consumerId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapConsumers.contains(consumerId))
 		{
-			MS_THROW_ERROR("a Consumer with same consumerId already exists [method:%s]", method.c_str());
+			MS_THROW_ERROR(
+			  "a Consumer with same consumerId already exists [method:%.*s]",
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
-	void Transport::CheckNoDataProducer(const std::string& dataProducerId, const std::string& method) const
+	void Transport::CheckNoDataProducer(const std::string& dataProducerId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapDataProducers.contains(dataProducerId))
 		{
 			MS_THROW_ERROR(
-			  "a DataProducer with same dataProducerId already exists [method:%s]", method.c_str());
+			  "a DataProducer with same dataProducerId already exists [method:%.*s]",
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
-	void Transport::CheckNoDataConsumer(const std::string& dataConsumerId, const std::string& method) const
+	void Transport::CheckNoDataConsumer(const std::string& dataConsumerId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapDataConsumers.contains(dataConsumerId))
 		{
 			MS_THROW_ERROR(
-			  "a DataConsumer with same dataConsumerId already exists [method:%s]", method.c_str());
+			  "a DataConsumer with same dataConsumerId already exists [method:%.*s]",
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
-	void Transport::CheckNoSctpDataConsumer(uint16_t streamId, const std::string& method) const
+	void Transport::CheckNoSctpDataConsumer(uint16_t streamId, std::string_view method) const
 	{
 		MS_TRACE();
 
 		if (this->mapSctpStreamIdDataConsumers.contains(streamId))
 		{
 			MS_THROW_ERROR(
-			  "an SCTP DataConsumer with same streamId %" PRIu16 " already exists [method:%s]",
+			  "an SCTP DataConsumer with same streamId %" PRIu16 " already exists [method:%.*s]",
 			  streamId,
-			  method.c_str());
+			  static_cast<int>(method.size()),
+			  method.data());
 		}
 	}
 
@@ -2783,9 +2757,9 @@ namespace RTC
 
 		const auto notification = FBS::RTC::CreateTransportTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::RTC::TransportTraceEventType::PROBATION,
+		  FBS::RTC::TransportTypes::TraceEventType::PROBATION,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::RTC::TransportTraceDirection::DIRECTION_OUT,
+		  FBS::RTC::TransportTypes::TraceDirection::DIRECTION_OUT,
 		  FBS::RTC::TransportTraceInfo::TransportProbationTraceInfo,
 		  traceInfo.Union());
 
@@ -2812,9 +2786,9 @@ namespace RTC
 
 		const auto notification = FBS::RTC::CreateTransportTraceNotification(
 		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  FBS::RTC::TransportTraceEventType::BWE,
+		  FBS::RTC::TransportTypes::TraceEventType::BWE,
 		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  FBS::RTC::TransportTraceDirection::DIRECTION_OUT,
+		  FBS::RTC::TransportTypes::TraceDirection::DIRECTION_OUT,
 		  FBS::RTC::TransportTraceInfo::TransportBweTraceInfo,
 		  traceInfo.Union());
 
@@ -2969,7 +2943,7 @@ namespace RTC
 		if (this->senderTransportCongestionController)
 		{
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
-			  packet, { .isAudio = consumer->GetKind() == RTC::RTP::Media::Kind::AUDIO });
+			  packet, { .isAudio = consumer->GetKind() == RTC::RTP::Types::MediaKind::AUDIO });
 
 			const size_t size = packet->GetLength();
 
@@ -3025,7 +2999,7 @@ namespace RTC
 			// which is how a retransmission without RTX is told apart.
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
 			  packet,
-			  { .isAudio          = consumer->GetKind() == RTC::RTP::Media::Kind::AUDIO,
+			  { .isAudio          = consumer->GetKind() == RTC::RTP::Types::MediaKind::AUDIO,
 				  .isRetransmission = true,
 				  .originalSsrc     = packet->GetMediaSsrc() });
 
@@ -3219,7 +3193,8 @@ namespace RTC
 		MS_TRACE();
 
 		MS_ASSERT(
-		  dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP, "DataConsumer must have type SCTP");
+		  dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP,
+		  "DataConsumer must have type SCTP");
 
 		// A stream whose message is rejected because of its own queue limit must
 		// have its buffered amount above its threshold. Otherwise it would never
@@ -3248,7 +3223,7 @@ namespace RTC
 		// this block.
 		const auto extractedDataConsumer = this->mapDataConsumers.extract(dataConsumer->id);
 
-		if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+		if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 		{
 			this->mapSctpStreamIdDataConsumers.erase(dataConsumer->GetSctpStreamParameters().streamId);
 		}
@@ -3292,7 +3267,8 @@ namespace RTC
 		MS_TRACE();
 
 		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::CONNECTING);
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
+		  FBS::RTC::SCTP::Types::SctpState::CONNECTING);
 
 		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 	}
@@ -3304,10 +3280,11 @@ namespace RTC
 		// Notify the upper layer.
 
 		// First tell it about the SCTP negotiated capabilities.
-		const auto sctpNegotiatedCapabilitiesOffset = FBS::RTC::SCTP::CreateSctpNegotiatedCapabilities(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
-		  this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
-		  this->sctpAssociation->GetNegotiatedMaxInboundStreams());
+		const auto sctpNegotiatedCapabilitiesOffset =
+		  FBS::RTC::SCTP::Types::CreateSctpNegotiatedCapabilities(
+		    this->shared->GetChannelNotifier()->GetBufferBuilder(),
+		    this->sctpAssociation->GetNegotiatedMaxOutboundStreams(),
+		    this->sctpAssociation->GetNegotiatedMaxInboundStreams());
 
 		const auto sctpNegotiatedCapabilitiesNotification =
 		  FBS::RTC::CreateTransportSctpNegotiatedCapabilitiesNotification(
@@ -3317,7 +3294,8 @@ namespace RTC
 
 		// Then announce "connected" SCTP state.
 		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::CONNECTED);
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
+		  FBS::RTC::SCTP::Types::SctpState::CONNECTED);
 
 		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 
@@ -3358,14 +3336,15 @@ namespace RTC
 		// Tell all DataConsumers.
 		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
 		{
-			if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+			if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 			{
 				dataConsumer->SctpAssociationClosed();
 			}
 		}
 
 		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::FAILED);
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
+		  FBS::RTC::SCTP::Types::SctpState::FAILED);
 
 		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 	}
@@ -3400,14 +3379,15 @@ namespace RTC
 		// Tell all DataConsumers.
 		for (const auto& [dataConsumerId, dataConsumer] : this->mapDataConsumers)
 		{
-			if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+			if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 			{
 				dataConsumer->SctpAssociationClosed();
 			}
 		}
 
 		const auto sctpStateChangeNotification = FBS::RTC::CreateTransportSctpStateChangeNotification(
-		  this->shared->GetChannelNotifier()->GetBufferBuilder(), FBS::RTC::SCTP::SctpState::CLOSED);
+		  this->shared->GetChannelNotifier()->GetBufferBuilder(),
+		  FBS::RTC::SCTP::Types::SctpState::CLOSED);
 
 		this->shared->GetChannelNotifier()->Emit(this->id, sctpStateChangeNotification);
 	}
@@ -3564,7 +3544,7 @@ namespace RTC
 					// deletes it when leaving this block.
 					const auto extractedDataConsumer = this->mapDataConsumers.extract(dataConsumer->id);
 
-					if (dataConsumer->GetType() == RTC::DataConsumer::Type::SCTP)
+					if (dataConsumer->GetType() == RTC::DataConsumerTypes::Type::SCTP)
 					{
 						this->mapSctpStreamIdDataConsumers.erase(dataConsumer->GetSctpStreamParameters().streamId);
 					}

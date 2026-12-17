@@ -128,14 +128,16 @@ namespace RTC
 			  indentation, "  number of missing parameters: %" PRIu32, GetNumberOfMissingParameters());
 			for (uint32_t idx{ 0 }; idx < GetNumberOfMissingParameters(); ++idx)
 			{
-				const auto parameterType = GetMissingParameterTypeAt(idx);
+				const auto parameterType           = GetMissingParameterTypeAt(idx);
+				const auto parameterTypeStringView = Parameter::ParameterTypeToString(parameterType);
 
 				MS_DUMP_CLEAN(
 				  indentation,
-				  "  - idx: %" PRIu32 ", parameter type: %" PRIu16 " (%s)",
+				  "  - idx: %" PRIu32 ", parameter type: %" PRIu16 " (%.*s)",
 				  idx,
 				  static_cast<uint16_t>(parameterType),
-				  Parameter::ParameterTypeToString(parameterType).c_str());
+				  static_cast<int>(parameterTypeStringView.size()),
+				  parameterTypeStringView.data());
 			}
 			MS_DUMP_CLEAN(indentation, "</SCTP::MissingMandatoryParameterErrorCause>");
 		}

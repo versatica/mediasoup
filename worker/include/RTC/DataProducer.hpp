@@ -4,13 +4,15 @@
 #include "common.hpp"
 #include "channel/ChannelRequest.hpp"
 #include "channel/ChannelSocket.hpp"
+#include "RTC/DataProducerTypes.hpp"
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
-#include "RTC/SCTP/sctpDictionaries.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/DataProducer.h>
 #include <FBS/RTC/Transport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 #include <vector>
 
@@ -50,13 +52,6 @@ namespace RTC
 		};
 
 	public:
-		enum class Type : uint8_t
-		{
-			SCTP = 0,
-			DIRECT
-		};
-
-	public:
 		DataProducer(
 		  SharedInterface* shared,
 		  const std::string& id,
@@ -73,15 +68,19 @@ namespace RTC
 		void FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
-		Type GetType() const
+		RTC::DataProducerTypes::Type GetType() const
 		{
 			return this->type;
 		}
 
-		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
-		{
-			return this->sctpStreamParameters;
-		}
+		/**
+		 * SCTP stream parameters of the DataProducer.
+		 *
+		 * @remarks
+		 * - Only valid in a DataProducer of type SCTP. Calling it in any other
+		 *   aborts.
+		 */
+		const RTC::SCTP::Types::SctpStreamParameters& GetSctpStreamParameters() const;
 
 		bool IsPaused() const
 		{
@@ -111,8 +110,8 @@ namespace RTC
 		SharedInterface* const shared;
 		const size_t maxMessageSize;
 		RTC::DataProducer::Listener* const listener;
-		Type type;
-		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
+		const RTC::DataProducerTypes::Type type;
+		std::optional<RTC::SCTP::Types::SctpStreamParameters> sctpStreamParameters;
 		const std::string label;
 		const std::string protocol;
 		bool paused;

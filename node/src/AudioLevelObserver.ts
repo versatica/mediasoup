@@ -9,12 +9,9 @@ import type {
 } from './AudioLevelObserverTypes';
 import type { RtpObserver } from './RtpObserverTypes';
 import { RtpObserverImpl, RtpObserverConstructorOptions } from './RtpObserver';
-import type { Producer } from './ProducerTypes';
 import type { AppData } from './types';
-import * as fbsConversions from './fbsConversions';
 import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
-import type { AudioLevelObserverVolume as FbsAudioLevelObserverVolume } from './fbs/rtc/audio-level-observer-volume';
 import { AudioLevelObserverVolumesNotification as FbsAudioLevelObserverVolumesNotification } from './fbs/rtc/audio-level-observer-volumes-notification';
 
 type AudioLevelObserverConstructorOptions<AudioLevelObserverAppData> =
@@ -62,23 +59,18 @@ export class AudioLevelObserverImpl<
 
 						data!.body(notification);
 
-						// Get the corresponding Producer instance and remove entries with
-						// no Producer (it may have been closed in the meanwhile).
-						const volumes: AudioLevelObserverVolume[] = fbsConversions
-							.vectorFromFbs(notification, 'volumes', parseVolume)
-							.map(
-								({
-									producerId,
-									volume,
-								}: {
-									producerId: string;
-									volume: number;
-								}) => ({
-									producer: this.getProducerById(producerId)!,
-									volume,
-								})
-							)
-							.filter(({ producer }: { producer: Producer }) => producer);
+						const volumes: AudioLevelObserverVolume[] = [];
+
+						for (let i = 0; i < notification.volumesLength(); ++i) {
+							const entry = notification.volumes(i)!;
+							const producer = this.getProducerById(entry.producerId()!);
+
+							// Ignore entries with no Producer (it may have been closed in the
+							// meanwhile).
+							if (producer) {
+								volumes.push({ producer, volume: entry.volume() });
+							}
+						}
 
 						if (volumes.length > 0) {
 							this.safeEmit('volumes', volumes);
@@ -115,14 +107,4 @@ export class AudioLevelObserverImpl<
 			);
 		});
 	}
-}
-
-function parseVolume(binary: FbsAudioLevelObserverVolume): {
-	producerId: string;
-	volume: number;
-} {
-	return {
-		producerId: binary.producerId()!,
-		volume: binary.volume(),
-	};
 }

@@ -53,7 +53,7 @@ test('router.createDirectTransport() succeeds', async () => {
 	expect(dump.consumerIds).toEqual([]);
 	expect(dump.dataProducerIds).toEqual([]);
 	expect(dump.dataConsumerIds).toEqual([]);
-	expect(dump.recvRtpHeaderExtensions).toBeDefined();
+	expect(dump.recvRtpExtensionMapping).toBeDefined();
 	expect(typeof dump.rtpListener).toBe('object');
 
 	directTransport.close();

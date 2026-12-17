@@ -6,13 +6,13 @@ import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerEvents, WebRtcTransportEvents } from '../types';
 import type { WebRtcTransportImpl } from '../WebRtcTransport';
 import type { TransportTuple } from '../TransportTypes';
-import { protocolToFbs } from '../fbsConversions';
+import { transportProtocolToFbs } from '../fbsConversions';
 import { WorkerClosedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from '../fbs/channel/channel-notification-body';
-import { DtlsState as FbsDtlsState } from '../fbs/rtc/dtls-state';
-import { IceState as FbsIceState } from '../fbs/rtc/ice/ice-state';
+import { DtlsState as FbsDtlsState } from '../fbs/rtc/dtls/types/dtls-state';
+import { IceState as FbsIceState } from '../fbs/rtc/ice/types/ice-state';
 import { TransportTupleT as FbsTransportTupleT } from '../fbs/rtc/transport-tuple';
 import { WebRtcTransportDtlsStateChangeNotificationT as FbsWebRtcTransportDtlsStateChangeNotificationT } from '../fbs/rtc/web-rtc-transport-dtls-state-change-notification';
 import { WebRtcTransportIceSelectedTupleChangeNotificationT as FbsWebRtcTransportIceSelectedTupleChangeNotificationT } from '../fbs/rtc/web-rtc-transport-ice-selected-tuple-change-notification';
@@ -231,7 +231,7 @@ test('router.createWebRtcTransport() succeeds', async () => {
 		negotiatedMaxOutboundStreams: 0,
 		negotiatedMaxInboundStreams: 0,
 	});
-	expect(dump.recvRtpHeaderExtensions).toBeDefined();
+	expect(dump.recvRtpExtensionMapping).toBeDefined();
 	expect(typeof dump.rtpListener).toBe('object');
 
 	webRtcTransport.close();
@@ -917,7 +917,7 @@ test('WebRtcTransport events succeed', async () => {
 				iceSelectedTuple.localPort,
 				iceSelectedTuple.remoteIp,
 				iceSelectedTuple.remotePort,
-				protocolToFbs(iceSelectedTuple.protocol)
+				transportProtocolToFbs(iceSelectedTuple.protocol)
 			)
 		);
 

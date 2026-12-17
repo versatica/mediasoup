@@ -5,13 +5,15 @@
 #include "channel/ChannelRequest.hpp"
 #include "channel/ChannelSocket.hpp"
 #include "handles/SendCallbacks.hpp"
+#include "RTC/DataConsumerTypes.hpp"
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
-#include "RTC/SCTP/sctpDictionaries.hpp"
 #include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/DataConsumer.h>
 #include <FBS/RTC/Transport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <vector>
@@ -52,13 +54,6 @@ namespace RTC
 		};
 
 	public:
-		enum class Type : uint8_t
-		{
-			SCTP = 0,
-			DIRECT
-		};
-
-	public:
 		DataConsumer(
 		  SharedInterface* shared,
 		  const std::string& id,
@@ -77,22 +72,26 @@ namespace RTC
 		void FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
-		Type GetType() const
+		RTC::DataConsumerTypes::Type GetType() const
 		{
 			return this->type;
 		}
 
-		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
-		{
-			return this->sctpStreamParameters;
-		}
+		/**
+		 * SCTP stream parameters of the DataConsumer.
+		 *
+		 * @remarks
+		 * - Only valid in a DataConsumer of type SCTP. Calling it in any other
+		 *   aborts.
+		 */
+		const RTC::SCTP::Types::SctpStreamParameters& GetSctpStreamParameters() const;
 
 		bool IsActive() const
 		{
 			// It's active if DataConsumer and DataProducer are not paused and the SCTP
 			// association (if any) is not closed.
 			return (
-			  (this->type == DataConsumer::Type::DIRECT || !this->sctpAssociationClosed) &&
+			  (this->type == RTC::DataConsumerTypes::Type::DIRECT || !this->sctpAssociationClosed) &&
 			  !this->paused && !this->dataProducerPaused && !this->dataProducerClosed);
 		}
 
@@ -161,8 +160,8 @@ namespace RTC
 		RTC::DataConsumer::Listener* const listener;
 		const size_t maxMessageSize;
 		const bool pipe;
-		Type type;
-		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
+		const RTC::DataConsumerTypes::Type type;
+		std::optional<RTC::SCTP::Types::SctpStreamParameters> sctpStreamParameters;
 		const std::string label;
 		const std::string protocol;
 		ankerl::unordered_dense::set<uint16_t> subchannels;

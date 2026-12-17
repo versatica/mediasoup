@@ -3,6 +3,7 @@ import type { Producer, ProducerOptions } from './ProducerTypes';
 import type { Consumer, ConsumerOptions } from './ConsumerTypes';
 import type { DataProducer, DataProducerOptions } from './DataProducerTypes';
 import type { DataConsumer, DataConsumerOptions } from './DataConsumerTypes';
+import type { RtpExtensionMapping } from './rtpParametersTypes';
 import type {
 	SctpParameters,
 	SctpNegotiatedCapabilities,
@@ -167,21 +168,13 @@ export type SctpListenerDump = {
 	streamIdTable: { key: number; value: string }[];
 };
 
-export type RecvRtpHeaderExtensions = {
-	mid?: number;
-	rid?: number;
-	rrid?: number;
-	absSendTime?: number;
-	transportWideCc01?: number;
-};
-
 export type BaseTransportDump = {
 	id: string;
 	producerIds: string[];
 	consumerIds: string[];
 	mapSsrcConsumerId: { key: number; value: string }[];
 	mapRtxSsrcConsumerId: { key: number; value: string }[];
-	recvRtpHeaderExtensions: RecvRtpHeaderExtensions;
+	recvRtpExtensionMapping: RtpExtensionMapping;
 	rtpListener: RtpListenerDump;
 	maxSendMessageSize: number;
 	maxReceiveMessageSize: number;

@@ -11,6 +11,7 @@
 #include "RTC/UdpSocket.hpp"
 #include "RTC/WebRtcTransport.hpp"
 #include "SharedInterface.hpp"
+#include <FBS/RTC/TransportTypes.h>
 #include <FBS/RTC/WebRtcServer.h>
 #include <flatbuffers/flatbuffers.h>
 #include <uv.h>
@@ -55,7 +56,7 @@ namespace RTC
 		WebRtcServer(
 		  SharedInterface* shared,
 		  const std::string& id,
-		  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::TransportListenInfo>>* listenInfos);
+		  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::TransportTypes::ListenInfo>>* listenInfos);
 
 		~WebRtcServer() override;
 

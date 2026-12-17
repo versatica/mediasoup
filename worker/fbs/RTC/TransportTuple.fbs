@@ -1,14 +1,11 @@
-namespace FBS.RTC;
+include "TransportTypes.fbs";
 
-enum TransportProtocol: uint8 {
-    UDP = 1,
-    TCP
-}
+namespace FBS.RTC;
 
 table TransportTuple {
     local_address: string (required);
     local_port: uint16;
     remote_ip: string;
     remote_port: uint16 = null;
-    protocol: TransportProtocol = UDP;
+    protocol: FBS.RTC.TransportTypes.Protocol = UDP;
 }

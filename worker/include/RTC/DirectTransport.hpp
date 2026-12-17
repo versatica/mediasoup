@@ -8,6 +8,8 @@
 #include "RTC/Transport.hpp"
 #include "SharedInterface.hpp"
 #include <FBS/RTC/DirectTransport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 
 namespace RTC

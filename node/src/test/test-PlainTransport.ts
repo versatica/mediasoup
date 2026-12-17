@@ -123,7 +123,7 @@ test('router.createPlainTransport() succeeds', async () => {
 	expect(dump1.rtcpTuple).toEqual(plainTransport2.rtcpTuple);
 	expect(dump1.sctpParameters).toEqual(plainTransport2.sctpParameters);
 	expect(dump1.sctpState).toBe('new');
-	expect(dump1.recvRtpHeaderExtensions).toBeDefined();
+	expect(dump1.recvRtpExtensionMapping).toBeDefined();
 	expect(typeof dump1.rtpListener).toBe('object');
 
 	plainTransport2.close();

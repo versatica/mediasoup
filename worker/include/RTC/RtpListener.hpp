@@ -5,6 +5,8 @@
 #include "RTC/Producer.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include <FBS/RTC/RtpListener.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 

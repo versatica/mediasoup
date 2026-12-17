@@ -2,8 +2,9 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/TransportTuple.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
-#include "MediaSoupErrors.hpp"
+#include <ankerl/unordered_dense.h>
 #include <cstring> // std::memcpy()
 
 namespace RTC
@@ -23,14 +24,14 @@ namespace RTC
 		{
 			// For UDP compare the remote address first (it discriminates faster) and then
 			// the socket.
-			case Protocol::UDP:
+			case RTC::TransportTypes::Protocol::UDP:
 			{
 				return Utils::IP::CompareAddresses(this->udpRemoteAddr, other.udpRemoteAddr) &&
 				       this->udpSocketOrTcpConnection == other.udpSocketOrTcpConnection;
 			}
 
 			// For TCP the connection pointer fully identifies the tuple.
-			case Protocol::TCP:
+			case RTC::TransportTypes::Protocol::TCP:
 			{
 				return this->udpSocketOrTcpConnection == other.udpSocketOrTcpConnection;
 			}
@@ -57,7 +58,7 @@ namespace RTC
 
 		switch (key.protocol)
 		{
-			case Protocol::UDP:
+			case RTC::TransportTypes::Protocol::UDP:
 			{
 				// For UDP also combine the remote address.
 				const auto familyBits = static_cast<uint16_t>(key.udpRemoteAddr->sa_family);
@@ -103,55 +104,10 @@ namespace RTC
 				return seed;
 			}
 
-			case Protocol::TCP:
+			case RTC::TransportTypes::Protocol::TCP:
 			{
 				// For TCP the connection pointer is enough.
 				return seed;
-			}
-
-				NO_DEFAULT();
-		}
-	}
-
-	/* Class methods. */
-
-	TransportTuple::Protocol TransportTuple::ProtocolFromFbs(FBS::RTC::TransportProtocol protocol)
-	{
-		MS_TRACE();
-
-		switch (protocol)
-		{
-			case FBS::RTC::TransportProtocol::UDP:
-			{
-				return TransportTuple::Protocol::UDP;
-			}
-
-			case FBS::RTC::TransportProtocol::TCP:
-			{
-				return TransportTuple::Protocol::TCP;
-			}
-
-			default:
-			{
-				MS_THROW_TYPE_ERROR("invalid protocol [value:%" PRIu8 "]", static_cast<uint8_t>(protocol));
-			}
-		}
-	}
-
-	FBS::RTC::TransportProtocol TransportTuple::ProtocolToFbs(TransportTuple::Protocol protocol)
-	{
-		MS_TRACE();
-
-		switch (protocol)
-		{
-			case TransportTuple::Protocol::UDP:
-			{
-				return FBS::RTC::TransportProtocol::UDP;
-			}
-
-			case TransportTuple::Protocol::TCP:
-			{
-				return FBS::RTC::TransportProtocol::TCP;
 			}
 
 				NO_DEFAULT();
@@ -182,14 +138,14 @@ namespace RTC
 
 		switch (GetProtocol())
 		{
-			case Protocol::UDP:
+			case RTC::TransportTypes::Protocol::UDP:
 			{
 				MS_DUMP_CLEAN(indentation, "  protocol: udp");
 
 				break;
 			}
 
-			case Protocol::TCP:
+			case RTC::TransportTypes::Protocol::TCP:
 			{
 				MS_DUMP_CLEAN(indentation, "  protocol: tcp");
 
@@ -216,7 +172,7 @@ namespace RTC
 
 		Utils::IP::GetAddressInfo(GetRemoteAddress(), family, remoteIp, remotePort);
 
-		const auto protocol               = TransportTuple::ProtocolToFbs(GetProtocol());
+		const auto protocol               = FbsConversions::TransportProtocolToFbs(GetProtocol());
 		const auto& localAnnouncedAddress = GetLocalAnnouncedAddress();
 
 		return FBS::RTC::CreateTransportTupleDirect(
@@ -232,7 +188,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->protocol == Protocol::UDP)
+		if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 		{
 			MS_ABORT("cannot delete a UDP socket");
 		}
@@ -244,7 +200,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->protocol == Protocol::UDP)
+		if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 		{
 			MS_ABORT("cannot validate a UDP socket");
 		}

@@ -4,6 +4,8 @@
 #include "common.hpp"
 #include "RTC/DataProducer.hpp"
 #include <FBS/RTC/SctpListener.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 
 namespace RTC

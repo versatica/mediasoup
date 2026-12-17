@@ -3,8 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/RTCP/packet/AnyFeedbackPacket.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -30,10 +29,26 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& MessageTypeToString(MessageType messageType);
+			static constexpr std::string_view MessageTypeToString(MessageType messageType)
+			{
+				switch (messageType)
+				{
+					case MessageType::NACK:
+					{
+						return "NACK";
+					}
 
-		private:
-			static const ankerl::unordered_dense::map<MessageType, std::string> MessageType2String;
+					case MessageType::TCC:
+					{
+						return "TCC";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		protected:
 			AnyTransportLayerFeedbackPacket(uint8_t* buffer, size_t bufferLength);

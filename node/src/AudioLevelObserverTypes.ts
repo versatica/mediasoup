@@ -11,13 +11,13 @@ export type AudioLevelObserverOptions<
 	AudioLevelObserverAppData extends AppData = AppData,
 > = {
 	/**
-	 * Maximum number of entries in the 'volumes”' event. Default 1.
+	 * Maximum number of entries in the 'volumes' event. Default 1.
 	 */
 	maxEntries?: number;
 
 	/**
 	 * Minimum average volume (in dBvo from -127 to 0) for entries in the
-	 * 'volumes' event.	Default -80.
+	 * 'volumes' event. Default -80.
 	 */
 	threshold?: number;
 

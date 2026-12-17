@@ -2,12 +2,16 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/FirPacket.hpp"
 #include "RTC/RTCP/packet/NackPacket.hpp"
 #include "RTC/RTCP/packet/PliPacket.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
+#include <FBS/RTC/RTP/RtpStreamRecv.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/stl_emulation.h>
 #include <cmath>  // std::pow(), std::round()
 #include <limits> // std::numeric_limits
 
@@ -274,25 +278,6 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RTC::RTP::RtpStreamRecvDump> RtpStreamRecv::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
-		{
-			MS_TRACE();
-
-			// Call the base method.
-			const auto base = FillBufferBase(builder);
-
-			// Add rtxStream.
-			flatbuffers::Offset<FBS::RTC::RTP::RtxStreamRecvDump> rtxStream;
-
-			if (this->rtxStream)
-			{
-				rtxStream = this->rtxStream->FillBuffer(builder);
-			}
-
-			return FBS::RTC::RTP::CreateRtpStreamRecvDump(builder, base, rtxStream);
-		}
-
 		void RtpStreamRecv::FillBufferStats(
 		  flatbuffers::FlatBufferBuilder& builder,
 		  RTC::StatsCollector& statsCollector,
@@ -303,12 +288,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			const int64_t nowUs = this->shared->GetTimeUs();
-			const int64_t nowMs = Utils::Time::TimeUsToMs(nowUs);
-			const auto kind     = GetMimeType().type == RTC::RTP::RtpCodecMimeType::Type::AUDIO
-			                        ? FBS::RTC::RTP::MediaKind::AUDIO
-			                        : FBS::RTC::RTP::MediaKind::VIDEO;
-			const std::string inboundStatsId        = "inbound-rtp-" + std::to_string(GetSsrc());
+			const int64_t nowUs              = this->shared->GetTimeUs();
+			const int64_t nowMs              = Utils::Time::TimeUsToMs(nowUs);
+			const auto kind                  = FbsConversions::MediaKindToFbs(GetMimeType().GetType());
+			const std::string inboundStatsId = "inbound-rtp-" + std::to_string(GetSsrc());
 			const std::string remoteOutboundStatsId = "remote-outbound-rtp-" + std::to_string(GetSsrc());
 			// The remote-outbound-rtp stats object exists since the first Sender Report.
 			const bool hasRemoteOutbound = this->senderReportsCount > 0;
@@ -436,18 +419,14 @@ namespace RTC
 			RTP::RtpStream::SetRtx(payloadType, ssrc);
 
 			// Set RTX stream params.
-			RTP::RtxStreamRecv::Params params;
-
-			params.ssrc             = ssrc;
-			params.payloadType      = payloadType;
-			params.mimeType.type    = GetMimeType().type;
-			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::RTX;
-			params.clockRate        = GetClockRate();
-			params.rrid             = GetRid();
-			params.cname            = GetCname();
-
-			// Tell the `RtpCodecMimeType` to update its string based on current type and subtype.
-			params.mimeType.UpdateMimeType();
+			const RTP::RtxStreamRecv::Params params{ .ssrc        = ssrc,
+			                                         .payloadType = payloadType,
+			                                         .mimeType    = RTC::RTP::Types::RtpCodecMimeType(
+				                                         GetMimeType().GetType(),
+				                                         RTC::RTP::Types::RtpCodecMimeSubtype::RTX),
+			                                         .clockRate = GetClockRate(),
+			                                         .rrid      = GetRid(),
+			                                         .cname     = GetCname() };
 
 			this->rtxStream = std::make_unique<RTP::RtxStreamRecv>(this->shared, params);
 		}

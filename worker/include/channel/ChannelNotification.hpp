@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include <FBS/channel/ChannelNotification.h>
 #include <string>
+#include <string_view>
 
 namespace Channel
 {
@@ -20,7 +21,7 @@ namespace Channel
 	public:
 		const FBS::Channel::ChannelNotification* const data;
 		const int64_t receivedAtUs;
-		const char* eventCStr;
+		const std::string_view eventStr;
 		const std::string handlerId;
 	};
 } // namespace Channel

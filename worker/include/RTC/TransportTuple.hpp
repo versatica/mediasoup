@@ -5,6 +5,7 @@
 #include "handles/SendCallbacks.hpp"
 #include "RTC/Consts.hpp"
 #include "RTC/TcpConnection.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "Utils.hpp"
 #include <FBS/RTC/TransportTuple.h>
@@ -17,23 +18,18 @@ namespace RTC
 	class TransportTuple
 	{
 	public:
-		enum class Protocol : uint8_t
-		{
-			UDP = 1,
-			TCP = 2
-		};
-
-	public:
 		class TupleKey
 		{
 		private:
-			// Forward declaration.
 			friend class TransportTuple;
 
 		public:
 			TupleKey() = default;
 
-			TupleKey(Protocol protocol, const void* udpSocketOrTcpConnection, const sockaddr* udpRemoteAddr)
+			TupleKey(
+			  RTC::TransportTypes::Protocol protocol,
+			  const void* udpSocketOrTcpConnection,
+			  const sockaddr* udpRemoteAddr)
 			  : protocol(protocol),
 			    udpSocketOrTcpConnection(udpSocketOrTcpConnection),
 			    udpRemoteAddr(udpRemoteAddr)
@@ -48,7 +44,7 @@ namespace RTC
 			}
 
 		private:
-			Protocol protocol{ Protocol::UDP };
+			RTC::TransportTypes::Protocol protocol{ RTC::TransportTypes::Protocol::UDP };
 			/**
 			 * The local endpoint is identified by object pointer identity: the
 			 * UdpSocket or the TcpConnection. For TCP the connection alone identifies
@@ -65,23 +61,18 @@ namespace RTC
 		};
 
 	public:
-		static Protocol ProtocolFromFbs(FBS::RTC::TransportProtocol protocol);
-
-		static FBS::RTC::TransportProtocol ProtocolToFbs(Protocol protocol);
-
-	public:
 		TransportTuple(RTC::UdpSocket* udpSocket, const sockaddr* udpRemoteAddr)
 		  : udpSocket(udpSocket),
 		    udpRemoteAddr(const_cast<sockaddr*>(udpRemoteAddr)),
-		    protocol(Protocol::UDP),
-		    tupleKey(Protocol::UDP, udpSocket, udpRemoteAddr)
+		    protocol(RTC::TransportTypes::Protocol::UDP),
+		    tupleKey(RTC::TransportTypes::Protocol::UDP, udpSocket, udpRemoteAddr)
 		{
 		}
 
 		explicit TransportTuple(RTC::TcpConnection* tcpConnection)
 		  : tcpConnection(tcpConnection),
-		    protocol(Protocol::TCP),
-		    tupleKey(Protocol::TCP, tcpConnection, nullptr)
+		    protocol(RTC::TransportTypes::Protocol::TCP),
+		    tupleKey(RTC::TransportTypes::Protocol::TCP, tcpConnection, nullptr)
 		{
 		}
 
@@ -91,7 +82,7 @@ namespace RTC
 		    tcpConnection(tuple->tcpConnection),
 		    protocol(tuple->protocol)
 		{
-			if (this->protocol == TransportTuple::Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				StoreUdpRemoteAddress();
 			}
@@ -122,14 +113,14 @@ namespace RTC
 
 			switch (this->protocol)
 			{
-				case Protocol::UDP:
+				case RTC::TransportTypes::Protocol::UDP:
 				{
 					return (
 					  this->udpSocket == tuple->udpSocket &&
 					  Utils::IP::CompareAddresses(this->udpRemoteAddr, tuple->udpRemoteAddr));
 				}
 
-				case Protocol::TCP:
+				case RTC::TransportTypes::Protocol::TCP:
 				{
 					return (this->tcpConnection == tuple->tcpConnection);
 				}
@@ -140,7 +131,7 @@ namespace RTC
 
 		void Send(const uint8_t* data, size_t len, onSendCallback cb = {}) const
 		{
-			if (this->protocol == Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				this->udpSocket->Send(data, len, this->udpRemoteAddr, std::move(cb));
 			}
@@ -150,7 +141,7 @@ namespace RTC
 			}
 		}
 
-		Protocol GetProtocol() const
+		RTC::TransportTypes::Protocol GetProtocol() const
 		{
 			return this->protocol;
 		}
@@ -193,14 +184,14 @@ namespace RTC
 
 			switch (this->protocol)
 			{
-				case Protocol::UDP:
+				case RTC::TransportTypes::Protocol::UDP:
 				{
 					overhead += RTC::Consts::UdpHeaderSize;
 
 					break;
 				}
 
-				case Protocol::TCP:
+				case RTC::TransportTypes::Protocol::TCP:
 				{
 					overhead += RTC::Consts::TcpHeaderSize + RTC::Consts::TcpFramingSize;
 
@@ -213,7 +204,7 @@ namespace RTC
 
 		const sockaddr* GetLocalAddress() const
 		{
-			if (this->protocol == Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				return this->udpSocket->GetLocalAddress();
 			}
@@ -225,7 +216,7 @@ namespace RTC
 
 		const std::string& GetLocalAnnouncedAddress() const
 		{
-			if (this->protocol == Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				return this->udpSocket->GetAnnouncedAddress();
 			}
@@ -237,7 +228,7 @@ namespace RTC
 
 		const sockaddr* GetRemoteAddress() const
 		{
-			if (this->protocol == Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				return this->udpRemoteAddr;
 			}
@@ -249,7 +240,7 @@ namespace RTC
 
 		size_t GetRecvBytes() const
 		{
-			if (this->protocol == Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				return this->udpSocket->GetRecvBytes();
 			}
@@ -261,7 +252,7 @@ namespace RTC
 
 		size_t GetSentBytes() const
 		{
-			if (this->protocol == Protocol::UDP)
+			if (this->protocol == RTC::TransportTypes::Protocol::UDP)
 			{
 				return this->udpSocket->GetSentBytes();
 			}
@@ -281,7 +272,7 @@ namespace RTC
 		sockaddr* udpRemoteAddr{ nullptr };
 		RTC::TcpConnection* tcpConnection{ nullptr };
 		sockaddr_storage udpRemoteAddrStorage{};
-		Protocol protocol;
+		RTC::TransportTypes::Protocol protocol;
 		TupleKey tupleKey;
 	};
 } // namespace RTC

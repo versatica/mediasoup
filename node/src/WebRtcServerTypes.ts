@@ -21,22 +21,15 @@ export type WebRtcServerOptions<WebRtcServerAppData extends AppData = AppData> =
  */
 export type WebRtcServerListenInfo = TransportListenInfo;
 
-export type IpPort = {
-	ip: string;
-	port: number;
-};
-
-export type IceUserNameFragment = {
-	localIceUsernameFragment: string;
-	webRtcTransportId: string;
-};
-
 export type WebRtcServerDump = {
 	id: string;
-	udpSockets: IpPort[];
-	tcpServers: IpPort[];
+	udpSockets: { ip: string; port: number }[];
+	tcpServers: { ip: string; port: number }[];
 	webRtcTransportIds: string[];
-	localIceUsernameFragments: IceUserNameFragment[];
+	localIceUsernameFragments: {
+		localIceUsernameFragment: string;
+		webRtcTransportId: string;
+	}[];
 };
 
 export type WebRtcServerEvents = {

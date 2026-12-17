@@ -13,7 +13,7 @@
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
 #include "RTC/RTP/RtpStreamSend.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
@@ -115,13 +115,12 @@ SCENARIO("Transport", "[rtcp][transport]")
 	  [&shared, &rtpStreamSendListener](
 	    uint32_t ssrc, const std::string& cname) -> std::unique_ptr<RTC::RTP::RtpStreamSend>
 	{
-		RTC::RTP::RtpStream::Params params;
-
-		params.ssrc          = ssrc;
-		params.clockRate     = 90000;
-		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.cname         = cname;
-
+		const RTC::RTP::RtpStream::Params params{ .ssrc     = ssrc,
+		                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+			                                          RTC::RTP::Types::MediaKind::VIDEO,
+			                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+		                                          .clockRate = 90000,
+		                                          .cname     = cname };
 		const std::string mid;
 
 		auto rtpStream = std::make_unique<RTC::RTP::RtpStreamSend>(
@@ -147,11 +146,11 @@ SCENARIO("Transport", "[rtcp][transport]")
 	const auto createRtpStreamRecv =
 	  [&shared, &rtpStreamRecvListener](uint32_t ssrc) -> std::unique_ptr<RTC::RTP::RtpStreamRecv>
 	{
-		RTC::RTP::RtpStream::Params params;
-
-		params.ssrc          = ssrc;
-		params.clockRate     = 90000;
-		params.mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
+		const RTC::RTP::RtpStream::Params params{ .ssrc     = ssrc,
+		                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+			                                          RTC::RTP::Types::MediaKind::VIDEO,
+			                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+		                                          .clockRate = 90000 };
 
 		auto rtpStream = std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(rtpStreamRecvListener),

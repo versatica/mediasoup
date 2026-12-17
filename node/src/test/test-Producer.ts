@@ -836,7 +836,6 @@ test('producer.dump() exposes rtpStreams once RTP is received', async () => {
 
 	expect(dump.rtpStreams.length).toBe(1);
 	expect(typeof dump.rtpStreams[0]!.score).toBe('number');
-	expect(dump.rtpStreams[0]!.rtxStream).toBeUndefined();
 	expect(dump.rtpStreams[0]!.params).toMatchObject({
 		encodingIdx: 0,
 		ssrc: 5,
