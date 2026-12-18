@@ -68,7 +68,9 @@ pub enum TransportProtocol {
 }
 
 /// UDP/TCP socket flags.
-#[derive(Debug, Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash, Deserialize, Serialize)]
+#[derive(
+    Debug, Default, Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash, Deserialize, Serialize,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct TransportSocketFlags {
     /// Disable dual-stack support so only IPv6 is used (only if `ip` is IPv6).

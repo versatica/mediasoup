@@ -49,6 +49,7 @@
 //! and are a good place to start until we have demo apps built in Rust).
 
 pub use mediasoup_types as types;
+mod channel;
 mod data_message;
 mod data_structures;
 pub(crate) mod fbs;
