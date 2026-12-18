@@ -1,10 +1,10 @@
 import type { SctpState, TransportProtocol } from './TransportTypes';
 import type { MediaKind } from './rtpParametersTypes';
 import type {
-	FingerprintAlgorithm,
 	IceRole,
 	IceState,
 	DtlsState,
+	DtlsFingerprintAlgorithm,
 } from './WebRtcTransportTypes';
 
 /**
@@ -326,7 +326,7 @@ export type CertificateStats = BaseStats & {
 	/**
 	 * Hash function used to compute the fingerprint.
 	 */
-	fingerprintAlgorithm: FingerprintAlgorithm;
+	fingerprintAlgorithm: DtlsFingerprintAlgorithm;
 	/**
 	 * Certificate in DER format, encoded in base64.
 	 */

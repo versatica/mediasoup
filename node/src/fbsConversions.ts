@@ -70,16 +70,16 @@ import type {
 } from './TransportTypes';
 import type {
 	IceRole,
-	IceParameters,
-	IceCandidate,
-	DtlsParameters,
-	FingerprintAlgorithm,
-	DtlsFingerprint,
 	IceState,
 	IceCandidateType,
 	IceCandidateTcpType,
-	DtlsRole,
+	IceCandidate,
+	IceParameters,
+	DtlsFingerprintAlgorithm,
 	DtlsState,
+	DtlsRole,
+	DtlsFingerprint,
+	DtlsParameters,
 	WebRtcTransportDump,
 } from './WebRtcTransportTypes';
 import type { WebRtcServerDump } from './WebRtcServerTypes';
@@ -290,7 +290,7 @@ export function iceParametersFromFbs(binary: FbsIceParameters): IceParameters {
  */
 export function dtlsFingerprintAlgorithmFromFbs(
 	algorithm: FbsDtlsFingerprintAlgorithm
-): FingerprintAlgorithm {
+): DtlsFingerprintAlgorithm {
 	switch (algorithm) {
 		case FbsDtlsFingerprintAlgorithm.SHA1: {
 			return 'sha-1';
@@ -318,7 +318,7 @@ export function dtlsFingerprintAlgorithmFromFbs(
  * @knipignore
  */
 export function dtlsFingerprintAlgorithmToFbs(
-	algorithm: FingerprintAlgorithm
+	algorithm: DtlsFingerprintAlgorithm
 ): FbsDtlsFingerprintAlgorithm {
 	switch (algorithm) {
 		case 'sha-1': {
@@ -342,7 +342,7 @@ export function dtlsFingerprintAlgorithmToFbs(
 		}
 
 		default: {
-			throw new TypeError(`invalid FingerprintAlgorithm: ${algorithm}`);
+			throw new TypeError(`invalid DtlsFingerprintAlgorithm: ${algorithm}`);
 		}
 	}
 }
@@ -430,7 +430,7 @@ export function dtlsParametersFromFbs(
 
 	return {
 		fingerprints: fingerprints,
-		role: binary.role() === null ? undefined : dtlsRoleFromFbs(binary.role()),
+		role: dtlsRoleFromFbs(binary.role()),
 	};
 }
 
