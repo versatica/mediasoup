@@ -1,7 +1,7 @@
 //! Stats objects, as returned by the `get_stats()` methods.
 
-use crate::data_structures::SctpState;
-use crate::rtp_parameters::{MediaKind, MimeType};
+use crate::rtp_types::{MediaKind, MimeType};
+use crate::sctp_types::SctpState;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
