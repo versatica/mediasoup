@@ -36,7 +36,12 @@ import type {
 	SctpNegotiatedCapabilities,
 	SctpStreamParameters,
 } from './sctpParametersTypes';
-import type { CertificateStats, SctpTransportStats } from './statsTypes';
+import type {
+	TransportStats,
+	TupleStats,
+	CertificateStats,
+	SctpTransportStats,
+} from './statsTypes';
 import type { AppData } from './types';
 import { NotFoundError } from './errors';
 import * as utils from './utils';
@@ -376,7 +381,9 @@ export abstract class TransportImpl<
 
 	abstract dump(): Promise<BaseTransportDump>;
 
-	async getStats(): Promise<(CertificateStats | SctpTransportStats)[]> {
+	async getStats(): Promise<
+		(TransportStats | TupleStats | CertificateStats | SctpTransportStats)[]
+	> {
 		logger.debug('getStats()');
 
 		const response = await this.channel.request(
@@ -392,9 +399,9 @@ export abstract class TransportImpl<
 
 		response.body(data);
 
-		return fbsConversions.statsFromFbs<CertificateStats | SctpTransportStats>(
-			data
-		);
+		return fbsConversions.statsFromFbs<
+			TransportStats | TupleStats | CertificateStats | SctpTransportStats
+		>(data);
 	}
 
 	abstract connect(params: unknown): Promise<void>;

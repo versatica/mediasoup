@@ -65,7 +65,29 @@ test('directTransport.getStats() succeeds', async () => {
 
 	const stats = await directTransport.getStats();
 
-	expect(stats).toStrictEqual([]);
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${directTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+		},
+	]);
 }, 2000);
 
 test('directTransport.connect() succeeds', async () => {

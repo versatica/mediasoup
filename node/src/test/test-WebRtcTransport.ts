@@ -415,17 +415,53 @@ test('webRtcTransport.getStats() succeeds', async () => {
 	});
 
 	const stats = await webRtcTransport.getStats();
+	const certificateStats = stats.find(
+		(stat): stat is mediasoup.types.CertificateStats =>
+			stat.type === 'certificate'
+	);
+
+	expect(certificateStats).toBeDefined();
+
+	const fingerprintAlgorithm = certificateStats!.fingerprintAlgorithm;
+	const fingerprint = webRtcTransport.dtlsParameters.fingerprints.find(
+		dtlsFingerprint => dtlsFingerprint.algorithm === fingerprintAlgorithm
+	)!.value;
 
 	expect(stats).toStrictEqual([
 		{
-			id: expect.any(String),
+			id: `transport-${webRtcTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+			iceRole: 'controlled',
+			iceLocalUsernameFragment: webRtcTransport.iceParameters.usernameFragment,
+			iceState: 'new',
+			selectedTupleChanges: 0,
+			dtlsState: 'new',
+			dtlsRole: 'unknown',
+			localCertificateId: `certificate-${fingerprint}`,
+		},
+		{
+			id: `certificate-${fingerprint}`,
 			type: 'certificate',
 			timestamp: expect.any(Number),
-			// NOTE: The worker identifies its certificate by its SHA-256 fingerprint.
-			fingerprint: webRtcTransport.dtlsParameters.fingerprints.find(
-				fingerprint => fingerprint.algorithm === 'sha-256'
-			)!.value,
-			fingerprintAlgorithm: 'sha-256',
+			fingerprint,
+			fingerprintAlgorithm,
 			base64Certificate: expect.any(String),
 		},
 	]);

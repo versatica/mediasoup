@@ -116,6 +116,35 @@ namespace RTC
 				}
 			}
 
+			/**
+			 * @returns The role as the `dtlsRole` stat of W3C, 'unknown' while it is
+			 *   not negotiated (`DtlsRole::AUTO`).
+			 *
+			 * @see https://www.w3.org/TR/webrtc-stats/#dom-rtcdtlsrole
+			 */
+			constexpr std::string_view DtlsRoleToStatsString(DtlsRole dtlsRole)
+			{
+				switch (dtlsRole)
+				{
+					case DtlsRole::AUTO:
+					{
+						return "unknown";
+					}
+
+					case DtlsRole::CLIENT:
+					{
+						return "client";
+					}
+
+					case DtlsRole::SERVER:
+					{
+						return "server";
+					}
+
+						NO_DEFAULT();
+				}
+			}
+
 			enum class DtlsFingerprintAlgorithm : uint8_t
 			{
 				SHA1 = 1,

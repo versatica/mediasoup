@@ -683,6 +683,19 @@ test('router.createPipeTransport() with enableRtx succeeds', async () => {
 	expect(pipeConsumer.appData).toEqual({});
 }, 2000);
 
+test('router.createPipeTransport() with fixed port succeeds', async () => {
+	const port = await pickPort({
+		type: 'udp',
+		ip: '127.0.0.1',
+		reserveTimeout: 0,
+	});
+	const pipeTransport = await ctx.router1!.createPipeTransport({
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1', port },
+	});
+
+	expect(pipeTransport.tuple.localPort).toEqual(port);
+}, 2000);
+
 test('pipeTransport.connect() with valid SRTP parameters succeeds', async () => {
 	const pipeTransport = await ctx.router1!.createPipeTransport({
 		listenIp: '127.0.0.1',
@@ -839,17 +852,58 @@ test('pipeTransport.connect() with invalid srtpParameters fails', async () => {
 	).rejects.toThrow(TypeError);
 }, 2000);
 
-test('router.createPipeTransport() with fixed port succeeds', async () => {
-	const port = await pickPort({
-		type: 'udp',
-		ip: '127.0.0.1',
-		reserveTimeout: 0,
-	});
+test('pipeTransport.getStats() succeeds', async () => {
 	const pipeTransport = await ctx.router1!.createPipeTransport({
-		listenInfo: { protocol: 'udp', ip: '127.0.0.1', port },
+		listenIp: '127.0.0.1',
+		enableSrtp: true,
 	});
 
-	expect(pipeTransport.tuple.localPort).toEqual(port);
+	await pipeTransport.connect({
+		ip: '127.0.0.2',
+		port: 9999,
+		srtpParameters: {
+			cryptoSuite: 'AEAD_AES_256_GCM',
+			keyBase64: 'YTdjcDBvY2JoMGY5YXNlNDc0eDJsdGgwaWRvNnJsamRrdG16aWVpZHphdHo=',
+		},
+	});
+
+	const stats = await pipeTransport.getStats();
+
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${pipeTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+			srtpCipher: 'SRTP_AEAD_AES_256_GCM',
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${pipeTransport.id}`,
+			localAddress: '127.0.0.1',
+			localPort: pipeTransport.tuple.localPort,
+			remoteIp: '127.0.0.2',
+			remotePort: 9999,
+			protocol: 'udp',
+		},
+	]);
 }, 2000);
 
 test('transport.consume() for a pipe Producer succeeds', async () => {

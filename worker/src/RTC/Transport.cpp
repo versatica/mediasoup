@@ -1177,6 +1177,12 @@ namespace RTC
 		const auto idOffset = builder.CreateString(this->statsId);
 		const auto iceLocalUsernameFragmentOffset =
 		  createString(perTransportStats.iceLocalUsernameFragment);
+		const auto selectedTupleIdOffset = createString(perTransportStats.selectedTupleId);
+		const auto dtlsRoleOffset        = createString(
+		  perTransportStats.dtlsRole.has_value()
+		    ? std::optional<std::string_view>(
+		        RTC::DTLS::Types::DtlsRoleToStatsString(perTransportStats.dtlsRole.value()))
+		    : std::nullopt);
 		const auto tlsVersionOffset = createString(
 		  perTransportStats.tlsVersion.has_value()
 		    ? std::optional<std::string_view>(
@@ -1186,7 +1192,11 @@ namespace RTC
 		const auto tlsGroupOffset            = createString(perTransportStats.tlsGroup);
 		const auto localCertificateIdOffset  = createString(perTransportStats.localCertificateId);
 		const auto remoteCertificateIdOffset = createString(perTransportStats.remoteCertificateId);
-		const auto selectedTupleIdOffset     = createString(perTransportStats.selectedTupleId);
+		const auto srtpCipherOffset          = createString(
+		  perTransportStats.srtpCipher.has_value()
+		    ? std::optional<std::string_view>(RTC::SRTP::Types::SrtpCryptoSuiteToProtectionProfileString(
+		        perTransportStats.srtpCipher.value()))
+		    : std::nullopt);
 		const auto availableIncomingBitrate =
 		  this->receiverTransportCongestionController
 		    ? this->receiverTransportCongestionController->GetAvailableBitrate()
@@ -1244,11 +1254,6 @@ namespace RTC
 		  lastRttMs.has_value()
 		    ? flatbuffers::Optional<double>(static_cast<double>(lastRttMs.value()) / 1000.0)
 		    : flatbuffers::nullopt,
-		  /*sctpState*/
-		  this->sctpAssociation
-		    ? flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState>(
-		        FbsConversions::SctpStateToFbs(this->sctpAssociation->GetAssociationState()))
-		    : flatbuffers::nullopt,
 		  /*iceRole*/
 		  perTransportStats.iceRole.has_value()
 		    ? flatbuffers::Optional<FBS::RTC::ICE::Types::IceRole>(
@@ -1261,35 +1266,34 @@ namespace RTC
 		    ? flatbuffers::Optional<FBS::RTC::ICE::Types::IceState>(
 		        FbsConversions::IceStateToFbs(perTransportStats.iceState.value()))
 		    : flatbuffers::nullopt,
+		  /*selectedTupleId*/
+		  selectedTupleIdOffset,
+		  /*selectedTupleChanges*/
+		  perTransportStats.selectedTupleChanges,
 		  /*dtlsState*/
 		  perTransportStats.dtlsState.has_value()
 		    ? flatbuffers::Optional<FBS::RTC::DTLS::Types::DtlsState>(
 		        FbsConversions::DtlsStateToFbs(perTransportStats.dtlsState.value()))
 		    : flatbuffers::nullopt,
 		  /*dtlsRole*/
-		  perTransportStats.dtlsRole.has_value()
-		    ? flatbuffers::Optional<FBS::RTC::DTLS::Types::DtlsRole>(
-		        FbsConversions::DtlsRoleToFbs(perTransportStats.dtlsRole.value()))
-		    : flatbuffers::nullopt,
+		  dtlsRoleOffset,
 		  /*tlsVersion*/
 		  tlsVersionOffset,
 		  /*dtlsCipher*/
 		  dtlsCipherOffset,
-		  /*srtpCipher*/
-		  perTransportStats.srtpCipher.has_value()
-		    ? flatbuffers::Optional<FBS::RTC::SRTP::Types::SrtpCryptoSuite>(
-		        FbsConversions::SrtpCryptoSuiteToFbs(perTransportStats.srtpCipher.value()))
-		    : flatbuffers::nullopt,
 		  /*tlsGroup*/
 		  tlsGroupOffset,
 		  /*localCertificateId*/
 		  localCertificateIdOffset,
 		  /*remoteCertificateId*/
 		  remoteCertificateIdOffset,
-		  /*selectedTupleId*/
-		  selectedTupleIdOffset,
-		  /*selectedTupleChanges*/
-		  perTransportStats.selectedTupleChanges);
+		  /*srtpCipher*/
+		  srtpCipherOffset,
+		  /*sctpState*/
+		  this->sctpAssociation
+		    ? flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState>(
+		        FbsConversions::SctpStateToFbs(this->sctpAssociation->GetAssociationState()))
+		    : flatbuffers::nullopt);
 
 		statsCollector.Add(
 		  builder, FBS::RTC::StatsCollectorStatsData::TransportStats, transportStatsOffset.Union());

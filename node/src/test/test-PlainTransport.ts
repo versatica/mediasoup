@@ -505,11 +505,60 @@ if (!IS_WINDOWS) {
 test('plainTransport.getStats() succeeds', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
 		listenIp: '127.0.0.1',
+		rtcpMux: false,
 	});
+
+	await plainTransport.connect({ ip: '1.2.3.4', port: 1234, rtcpPort: 1235 });
 
 	const stats = await plainTransport.getStats();
 
-	expect(stats).toStrictEqual([]);
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${plainTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${plainTransport.id}`,
+			localAddress: '127.0.0.1',
+			localPort: plainTransport.tuple.localPort,
+			remoteIp: '1.2.3.4',
+			remotePort: 1234,
+			protocol: 'udp',
+			rtcp: false,
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtcp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${plainTransport.id}`,
+			localAddress: '127.0.0.1',
+			localPort: plainTransport.rtcpTuple!.localPort,
+			remoteIp: '1.2.3.4',
+			remotePort: 1235,
+			protocol: 'udp',
+			rtcp: true,
+		},
+	]);
 }, 2000);
 
 test('plainTransport.connect() succeeds', async () => {

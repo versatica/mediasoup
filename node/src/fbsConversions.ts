@@ -42,6 +42,8 @@ import type {
 import type { SrtpParameters, SrtpCryptoSuite } from './srtpParametersTypes';
 import type {
 	Stats,
+	TransportStats,
+	TupleStats,
 	CertificateStats,
 	SctpTransportStats,
 	InboundRtpStats,
@@ -177,6 +179,8 @@ import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } f
 import { StatsCollectorStatsData as FbsStatsCollectorStatsData } from './fbs/rtc/stats-collector-stats-data';
 import type { TransportBaseDump as FbsTransportBaseDump } from './fbs/rtc/transport-base-dump';
 import { TransportBweTraceInfo as FbsTransportBweTraceInfo } from './fbs/rtc/transport-bwe-trace-info';
+import { TransportStats as FbsTransportStats } from './fbs/rtc/transport-stats';
+import { TransportTupleStats as FbsTransportTupleStats } from './fbs/rtc/transport-tuple-stats';
 import { ListenInfoT as FbsTransportListenInfoT } from './fbs/rtc/transport-types/listen-info';
 import { PortRangeT as FbsTransportPortRangeT } from './fbs/rtc/transport-types/port-range';
 import { TransportProbationTraceInfo as FbsTransportProbationTraceInfo } from './fbs/rtc/transport-probation-trace-info';
@@ -2375,6 +2379,100 @@ export function statsFromFbs<T extends Stats>(
 		const type = item.dataType();
 
 		switch (type) {
+			case FbsStatsCollectorStatsData.TransportStats: {
+				const stat: FbsTransportStats = item.data(new FbsTransportStats());
+				const availableOutgoingBitrate = stat.availableOutgoingBitrate();
+				const availableIncomingBitrate = stat.availableIncomingBitrate();
+				const iceRole = stat.iceRole();
+				const iceState = stat.iceState();
+				const dtlsState = stat.dtlsState();
+				const sctpState = stat.sctpState();
+				const transportStats: TransportStats = {
+					id: stat.id()!,
+					type: 'transport',
+					timestamp: Number(stat.timestamp()),
+					packetsReceived: Number(stat.packetsReceived()),
+					packetsSent: Number(stat.packetsSent()),
+					bytesReceived: Number(stat.bytesReceived()),
+					bytesSent: Number(stat.bytesSent()),
+					recvBitrate: Number(stat.recvBitrate()),
+					sendBitrate: Number(stat.sendBitrate()),
+					rtpBytesReceived: Number(stat.rtpBytesReceived()),
+					rtpBytesSent: Number(stat.rtpBytesSent()),
+					recvRtpBitrate: Number(stat.recvRtpBitrate()),
+					sendRtpBitrate: Number(stat.sendRtpBitrate()),
+					retransmittedRtpBytesReceived: Number(
+						stat.retransmittedRtpBytesReceived()
+					),
+					retransmittedRtpBytesSent: Number(stat.retransmittedRtpBytesSent()),
+					recvRetransmittedRtpBitrate: Number(
+						stat.recvRetransmittedRtpBitrate()
+					),
+					sendRetransmittedRtpBitrate: Number(
+						stat.sendRetransmittedRtpBitrate()
+					),
+					probationRtpBytesSent: Number(stat.probationRtpBytesSent()),
+					sendProbationRtpBitrate: Number(stat.sendProbationRtpBitrate()),
+					availableOutgoingBitrate:
+						availableOutgoingBitrate === null
+							? undefined
+							: Number(availableOutgoingBitrate),
+					availableIncomingBitrate:
+						availableIncomingBitrate === null
+							? undefined
+							: Number(availableIncomingBitrate),
+					roundTripTime: stat.roundTripTime() ?? undefined,
+					iceRole: iceRole === null ? undefined : iceRoleFromFbs(iceRole),
+					iceLocalUsernameFragment:
+						stat.iceLocalUsernameFragment() ?? undefined,
+					iceState: iceState === null ? undefined : iceStateFromFbs(iceState),
+					selectedTupleId: stat.selectedTupleId() ?? undefined,
+					selectedTupleChanges: stat.selectedTupleChanges() ?? undefined,
+					dtlsState:
+						dtlsState === null ? undefined : dtlsStateFromFbs(dtlsState),
+					dtlsRole:
+						(stat.dtlsRole() as TransportStats['dtlsRole'] | null) ?? undefined,
+					tlsVersion:
+						(stat.tlsVersion() as TransportStats['tlsVersion'] | null) ??
+						undefined,
+					dtlsCipher: stat.dtlsCipher() ?? undefined,
+					tlsGroup: stat.tlsGroup() ?? undefined,
+					localCertificateId: stat.localCertificateId() ?? undefined,
+					remoteCertificateId: stat.remoteCertificateId() ?? undefined,
+					srtpCipher:
+						(stat.srtpCipher() as TransportStats['srtpCipher'] | null) ??
+						undefined,
+					sctpState:
+						sctpState === null ? undefined : sctpStateFromFbs(sctpState),
+				};
+
+				stats.push(transportStats);
+
+				break;
+			}
+
+			case FbsStatsCollectorStatsData.TransportTupleStats: {
+				const stat: FbsTransportTupleStats = item.data(
+					new FbsTransportTupleStats()
+				);
+				const tupleStats: TupleStats = {
+					id: stat.id()!,
+					type: 'tuple',
+					timestamp: Number(stat.timestamp()),
+					transportId: stat.transportId()!,
+					localAddress: stat.localAddress()!,
+					localPort: stat.localPort(),
+					remoteIp: stat.remoteIp()!,
+					remotePort: stat.remotePort(),
+					protocol: transportProtocolFromFbs(stat.protocol()),
+					rtcp: stat.rtcp() ?? undefined,
+				};
+
+				stats.push(tupleStats);
+
+				break;
+			}
+
 			case FbsStatsCollectorStatsData.DtlsCertificateStats: {
 				const stat: FbsDtlsCertificateStats = item.data(
 					new FbsDtlsCertificateStats()

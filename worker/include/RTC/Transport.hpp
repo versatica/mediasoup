@@ -186,16 +186,16 @@ namespace RTC
 			std::optional<RTC::ICE::Types::IceRole> iceRole;
 			std::optional<std::string_view> iceLocalUsernameFragment;
 			std::optional<RTC::ICE::Types::IceState> iceState;
+			std::optional<std::string_view> selectedTupleId;
+			std::optional<uint32_t> selectedTupleChanges;
 			std::optional<RTC::DTLS::Types::DtlsState> dtlsState;
 			std::optional<RTC::DTLS::Types::DtlsRole> dtlsRole;
 			std::optional<RTC::DTLS::Types::DtlsVersion> tlsVersion;
 			std::optional<std::string_view> dtlsCipher;
-			std::optional<RTC::SRTP::Types::SrtpCryptoSuite> srtpCipher;
 			std::optional<std::string_view> tlsGroup;
 			std::optional<std::string_view> localCertificateId;
 			std::optional<std::string_view> remoteCertificateId;
-			std::optional<std::string_view> selectedTupleId;
-			std::optional<uint32_t> selectedTupleChanges;
+			std::optional<RTC::SRTP::Types::SrtpCryptoSuite> srtpCipher;
 		};
 
 	public:

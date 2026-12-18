@@ -12,7 +12,6 @@ include "ICE/IceTypes.fbs";
 include "RTP/Packet.fbs";
 include "RTP/RtpTypes.fbs";
 include "SCTP/SctpTypes.fbs";
-include "SRTP/SrtpTypes.fbs";
 
 namespace FBS.RTC;
 
@@ -83,20 +82,20 @@ table TransportStats {
     available_outgoing_bitrate: uint64 = null;
     available_incoming_bitrate: uint64 = null;
     round_trip_time: double = null;
-    sctp_state: FBS.RTC.SCTP.Types.SctpState = null;
     ice_role: FBS.RTC.ICE.Types.IceRole = null;
     ice_local_username_fragment: string;
     ice_state: FBS.RTC.ICE.Types.IceState = null;
+    selected_tuple_id: string;
+    selected_tuple_changes: uint32 = null;
     dtls_state: FBS.RTC.DTLS.Types.DtlsState = null;
-    dtls_role: FBS.RTC.DTLS.Types.DtlsRole = null;
+    dtls_role: string;
     tls_version: string;
     dtls_cipher: string;
-    srtp_cipher: FBS.RTC.SRTP.Types.SrtpCryptoSuite = null;
     tls_group: string;
     local_certificate_id: string;
     remote_certificate_id: string;
-    selected_tuple_id: string;
-    selected_tuple_changes: uint32 = null;
+    srtp_cipher: string;
+    sctp_state: FBS.RTC.SCTP.Types.SctpState = null;
 }
 
 table SctpTransportStats {

@@ -238,12 +238,47 @@ test('ordered DataProducer delivers all SCTP messages to the DataConsumer', asyn
 		},
 	]);
 
-	await expect(ctx.plainTransport!.getStats()).resolves.toStrictEqual([
+	const stats = await ctx.plainTransport!.getStats();
+
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${ctx.plainTransport!.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: expect.any(Number),
+			packetsSent: expect.any(Number),
+			bytesReceived: expect.any(Number),
+			bytesSent: expect.any(Number),
+			recvBitrate: expect.any(Number),
+			sendBitrate: expect.any(Number),
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+			sctpState: 'connected',
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${ctx.plainTransport!.id}`,
+			localAddress: '127.0.0.1',
+			localPort: ctx.plainTransport!.tuple.localPort,
+			remoteIp: '127.0.0.1',
+			remotePort: expect.any(Number),
+			protocol: 'udp',
+		},
 		{
 			id: expect.any(String),
 			type: 'sctp-transport',
 			timestamp: expect.any(Number),
-			transportId: expect.any(String),
+			transportId: `transport-${ctx.plainTransport!.id}`,
 			state: 'connected',
 			smoothedRoundTripTime: expect.any(Number),
 			congestionWindow: expect.any(Number),
@@ -258,6 +293,23 @@ test('ordered DataProducer delivers all SCTP messages to the DataConsumer', asyn
 			retransmittedBytesSent: expect.any(Number),
 		},
 	]);
+
+	const transportStats = stats.find(
+		(stat): stat is mediasoup.types.TransportStats => stat.type === 'transport'
+	)!;
+	const sctpTransportStats = stats.find(
+		(stat): stat is mediasoup.types.SctpTransportStats =>
+			stat.type === 'sctp-transport'
+	)!;
+
+	// Without DTLS, every UDP datagram carries one SCTP packet.
+	expect(transportStats.packetsSent).toBe(sctpTransportStats.packetsSent);
+	expect(transportStats.packetsReceived).toBe(
+		sctpTransportStats.packetsReceived
+	);
+	// Bytes also include SCTP headers and control chunks.
+	expect(transportStats.bytesSent).toBeGreaterThan(recvMessageBytes);
+	expect(transportStats.bytesReceived).toBeGreaterThan(sentMessageBytes);
 
 	expect(await ctx.dataConsumer!.getBufferedAmount()).toBe(0);
 }, 10000);

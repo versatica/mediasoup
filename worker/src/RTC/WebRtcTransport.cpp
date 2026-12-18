@@ -683,12 +683,13 @@ namespace RTC
 		perTransportStats.iceLocalUsernameFragment = this->iceServer->GetUsernameFragment();
 		perTransportStats.iceState                 = this->iceServer->GetState();
 		perTransportStats.dtlsState                = this->dtlsTransport->GetState();
-		perTransportStats.dtlsRole                 = this->dtlsTransport->GetLocalRole();
-		perTransportStats.tlsVersion               = this->dtlsTransport->GetNegotiatedDtlsVersion();
-		perTransportStats.dtlsCipher               = this->dtlsTransport->GetNegotiatedCipher();
-		perTransportStats.tlsGroup                 = this->dtlsTransport->GetNegotiatedGroup();
-		perTransportStats.localCertificateId       = this->dtlsTransport->GetLocalCertificate().statsId;
-		perTransportStats.selectedTupleChanges     = this->iceServer->GetSelectedTupleChanges();
+		perTransportStats.dtlsRole =
+		  this->dtlsTransport->GetLocalRole().value_or(RTC::DTLS::Types::DtlsRole::AUTO);
+		perTransportStats.tlsVersion           = this->dtlsTransport->GetNegotiatedDtlsVersion();
+		perTransportStats.dtlsCipher           = this->dtlsTransport->GetNegotiatedCipher();
+		perTransportStats.tlsGroup             = this->dtlsTransport->GetNegotiatedGroup();
+		perTransportStats.localCertificateId   = this->dtlsTransport->GetLocalCertificate().statsId;
+		perTransportStats.selectedTupleChanges = this->iceServer->GetSelectedTupleChanges();
 
 		if (remoteCertificate.has_value())
 		{

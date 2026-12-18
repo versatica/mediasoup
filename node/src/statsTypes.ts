@@ -1,6 +1,11 @@
-import type { SctpState } from './TransportTypes';
+import type { SctpState, TransportProtocol } from './TransportTypes';
 import type { MediaKind } from './rtpParametersTypes';
-import type { FingerprintAlgorithm } from './WebRtcTransportTypes';
+import type {
+	FingerprintAlgorithm,
+	IceRole,
+	IceState,
+	DtlsState,
+} from './WebRtcTransportTypes';
 
 /**
  * Fields common to every stats object.
@@ -19,6 +24,288 @@ export type BaseStats = {
 	 * Unix epoch.
 	 */
 	timestamp: number;
+};
+
+/**
+ * Stats of a transport.
+ *
+ * @see https://www.w3.org/TR/webrtc-stats/#transportstats-dict*
+ */
+export type TransportStats = BaseStats & {
+	/**
+	 * Type of the stats object.
+	 */
+	type: 'transport';
+	/**
+	 * RTP, RTCP, DTLS and SCTP packets received. A packet is a UDP datagram or a
+	 * framed TCP message, whatever it carries. Without network, an RTP or RTCP
+	 * packet or a data message received through the API. STUN packets are not
+	 * counted.
+	 */
+	packetsReceived: number;
+	/**
+	 * Packets sent, counted as in `packetsReceived`.
+	 */
+	packetsSent: number;
+	/**
+	 * Bytes of the packets counted in `packetsReceived`, without IP, UDP or TCP
+	 * headers.
+	 */
+	bytesReceived: number;
+	/**
+	 * Bytes of the packets counted in `packetsSent`, without IP, UDP or TCP
+	 * headers.
+	 */
+	bytesSent: number;
+	/**
+	 * Bitrate of the bytes counted in `bytesReceived`, in bits per second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	recvBitrate: number;
+	/**
+	 * Bitrate of the bytes counted in `bytesSent`, in bits per second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	sendBitrate: number;
+	/**
+	 * Bytes of the media RTP packets received, without retransmissions. Whole
+	 * packet, SRTP tag included.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	rtpBytesReceived: number;
+	/**
+	 * Bytes of the media RTP packets sent, without retransmissions nor probation
+	 * packets. Whole packet, SRTP tag included.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	rtpBytesSent: number;
+	/**
+	 * Bitrate of the bytes counted in `rtpBytesReceived`, in bits per second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	recvRtpBitrate: number;
+	/**
+	 * Bitrate of the bytes counted in `rtpBytesSent`, in bits per second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	sendRtpBitrate: number;
+	/**
+	 * Bytes of the retransmitted RTP packets received, with or without RTX.
+	 * Whole packet, SRTP tag included.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	retransmittedRtpBytesReceived: number;
+	/**
+	 * Bytes of the retransmitted RTP packets sent, with or without RTX. Whole
+	 * packet, SRTP tag included.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	retransmittedRtpBytesSent: number;
+	/**
+	 * Bitrate of the bytes counted in `retransmittedRtpBytesReceived`, in bits
+	 * per second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	recvRetransmittedRtpBitrate: number;
+	/**
+	 * Bitrate of the bytes counted in `retransmittedRtpBytesSent`, in bits per
+	 * second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	sendRetransmittedRtpBitrate: number;
+	/**
+	 * Bytes of the RTP probation packets sent by the bandwidth estimator. Whole
+	 * packet, SRTP tag included.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	probationRtpBytesSent: number;
+	/**
+	 * Bitrate of the bytes counted in `probationRtpBytesSent`, in bits per
+	 * second.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	sendProbationRtpBitrate: number;
+	/**
+	 * Outgoing bitrate estimated by the bandwidth estimator, in bits per second,
+	 * including IP, UDP or TCP headers and SRTP tag. Not present without
+	 * estimation.
+	 *
+	 * @remarks
+	 * - W3C stats define it in 'candidate-pair'.
+	 */
+	availableOutgoingBitrate?: number;
+	/**
+	 * Incoming bitrate estimated by mediasoup, in bits per second, the one it
+	 * announces to the sender in REMB. Only with RTP streams that carry the
+	 * 'abs-send-time' header extension.
+	 *
+	 * @remarks
+	 * - W3C stats define it in 'candidate-pair'.
+	 */
+	availableIncomingBitrate?: number;
+	/**
+	 * Last round trip time measured with RTCP, in seconds. Not present until
+	 * the first measurement.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats. Their 'candidate-pair' has `currentRoundTripTime`,
+	 *   measured with STUN.
+	 */
+	roundTripTime?: number;
+	/**
+	 * ICE role. Only with ICE.
+	 */
+	iceRole?: IceRole;
+	/**
+	 * Local ICE username fragment. Only with ICE.
+	 */
+	iceLocalUsernameFragment?: string;
+	/**
+	 * ICE state. Only with ICE.
+	 */
+	iceState?: IceState;
+	/**
+	 * Id of the tuple stats object selected by ICE. Only with ICE, once a tuple
+	 * is selected.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats. It replaces their `selectedCandidatePairId`.
+	 */
+	selectedTupleId?: string;
+	/**
+	 * Times the tuple selected by ICE has changed, including going from none to
+	 * one and back. Only with ICE.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats. It replaces their `selectedCandidatePairChanges`.
+	 */
+	selectedTupleChanges?: number;
+	/**
+	 * DTLS state. Only with DTLS.
+	 */
+	dtlsState?: DtlsState;
+	/**
+	 * DTLS role, 'unknown' until it is negotiated. Only with DTLS.
+	 */
+	dtlsRole?: 'client' | 'server' | 'unknown';
+	/**
+	 * Negotiated DTLS version, as the hexadecimal of its two bytes ('FEFD' for
+	 * DTLS 1.2, 'FEFC' for DTLS 1.3). Only with DTLS, after the handshake.
+	 */
+	tlsVersion?: 'FEFD' | 'FEFC';
+	/**
+	 * Negotiated DTLS cipher suite, IANA name. Only with DTLS, after the
+	 * handshake.
+	 */
+	dtlsCipher?: string;
+	/**
+	 * Group used in the DTLS key exchange, IANA name. Only with DTLS, after the
+	 * handshake.
+	 *
+	 * @remarks
+	 * - W3C stats define it as the IANA value of the group (a number) and the
+	 *   W3C provisional stats as its IANA name, as here.
+	 *
+	 * @see https://www.w3.org/TR/webrtc-stats/#dom-rtctransportstats-tlsgroup
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
+	 */
+	tlsGroup?: string;
+	/**
+	 * Id of the local certificate stats object. Only with DTLS.
+	 */
+	localCertificateId?: string;
+	/**
+	 * Id of the remote certificate stats object. Only with DTLS, after the
+	 * handshake.
+	 */
+	remoteCertificateId?: string;
+	/**
+	 * Name of the DTLS-SRTP protection profile in use. Not present without SRTP.
+	 *
+	 * @see https://www.rfc-editor.org/rfc/rfc5764#section-4.1.2
+	 * @see https://www.rfc-editor.org/rfc/rfc7714#section-14.2
+	 */
+	srtpCipher?:
+		| 'SRTP_AES128_CM_HMAC_SHA1_80'
+		| 'SRTP_AES128_CM_HMAC_SHA1_32'
+		| 'SRTP_AEAD_AES_128_GCM'
+		| 'SRTP_AEAD_AES_256_GCM';
+	/**
+	 * State of the SCTP association. Not present without SCTP.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
+	 */
+	sctpState?: SctpState;
+	// TODO: Add `ccfbMessagesSent` and `ccfbMessagesReceived` when RFC 8888 is
+	// implemented.
+};
+
+/**
+ * Stats of a tuple of a transport, with its local and remote addresses and
+ * ports and its protocol.
+ *
+ * @remarks
+ * - Not in the W3C stats. It replaces 'candidate-pair'.
+ */
+export type TupleStats = BaseStats & {
+	/**
+	 * Type of the stats object.
+	 */
+	type: 'tuple';
+	/**
+	 * Id of the transport stats object.
+	 */
+	transportId: string;
+	/**
+	 * Local IP, or the announced address if any.
+	 */
+	localAddress: string;
+	/**
+	 * Local port.
+	 */
+	localPort: number;
+	/**
+	 * Remote IP.
+	 */
+	remoteIp: string;
+	/**
+	 * Remote port.
+	 */
+	remotePort: number;
+	/**
+	 * Transport protocol.
+	 */
+	protocol: TransportProtocol;
+	/**
+	 * Whether this tuple carries RTCP only. Only in a transport with RTCP not
+	 * multiplexed.
+	 */
+	rtcp?: boolean;
 };
 
 /**
@@ -51,7 +338,7 @@ export type CertificateStats = BaseStats & {
  * association is connected.
  *
  * @remarks
- * - Not in the standard yet.
+ * - Only in the W3C provisional stats.
  *
  * @see https://w3c.github.io/webrtc-provisional-stats/#rtcsctptransportstats-dictionary
  */
@@ -66,6 +353,9 @@ export type SctpTransportStats = BaseStats & {
 	transportId: string;
 	/**
 	 * State of the SCTP association. Always 'connected'.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	state: SctpState;
 	/**
@@ -86,7 +376,8 @@ export type SctpTransportStats = BaseStats & {
 	 * UDP or IP headers.
 	 *
 	 * @remarks
-	 * - W3C defines it as the path MTU (`spinfo_mtu` in RFC 6458).
+	 * - W3C provisional stats define it as the path MTU (`spinfo_mtu` in RFC
+	 *   6458).
 	 */
 	mtu: number;
 	/**
@@ -95,27 +386,45 @@ export type SctpTransportStats = BaseStats & {
 	unackData: number;
 	/**
 	 * SCTP packets sent.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	packetsSent: number;
 	/**
 	 * SCTP packets received.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	packetsReceived: number;
 	/**
 	 * Messages sent.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	messagesSent: number;
 	/**
 	 * Messages received.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	messagesReceived: number;
 	/**
 	 * SCTP packets that contain retransmitted DATA chunks.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	retransmittedPacketsSent: number;
 	/**
 	 * Bytes of retransmitted DATA chunks, including their chunk headers but not
 	 * the SCTP packet headers.
+	 *
+	 * @remarks
+	 * - Not in the W3C provisional stats.
 	 */
 	retransmittedBytesSent: number;
 };
@@ -147,7 +456,7 @@ export type InboundRtpStats = BaseStats & {
 	 */
 	codecId: string;
 	/**
-	 * Id of the remote-outbound-rtp stats object of the stream. Not present until
+	 * Id of the 'remote-outbound-rtp' stats object of the stream. Not present until
 	 * the first Sender Report is received.
 	 */
 	remoteId?: string;
@@ -159,7 +468,7 @@ export type InboundRtpStats = BaseStats & {
 	 * RID of the stream. Not present if it has none.
 	 *
 	 * @remarks
-	 * - Not in the standard for inbound-rtp.
+	 * - Not in the W3C stats for 'inbound-rtp'.
 	 */
 	rid?: string;
 	/**
@@ -186,7 +495,7 @@ export type InboundRtpStats = BaseStats & {
 	 * Fraction of packets lost in the last interval, from 0 to 1.
 	 *
 	 * @remarks
-	 * - Not in the standard for inbound-rtp.
+	 * - Not in the W3C stats for 'inbound-rtp'.
 	 */
 	fractionLost: number;
 	/**
@@ -197,7 +506,7 @@ export type InboundRtpStats = BaseStats & {
 	 * Packets discarded for arriving too late or too early, RTX included.
 	 *
 	 * @remarks
-	 * - W3C defines it as the packets discarded by the jitter buffer.
+	 * - W3C stats define it as the packets discarded by the jitter buffer.
 	 */
 	packetsDiscarded: number;
 	/**
@@ -211,6 +520,11 @@ export type InboundRtpStats = BaseStats & {
 	retransmittedBytesReceived?: number;
 	/**
 	 * Lost packets recovered by a retransmission.
+	 *
+	 * @remarks
+	 * - Only in the W3C provisional stats.
+	 *
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
 	 */
 	packetsRepaired: number;
 	/**
@@ -233,20 +547,25 @@ export type InboundRtpStats = BaseStats & {
 	/**
 	 * V bit of the 'ssrc-audio-level' header extension in the last packet that
 	 * carried it. Only present in audio streams.
+	 *
+	 * @remarks
+	 * - Only in the W3C provisional stats.
+	 *
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
 	 */
 	voiceActivityFlag?: boolean;
 	/**
 	 * Quality score of the stream, from 0 to 10.
 	 *
 	 * @remarks
-	 * - Not in the standard.
+	 * - Not in the W3C stats.
 	 */
 	score: number;
 	/**
 	 * Bitrate received, in bps.
 	 *
 	 * @remarks
-	 * - Not in the standard.
+	 * - Not in the W3C stats.
 	 */
 	recvBitrate: number;
 	/**
@@ -254,7 +573,7 @@ export type InboundRtpStats = BaseStats & {
 	 * several layers.
 	 *
 	 * @remarks
-	 * - Not in the standard.
+	 * - Not in the W3C stats.
 	 */
 	recvBitrateByLayer?: Record<string, number>;
 };
@@ -287,7 +606,7 @@ export type RemoteOutboundRtpStats = BaseStats & {
 	 */
 	codecId: string;
 	/**
-	 * Id of the inbound-rtp stats object of the stream.
+	 * Id of the 'inbound-rtp' stats object of the stream.
 	 */
 	localId: string;
 	/**
@@ -351,7 +670,7 @@ export type OutboundRtpStats = BaseStats & {
 	 */
 	codecId: string;
 	/**
-	 * Id of the remote-inbound-rtp stats object of the stream. Not present until
+	 * Id of the 'remote-inbound-rtp' stats object of the stream. Not present until
 	 * the first Receiver Report is received.
 	 */
 	remoteId?: string;
@@ -384,6 +703,11 @@ export type OutboundRtpStats = BaseStats & {
 	/**
 	 * V bit of the 'ssrc-audio-level' header extension in the last packet sent
 	 * that carried it. Only present in audio streams.
+	 *
+	 * @remarks
+	 * - Only in the W3C provisional stats.
+	 *
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
 	 */
 	voiceActivityFlag?: boolean;
 	/**
@@ -422,14 +746,14 @@ export type OutboundRtpStats = BaseStats & {
 	 * Quality score of the stream, from 0 to 10.
 	 *
 	 * @remarks
-	 * - Not in the standard.
+	 * - Not in the W3C stats.
 	 */
 	score: number;
 	/**
 	 * Bitrate sent, in bps.
 	 *
 	 * @remarks
-	 * - Not in the standard.
+	 * - Not in the W3C stats.
 	 */
 	sendBitrate: number;
 };
@@ -462,24 +786,24 @@ export type RemoteInboundRtpStats = BaseStats & {
 	 */
 	codecId: string;
 	/**
-	 * Id of the outbound-rtp stats object of the stream.
+	 * Id of the 'outbound-rtp' stats object of the stream.
 	 */
 	localId: string;
 	/**
 	 * Packets the receiver got, out of the packets this stream sent.
 	 *
 	 * @remarks
-	 * - W3C derives it from the Receiver Reports as they are. Here it leaves out
-	 *   the packets lost before reaching the Consumer.
+	 * - W3C stats derive it from the Receiver Reports as they are. Here it
+	 *   leaves out the packets lost before reaching the Consumer.
 	 */
 	packetsReceived: number;
 	/**
 	 * Packets lost between the Consumer and the receiver.
 	 *
 	 * @remarks
-	 * - W3C takes it from the Receiver Reports as they are. Here it leaves out
-	 *   the packets lost before reaching the Consumer, which the receiver also
-	 *   counts as lost.
+	 * - W3C stats take it from the Receiver Reports as they are. Here it leaves
+	 *   out the packets lost before reaching the Consumer, which the receiver
+	 *   also counts as lost.
 	 */
 	packetsLost: number;
 	/**
@@ -487,8 +811,8 @@ export type RemoteInboundRtpStats = BaseStats & {
 	 * Receiver Report, from 0 to 1.
 	 *
 	 * @remarks
-	 * - W3C takes it from the Receiver Reports as they are. Here it leaves out
-	 *   the packets lost before reaching the Consumer.
+	 * - W3C stats take it from the Receiver Reports as they are. Here it leaves
+	 *   out the packets lost before reaching the Consumer.
 	 */
 	fractionLost: number;
 	/**
@@ -555,6 +879,11 @@ export type CodecStats = BaseStats & {
 
 /**
  * Stats of a DataProducer.
+ *
+ * @remarks
+ * - Not in the W3C stats. It replaces their 'data-channel'.
+ *
+ * @see https://www.w3.org/TR/webrtc-stats/#dcstats-dict*
  */
 export type DataProducerStats = BaseStats & {
 	/**
@@ -571,11 +900,18 @@ export type DataProducerStats = BaseStats & {
 	protocol: string;
 	/**
 	 * SCTP stream id. Not present in DataProducers of type 'direct'.
+	 *
+	 * @remarks
+	 * - W3C stats name it `dataChannelIdentifier`.
 	 */
 	sctpStreamId?: number;
 	/**
 	 * State of the SCTP association of the transport. Not present in
 	 * DataProducers of type 'direct'.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats. Their 'data-channel' has `state` instead, with the
+	 *   values of `RTCDataChannelState`.
 	 */
 	sctpState?: SctpState;
 	/**
@@ -590,6 +926,11 @@ export type DataProducerStats = BaseStats & {
 
 /**
  * Stats of a DataConsumer.
+ *
+ * @remarks
+ * - Not in the W3C stats. It replaces their 'data-channel'.
+ *
+ * @see https://www.w3.org/TR/webrtc-stats/#dcstats-dict*
  */
 export type DataConsumerStats = BaseStats & {
 	/**
@@ -606,11 +947,18 @@ export type DataConsumerStats = BaseStats & {
 	protocol: string;
 	/**
 	 * SCTP stream id. Not present in DataConsumers of type 'direct'.
+	 *
+	 * @remarks
+	 * - W3C stats name it `dataChannelIdentifier`.
 	 */
 	sctpStreamId?: number;
 	/**
 	 * State of the SCTP association of the transport. Not present in
 	 * DataConsumers of type 'direct'.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats. Their 'data-channel' has `state` instead, with the
+	 *   values of `RTCDataChannelState`.
 	 */
 	sctpState?: SctpState;
 	/**
@@ -623,6 +971,9 @@ export type DataConsumerStats = BaseStats & {
 	bytesSent: number;
 	/**
 	 * Bytes queued in the SCTP stream, not sent yet.
+	 *
+	 * @remarks
+	 * - Not in the W3C stats.
 	 */
 	bufferedAmount: number;
 };
@@ -631,12 +982,14 @@ export type DataConsumerStats = BaseStats & {
  * Any stats object.
  */
 export type Stats =
+	| TransportStats
+	| TupleStats
 	| CertificateStats
-	| SctpTransportStats
 	| InboundRtpStats
 	| RemoteOutboundRtpStats
 	| OutboundRtpStats
 	| RemoteInboundRtpStats
 	| CodecStats
+	| SctpTransportStats
 	| DataProducerStats
 	| DataConsumerStats;
