@@ -12,6 +12,9 @@
 - Fix MID extension usage when consuming with `pipe: true` ([PR #2115](https://github.com/versatica/mediasoup/pull/2115)).
 - Worker: Fix, consider subchannel overhead in pipe transports ([PR #2112](https://github.com/versatica/mediasoup/pull/2112)).
 - **Breaking change:** New stats ([PR #2116](https://github.com/versatica/mediasoup/pull/2116)).
+- Huge types refactor ([PR #2120](https://github.com/versatica/mediasoup/pull/2120)).
+  - **Breaking change:** New stats TODO.
+  - TODO.
 
 ### 3.34.1
 
