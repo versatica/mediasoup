@@ -2,7 +2,6 @@
 #define MS_RTC_RTP_RTP_RATE_CALCULATOR_HPP
 
 #include "common.hpp"
-#include "RTC/RTP/Packet.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "SharedInterface.hpp"
 
@@ -24,10 +23,11 @@ namespace RTC
 
 		public:
 			/**
-			 * @param trailerLength - Bytes added to the length of the packet, such as
-			 *   the SRTP authentication tag.
+			 * @param packetLength - Length of the RTP packet, plus whatever the caller
+			 *   wants counted with it, such as the SRTP authentication tag.
+			 * @param payloadLength - Length of the payload of the RTP packet.
 			 */
-			void Update(const RTC::RTP::Packet* packet, size_t trailerLength = 0);
+			void Update(size_t packetLength, size_t payloadLength);
 
 			/**
 			 * Bitrate (bps) of the RTP traffic within the window ending at `nowMs`,

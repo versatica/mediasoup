@@ -155,6 +155,24 @@ namespace RTC
 			};
 
 		public:
+			/**
+			 * Packets of this stream, retransmissions included, that the socket did not
+			 * take when sending them.
+			 *
+			 * @remarks
+			 * - The send callback of a packet may run once the stream is gone, so it
+			 *   holds a weak reference to this.
+			 */
+			struct DiscardedOnSend
+			{
+				uint64_t packetsCount{ 0 };
+				/**
+				 * Payload bytes, leaving out RTP headers and padding.
+				 */
+				uint64_t payloadBytes{ 0 };
+			};
+
+		public:
 			class Listener : public RTP::RtpStream::Listener
 			{
 			public:
@@ -271,6 +289,15 @@ namespace RTC
 				return this->mediaTransmissionCounter.GetBitrate(nowMs).value_or(0);
 			}
 
+			/**
+			 * Counters of the packets the socket did not take, for the send callbacks
+			 * of the packets of this stream to hold a weak reference to.
+			 */
+			const std::shared_ptr<DiscardedOnSend>& GetDiscardedOnSend() const
+			{
+				return this->discardedOnSend;
+			}
+
 		private:
 			/**
 			 * Take pending retransmissions from the front of the queue and retransmit
@@ -346,6 +373,7 @@ namespace RTC
 			 */
 			uint64_t headerBytes{ 0 };
 			Retransmissions retransmissions;
+			const std::shared_ptr<DiscardedOnSend> discardedOnSend{ std::make_shared<DiscardedOnSend>() };
 			/**
 			 * When the last packet was sent, whether a retransmission or not.
 			 */

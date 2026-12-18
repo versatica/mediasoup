@@ -188,7 +188,7 @@ namespace RTC
 
 			if (cb)
 			{
-				cb(false);
+				cb(SendResult::TRANSPORT_NOT_CONNECTED);
 			}
 
 			return;
@@ -203,7 +203,7 @@ namespace RTC
 
 		if (cb)
 		{
-			cb(true);
+			cb(SendResult::SENT);
 		}
 
 		// Increase send transmission.

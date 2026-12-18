@@ -22,6 +22,8 @@ table OutboundRtpStats {
     header_bytes_sent: uint64;
     retransmitted_packets_sent: uint64;
     retransmitted_bytes_sent: uint64;
+    packets_discarded_on_send: uint64;
+    bytes_discarded_on_send: uint64;
     nack_count: uint64;
     pli_count: uint64;
     fir_count: uint64;

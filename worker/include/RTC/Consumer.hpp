@@ -46,9 +46,23 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnConsumerSendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) = 0;
+			/**
+			 * @param discardedOnSend - Counters of the stream the packet belongs to,
+			 *   for the send callback of the packet to hold a weak reference to.
+			 */
+			virtual void OnConsumerSendRtpPacket(
+			  RTC::Consumer* consumer,
+			  RTC::RTP::Packet* packet,
+			  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend) = 0;
 
-			virtual void OnConsumerRetransmitRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) = 0;
+			/**
+			 * @param discardedOnSend - Counters of the stream the packet belongs to,
+			 *   for the send callback of the packet to hold a weak reference to.
+			 */
+			virtual void OnConsumerRetransmitRtpPacket(
+			  RTC::Consumer* consumer,
+			  RTC::RTP::Packet* packet,
+			  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend) = 0;
 
 			virtual void OnConsumerKeyFrameRequested(RTC::Consumer* consumer, uint32_t mappedSsrc) = 0;
 

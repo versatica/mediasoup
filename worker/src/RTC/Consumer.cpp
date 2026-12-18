@@ -1344,7 +1344,7 @@ namespace RTC
 			}
 
 			// Send the packet.
-			this->listener->OnConsumerSendRtpPacket(this, packet);
+			this->listener->OnConsumerSendRtpPacket(this, packet, rtpStream->GetDiscardedOnSend());
 
 			// May emit 'trace' event.
 			EmitTraceEventRtpAndKeyFrameTypes(packet);
@@ -1959,7 +1959,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		this->listener->OnConsumerRetransmitRtpPacket(this, packet);
+		this->listener->OnConsumerRetransmitRtpPacket(this, packet, rtpStream->GetDiscardedOnSend());
 
 		// May emit 'trace' event.
 		EmitTraceEventRtpAndKeyFrameTypes(packet, rtpStream->HasRtx());

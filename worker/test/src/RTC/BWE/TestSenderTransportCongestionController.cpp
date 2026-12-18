@@ -202,7 +202,7 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 
 			REQUIRE(sequenceNumber.has_value());
 
-			senderTransportCongestionController.OnRtpPacketSent(sequenceNumber, PayloadSize, nowUs);
+			senderTransportCongestionController.OnRtpPacketSent(sequenceNumber, packet->GetLength(), nowUs);
 
 			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
 			const auto wideSeqNumber = static_cast<uint16_t>(sequenceNumber.value());
@@ -537,8 +537,10 @@ SCENARIO("BWE SenderTransportCongestionController", "[bwe][sendertransportconges
 
 	SECTION("a confirmation for a packet that was never taken note of does nothing")
 	{
+		const auto packet = buildPacket();
+
 		senderTransportCongestionController.OnRtpPacketSent(
-		  /*sequenceNumber*/ 12345, PayloadSize, nowUs);
+		  /*sequenceNumber*/ 12345, packet->GetLength(), nowUs);
 
 		runProcessTimer();
 

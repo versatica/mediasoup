@@ -214,6 +214,12 @@ namespace RTC
 
 		ReceiveRtpPacketResult ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs);
 
+		/**
+		 * Count a SRTP packet that failed to be decrypted in the stream whose media
+		 * or RTX SSRC is `ssrc`, if there is one.
+		 */
+		void ReceiveRtpPacketFailedDecryption(uint32_t ssrc);
+
 		void ReceiveRtcpSenderReportPacket(
 		  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs);
 

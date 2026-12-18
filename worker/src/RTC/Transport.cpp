@@ -61,6 +61,26 @@ namespace RTC
 	static constexpr int64_t SendBurstLogIntervalMs{ 5000 };
 #endif
 
+	/* Static methods for send callbacks. */
+
+	static void onPacketDiscardedOnSend(
+	  const std::weak_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSendWeakPtr,
+	  size_t payloadLength)
+	{
+		MS_TRACE();
+
+		const auto discardedOnSend = discardedOnSendWeakPtr.lock();
+
+		// The stream may be gone by the time the packet fails to be sent.
+		if (!discardedOnSend)
+		{
+			return;
+		}
+
+		discardedOnSend->packetsCount++;
+		discardedOnSend->payloadBytes += payloadLength;
+	}
+
 	/* Instance methods. */
 
 	Transport::Transport(
@@ -1529,6 +1549,11 @@ namespace RTC
 		//   packet->GetPayloadType(),
 		//   producer->id.c_str());
 
+		// The Producer modifies the packet (RTX decoding, header extensions), so
+		// the lengths it arrived with are taken before.
+		const size_t packetLength  = packet->GetLength() + GetRecvRtpTrailerLength();
+		const size_t payloadLength = packet->GetPayloadLength();
+
 		// Pass the RTP packet to the corresponding Producer.
 		const auto result = producer->ReceiveRtpPacket(packet, receivedAtUs);
 
@@ -1536,14 +1561,14 @@ namespace RTC
 		{
 			case RTC::Producer::ReceiveRtpPacketResult::MEDIA:
 			{
-				this->recvRtpTransmission.Update(packet, GetRecvRtpTrailerLength());
+				this->recvRtpTransmission.Update(packetLength, payloadLength);
 
 				break;
 			}
 
 			case RTC::Producer::ReceiveRtpPacketResult::RETRANSMISSION:
 			{
-				this->recvRetransmittedRtpTransmission.Update(packet, GetRecvRtpTrailerLength());
+				this->recvRetransmittedRtpTransmission.Update(packetLength, payloadLength);
 
 				break;
 			}
@@ -1560,6 +1585,21 @@ namespace RTC
 				break;
 			}
 		}
+	}
+
+	void Transport::ReceiveRtpPacketFailedDecryption(const RTC::RTP::Packet* packet)
+	{
+		MS_TRACE();
+
+		const uint32_t ssrc           = packet->GetSsrc();
+		RTC::Producer* const producer = this->rtpListener.GetProducer(ssrc);
+
+		if (!producer)
+		{
+			return;
+		}
+
+		producer->ReceiveRtpPacketFailedDecryption(ssrc);
 	}
 
 	void Transport::ReceiveRtcpCompoundPacket(
@@ -3110,7 +3150,10 @@ namespace RTC
 		return clockOffsetUs.value() + this->shared->GetNtpOffsetUs();
 	}
 
-	void Transport::OnConsumerSendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet)
+	void Transport::OnConsumerSendRtpPacket(
+	  RTC::Consumer* consumer,
+	  RTC::RTP::Packet* packet,
+	  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend)
 	{
 		MS_TRACE();
 
@@ -3127,12 +3170,16 @@ namespace RTC
 		  /*isProbation*/ false);
 #endif
 
+		const size_t payloadLength = packet->GetPayloadLength();
+		const std::weak_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend> discardedOnSendWeakPtr(
+		  discardedOnSend);
+
 		if (this->senderTransportCongestionController)
 		{
 			const auto sequenceNumber = this->senderTransportCongestionController->OnRtpPacketToBeSent(
 			  packet, { .isAudio = consumer->GetKind() == RTC::RTP::Types::MediaKind::AUDIO });
 
-			const size_t size = packet->GetLength();
+			const size_t packetLength = packet->GetLength();
 
 			// NOTE: The socket written to may not belong to this Transport and may
 			// outlive it, in which case the send callback runs once this Transport is
@@ -3145,9 +3192,14 @@ namespace RTC
 			SendRtpPacket(
 			  consumer,
 			  packet,
-			  [senderTransportCongestionControllerWeakPtr, shared, sequenceNumber, size](bool sent) -> void
+			  [senderTransportCongestionControllerWeakPtr,
+				 shared,
+				 sequenceNumber,
+				 packetLength,
+				 discardedOnSendWeakPtr,
+				 payloadLength](SendResult result) -> void
 			  {
-				  if (sent)
+				  if (result == SendResult::SENT)
 				  {
 					  const auto senderTransportCongestionController =
 					    senderTransportCongestionControllerWeakPtr.lock();
@@ -3155,20 +3207,37 @@ namespace RTC
 					  if (senderTransportCongestionController)
 					  {
 						  senderTransportCongestionController->OnRtpPacketSent(
-						    sequenceNumber, size, shared->GetTimeUs());
+						    sequenceNumber, packetLength, shared->GetTimeUs());
 					  }
+				  }
+				  else if (result == SendResult::SOCKET_ERROR)
+				  {
+					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
 				  }
 			  });
 		}
 		else
 		{
-			SendRtpPacket(consumer, packet);
+			SendRtpPacket(
+			  consumer,
+			  packet,
+			  [discardedOnSendWeakPtr, payloadLength](SendResult result) -> void
+			  {
+				  if (result == SendResult::SOCKET_ERROR)
+				  {
+					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
+				  }
+			  });
 		}
 
-		this->sendRtpTransmission.Update(packet, GetSendRtpTrailerLength());
+		this->sendRtpTransmission.Update(
+		  packet->GetLength() + GetSendRtpTrailerLength(), packet->GetPayloadLength());
 	}
 
-	void Transport::OnConsumerRetransmitRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet)
+	void Transport::OnConsumerRetransmitRtpPacket(
+	  RTC::Consumer* consumer,
+	  RTC::RTP::Packet* packet,
+	  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend)
 	{
 		MS_TRACE();
 
@@ -3180,6 +3249,10 @@ namespace RTC
 		  /*isProbation*/ false);
 #endif
 
+		const size_t payloadLength = packet->GetPayloadLength();
+		const std::weak_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend> discardedOnSendWeakPtr(
+		  discardedOnSend);
+
 		if (this->senderTransportCongestionController)
 		{
 			// NOTE: The media SSRC is the packet one unless it goes out over RTX,
@@ -3190,7 +3263,7 @@ namespace RTC
 				  .isRetransmission = true,
 				  .originalSsrc     = packet->GetMediaSsrc() });
 
-			const size_t size = packet->GetLength();
+			const size_t packetLength = packet->GetLength();
 
 			const std::weak_ptr<RTC::BWE::SenderTransportCongestionController>
 			  senderTransportCongestionControllerWeakPtr(this->senderTransportCongestionController);
@@ -3200,9 +3273,14 @@ namespace RTC
 			SendRtpPacket(
 			  consumer,
 			  packet,
-			  [senderTransportCongestionControllerWeakPtr, shared, sequenceNumber, size](bool sent) -> void
+			  [senderTransportCongestionControllerWeakPtr,
+				 shared,
+				 sequenceNumber,
+				 packetLength,
+				 discardedOnSendWeakPtr,
+				 payloadLength](SendResult result) -> void
 			  {
-				  if (sent)
+				  if (result == SendResult::SENT)
 				  {
 					  const auto senderTransportCongestionController =
 					    senderTransportCongestionControllerWeakPtr.lock();
@@ -3210,17 +3288,31 @@ namespace RTC
 					  if (senderTransportCongestionController)
 					  {
 						  senderTransportCongestionController->OnRtpPacketSent(
-						    sequenceNumber, size, shared->GetTimeUs());
+						    sequenceNumber, packetLength, shared->GetTimeUs());
 					  }
+				  }
+				  else if (result == SendResult::SOCKET_ERROR)
+				  {
+					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
 				  }
 			  });
 		}
 		else
 		{
-			SendRtpPacket(consumer, packet);
+			SendRtpPacket(
+			  consumer,
+			  packet,
+			  [discardedOnSendWeakPtr, payloadLength](SendResult result) -> void
+			  {
+				  if (result == SendResult::SOCKET_ERROR)
+				  {
+					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
+				  }
+			  });
 		}
 
-		this->sendRetransmittedRtpTransmission.Update(packet, GetSendRtpTrailerLength());
+		this->sendRetransmittedRtpTransmission.Update(
+		  packet->GetLength() + GetSendRtpTrailerLength(), packet->GetPayloadLength());
 	}
 
 	void Transport::OnConsumerKeyFrameRequested(RTC::Consumer* consumer, uint32_t mappedSsrc)
@@ -3878,7 +3970,7 @@ namespace RTC
 		// May emit 'trace' event.
 		EmitTraceEventProbationType(packet);
 
-		const size_t size = packet->GetLength();
+		const size_t packetLength = packet->GetLength();
 
 		const std::weak_ptr<RTC::BWE::SenderTransportCongestionController>
 		  senderTransportCongestionControllerWeakPtr(this->senderTransportCongestionController);
@@ -3888,9 +3980,10 @@ namespace RTC
 		SendRtpPacket(
 		  nullptr,
 		  packet,
-		  [senderTransportCongestionControllerWeakPtr, shared, sequenceNumber, size](bool sent) -> void
+		  [senderTransportCongestionControllerWeakPtr, shared, sequenceNumber, packetLength](
+		    SendResult result) -> void
 		  {
-			  if (sent)
+			  if (result == SendResult::SENT)
 			  {
 				  const auto senderTransportCongestionController =
 				    senderTransportCongestionControllerWeakPtr.lock();
@@ -3898,12 +3991,13 @@ namespace RTC
 				  if (senderTransportCongestionController)
 				  {
 					  senderTransportCongestionController->OnRtpPacketSent(
-					    sequenceNumber, size, shared->GetTimeUs());
+					    sequenceNumber, packetLength, shared->GetTimeUs());
 				  }
 			  }
 		  });
 
-		this->sendRtpProbationTransmission.Update(packet, GetSendRtpTrailerLength());
+		this->sendRtpProbationTransmission.Update(
+		  packet->GetLength() + GetSendRtpTrailerLength(), packet->GetPayloadLength());
 
 		MS_DEBUG_DEV(
 		  "probation sent [seq:%" PRIu16 ", wideSeq:%" PRIi64 ", size:%zu, bitrate:%" PRIi64 "]",

@@ -22,6 +22,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/RtpStreamSend.hpp"
 #include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "RTC/RemoteCaptureTimeEstimator.hpp"
@@ -270,6 +271,14 @@ namespace RTC
 
 		virtual void ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs) final;
 
+		/**
+		 * Count a received SRTP packet that failed to be decrypted in the stream of
+		 * the Producer it belongs to, if any.
+		 *
+		 * @param packet - The packet as received. Its RTP header is not encrypted.
+		 */
+		virtual void ReceiveRtpPacketFailedDecryption(const RTC::RTP::Packet* packet) final;
+
 		virtual void ReceiveRtcpCompoundPacket(
 		  const RTC::RTCP::CompoundPacket* compoundPacket, int64_t receivedAtUs) final;
 
@@ -463,9 +472,15 @@ namespace RTC
 	public:
 		// Pure virtual methods inherited from RTC::Consumer::Listener.
 
-		void OnConsumerSendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) override;
+		void OnConsumerSendRtpPacket(
+		  RTC::Consumer* consumer,
+		  RTC::RTP::Packet* packet,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend) override;
 
-		void OnConsumerRetransmitRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) override;
+		void OnConsumerRetransmitRtpPacket(
+		  RTC::Consumer* consumer,
+		  RTC::RTP::Packet* packet,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend) override;
 
 		void OnConsumerKeyFrameRequested(RTC::Consumer* consumer, uint32_t mappedSsrc) override;
 

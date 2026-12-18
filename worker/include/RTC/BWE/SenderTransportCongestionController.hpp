@@ -200,10 +200,10 @@ namespace RTC
 			 * Feed the confirmation that a packet left through the socket.
 			 *
 			 * @param sequenceNumber - What `OnRtpPacketToBeSent()` returned for it.
-			 * @param size - Length of the packet (bytes), which is what is counted when
-			 *   there is no sequence number to look it up by.
+			 * @param packetLength - Length of the RTP packet (bytes), which is what is
+			 *   counted when there is no sequence number to look it up by.
 			 */
-			void OnRtpPacketSent(std::optional<int64_t> sequenceNumber, size_t size, int64_t sentAtUs);
+			void OnRtpPacketSent(std::optional<int64_t> sequenceNumber, size_t packetLength, int64_t sentAtUs);
 
 			/**
 			 * Feed a received transport wide cc feedback, which is what the delay

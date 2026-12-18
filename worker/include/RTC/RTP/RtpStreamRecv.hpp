@@ -11,6 +11,7 @@
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PictureIdUnwrapper.hpp"
+#include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtxStreamRecv.hpp"
@@ -211,6 +212,12 @@ namespace RTC
 			bool ReceivePacket(RTP::Packet* packet, int64_t receivedAtUs);
 
 			bool ReceiveRtxPacket(RTP::Packet* packet, int64_t receivedAtUs);
+
+			/**
+			 * Count a SRTP packet of this stream, or of its RTX stream, that failed to
+			 * be decrypted.
+			 */
+			void ReceivePacketFailedDecryption();
 
 			/**
 			 * Whether this stream has something to tell in a report block, which is
@@ -556,6 +563,11 @@ namespace RTC
 			 * RTP header and padding bytes of the same packets as `payloadBytes`.
 			 */
 			uint64_t headerBytes{ 0 };
+			/**
+			 * SRTP packets of this stream, or of its RTX stream, that failed to be
+			 * decrypted. They are not counted anywhere else.
+			 */
+			uint64_t packetsFailedDecryption{ 0 };
 			/**
 			 * Template dependency structure for Dependency Descriptor.
 			 */

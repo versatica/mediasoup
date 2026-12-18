@@ -911,6 +911,7 @@ test('producer.getStats() succeeds', async () => {
 			fractionLost: 0,
 			jitter: 0,
 			packetsDiscarded: 0,
+			packetsFailedDecryption: 0,
 			packetsRepaired: 0,
 			nackCount: 0,
 			pliCount: 0,

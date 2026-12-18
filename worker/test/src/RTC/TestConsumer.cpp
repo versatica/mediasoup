@@ -6,6 +6,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/RtpStreamSend.hpp"
 #include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "test/include/RTC/RTP/rtpTypesHelpers.hpp"
@@ -56,12 +57,18 @@ namespace
 	class ConsumerListener : public RTC::Consumer::Listener
 	{
 	public:
-		void OnConsumerSendRtpPacket(RTC::Consumer* /*consumer*/, RTC::RTP::Packet* packet) final
+		void OnConsumerSendRtpPacket(
+		  RTC::Consumer* /*consumer*/,
+		  RTC::RTP::Packet* packet,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& /*discardedOnSend*/) final
 		{
 			this->sent.push_back(packet->GetSequenceNumber());
 		}
 
-		void OnConsumerRetransmitRtpPacket(RTC::Consumer* /*consumer*/, RTC::RTP::Packet* /*packet*/) final
+		void OnConsumerRetransmitRtpPacket(
+		  RTC::Consumer* /*consumer*/,
+		  RTC::RTP::Packet* /*packet*/,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& /*discardedOnSend*/) final
 		{
 		}
 

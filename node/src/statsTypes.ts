@@ -510,6 +510,16 @@ export type InboundRtpStats = BaseStats & {
 	 */
 	packetsDiscarded: number;
 	/**
+	 * SRTP packets of this stream, RTX included, that failed to be decrypted.
+	 * They are not counted in any other field. Always 0 without SRTP.
+	 *
+	 * @remarks
+	 * - Only in the W3C provisional stats.
+	 *
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
+	 */
+	packetsFailedDecryption: number;
+	/**
 	 * Retransmitted packets received. Only present with RTX.
 	 */
 	retransmittedPacketsReceived?: number;
@@ -730,6 +740,25 @@ export type OutboundRtpStats = BaseStats & {
 	 * Payload bytes of the packets retransmitted.
 	 */
 	retransmittedBytesSent: number;
+	/**
+	 * Packets of this stream, retransmissions included, that the socket did not
+	 * take when sending them.
+	 *
+	 * @remarks
+	 * - Only in the W3C provisional stats.
+	 *
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
+	 */
+	packetsDiscardedOnSend: number;
+	/**
+	 * Payload bytes of the same packets as `packetsDiscardedOnSend`.
+	 *
+	 * @remarks
+	 * - Only in the W3C provisional stats.
+	 *
+	 * @see https://w3c.github.io/webrtc-provisional-stats/
+	 */
+	bytesDiscardedOnSend: number;
 	/**
 	 * NACK packets received.
 	 */

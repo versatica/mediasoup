@@ -2554,6 +2554,7 @@ export function statsFromFbs<T extends Stats>(
 					fractionLost: stat.fractionLost(),
 					jitter: stat.jitter(),
 					packetsDiscarded: Number(stat.packetsDiscarded()),
+					packetsFailedDecryption: Number(stat.packetsFailedDecryption()),
 					retransmittedPacketsReceived: toOptionalNumber(
 						stat.retransmittedPacketsReceived()
 					),
@@ -2632,6 +2633,8 @@ export function statsFromFbs<T extends Stats>(
 					headerBytesSent: Number(stat.headerBytesSent()),
 					retransmittedPacketsSent: Number(stat.retransmittedPacketsSent()),
 					retransmittedBytesSent: Number(stat.retransmittedBytesSent()),
+					packetsDiscardedOnSend: Number(stat.packetsDiscardedOnSend()),
+					bytesDiscardedOnSend: Number(stat.bytesDiscardedOnSend()),
 					nackCount: Number(stat.nackCount()),
 					pliCount: Number(stat.pliCount()),
 					firCount: Number(stat.firCount()),

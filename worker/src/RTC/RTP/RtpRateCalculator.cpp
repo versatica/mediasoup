@@ -10,15 +10,15 @@ namespace RTC
 	{
 		/* Instance methods. */
 
-		void RtpRateCalculator::Update(const RTC::RTP::Packet* packet, size_t trailerLength)
+		void RtpRateCalculator::Update(size_t packetLength, size_t payloadLength)
 		{
 			MS_TRACE();
 
 			this->packets++;
 
-			if (!this->ignorePaddingOnlyPackets || packet->GetPayloadLength() > 0)
+			if (!this->ignorePaddingOnlyPackets || payloadLength > 0)
 			{
-				this->rate.Update(packet->GetLength() + trailerLength, this->shared->GetTimeMs());
+				this->rate.Update(packetLength, this->shared->GetTimeMs());
 			}
 		}
 	} // namespace RTP

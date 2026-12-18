@@ -453,7 +453,7 @@ namespace RTC
 		{
 			if (cb)
 			{
-				cb(false);
+				cb(SendResult::TRANSPORT_NOT_CONNECTED);
 			}
 
 			return;
@@ -466,7 +466,7 @@ namespace RTC
 		{
 			if (cb)
 			{
-				cb(false);
+				cb(SendResult::ENCRYPTION_FAILED);
 			}
 
 			return;
@@ -661,6 +661,8 @@ namespace RTC
 				  packet->GetSsrc(),
 				  packet->GetPayloadType(),
 				  packet->GetSequenceNumber());
+
+				RTC::Transport::ReceiveRtpPacketFailedDecryption(packet.get());
 			}
 
 			return;

@@ -697,6 +697,31 @@ namespace RTC
 		return result;
 	}
 
+	void Producer::ReceiveRtpPacketFailedDecryption(uint32_t ssrc)
+	{
+		MS_TRACE();
+
+		const auto it = this->mapSsrcRtpStream.find(ssrc);
+
+		if (it != this->mapSsrcRtpStream.end())
+		{
+			auto* const rtpStream = it->second.get();
+
+			rtpStream->ReceivePacketFailedDecryption();
+
+			return;
+		}
+
+		const auto rtxIt = this->mapRtxSsrcRtpStream.find(ssrc);
+
+		if (rtxIt != this->mapRtxSsrcRtpStream.end())
+		{
+			auto* const rtpStream = rtxIt->second;
+
+			rtpStream->ReceivePacketFailedDecryption();
+		}
+	}
+
 	void Producer::ReceiveRtcpSenderReportPacket(
 	  const RTC::RTCP::SenderReportPacket* senderReportPacket, int64_t receivedAtUs)
 	{
@@ -1008,8 +1033,8 @@ namespace RTC
 		// If not found, and there is a single encoding without ssrc and RID, this
 		// may be the media or RTX stream.
 		if (
-		  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		  this->rtpParameters.encodings.size() == 1 &&
+		  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		  !this->rtpParameters.encodings[0].ssrc.has_value() &&
 		  // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 		  this->rtpParameters.encodings[0].rid.empty())

@@ -169,7 +169,7 @@ namespace RTC
 		}
 
 		void SenderTransportCongestionController::OnRtpPacketSent(
-		  std::optional<int64_t> sequenceNumber, size_t size, int64_t sentAtUs)
+		  std::optional<int64_t> sequenceNumber, size_t packetLength, int64_t sentAtUs)
 		{
 			MS_TRACE();
 
@@ -177,7 +177,8 @@ namespace RTC
 			// bytes are attributed to the next one that does carry a sequence number.
 			if (!sequenceNumber.has_value())
 			{
-				this->sendPacketHistory.ProcessSentUntrackedPacket(size + this->packetOverhead, sentAtUs);
+				this->sendPacketHistory.ProcessSentUntrackedPacket(
+				  packetLength + this->packetOverhead, sentAtUs);
 
 				return;
 			}

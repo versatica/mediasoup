@@ -25,6 +25,7 @@ table InboundRtpStats {
     fraction_lost: double;
     jitter: double;
     packets_discarded: uint64;
+    packets_failed_decryption: uint64;
     retransmitted_packets_received: uint64 = null;
     retransmitted_bytes_received: uint64 = null;
     packets_repaired: uint64;

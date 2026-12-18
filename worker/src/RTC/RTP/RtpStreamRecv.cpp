@@ -79,7 +79,7 @@ namespace RTC
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			auto& temporalLayerCounter = this->spatialLayerCounters[spatialLayer][temporalLayer];
 
-			temporalLayerCounter.Update(packet);
+			temporalLayerCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 		}
 
 		int64_t RtpStreamRecv::TransmissionCounter::GetBitrate(int64_t nowMs)
@@ -384,6 +384,8 @@ namespace RTC
 			  static_cast<double>(this->jitter) / static_cast<double>(GetClockRate()),
 			  /*packetsDiscarded*/
 			  packetsDiscarded,
+			  /*packetsFailedDecryption*/
+			  this->packetsFailedDecryption,
 			  /*retransmittedPacketsReceived*/
 			  retransmittedPacketsReceived,
 			  /*retransmittedBytesReceived*/
@@ -514,7 +516,7 @@ namespace RTC
 				}
 
 				// It did arrive, so it is not reported as lost.
-				this->mediaTransmissionCounter.Update(packet);
+				this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 
 				if (!isDuplicate)
 				{
@@ -545,7 +547,7 @@ namespace RTC
 					}
 
 					// It did arrive, so it is not reported as lost.
-					this->mediaTransmissionCounter.Update(packet);
+					this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 
 					return false;
 				}
@@ -625,7 +627,7 @@ namespace RTC
 			this->transmissionCounter.Update(packet);
 
 			// Increase media transmission counter.
-			this->mediaTransmissionCounter.Update(packet);
+			this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 
 			// Padding only packet, do not consider it for stream activation.
 			if (packet->GetPayloadLength() == 0)
@@ -799,6 +801,13 @@ namespace RTC
 			}
 
 			return false;
+		}
+
+		void RtpStreamRecv::ReceivePacketFailedDecryption()
+		{
+			MS_TRACE();
+
+			this->packetsFailedDecryption++;
 		}
 
 		bool RtpStreamRecv::AddRtcpReportBlock(

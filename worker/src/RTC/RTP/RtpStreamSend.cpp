@@ -117,7 +117,7 @@ namespace RTC
 			}
 
 			// Increase transmission counters.
-			this->mediaTransmissionCounter.Update(packet);
+			this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 			this->payloadBytes += packet->GetPayloadLength();
 			this->headerBytes += packet->GetLength() - packet->GetPayloadLength();
 			this->lastPacketAtUs = this->shared->GetTimeUs();
@@ -544,6 +544,10 @@ namespace RTC
 			  this->retransmissions.packetsCount,
 			  /*retransmittedBytesSent*/
 			  this->retransmissions.payloadBytes,
+			  /*packetsDiscardedOnSend*/
+			  this->discardedOnSend->packetsCount,
+			  /*bytesDiscardedOnSend*/
+			  this->discardedOnSend->payloadBytes,
 			  /*nackCount*/
 			  this->nackCount,
 			  /*pliCount*/
