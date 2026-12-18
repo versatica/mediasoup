@@ -577,8 +577,9 @@ namespace RTC
 			 */
 			uint64_t packetsFailedDecryption{ 0 };
 			/**
-			 * Retransmissions received. With RTX, every RTX packet that is processed.
-			 * Without RTX, only the packets the `NackGenerator` had requested.
+			 * Retransmissions received that can be forwarded. With RTX, every RTX
+			 * packet whose original packet passes the checks. Without RTX, only the
+			 * packets the `NackGenerator` had requested.
 			 */
 			uint64_t packetsRetransmitted{ 0 };
 			/**

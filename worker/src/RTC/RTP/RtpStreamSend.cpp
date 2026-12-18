@@ -131,13 +131,16 @@ namespace RTC
 
 			this->nackCount++;
 
+			// If NACK is not supported, exit.
+			if (!this->retransmissionBuffer)
+			{
+				MS_WARN_TAG(rtx, "NACK not supported");
+
+				return;
+			}
+
 			for (const auto& item : nackPacket->GetItems())
 			{
-				if (!this->retransmissionBuffer)
-				{
-					continue;
-				}
-
 				// Queue the requested packets in the order they are requested: first the
 				// one in the packet id and then those in the bitmask. A packet already
 				// pending is not queued again since it will be retransmitted anyway.
@@ -161,14 +164,6 @@ namespace RTC
 					bitmask >>= 1;
 					seq++;
 				}
-			}
-
-			// If NACK is not supported, exit.
-			if (!this->retransmissionBuffer)
-			{
-				MS_WARN_TAG(rtx, "NACK not supported");
-
-				return;
 			}
 
 			// If a retransmission iteration is already scheduled, nothing else to do.

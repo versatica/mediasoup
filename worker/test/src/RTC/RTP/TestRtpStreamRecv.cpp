@@ -1114,6 +1114,109 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 		REQUIRE(rtpStream.GetScore() == 10);
 	}
 
+	SECTION("the score discounts the packets repaired by retransmissions without RTX")
+	{
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
+
+		const std::unique_ptr<RTC::RTCP::SenderReportPacket> senderReportPacket{
+			RTC::RTCP::SenderReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
+		};
+
+		senderReportPacket->SetSsrc(params.ssrc);
+		senderReportPacket->SetNtp({ .seconds = 1000, .fractions = 0 });
+
+		// Sequence numbers 5, 6 and 7 are lost and NACKed.
+		listener.shouldTriggerNack = true;
+
+		for (uint16_t seq{ 1 }; seq <= 22; ++seq)
+		{
+			if (seq >= 5 && seq <= 7)
+			{
+				continue;
+			}
+
+			packet->SetSequenceNumber(seq);
+
+			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+		}
+
+		REQUIRE(listener.nackedSeqNumbers == std::vector<uint16_t>{ 5, 6, 7 });
+
+		// The retransmissions of 5 and 6 arrive, and 7 never does.
+		for (const uint16_t seq : { 5, 6 })
+		{
+			packet->SetSequenceNumber(seq);
+
+			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+		}
+
+		rtpStream.ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
+
+		// Without discounting the repaired packets, 1 lost out of 21 received gives
+		// round((20 / 21)^4 * 10) = 8. The 2 repaired ones weigh
+		// (1 / (2 / 21 + 1))^4 each, which leaves no loss and gives 10.
+		REQUIRE(rtpStream.GetScore() == 10);
+	}
+
+	SECTION("the score discounts the packets repaired by RTX, less so when they are retransmitted twice")
+	{
+		RtpStreamRecvListener listener;
+		RTC::RTP::RtpStreamRecv rtpStream(
+		  std::addressof(listener), std::addressof(shared), params, SendNackDelayMs, UseRtpInactivityCheck);
+
+		rtpStream.SetRtx(RtxPayloadType, RtxSsrc);
+
+		const std::unique_ptr<RTC::RTCP::SenderReportPacket> senderReportPacket{
+			RTC::RTCP::SenderReportPacket::Factory(rtcpCommon::FactoryBuffer, 1000)
+		};
+
+		senderReportPacket->SetSsrc(params.ssrc);
+		senderReportPacket->SetNtp({ .seconds = 1000, .fractions = 0 });
+
+		// Sequence numbers 5 and 6 are lost and NACKed.
+		listener.shouldTriggerNack = true;
+
+		for (uint16_t seq{ 1 }; seq <= 22; ++seq)
+		{
+			if (seq == 5 || seq == 6)
+			{
+				continue;
+			}
+
+			packet->SetSequenceNumber(seq);
+
+			rtpStream.ReceivePacket(packet.get(), shared.GetTimeUs());
+		}
+
+		REQUIRE(listener.nackedSeqNumbers == std::vector<uint16_t>{ 5, 6 });
+
+		// Each lost packet is retransmitted twice, as when the sender answers two
+		// NACKs for it. The first copy repairs it and the second one does not.
+		uint16_t rtxSeq{ 0 };
+
+		for (const bool repairs : { true, false })
+		{
+			for (const uint16_t seq : { 5, 6 })
+			{
+				packet->SetSequenceNumber(seq);
+				packet->RtxEncode(RtxPayloadType, RtxSsrc, rtxSeq++);
+
+				REQUIRE(rtpStream.ReceiveRtxPacket(packet.get(), shared.GetTimeUs()) == repairs);
+			}
+		}
+
+		rtpStream.ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
+
+		// The 2 repaired packets weigh (1 / (2 / 20 + 1))^4 each, halved since only 2
+		// of the 4 retransmissions repaired anything. That leaves 1 lost out of 20
+		// received and gives round(0.95^4 * 10) = 8. Counting only the copies that
+		// repair would leave no loss and give 10, and not discounting them at all
+		// would give round(0.9^4 * 10) = 7.
+		REQUIRE(rtpStream.GetScore() == 8);
+	}
+
 	SECTION("packets lost right after a sequence number restart backwards are NACKed")
 	{
 		RtpStreamRecvListener listener;
