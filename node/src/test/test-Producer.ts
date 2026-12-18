@@ -2,15 +2,15 @@ import * as flatbuffers from 'flatbuffers';
 
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
+import type { ProducerImpl } from '../Producer';
+import { UnsupportedError, NotFoundError } from '../errors';
 import type {
 	WorkerEvents,
 	ProducerEvents,
-	CodecStats,
 	InboundRtpStats,
 	RemoteOutboundRtpStats,
+	CodecStats,
 } from '../types';
-import type { ProducerImpl } from '../Producer';
-import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 import { createRtpPacket, createRtcpSenderReportPacket } from './testUtils';
 import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';

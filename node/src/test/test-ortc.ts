@@ -1,6 +1,6 @@
 import * as mediasoup from '../';
-import * as ortc from '../ortc';
 import { UnsupportedError } from '../errors';
+import * as ortc from '../ortc';
 
 test('generateRouterRtpCapabilities() succeeds', () => {
 	const mediaCodecs: mediasoup.types.RouterRtpCodecCapability[] = [

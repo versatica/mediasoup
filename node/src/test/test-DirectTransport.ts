@@ -1,8 +1,8 @@
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { DirectTransportEvents } from '../DirectTransportTypes';
-import type { WorkerEvents } from '../types';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents } from '../types';
 
 type TestContext = {
 	worker?: mediasoup.types.Worker;

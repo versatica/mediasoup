@@ -1,6 +1,8 @@
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
+import type { ConsumerImpl } from '../Consumer';
+import { UnsupportedError, NotFoundError } from '../errors';
 import type {
 	WorkerEvents,
 	ConsumerEvents,
@@ -8,8 +10,6 @@ import type {
 	RemoteInboundRtpStats,
 	CodecStats,
 } from '../types';
-import type { ConsumerImpl } from '../Consumer';
-import { UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 import { createRtpPacket, createRtcpReceiverReportPacket } from './testUtils';
 import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';

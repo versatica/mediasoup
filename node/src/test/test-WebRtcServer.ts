@@ -3,10 +3,10 @@ import { pickPort } from 'pick-port';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerImpl } from '../Worker';
-import type { WorkerEvents, WebRtcServerEvents } from '../types';
 import type { WebRtcServerImpl } from '../WebRtcServer';
 import type { RouterImpl } from '../Router';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents, WebRtcServerEvents } from '../types';
 
 type TestContext = {
 	worker?: mediasoup.types.Worker;

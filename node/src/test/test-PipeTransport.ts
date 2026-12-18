@@ -1,13 +1,13 @@
 import { pickPort } from 'pick-port';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
+import { NotFoundError } from '../errors';
 import type {
 	WorkerEvents,
-	ConsumerEvents,
 	ProducerObserverEvents,
+	ConsumerEvents,
 	DataConsumerEvents,
 } from '../types';
-import { NotFoundError } from '../errors';
 import * as utils from '../utils';
 
 type TestContext = {

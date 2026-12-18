@@ -1,8 +1,8 @@
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerImpl } from '../Worker';
+import { UnsupportedError, WorkerClosedError, NotFoundError } from '../errors';
 import type { WorkerEvents, RouterEvents } from '../types';
-import { WorkerClosedError, UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 
 type TestContext = {
