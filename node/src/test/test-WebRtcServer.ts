@@ -438,13 +438,11 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and transport is
 	expect(iceCandidates.length).toBe(2);
 
 	expect(iceCandidates[0]!.address).toBe('media1.foo.org');
-	expect(iceCandidates[0]!.ip).toBe('media1.foo.org');
 	expect(iceCandidates[0]!.port).toBe(port2);
 	expect(iceCandidates[0]!.protocol).toBe('tcp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBe('passive');
 	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.port).toBe(port2);
 	expect(iceCandidates[1]!.protocol).toBe('tcp');
 	expect(iceCandidates[1]!.type).toBe('host');
@@ -545,12 +543,12 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 	const iceCandidates = transport.iceCandidates;
 
 	expect(iceCandidates.length).toBe(2);
-	expect(iceCandidates[0]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[0]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[0]!.port).toBe(port1);
 	expect(iceCandidates[0]!.protocol).toBe('udp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBeUndefined();
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.port).toBe(port2);
 	expect(iceCandidates[1]!.protocol).toBe('tcp');
 	expect(iceCandidates[1]!.type).toBe('host');

@@ -266,7 +266,6 @@ export function iceCandidateFromFbs(binary: FbsIceCandidate): IceCandidate {
 	return {
 		foundation: binary.foundation()!,
 		priority: binary.priority(),
-		ip: binary.address()!,
 		address: binary.address()!,
 		protocol: transportProtocolFromFbs(binary.protocol()),
 		port: binary.port(),

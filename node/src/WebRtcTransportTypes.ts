@@ -171,14 +171,12 @@ type WebRtcTransportListenServer = {
 export type IceParameters = {
 	usernameFragment: string;
 	password: string;
-	iceLite?: boolean;
+	iceLite: boolean;
 };
 
 export type IceCandidate = {
 	foundation: string;
 	priority: number;
-	// @deprecated Use |address| instead.
-	ip: string;
 	address: string;
 	protocol: TransportProtocol;
 	port: number;
