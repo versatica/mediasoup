@@ -488,6 +488,14 @@ namespace RTC
 			 */
 			uint64_t receivedPriorScore{ 0 };
 			/**
+			 * Packets retransmitted at last interval for score calculation.
+			 */
+			uint64_t retransmittedPriorScore{ 0 };
+			/**
+			 * Packets repaired at last interval for score calculation.
+			 */
+			uint64_t repairedPriorScore{ 0 };
+			/**
 			 * Timing data of the most recent Sender Report received.
 			 */
 			std::optional<SenderReportTiming> lastSenderReportTiming;
@@ -568,6 +576,15 @@ namespace RTC
 			 * decrypted. They are not counted anywhere else.
 			 */
 			uint64_t packetsFailedDecryption{ 0 };
+			/**
+			 * Retransmissions received. With RTX, every RTX packet that is processed.
+			 * Without RTX, only the packets the `NackGenerator` had requested.
+			 */
+			uint64_t packetsRetransmitted{ 0 };
+			/**
+			 * Retransmissions received that recovered a packet not received before.
+			 */
+			uint64_t packetsRepaired{ 0 };
 			/**
 			 * Template dependency structure for Dependency Descriptor.
 			 */

@@ -3210,7 +3210,7 @@ namespace RTC
 						    sequenceNumber, packetLength, shared->GetTimeUs());
 					  }
 				  }
-				  else if (result == SendResult::SOCKET_ERROR)
+				  else if (result == SendResult::SOCKET_FAILED)
 				  {
 					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
 				  }
@@ -3223,7 +3223,7 @@ namespace RTC
 			  packet,
 			  [discardedOnSendWeakPtr, payloadLength](SendResult result) -> void
 			  {
-				  if (result == SendResult::SOCKET_ERROR)
+				  if (result == SendResult::SOCKET_FAILED)
 				  {
 					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
 				  }
@@ -3291,7 +3291,7 @@ namespace RTC
 						    sequenceNumber, packetLength, shared->GetTimeUs());
 					  }
 				  }
-				  else if (result == SendResult::SOCKET_ERROR)
+				  else if (result == SendResult::SOCKET_FAILED)
 				  {
 					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
 				  }
@@ -3304,7 +3304,7 @@ namespace RTC
 			  packet,
 			  [discardedOnSendWeakPtr, payloadLength](SendResult result) -> void
 			  {
-				  if (result == SendResult::SOCKET_ERROR)
+				  if (result == SendResult::SOCKET_FAILED)
 				  {
 					  onPacketDiscardedOnSend(discardedOnSendWeakPtr, payloadLength);
 				  }

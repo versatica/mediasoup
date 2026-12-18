@@ -25,7 +25,7 @@ enum class SendResult : uint8_t
 	 * The socket did not take it, because it is closed, its send buffer is full
 	 * or any other error.
 	 */
-	SOCKET_ERROR
+	SOCKET_FAILED
 };
 
 // NOTE: Nothing ever copies one of these, so what they want to be is move only

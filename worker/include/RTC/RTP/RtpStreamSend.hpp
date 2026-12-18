@@ -360,6 +360,14 @@ namespace RTC
 			 * the difference against it stays exact however long the stream runs.
 			 */
 			uint64_t sentPriorScore{ 0 };
+			/**
+			 * Packets retransmitted at last interval for score calculation.
+			 */
+			uint64_t retransmittedPriorScore{ 0 };
+			/**
+			 * Packets repaired at last interval for score calculation.
+			 */
+			uint64_t repairedPriorScore{ 0 };
 			const std::string mid;
 			uint16_t rtxSeq{ 0 };
 			RTC::RTP::RtpRateCalculator mediaTransmissionCounter;
@@ -373,6 +381,11 @@ namespace RTC
 			 */
 			uint64_t headerBytes{ 0 };
 			Retransmissions retransmissions;
+			/**
+			 * Packets retransmitted for the first time, since only the first
+			 * retransmission of a packet repairs it.
+			 */
+			uint64_t packetsRepaired{ 0 };
 			const std::shared_ptr<DiscardedOnSend> discardedOnSend{ std::make_shared<DiscardedOnSend>() };
 			/**
 			 * When the last packet was sent, whether a retransmission or not.

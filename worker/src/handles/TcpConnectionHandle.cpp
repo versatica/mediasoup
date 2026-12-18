@@ -255,7 +255,7 @@ void TcpConnectionHandle::Write(
 	{
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		return;
@@ -265,7 +265,7 @@ void TcpConnectionHandle::Write(
 	{
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		return;
@@ -279,7 +279,7 @@ void TcpConnectionHandle::Write(
 
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		return;
@@ -366,7 +366,7 @@ void TcpConnectionHandle::Write(
 
 		if (writeData->cb)
 		{
-			writeData->cb(SendResult::SOCKET_ERROR);
+			writeData->cb(SendResult::SOCKET_FAILED);
 		}
 
 		// Delete the UvWriteData struct (it will delete the store too).
@@ -589,7 +589,7 @@ void TcpConnectionHandle::OnUvWrite(int status, size_t len, const onSendCallback
 
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		InternalClose();

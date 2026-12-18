@@ -575,8 +575,8 @@ namespace RTC
 				else if (this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false))
 				{
 					// Mark the packet as retransmitted and repaired.
-					RTP::RtpStream::PacketRetransmitted(packet);
-					RTP::RtpStream::PacketRepaired(packet);
+					this->packetsRetransmitted++;
+					this->packetsRepaired++;
 				}
 			}
 
@@ -764,7 +764,7 @@ namespace RTC
 			}
 
 			// Mark the packet as retransmitted.
-			RTP::RtpStream::PacketRetransmitted(packet);
+			this->packetsRetransmitted++;
 
 			// Pass the packet to the `NackGenerator` and return true just if this was a
 			// NACKed packet or a RTX packet containing a non yet seen original RTP
@@ -772,7 +772,7 @@ namespace RTC
 			if (this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ true))
 			{
 				// Mark the packet as repaired.
-				RTP::RtpStream::PacketRepaired(packet);
+				this->packetsRepaired++;
 
 				// Increase transmission counter.
 				this->transmissionCounter.Update(packet);
@@ -1510,13 +1510,10 @@ namespace RTC
 			nackPacket->SetSenderSsrc(this->params.rtcpSenderSsrc);
 			nackPacket->SetMediaSsrc(GetSsrc());
 
-			size_t numPacketsRequested{ 0 };
-
 			// Sends the NACK packet built so far.
-			const auto sendPacket = [this, &nackPacket, &numPacketsRequested]() -> void
+			const auto sendPacket = [this, &nackPacket]() -> void
 			{
 				this->nackCount++;
-				this->nackPacketCount += numPacketsRequested;
 
 				// Notify the listener.
 				static_cast<RTP::RtpStreamRecv::Listener*>(this->listener)
@@ -1556,15 +1553,9 @@ namespace RTC
 
 					nackPacket->SetSenderSsrc(this->params.rtcpSenderSsrc);
 					nackPacket->SetMediaSsrc(GetSsrc());
-
-					numPacketsRequested = 0;
 				}
 
 				nackPacket->AddItem(seq, bitmask);
-
-				// The item requests the packet with its sequence number plus one for
-				// every bit set in its bitmask.
-				numPacketsRequested += Utils::Bits::CountSetBits(bitmask) + 1;
 			}
 
 			sendPacket();

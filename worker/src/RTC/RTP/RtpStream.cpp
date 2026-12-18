@@ -329,20 +329,6 @@ namespace RTC
 			}
 		}
 
-		void RtpStream::PacketRetransmitted(const RTP::Packet* /*packet*/)
-		{
-			MS_TRACE();
-
-			this->packetsRetransmitted++;
-		}
-
-		void RtpStream::PacketRepaired(const RTP::Packet* /*packet*/)
-		{
-			MS_TRACE();
-
-			this->packetsRepaired++;
-		}
-
 		void RtpStream::InitSeq(uint16_t seq)
 		{
 			MS_TRACE();

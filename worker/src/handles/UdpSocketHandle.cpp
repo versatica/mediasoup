@@ -145,7 +145,7 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 	{
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		return;
@@ -155,7 +155,7 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 	{
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		return;
@@ -190,7 +190,7 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 
 		return;
@@ -225,7 +225,7 @@ void UdpSocketHandle::Send(const uint8_t* data, size_t len, const sockaddr* addr
 
 		if (sendData->cb)
 		{
-			sendData->cb(SendResult::SOCKET_ERROR);
+			sendData->cb(SendResult::SOCKET_FAILED);
 		}
 
 		// Delete the UvSendData struct (it will delete the store too).
@@ -425,7 +425,7 @@ void UdpSocketHandle::OnUvSend(int status, size_t len, const onSendCallback& cb)
 
 		if (cb)
 		{
-			cb(SendResult::SOCKET_ERROR);
+			cb(SendResult::SOCKET_FAILED);
 		}
 	}
 }

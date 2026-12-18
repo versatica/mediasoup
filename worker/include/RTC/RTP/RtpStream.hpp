@@ -311,10 +311,6 @@ namespace RTC
 
 			void UpdateScore(uint8_t score);
 
-			void PacketRetransmitted(const RTP::Packet* packet);
-
-			void PacketRepaired(const RTP::Packet* packet);
-
 			uint32_t GetExpectedPackets() const
 			{
 				return this->expectedPacketsBeforeSeqReset + (this->cycles + this->maxSeq) - this->baseSeq +
@@ -391,29 +387,12 @@ namespace RTC
 			// Counters never reset nor bounded, so as wide as their stats fields.
 
 			uint64_t packetsDiscarded{ 0 };
-			/**
-			 * TODO: Remove when new stats are done.
-			 */
-			uint64_t packetsRetransmitted{ 0 };
-			/**
-			 * TODO: Remove when new stats are done.
-			 */
-			uint64_t packetsRepaired{ 0 };
 			uint64_t nackCount{ 0 };
-			uint64_t nackPacketCount{ 0 };
 			uint64_t pliCount{ 0 };
 			uint64_t firCount{ 0 };
 
 			// Others.
 
-			/**
-			 * Packets repaired at last interval for score calculation.
-			 */
-			uint64_t repairedPriorScore{ 0 };
-			/**
-			 * Packets retransmitted at last interval for score calculation.
-			 */
-			uint64_t retransmittedPriorScore{ 0 };
 			/**
 			 * Correspondence between wall clock and RTP timeline given by the last
 			 * Sender Report.

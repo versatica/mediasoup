@@ -133,8 +133,6 @@ namespace RTC
 
 			for (const auto& item : nackPacket->GetItems())
 			{
-				this->nackPacketCount += Utils::Bits::CountSetBits(item.lostPacketBitmask) + 1;
-
 				if (!this->retransmissionBuffer)
 				{
 					continue;
@@ -814,13 +812,10 @@ namespace RTC
 				static_cast<RTP::RtpStreamSend::Listener*>(this->listener)
 				  ->OnRtpStreamRetransmitRtpPacket(this, packet);
 
-				// Mark the packet as retransmitted.
-				RTP::RtpStream::PacketRetransmitted(packet);
-
 				// Mark the packet as repaired (only if this is the first retransmission).
 				if (item->sentTimes == 1)
 				{
-					RTP::RtpStream::PacketRepaired(packet);
+					this->packetsRepaired++;
 				}
 
 				// If we use RTX, restore it.
@@ -860,7 +855,7 @@ namespace RTC
 			// grown by since the previous score update.
 			const auto totalSentPackets          = this->mediaTransmissionCounter.GetPacketCount();
 			const auto totalRepairedPackets      = this->packetsRepaired;
-			const auto totalRetransmittedPackets = this->packetsRetransmitted;
+			const auto totalRetransmittedPackets = this->retransmissions.packetsCount;
 			const auto sentPackets               = totalSentPackets - this->sentPriorScore;
 			const auto retransmittedPackets = totalRetransmittedPackets - this->retransmittedPriorScore;
 
