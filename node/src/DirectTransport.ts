@@ -10,7 +10,7 @@ import type {
 import type { Transport } from './TransportTypes';
 import { TransportImpl, TransportConstructorOptions } from './Transport';
 import * as fbsConversions from './fbsConversions';
-import type { SctpParameters } from './sctpParametersTypes';
+import type { SctpParameters } from './sctpTypes';
 import type { AppData } from './types';
 import { UnsupportedError } from './errors';
 import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';

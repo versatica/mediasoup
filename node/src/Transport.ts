@@ -35,7 +35,7 @@ import type { RtpCapabilities, RtpParameters } from './rtpParametersTypes';
 import type {
 	SctpNegotiatedCapabilities,
 	SctpStreamParameters,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type {
 	TransportStats,
 	TupleStats,

@@ -23,6 +23,21 @@ import type { PipeTransportDump } from './PipeTransportTypes';
 import type { PlainTransportDump } from './PlainTransportTypes';
 import type { RouterDump } from './RouterTypes';
 import type {
+	IceState,
+	IceRole,
+	IceCandidateType,
+	IceCandidateTcpType,
+	IceCandidate,
+	IceParameters,
+} from './iceTypes';
+import type {
+	DtlsState,
+	DtlsRole,
+	DtlsFingerprintAlgorithm,
+	DtlsFingerprint,
+	DtlsParameters,
+} from './dtlsTypes';
+import type {
 	MediaKind,
 	RtpParameters,
 	RtpCodecParameters,
@@ -34,12 +49,14 @@ import type {
 	RtpExtensionMapping,
 } from './rtpParametersTypes';
 import type { RtpPacketDump, RtpStreamDump, RtpStreamParams } from './rtpTypes';
+import type { SrtpCryptoSuite, SrtpParameters } from './srtpTypes';
 import type {
-	SctpStreamParameters,
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
-import type { SrtpParameters, SrtpCryptoSuite } from './srtpParametersTypes';
+	SctpStreamParameters,
+} from './sctpTypes';
 import type {
 	Stats,
 	TransportStats,
@@ -60,28 +77,13 @@ import type {
 	TransportPortRange,
 	TransportSocketFlags,
 	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
 	RtpListenerDump,
 	SctpListenerDump,
 	BaseTransportDump,
 	TransportTraceEventType,
 	TransportTraceEventData,
 } from './TransportTypes';
-import type {
-	IceRole,
-	IceState,
-	IceCandidateType,
-	IceCandidateTcpType,
-	IceCandidate,
-	IceParameters,
-	DtlsFingerprintAlgorithm,
-	DtlsState,
-	DtlsRole,
-	DtlsFingerprint,
-	DtlsParameters,
-	WebRtcTransportDump,
-} from './WebRtcTransportTypes';
+import type { WebRtcTransportDump } from './WebRtcTransportTypes';
 import type { WebRtcServerDump } from './WebRtcServerTypes';
 import type { WorkerDump, WorkerResourceUsage } from './WorkerTypes';
 import { DtlsCertificateStats as FbsDtlsCertificateStats } from './fbs/rtc/dtls/types/dtls-certificate-stats';
@@ -198,21 +200,6 @@ import type { WebRtcTransportDump as FbsWebRtcTransportDump } from './fbs/rtc/we
 import type { WorkerDump as FbsWorkerDump } from './fbs/worker-dump';
 import type { WorkerGetResourceUsageResponse as FbsWorkerGetResourceUsageResponse } from './fbs/worker-get-resource-usage-response';
 
-/**
- * @knipignore
- */
-export function iceRoleFromFbs(role: FbsIceRole): IceRole {
-	switch (role) {
-		case FbsIceRole.CONTROLLED: {
-			return 'controlled';
-		}
-
-		case FbsIceRole.CONTROLLING: {
-			return 'controlling';
-		}
-	}
-}
-
 export function iceStateFromFbs(fbsIceState: FbsIceState): IceState {
 	switch (fbsIceState) {
 		case FbsIceState.NEW: {
@@ -229,6 +216,21 @@ export function iceStateFromFbs(fbsIceState: FbsIceState): IceState {
 
 		case FbsIceState.DISCONNECTED: {
 			return 'disconnected';
+		}
+	}
+}
+
+/**
+ * @knipignore
+ */
+export function iceRoleFromFbs(role: FbsIceRole): IceRole {
+	switch (role) {
+		case FbsIceRole.CONTROLLED: {
+			return 'controlled';
+		}
+
+		case FbsIceRole.CONTROLLING: {
+			return 'controlling';
 		}
 	}
 }
@@ -283,68 +285,6 @@ export function iceParametersFromFbs(binary: FbsIceParameters): IceParameters {
 		password: binary.password()!,
 		iceLite: binary.iceLite(),
 	};
-}
-
-/**
- * @knipignore
- */
-export function dtlsFingerprintAlgorithmFromFbs(
-	algorithm: FbsDtlsFingerprintAlgorithm
-): DtlsFingerprintAlgorithm {
-	switch (algorithm) {
-		case FbsDtlsFingerprintAlgorithm.SHA1: {
-			return 'sha-1';
-		}
-
-		case FbsDtlsFingerprintAlgorithm.SHA224: {
-			return 'sha-224';
-		}
-
-		case FbsDtlsFingerprintAlgorithm.SHA256: {
-			return 'sha-256';
-		}
-
-		case FbsDtlsFingerprintAlgorithm.SHA384: {
-			return 'sha-384';
-		}
-
-		case FbsDtlsFingerprintAlgorithm.SHA512: {
-			return 'sha-512';
-		}
-	}
-}
-
-/**
- * @knipignore
- */
-export function dtlsFingerprintAlgorithmToFbs(
-	algorithm: DtlsFingerprintAlgorithm
-): FbsDtlsFingerprintAlgorithm {
-	switch (algorithm) {
-		case 'sha-1': {
-			return FbsDtlsFingerprintAlgorithm.SHA1;
-		}
-
-		case 'sha-224': {
-			return FbsDtlsFingerprintAlgorithm.SHA224;
-		}
-
-		case 'sha-256': {
-			return FbsDtlsFingerprintAlgorithm.SHA256;
-		}
-
-		case 'sha-384': {
-			return FbsDtlsFingerprintAlgorithm.SHA384;
-		}
-
-		case 'sha-512': {
-			return FbsDtlsFingerprintAlgorithm.SHA512;
-		}
-
-		default: {
-			throw new TypeError(`invalid DtlsFingerprintAlgorithm: ${algorithm}`);
-		}
-	}
 }
 
 export function dtlsStateFromFbs(fbsDtlsState: FbsDtlsState): DtlsState {
@@ -406,6 +346,68 @@ export function dtlsRoleToFbs(role: DtlsRole): FbsDtlsRole {
 
 		default: {
 			throw new TypeError(`invalid DtlsRole: ${role}`);
+		}
+	}
+}
+
+/**
+ * @knipignore
+ */
+export function dtlsFingerprintAlgorithmFromFbs(
+	algorithm: FbsDtlsFingerprintAlgorithm
+): DtlsFingerprintAlgorithm {
+	switch (algorithm) {
+		case FbsDtlsFingerprintAlgorithm.SHA1: {
+			return 'sha-1';
+		}
+
+		case FbsDtlsFingerprintAlgorithm.SHA224: {
+			return 'sha-224';
+		}
+
+		case FbsDtlsFingerprintAlgorithm.SHA256: {
+			return 'sha-256';
+		}
+
+		case FbsDtlsFingerprintAlgorithm.SHA384: {
+			return 'sha-384';
+		}
+
+		case FbsDtlsFingerprintAlgorithm.SHA512: {
+			return 'sha-512';
+		}
+	}
+}
+
+/**
+ * @knipignore
+ */
+export function dtlsFingerprintAlgorithmToFbs(
+	algorithm: DtlsFingerprintAlgorithm
+): FbsDtlsFingerprintAlgorithm {
+	switch (algorithm) {
+		case 'sha-1': {
+			return FbsDtlsFingerprintAlgorithm.SHA1;
+		}
+
+		case 'sha-224': {
+			return FbsDtlsFingerprintAlgorithm.SHA224;
+		}
+
+		case 'sha-256': {
+			return FbsDtlsFingerprintAlgorithm.SHA256;
+		}
+
+		case 'sha-384': {
+			return FbsDtlsFingerprintAlgorithm.SHA384;
+		}
+
+		case 'sha-512': {
+			return FbsDtlsFingerprintAlgorithm.SHA512;
+		}
+
+		default: {
+			throw new TypeError(`invalid DtlsFingerprintAlgorithm: ${algorithm}`);
 		}
 	}
 }
@@ -1168,72 +1170,6 @@ export function srtpParametersToFbs(
 	);
 }
 
-/**
- * @knipignore
- */
-export function sctpParametersFromFbs(
-	binary: FbsSctpParameters
-): SctpParameters {
-	return {
-		port: binary.port(),
-		maxSendMessageSize: binary.maxSendMessageSize(),
-		maxReceiveMessageSize: binary.maxReceiveMessageSize(),
-		sendBufferSize: binary.sendBufferSize(),
-		perStreamSendQueueLimit: binary.perStreamSendQueueLimit(),
-		maxReceiverWindowBufferSize: binary.maxReceiverWindowBufferSize(),
-		isDataChannel: binary.isDataChannel(),
-	};
-}
-
-/**
- * @knipignore
- */
-export function sctpStreamParametersFromFbs(
-	parameters: FbsSctpStreamParameters
-): SctpStreamParameters {
-	return {
-		streamId: parameters.streamId(),
-		ordered: parameters.ordered()!,
-		maxPacketLifeTime:
-			parameters.maxPacketLifeTime() !== null
-				? parameters.maxPacketLifeTime()!
-				: undefined,
-		maxRetransmits:
-			parameters.maxRetransmits() !== null
-				? parameters.maxRetransmits()!
-				: undefined,
-	};
-}
-
-export function sctpStreamParametersToFbs(
-	builder: flatbuffers.Builder,
-	parameters: SctpStreamParameters
-): number {
-	return FbsSctpStreamParameters.createSctpStreamParameters(
-		builder,
-		parameters.streamId,
-		parameters.ordered!,
-		typeof parameters.maxPacketLifeTime === 'number'
-			? parameters.maxPacketLifeTime
-			: null,
-		typeof parameters.maxRetransmits === 'number'
-			? parameters.maxRetransmits
-			: null
-	);
-}
-
-/**
- * @knipignore
- */
-export function sctpNegotiatedCapabilitiesFromFbs(
-	binary: FbsSctpNegotiatedCapabilities
-): SctpNegotiatedCapabilities {
-	return {
-		negotiatedMaxOutboundStreams: binary.negotiatedMaxOutboundStreams(),
-		negotiatedMaxInboundStreams: binary.negotiatedMaxInboundStreams(),
-	};
-}
-
 export function sctpStateFromFbs(fbsSctpState: FbsSctpState): SctpState {
 	switch (fbsSctpState) {
 		case FbsSctpState.NEW: {
@@ -1278,6 +1214,72 @@ export function sctpZeroChecksumToFbs(
 			throw new TypeError(`invalid sctpZeroChecksum: ${sctpZeroChecksum}`);
 		}
 	}
+}
+
+/**
+ * @knipignore
+ */
+export function sctpParametersFromFbs(
+	binary: FbsSctpParameters
+): SctpParameters {
+	return {
+		port: binary.port(),
+		maxSendMessageSize: binary.maxSendMessageSize(),
+		maxReceiveMessageSize: binary.maxReceiveMessageSize(),
+		sendBufferSize: binary.sendBufferSize(),
+		perStreamSendQueueLimit: binary.perStreamSendQueueLimit(),
+		maxReceiverWindowBufferSize: binary.maxReceiverWindowBufferSize(),
+		isDataChannel: binary.isDataChannel(),
+	};
+}
+
+/**
+ * @knipignore
+ */
+export function sctpNegotiatedCapabilitiesFromFbs(
+	binary: FbsSctpNegotiatedCapabilities
+): SctpNegotiatedCapabilities {
+	return {
+		negotiatedMaxOutboundStreams: binary.negotiatedMaxOutboundStreams(),
+		negotiatedMaxInboundStreams: binary.negotiatedMaxInboundStreams(),
+	};
+}
+
+/**
+ * @knipignore
+ */
+export function sctpStreamParametersFromFbs(
+	parameters: FbsSctpStreamParameters
+): SctpStreamParameters {
+	return {
+		streamId: parameters.streamId(),
+		ordered: parameters.ordered()!,
+		maxPacketLifeTime:
+			parameters.maxPacketLifeTime() !== null
+				? parameters.maxPacketLifeTime()!
+				: undefined,
+		maxRetransmits:
+			parameters.maxRetransmits() !== null
+				? parameters.maxRetransmits()!
+				: undefined,
+	};
+}
+
+export function sctpStreamParametersToFbs(
+	builder: flatbuffers.Builder,
+	parameters: SctpStreamParameters
+): number {
+	return FbsSctpStreamParameters.createSctpStreamParameters(
+		builder,
+		parameters.streamId,
+		parameters.ordered!,
+		typeof parameters.maxPacketLifeTime === 'number'
+			? parameters.maxPacketLifeTime
+			: null,
+		typeof parameters.maxRetransmits === 'number'
+			? parameters.maxRetransmits
+			: null
+	);
 }
 
 /**

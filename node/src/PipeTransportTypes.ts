@@ -4,18 +4,18 @@ import type {
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
 	BaseTransportDump,
 	TransportEvents,
 	TransportObserverEvents,
 } from './TransportTypes';
 import type { Consumer } from './ConsumerTypes';
-import type { SrtpParameters } from './srtpParametersTypes';
+import type { SrtpParameters } from './srtpTypes';
 import type {
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type { Either, AppData } from './types';
 
 export type PipeTransportOptions<

@@ -353,7 +353,7 @@ fn create_succeeds() {
                 "bar",
             );
             assert_eq!(transport1.ice_role(), IceRole::Controlled);
-            assert_eq!(transport1.ice_parameters().ice_lite, Some(true));
+            assert!(transport1.ice_parameters().ice_lite);
             assert_eq!(
                 transport1.sctp_parameters(),
                 Some(SctpParameters {

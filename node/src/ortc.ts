@@ -15,7 +15,7 @@ import type {
 	RtpHeaderExtensionParameters,
 	RtcpParameters,
 } from './rtpParametersTypes';
-import type { SctpStreamParameters } from './sctpParametersTypes';
+import type { SctpStreamParameters } from './sctpTypes';
 import * as utils from './utils';
 import { UnsupportedError } from './errors';
 

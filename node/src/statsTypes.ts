@@ -1,11 +1,8 @@
-import type { SctpState, TransportProtocol } from './TransportTypes';
+import type { TransportProtocol } from './TransportTypes';
+import type { IceState, IceRole } from './iceTypes';
+import type { DtlsState, DtlsFingerprintAlgorithm } from './dtlsTypes';
 import type { MediaKind } from './rtpParametersTypes';
-import type {
-	IceRole,
-	IceState,
-	DtlsState,
-	DtlsFingerprintAlgorithm,
-} from './WebRtcTransportTypes';
+import type { SctpState } from './sctpTypes';
 
 /**
  * Fields common to every stats object.

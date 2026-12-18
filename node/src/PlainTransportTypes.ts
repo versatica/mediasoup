@@ -4,17 +4,17 @@ import type {
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
 	BaseTransportDump,
 	TransportEvents,
 	TransportObserverEvents,
 } from './TransportTypes';
-import type { SrtpParameters, SrtpCryptoSuite } from './srtpParametersTypes';
+import type { SrtpCryptoSuite, SrtpParameters } from './srtpTypes';
 import type {
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type { Either, AppData } from './types';
 
 export type PlainTransportOptions<

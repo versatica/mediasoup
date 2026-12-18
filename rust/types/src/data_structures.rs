@@ -120,7 +120,7 @@ pub struct IceParameters {
     /// ICE password.
     pub password: String,
     /// ICE Lite.
-    pub ice_lite: Option<bool>,
+    pub ice_lite: bool,
 }
 
 /// ICE candidate type.

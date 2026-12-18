@@ -50,9 +50,9 @@ public:
 public:
 	// ICE.
 
-	static FBS::RTC::ICE::Types::IceRole IceRoleToFbs(RTC::ICE::Types::IceRole role);
-
 	static FBS::RTC::ICE::Types::IceState IceStateToFbs(RTC::ICE::Types::IceState state);
+
+	static FBS::RTC::ICE::Types::IceRole IceRoleToFbs(RTC::ICE::Types::IceRole role);
 
 	static RTC::ICE::Types::IceCandidateType IceCandidateTypeFromFbs(
 	  FBS::RTC::ICE::Types::IceCandidateType type);
@@ -69,17 +69,17 @@ public:
 public:
 	// DTLS.
 
-	static RTC::DTLS::Types::DtlsFingerprintAlgorithm DtlsFingerprintAlgorithmFromFbs(
-	  FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm);
-
-	static FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm DtlsFingerprintAlgorithmToFbs(
-	  RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm);
-
 	static FBS::RTC::DTLS::Types::DtlsState DtlsStateToFbs(RTC::DTLS::Types::DtlsState state);
 
 	static RTC::DTLS::Types::DtlsRole DtlsRoleFromFbs(FBS::RTC::DTLS::Types::DtlsRole role);
 
 	static FBS::RTC::DTLS::Types::DtlsRole DtlsRoleToFbs(RTC::DTLS::Types::DtlsRole role);
+
+	static RTC::DTLS::Types::DtlsFingerprintAlgorithm DtlsFingerprintAlgorithmFromFbs(
+	  FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm);
+
+	static FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm DtlsFingerprintAlgorithmToFbs(
+	  RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm);
 
 public:
 	// RTP.

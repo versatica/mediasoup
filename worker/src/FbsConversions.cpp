@@ -387,26 +387,6 @@ std::string_view FbsConversions::ChannelNotificationBodyToString(
 	}
 }
 
-FBS::RTC::ICE::Types::IceRole FbsConversions::IceRoleToFbs(RTC::ICE::Types::IceRole role)
-{
-	MS_TRACE();
-
-	switch (role)
-	{
-		case RTC::ICE::Types::IceRole::CONTROLLED:
-		{
-			return FBS::RTC::ICE::Types::IceRole::CONTROLLED;
-		}
-
-		case RTC::ICE::Types::IceRole::CONTROLLING:
-		{
-			return FBS::RTC::ICE::Types::IceRole::CONTROLLING;
-		}
-
-			NO_DEFAULT();
-	}
-}
-
 FBS::RTC::ICE::Types::IceState FbsConversions::IceStateToFbs(RTC::ICE::Types::IceState state)
 {
 	MS_TRACE();
@@ -431,6 +411,26 @@ FBS::RTC::ICE::Types::IceState FbsConversions::IceStateToFbs(RTC::ICE::Types::Ic
 		case RTC::ICE::Types::IceState::DISCONNECTED:
 		{
 			return FBS::RTC::ICE::Types::IceState::DISCONNECTED;
+		}
+
+			NO_DEFAULT();
+	}
+}
+
+FBS::RTC::ICE::Types::IceRole FbsConversions::IceRoleToFbs(RTC::ICE::Types::IceRole role)
+{
+	MS_TRACE();
+
+	switch (role)
+	{
+		case RTC::ICE::Types::IceRole::CONTROLLED:
+		{
+			return FBS::RTC::ICE::Types::IceRole::CONTROLLED;
+		}
+
+		case RTC::ICE::Types::IceRole::CONTROLLING:
+		{
+			return FBS::RTC::ICE::Types::IceRole::CONTROLLING;
 		}
 
 			NO_DEFAULT();
@@ -510,82 +510,6 @@ FBS::RTC::ICE::Types::IceCandidateTcpType FbsConversions::IceCandidateTcpTypeToF
 		case RTC::ICE::Types::IceCandidateTcpType::PASSIVE:
 		{
 			return FBS::RTC::ICE::Types::IceCandidateTcpType::PASSIVE;
-		}
-
-			NO_DEFAULT();
-	}
-}
-
-RTC::DTLS::Types::DtlsFingerprintAlgorithm FbsConversions::DtlsFingerprintAlgorithmFromFbs(
-  FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm)
-{
-	MS_TRACE();
-
-	switch (algorithm)
-	{
-		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1:
-		{
-			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1;
-		}
-
-		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224:
-		{
-			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224;
-		}
-
-		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256:
-		{
-			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256;
-		}
-
-		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384:
-		{
-			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384;
-		}
-
-		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512:
-		{
-			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512;
-		}
-
-		default:
-		{
-			MS_THROW_TYPE_ERROR(
-			  "invalid fingerprint algorithm [value:%" PRIu8 "]", static_cast<uint8_t>(algorithm));
-		}
-	}
-}
-
-FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm FbsConversions::DtlsFingerprintAlgorithmToFbs(
-  RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm)
-{
-	MS_TRACE();
-
-	switch (algorithm)
-	{
-		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1:
-		{
-			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1;
-		}
-
-		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224:
-		{
-			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224;
-		}
-
-		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256:
-		{
-			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256;
-		}
-
-		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384:
-		{
-			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384;
-		}
-
-		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512:
-		{
-			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512;
 		}
 
 			NO_DEFAULT();
@@ -674,6 +598,82 @@ FBS::RTC::DTLS::Types::DtlsRole FbsConversions::DtlsRoleToFbs(RTC::DTLS::Types::
 		case RTC::DTLS::Types::DtlsRole::SERVER:
 		{
 			return FBS::RTC::DTLS::Types::DtlsRole::SERVER;
+		}
+
+			NO_DEFAULT();
+	}
+}
+
+RTC::DTLS::Types::DtlsFingerprintAlgorithm FbsConversions::DtlsFingerprintAlgorithmFromFbs(
+  FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm)
+{
+	MS_TRACE();
+
+	switch (algorithm)
+	{
+		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1:
+		{
+			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1;
+		}
+
+		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224:
+		{
+			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224;
+		}
+
+		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256:
+		{
+			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256;
+		}
+
+		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384:
+		{
+			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384;
+		}
+
+		case FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512:
+		{
+			return RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512;
+		}
+
+		default:
+		{
+			MS_THROW_TYPE_ERROR(
+			  "invalid fingerprint algorithm [value:%" PRIu8 "]", static_cast<uint8_t>(algorithm));
+		}
+	}
+}
+
+FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm FbsConversions::DtlsFingerprintAlgorithmToFbs(
+  RTC::DTLS::Types::DtlsFingerprintAlgorithm algorithm)
+{
+	MS_TRACE();
+
+	switch (algorithm)
+	{
+		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1:
+		{
+			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA1;
+		}
+
+		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224:
+		{
+			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA224;
+		}
+
+		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256:
+		{
+			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA256;
+		}
+
+		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384:
+		{
+			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA384;
+		}
+
+		case RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512:
+		{
+			return FBS::RTC::DTLS::Types::DtlsFingerprintAlgorithm::SHA512;
 		}
 
 			NO_DEFAULT();

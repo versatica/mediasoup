@@ -10,7 +10,7 @@ import type {
 } from './DataProducerTypes';
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { SctpStreamParameters } from './sctpParametersTypes';
+import type { SctpStreamParameters } from './sctpTypes';
 import * as fbsConversions from './fbsConversions';
 import type { DataProducerStats } from './statsTypes';
 import type { AppData } from './types';

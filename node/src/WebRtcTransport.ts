@@ -2,23 +2,25 @@ import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
 	WebRtcTransport,
-	IceRole,
-	IceParameters,
-	IceCandidate,
-	DtlsParameters,
-	IceState,
-	DtlsState,
 	WebRtcTransportDump,
 	WebRtcTransportEvents,
 	WebRtcTransportObserver,
 	WebRtcTransportObserverEvents,
 } from './WebRtcTransportTypes';
-import type { Transport, TransportTuple, SctpState } from './TransportTypes';
+import type { Transport, TransportTuple } from './TransportTypes';
 import { TransportImpl, TransportConstructorOptions } from './Transport';
 import type {
+	IceState,
+	IceRole,
+	IceCandidate,
+	IceParameters,
+} from './iceTypes';
+import type { DtlsState, DtlsParameters } from './dtlsTypes';
+import type {
+	SctpState,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
 import * as fbsConversions from './fbsConversions';

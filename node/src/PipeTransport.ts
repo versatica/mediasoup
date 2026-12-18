@@ -9,15 +9,16 @@ import type {
 	PipeTransportObserver,
 	PipeTransportObserverEvents,
 } from './PipeTransportTypes';
-import type { Transport, TransportTuple, SctpState } from './TransportTypes';
+import type { Transport, TransportTuple } from './TransportTypes';
 import { TransportImpl, TransportConstructorOptions } from './Transport';
 import type { Consumer, ConsumerType } from './ConsumerTypes';
 import { ConsumerImpl } from './Consumer';
+import type { SrtpParameters } from './srtpTypes';
 import type {
+	SctpState,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
-import type { SrtpParameters } from './srtpParametersTypes';
+} from './sctpTypes';
 import * as fbsConversions from './fbsConversions';
 import type { AppData } from './types';
 import { NotFoundError } from './errors';

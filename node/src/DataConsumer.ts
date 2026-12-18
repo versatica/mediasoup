@@ -10,7 +10,7 @@ import type {
 } from './DataConsumerTypes';
 import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { SctpStreamParameters } from './sctpParametersTypes';
+import type { SctpStreamParameters } from './sctpTypes';
 import type { DataConsumerStats } from './statsTypes';
 import type { AppData } from './types';
 import * as utils from './utils';

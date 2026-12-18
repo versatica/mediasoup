@@ -3,7 +3,6 @@ import type {
 	Transport,
 	TransportListenInfo,
 	TransportListenIp,
-	SctpZeroChecksum,
 } from './TransportTypes';
 import type {
 	WebRtcTransport,
@@ -35,6 +34,7 @@ import type {
 	RtpCapabilities,
 	RouterRtpCodecCapability,
 } from './rtpParametersTypes';
+import type { SctpZeroChecksum } from './sctpTypes';
 import type { Either, AppData } from './types';
 
 export type RouterOptions<RouterAppData extends AppData = AppData> = {

@@ -1,5 +1,5 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { SctpStreamParameters } from './sctpParametersTypes';
+import type { SctpStreamParameters } from './sctpTypes';
 import type { DataConsumerStats } from './statsTypes';
 import type { AppData } from './types';
 
