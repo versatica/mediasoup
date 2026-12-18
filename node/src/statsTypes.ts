@@ -1,7 +1,7 @@
 import type { TransportProtocol } from './TransportTypes';
 import type { IceState, IceRole } from './iceTypes';
 import type { DtlsState, DtlsFingerprintAlgorithm } from './dtlsTypes';
-import type { MediaKind } from './rtpParametersTypes';
+import type { MediaKind } from './rtpTypes';
 import type { SctpState } from './sctpTypes';
 
 /**

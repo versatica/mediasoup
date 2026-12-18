@@ -2,11 +2,11 @@ import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type { Channel } from './Channel';
 import type {
-	WebRtcServer,
 	WebRtcServerDump,
 	WebRtcServerEvents,
 	WebRtcServerObserver,
 	WebRtcServerObserverEvents,
+	WebRtcServer,
 } from './WebRtcServerTypes';
 import type { WebRtcTransport } from './WebRtcTransportTypes';
 import type { AppData } from './types';

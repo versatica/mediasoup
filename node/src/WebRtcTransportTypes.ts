@@ -1,14 +1,14 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
+import type { WebRtcServer } from './WebRtcServerTypes';
 import type {
-	Transport,
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	BaseTransportDump,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
-import type { WebRtcServer } from './WebRtcServerTypes';
 import type {
 	IceState,
 	IceRole,
@@ -174,7 +174,7 @@ type WebRtcTransportListenServer = {
 	webRtcServer: WebRtcServer;
 };
 
-export type WebRtcTransportDump = BaseTransportDump & {
+export type WebRtcTransportDump = TransportBaseDump & {
 	iceRole: IceRole;
 	iceParameters: IceParameters;
 	iceCandidates: IceCandidate[];

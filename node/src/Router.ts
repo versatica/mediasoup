@@ -1,9 +1,7 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
-import * as ortc from './ortc';
 import type { Channel } from './Channel';
 import type {
-	Router,
 	PipeToRouterOptions,
 	PipeToRouterResult,
 	PipeTransportPair,
@@ -11,27 +9,28 @@ import type {
 	RouterEvents,
 	RouterObserver,
 	RouterObserverEvents,
+	Router,
 } from './RouterTypes';
 import type {
-	Transport,
 	TransportListenIp,
 	TransportProtocol,
+	Transport,
 } from './TransportTypes';
 import type {
-	WebRtcTransport,
 	WebRtcTransportOptions,
+	WebRtcTransport,
 } from './WebRtcTransportTypes';
 import { WebRtcTransportImpl } from './WebRtcTransport';
 import type {
-	PlainTransport,
 	PlainTransportOptions,
+	PlainTransport,
 } from './PlainTransportTypes';
 import { PlainTransportImpl } from './PlainTransport';
-import type { PipeTransport, PipeTransportOptions } from './PipeTransportTypes';
+import type { PipeTransportOptions, PipeTransport } from './PipeTransportTypes';
 import { PipeTransportImpl } from './PipeTransport';
 import type {
-	DirectTransport,
 	DirectTransportOptions,
+	DirectTransport,
 } from './DirectTransportTypes';
 import { DirectTransportImpl } from './DirectTransport';
 import type { Producer } from './ProducerTypes';
@@ -40,22 +39,20 @@ import type { DataProducer } from './DataProducerTypes';
 import type { DataConsumer } from './DataConsumerTypes';
 import type { RtpObserver } from './RtpObserverTypes';
 import type {
-	ActiveSpeakerObserver,
 	ActiveSpeakerObserverOptions,
+	ActiveSpeakerObserver,
 } from './ActiveSpeakerObserverTypes';
 import { ActiveSpeakerObserverImpl } from './ActiveSpeakerObserver';
 import type {
-	AudioLevelObserver,
 	AudioLevelObserverOptions,
+	AudioLevelObserver,
 } from './AudioLevelObserverTypes';
 import { AudioLevelObserverImpl } from './AudioLevelObserver';
-import type {
-	RtpCapabilities,
-	RouterRtpCodecCapability,
-} from './rtpParametersTypes';
+import type { RouterRtpCodecCapability, RtpCapabilities } from './rtpTypes';
 import { NotFoundError } from './errors';
 import type { AppData } from './types';
 import * as utils from './utils';
+import * as ortc from './ortc';
 import * as fbsConversions from './fbsConversions';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
 import { ActiveSpeakerObserverOptionsT as FbsActiveSpeakerObserverOptionsT } from './fbs/rtc/active-speaker-observer-options';

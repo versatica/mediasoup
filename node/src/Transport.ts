@@ -1,37 +1,36 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
-import * as ortc from './ortc';
+import type { Channel } from './Channel';
 import type {
-	Transport,
 	TransportType,
-	BaseTransportDump,
+	TransportBaseDump,
 	TransportTraceEventType,
 	TransportEvents,
 	TransportObserver,
+	Transport,
 } from './TransportTypes';
-import type { Channel } from './Channel';
 import type { RouterInternal } from './Router';
 import type { WebRtcTransportData } from './WebRtcTransport';
 import type { PlainTransportData } from './PlainTransport';
 import type { PipeTransportData } from './PipeTransport';
 import type { DirectTransportData } from './DirectTransport';
-import type { Producer, ProducerOptions } from './ProducerTypes';
+import type { ProducerOptions, Producer } from './ProducerTypes';
 import { ProducerImpl } from './Producer';
-import type { Consumer, ConsumerOptions, ConsumerType } from './ConsumerTypes';
+import type { ConsumerOptions, ConsumerType, Consumer } from './ConsumerTypes';
 import { ConsumerImpl } from './Consumer';
 import type {
-	DataProducer,
 	DataProducerOptions,
 	DataProducerType,
+	DataProducer,
 } from './DataProducerTypes';
 import { DataProducerImpl } from './DataProducer';
 import type {
-	DataConsumer,
 	DataConsumerOptions,
 	DataConsumerType,
+	DataConsumer,
 } from './DataConsumerTypes';
 import { DataConsumerImpl } from './DataConsumer';
-import type { RtpCapabilities, RtpParameters } from './rtpParametersTypes';
+import type { RtpParameters, RtpCapabilities } from './rtpTypes';
 import type {
 	SctpNegotiatedCapabilities,
 	SctpStreamParameters,
@@ -42,9 +41,10 @@ import type {
 	CertificateStats,
 	SctpTransportStats,
 } from './statsTypes';
-import type { AppData } from './types';
 import { NotFoundError } from './errors';
+import type { AppData } from './types';
 import * as utils from './utils';
+import * as ortc from './ortc';
 import * as fbsConversions from './fbsConversions';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
 import type { ChannelRequestResponse as FbsChannelRequestResponse } from './fbs/channel/channel-request-response';
@@ -379,7 +379,7 @@ export abstract class TransportImpl<
 		this.#observer.safeEmit('close');
 	}
 
-	abstract dump(): Promise<BaseTransportDump>;
+	abstract dump(): Promise<TransportBaseDump>;
 
 	async getStats(): Promise<
 		(TransportStats | TupleStats | CertificateStats | SctpTransportStats)[]

@@ -1,14 +1,14 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	ActiveSpeakerObserver,
 	ActiveSpeakerObserverDominantSpeaker,
 	ActiveSpeakerObserverEvents,
 	ActiveSpeakerObserverObserver,
 	ActiveSpeakerObserverObserverEvents,
+	ActiveSpeakerObserver,
 } from './ActiveSpeakerObserverTypes';
 import type { RtpObserver } from './RtpObserverTypes';
-import { RtpObserverImpl, RtpObserverConstructorOptions } from './RtpObserver';
+import { RtpObserverConstructorOptions, RtpObserverImpl } from './RtpObserver';
 import type { AppData } from './types';
 import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';

@@ -1,9 +1,9 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
-	BaseTransportDump,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
 import type { AppData } from './types';
 
@@ -28,7 +28,7 @@ export type DirectTransportOptions<
 	appData?: DirectTransportAppData;
 };
 
-export type DirectTransportDump = BaseTransportDump;
+export type DirectTransportDump = TransportBaseDump;
 
 export type DirectTransportEvents = TransportEvents & {
 	rtcp: [Buffer];

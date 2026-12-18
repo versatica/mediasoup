@@ -1,21 +1,21 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
 	TransportListenInfo,
 	TransportListenIp,
+	Transport,
 } from './TransportTypes';
 import type {
-	WebRtcTransport,
 	WebRtcTransportOptions,
+	WebRtcTransport,
 } from './WebRtcTransportTypes';
 import type {
-	PlainTransport,
 	PlainTransportOptions,
+	PlainTransport,
 } from './PlainTransportTypes';
-import type { PipeTransport, PipeTransportOptions } from './PipeTransportTypes';
+import type { PipeTransportOptions, PipeTransport } from './PipeTransportTypes';
 import type {
-	DirectTransport,
 	DirectTransportOptions,
+	DirectTransport,
 } from './DirectTransportTypes';
 import type { Producer } from './ProducerTypes';
 import type { Consumer } from './ConsumerTypes';
@@ -23,17 +23,14 @@ import type { DataProducer } from './DataProducerTypes';
 import type { DataConsumer } from './DataConsumerTypes';
 import type { RtpObserver } from './RtpObserverTypes';
 import type {
-	ActiveSpeakerObserver,
 	ActiveSpeakerObserverOptions,
+	ActiveSpeakerObserver,
 } from './ActiveSpeakerObserverTypes';
 import type {
-	AudioLevelObserver,
 	AudioLevelObserverOptions,
+	AudioLevelObserver,
 } from './AudioLevelObserverTypes';
-import type {
-	RtpCapabilities,
-	RouterRtpCodecCapability,
-} from './rtpParametersTypes';
+import type { RouterRtpCodecCapability, RtpCapabilities } from './rtpTypes';
 import type { SctpZeroChecksum } from './sctpTypes';
 import type { Either, AppData } from './types';
 

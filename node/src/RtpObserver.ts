@@ -1,10 +1,10 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import type { Channel } from './Channel';
 import type {
 	RtpObserverEvents,
 	RtpObserverObserver,
 } from './RtpObserverTypes';
-import type { Channel } from './Channel';
 import type { RouterInternal } from './Router';
 import type { Producer } from './ProducerTypes';
 import { NotFoundError } from './errors';

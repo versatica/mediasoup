@@ -1,10 +1,10 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
+import type { Producer } from './ProducerTypes';
 import type {
-	RtpObserver,
 	RtpObserverEvents,
 	RtpObserverObserverEvents,
+	RtpObserver,
 } from './RtpObserverTypes';
-import type { Producer } from './ProducerTypes';
 import type { AppData } from './types';
 
 export type AudioLevelObserverOptions<

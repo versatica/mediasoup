@@ -1,11 +1,11 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
 	MediaKind,
-	RtpCapabilities,
 	RtpEncodingParameters,
 	RtpParameters,
-} from './rtpParametersTypes';
-import type { RtpStreamDump } from './rtpTypes';
+	RtpCapabilities,
+	RtpStreamDump,
+} from './rtpTypes';
 import type {
 	OutboundRtpStats,
 	RemoteInboundRtpStats,

@@ -1,18 +1,18 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	DirectTransport,
 	DirectTransportDump,
 	DirectTransportEvents,
 	DirectTransportObserver,
 	DirectTransportObserverEvents,
+	DirectTransport,
 } from './DirectTransportTypes';
 import type { Transport } from './TransportTypes';
-import { TransportImpl, TransportConstructorOptions } from './Transport';
-import * as fbsConversions from './fbsConversions';
+import { TransportConstructorOptions, TransportImpl } from './Transport';
 import type { SctpParameters } from './sctpTypes';
-import type { AppData } from './types';
 import { UnsupportedError } from './errors';
+import type { AppData } from './types';
+import * as fbsConversions from './fbsConversions';
 import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';

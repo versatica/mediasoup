@@ -1,13 +1,12 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { MediaKind, RtpParameters } from './rtpParametersTypes';
-import type { RtpCodecsEncodingsMapping } from './ortc';
-import type { RtpStreamDump } from './rtpTypes';
+import type { MediaKind, RtpParameters, RtpStreamDump } from './rtpTypes';
 import type {
 	InboundRtpStats,
 	RemoteOutboundRtpStats,
 	CodecStats,
 } from './statsTypes';
 import type { AppData } from './types';
+import type { RtpCodecsEncodingsMapping } from './ortc';
 
 export type ProducerOptions<ProducerAppData extends AppData = AppData> = {
 	/**

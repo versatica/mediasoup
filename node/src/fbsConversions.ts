@@ -1,27 +1,41 @@
 import type * as flatbuffers from 'flatbuffers';
+import type { WorkerResourceUsage, WorkerDump } from './WorkerTypes';
+import type { WebRtcServerDump } from './WebRtcServerTypes';
+import type { RouterDump } from './RouterTypes';
 import type {
-	ConsumerDump,
-	ConsumerType,
-	ConsumerLayers,
-	ConsumerScore,
-	ConsumerTraceEventType,
-	ConsumerTraceEventData,
-} from './ConsumerTypes';
-import type { DataProducerDump, DataProducerType } from './DataProducerTypes';
-import type { DataConsumerDump, DataConsumerType } from './DataConsumerTypes';
+	TransportListenInfo,
+	TransportProtocol,
+	TransportPortRange,
+	TransportSocketFlags,
+	TransportTuple,
+	RtpListenerDump,
+	SctpListenerDump,
+	TransportBaseDump,
+	TransportTraceEventType,
+	TransportTraceEventData,
+} from './TransportTypes';
+import type { WebRtcTransportDump } from './WebRtcTransportTypes';
+import type { PlainTransportDump } from './PlainTransportTypes';
+import type { PipeTransportDump } from './PipeTransportTypes';
 import type { DirectTransportDump } from './DirectTransportTypes';
-import type { RtpCodecsEncodingsMapping } from './ortc';
 import type {
-	ProducerDump,
 	ProducerType,
 	ProducerScore,
 	ProducerVideoOrientation,
+	ProducerDump,
 	ProducerTraceEventType,
 	ProducerTraceEventData,
 } from './ProducerTypes';
-import type { PipeTransportDump } from './PipeTransportTypes';
-import type { PlainTransportDump } from './PlainTransportTypes';
-import type { RouterDump } from './RouterTypes';
+import type {
+	ConsumerType,
+	ConsumerScore,
+	ConsumerLayers,
+	ConsumerDump,
+	ConsumerTraceEventType,
+	ConsumerTraceEventData,
+} from './ConsumerTypes';
+import type { DataProducerType, DataProducerDump } from './DataProducerTypes';
+import type { DataConsumerType, DataConsumerDump } from './DataConsumerTypes';
 import type {
 	IceState,
 	IceRole,
@@ -39,16 +53,18 @@ import type {
 } from './dtlsTypes';
 import type {
 	MediaKind,
-	RtpParameters,
-	RtpCodecParameters,
-	RtcpFeedback,
-	RtpEncodingParameters,
 	RtpHeaderExtensionUri,
+	RtcpFeedback,
+	RtpCodecParameters,
+	RtpEncodingParameters,
 	RtpHeaderExtensionParameters,
 	RtcpParameters,
+	RtpParameters,
 	RtpExtensionMapping,
-} from './rtpParametersTypes';
-import type { RtpPacketDump, RtpStreamDump, RtpStreamParams } from './rtpTypes';
+	RtpPacketDump,
+	RtpStreamDump,
+	RtpStreamParams,
+} from './rtpTypes';
 import type { SrtpCryptoSuite, SrtpParameters } from './srtpTypes';
 import type {
 	SctpState,
@@ -58,7 +74,6 @@ import type {
 	SctpStreamParameters,
 } from './sctpTypes';
 import type {
-	Stats,
 	TransportStats,
 	TupleStats,
 	CertificateStats,
@@ -70,22 +85,9 @@ import type {
 	CodecStats,
 	DataProducerStats,
 	DataConsumerStats,
+	Stats,
 } from './statsTypes';
-import type {
-	TransportListenInfo,
-	TransportProtocol,
-	TransportPortRange,
-	TransportSocketFlags,
-	TransportTuple,
-	RtpListenerDump,
-	SctpListenerDump,
-	BaseTransportDump,
-	TransportTraceEventType,
-	TransportTraceEventData,
-} from './TransportTypes';
-import type { WebRtcTransportDump } from './WebRtcTransportTypes';
-import type { WebRtcServerDump } from './WebRtcServerTypes';
-import type { WorkerDump, WorkerResourceUsage } from './WorkerTypes';
+import type { RtpCodecsEncodingsMapping } from './ortc';
 import { DtlsCertificateStats as FbsDtlsCertificateStats } from './fbs/rtc/dtls/types/dtls-certificate-stats';
 import type { ConsumerDump as FbsConsumerDump } from './fbs/rtc/consumer-dump';
 import { ConsumerFirTraceInfo as FbsConsumerFirTraceInfo } from './fbs/rtc/consumer-fir-trace-info';
@@ -1492,7 +1494,7 @@ export function webRtcServerDumpFromFbs(
  */
 export function transportBaseDumpFromFbs(
 	binary: FbsTransportBaseDump
-): BaseTransportDump {
+): TransportBaseDump {
 	const sctpParameters = binary.sctpParameters();
 	const sctpState = binary.sctpState();
 	const sctpNegotiatedCapabilities = binary.sctpNegotiatedCapabilities();

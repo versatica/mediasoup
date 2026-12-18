@@ -1,9 +1,9 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { Producer, ProducerOptions } from './ProducerTypes';
-import type { Consumer, ConsumerOptions } from './ConsumerTypes';
-import type { DataProducer, DataProducerOptions } from './DataProducerTypes';
-import type { DataConsumer, DataConsumerOptions } from './DataConsumerTypes';
-import type { RtpExtensionMapping } from './rtpParametersTypes';
+import type { ProducerOptions, Producer } from './ProducerTypes';
+import type { ConsumerOptions, Consumer } from './ConsumerTypes';
+import type { DataProducerOptions, DataProducer } from './DataProducerTypes';
+import type { DataConsumerOptions, DataConsumer } from './DataConsumerTypes';
+import type { RtpExtensionMapping } from './rtpTypes';
 import type {
 	SctpState,
 	SctpParameters,
@@ -158,7 +158,7 @@ export type SctpListenerDump = {
 	streamIdTable: { key: number; value: string }[];
 };
 
-export type BaseTransportDump = {
+export type TransportBaseDump = {
 	id: string;
 	producerIds: string[];
 	consumerIds: string[];

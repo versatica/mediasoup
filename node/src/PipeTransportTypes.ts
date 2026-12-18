@@ -1,12 +1,12 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	BaseTransportDump,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
 import type { Consumer } from './ConsumerTypes';
 import type { SrtpParameters } from './srtpTypes';
@@ -130,7 +130,7 @@ export type PipeConsumerOptions<ConsumerAppData extends AppData = AppData> = {
 	appData?: ConsumerAppData;
 };
 
-export type PipeTransportDump = BaseTransportDump & {
+export type PipeTransportDump = TransportBaseDump & {
 	tuple: TransportTuple;
 	rtx: boolean;
 	srtpParameters?: SrtpParameters;

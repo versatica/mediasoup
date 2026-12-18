@@ -1,20 +1,20 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import { Channel } from './Channel';
 import type {
-	DataProducer,
 	DataProducerType,
 	DataProducerDump,
 	DataProducerEvents,
 	DataProducerObserver,
 	DataProducerObserverEvents,
+	DataProducer,
 } from './DataProducerTypes';
-import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpTypes';
-import * as fbsConversions from './fbsConversions';
 import type { DataProducerStats } from './statsTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
+import * as fbsConversions from './fbsConversions';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
 import { DataProducerDump as FbsDataProducerDump } from './fbs/rtc/data-producer-dump';

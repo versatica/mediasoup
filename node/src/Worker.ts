@@ -7,9 +7,8 @@ import { spawn, ChildProcess } from 'node:child_process';
 import { version } from './';
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
-import * as ortc from './ortc';
+import { Channel } from './Channel';
 import type {
-	Worker,
 	WorkerSettings,
 	WorkerUpdateableSettings,
 	WorkerResourceUsage,
@@ -17,16 +16,17 @@ import type {
 	WorkerEvents,
 	WorkerObserver,
 	WorkerObserverEvents,
+	Worker,
 } from './WorkerTypes';
-import { Channel } from './Channel';
-import type { WebRtcServer, WebRtcServerOptions } from './WebRtcServerTypes';
+import type { WebRtcServerOptions, WebRtcServer } from './WebRtcServerTypes';
 import { WebRtcServerImpl } from './WebRtcServer';
-import type { Router, RouterOptions } from './RouterTypes';
+import type { RouterOptions, Router } from './RouterTypes';
 import { RouterImpl } from './Router';
-import type { RouterRtpCodecCapability } from './rtpParametersTypes';
-import * as utils from './utils';
-import * as fbsConversions from './fbsConversions';
+import type { RouterRtpCodecCapability } from './rtpTypes';
 import type { AppData } from './types';
+import * as utils from './utils';
+import * as ortc from './ortc';
+import * as fbsConversions from './fbsConversions';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
 import { WorkerCloseNotification as FbsWorkerCloseNotification } from './fbs/worker-close-notification';

@@ -1,6 +1,6 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { WebRtcServer, WebRtcServerOptions } from './WebRtcServerTypes';
-import type { Router, RouterOptions } from './RouterTypes';
+import type { WebRtcServerOptions, WebRtcServer } from './WebRtcServerTypes';
+import type { RouterOptions, Router } from './RouterTypes';
 import type { AppData } from './types';
 
 export type WorkerLogLevel = 'debug' | 'warn' | 'error' | 'none';

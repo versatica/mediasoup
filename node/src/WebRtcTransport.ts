@@ -1,14 +1,14 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	WebRtcTransport,
 	WebRtcTransportDump,
 	WebRtcTransportEvents,
 	WebRtcTransportObserver,
 	WebRtcTransportObserverEvents,
+	WebRtcTransport,
 } from './WebRtcTransportTypes';
-import type { Transport, TransportTuple } from './TransportTypes';
-import { TransportImpl, TransportConstructorOptions } from './Transport';
+import type { TransportTuple, Transport } from './TransportTypes';
+import { TransportConstructorOptions, TransportImpl } from './Transport';
 import type {
 	IceState,
 	IceRole,

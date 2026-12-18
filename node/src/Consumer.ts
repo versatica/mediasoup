@@ -1,7 +1,7 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import { Channel } from './Channel';
 import type {
-	Consumer,
 	ConsumerType,
 	ConsumerScore,
 	ConsumerLayers,
@@ -11,18 +11,18 @@ import type {
 	ConsumerEvents,
 	ConsumerObserver,
 	ConsumerObserverEvents,
+	Consumer,
 } from './ConsumerTypes';
-import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { MediaKind, RtpParameters } from './rtpParametersTypes';
+import type { MediaKind, RtpParameters } from './rtpTypes';
 import type {
 	OutboundRtpStats,
 	RemoteInboundRtpStats,
 	CodecStats,
 } from './statsTypes';
 import type { AppData } from './types';
-import * as fbsConversions from './fbsConversions';
 import * as utils from './utils';
+import * as fbsConversions from './fbsConversions';
 import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';

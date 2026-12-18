@@ -1,23 +1,23 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	PlainTransport,
 	PlainTransportDump,
 	PlainTransportEvents,
 	PlainTransportObserver,
 	PlainTransportObserverEvents,
+	PlainTransport,
 } from './PlainTransportTypes';
-import type { Transport, TransportTuple } from './TransportTypes';
-import { TransportImpl, TransportConstructorOptions } from './Transport';
+import type { TransportTuple, Transport } from './TransportTypes';
+import { TransportConstructorOptions, TransportImpl } from './Transport';
 import type { SrtpParameters } from './srtpTypes';
 import type {
 	SctpState,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
 } from './sctpTypes';
-import * as fbsConversions from './fbsConversions';
 import type { AppData } from './types';
 import * as utils from './utils';
+import * as fbsConversions from './fbsConversions';
 import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';

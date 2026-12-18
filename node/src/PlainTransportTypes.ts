@@ -1,12 +1,12 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	BaseTransportDump,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
 import type { SrtpCryptoSuite, SrtpParameters } from './srtpTypes';
 import type {
@@ -159,7 +159,7 @@ type PlainTransportListenIp = {
 	port?: number;
 };
 
-export type PlainTransportDump = BaseTransportDump & {
+export type PlainTransportDump = TransportBaseDump & {
 	rtcpMux: boolean;
 	comedia: boolean;
 	tuple: TransportTuple;

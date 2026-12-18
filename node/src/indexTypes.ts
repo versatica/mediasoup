@@ -1,8 +1,8 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { Worker, WorkerSettings } from './WorkerTypes';
-import type { RouterRtpCapabilities } from './rtpParametersTypes';
-import type { parseScalabilityMode } from './scalabilityModesUtils';
+import type { WorkerSettings, Worker } from './WorkerTypes';
+import type { RouterRtpCapabilities } from './rtpTypes';
 import type { AppData } from './types';
+import type { parseScalabilityMode } from './utils';
 
 export type ObserverEvents = {
 	newworker: [Worker];

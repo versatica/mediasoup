@@ -1,14 +1,14 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import { Channel } from './Channel';
 import type {
-	DataConsumer,
 	DataConsumerType,
 	DataConsumerDump,
 	DataConsumerEvents,
 	DataConsumerObserver,
 	DataConsumerObserverEvents,
+	DataConsumer,
 } from './DataConsumerTypes';
-import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
 import type { SctpStreamParameters } from './sctpTypes';
 import type { DataConsumerStats } from './statsTypes';

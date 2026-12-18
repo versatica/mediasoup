@@ -1,7 +1,7 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import { Channel } from './Channel';
 import type {
-	Producer,
 	ProducerType,
 	ProducerScore,
 	ProducerVideoOrientation,
@@ -11,10 +11,10 @@ import type {
 	ProducerEvents,
 	ProducerObserver,
 	ProducerObserverEvents,
+	Producer,
 } from './ProducerTypes';
-import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { MediaKind, RtpParameters } from './rtpParametersTypes';
+import type { MediaKind, RtpParameters } from './rtpTypes';
 import type {
 	InboundRtpStats,
 	RemoteOutboundRtpStats,
