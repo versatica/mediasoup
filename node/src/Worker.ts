@@ -18,10 +18,10 @@ import type {
 	WorkerObserverEvents,
 	Worker,
 } from './WorkerTypes';
-import type { WebRtcServerOptions, WebRtcServer } from './WebRtcServerTypes';
-import { WebRtcServerImpl } from './WebRtcServer';
 import type { RouterOptions, Router } from './RouterTypes';
 import { RouterImpl } from './Router';
+import type { WebRtcServerOptions, WebRtcServer } from './WebRtcServerTypes';
+import { WebRtcServerImpl } from './WebRtcServer';
 import type { RouterRtpCodecCapability } from './rtpTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
@@ -68,11 +68,11 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 	// Custom app data.
 	#appData: WorkerAppData;
 
-	// WebRtcServers set.
-	readonly #webRtcServers: Set<WebRtcServer> = new Set();
-
 	// Routers set.
 	readonly #routers: Set<Router> = new Set();
+
+	// WebRtcServers set.
+	readonly #webRtcServers: Set<WebRtcServer> = new Set();
 
 	// Observer instance.
 	readonly #observer: WorkerObserver =
@@ -328,15 +328,15 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 	/**
 	 * Just for testing purposes.
 	 */
-	get webRtcServersForTesting(): Set<WebRtcServer> {
-		return this.#webRtcServers;
+	get routersForTesting(): Set<Router> {
+		return this.#routers;
 	}
 
 	/**
 	 * Just for testing purposes.
 	 */
-	get routersForTesting(): Set<Router> {
-		return this.#routers;
+	get webRtcServersForTesting(): Set<WebRtcServer> {
+		return this.#webRtcServers;
 	}
 
 	close(): void {
@@ -431,50 +431,6 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		);
 	}
 
-	async createWebRtcServer<WebRtcServerAppData extends AppData = AppData>({
-		listenInfos,
-		appData,
-	}: WebRtcServerOptions<WebRtcServerAppData>): Promise<
-		WebRtcServer<WebRtcServerAppData>
-	> {
-		logger.debug('createWebRtcServer()');
-
-		if (appData && typeof appData !== 'object') {
-			throw new TypeError('if given, appData must be an object');
-		}
-
-		const webRtcServerId = utils.generateUUIDv4();
-
-		/* Build Request. */
-		const fbsListenInfos = listenInfos.map(listenInfo =>
-			fbsConversions.transportListenInfoToFbs(listenInfo)
-		);
-		const requestOffset = new FbsWorkerCreateWebRtcServerRequestT(
-			webRtcServerId,
-			fbsListenInfos
-		).pack(this.#channel.bufferBuilder);
-
-		await this.#channel.request(
-			FbsChannelRequestBody.WorkerCreateWebRtcServer,
-			requestOffset
-		);
-
-		const webRtcServer: WebRtcServer<WebRtcServerAppData> =
-			new WebRtcServerImpl({
-				internal: { webRtcServerId },
-				channel: this.#channel,
-				appData,
-			});
-
-		this.#webRtcServers.add(webRtcServer);
-		webRtcServer.on('@close', () => this.#webRtcServers.delete(webRtcServer));
-
-		// Emit observer event.
-		this.#observer.safeEmit('newwebrtcserver', webRtcServer);
-
-		return webRtcServer;
-	}
-
 	async createRouter<RouterAppData extends AppData = AppData>({
 		mediaCodecs,
 		appData,
@@ -523,6 +479,50 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		this.#observer.safeEmit('newrouter', router);
 
 		return router;
+	}
+
+	async createWebRtcServer<WebRtcServerAppData extends AppData = AppData>({
+		listenInfos,
+		appData,
+	}: WebRtcServerOptions<WebRtcServerAppData>): Promise<
+		WebRtcServer<WebRtcServerAppData>
+	> {
+		logger.debug('createWebRtcServer()');
+
+		if (appData && typeof appData !== 'object') {
+			throw new TypeError('if given, appData must be an object');
+		}
+
+		const webRtcServerId = utils.generateUUIDv4();
+
+		/* Build Request. */
+		const fbsListenInfos = listenInfos.map(listenInfo =>
+			fbsConversions.transportListenInfoToFbs(listenInfo)
+		);
+		const requestOffset = new FbsWorkerCreateWebRtcServerRequestT(
+			webRtcServerId,
+			fbsListenInfos
+		).pack(this.#channel.bufferBuilder);
+
+		await this.#channel.request(
+			FbsChannelRequestBody.WorkerCreateWebRtcServer,
+			requestOffset
+		);
+
+		const webRtcServer: WebRtcServer<WebRtcServerAppData> =
+			new WebRtcServerImpl({
+				internal: { webRtcServerId },
+				channel: this.#channel,
+				appData,
+			});
+
+		this.#webRtcServers.add(webRtcServer);
+		webRtcServer.on('@close', () => this.#webRtcServers.delete(webRtcServer));
+
+		// Emit observer event.
+		this.#observer.safeEmit('newwebrtcserver', webRtcServer);
+
+		return webRtcServer;
 	}
 
 	private workerDied(error: Error): void {

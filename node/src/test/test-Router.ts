@@ -94,8 +94,8 @@ test('worker.createRouter() succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [],
 		routerIds: [router.id],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [router.id],
 			channelNotificationHandlers: [],

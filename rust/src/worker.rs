@@ -304,20 +304,20 @@ pub struct WorkerDump {
     pub channel_message_handlers: ChannelMessageHandlers,
 }
 
-/// Error that caused [`Worker::create_webrtc_server`] to fail.
-#[derive(Debug, Error)]
-pub enum CreateWebRtcServerError {
-    /// Request to worker failed
-    #[error("Request to worker failed: {0}")]
-    Request(RequestError),
-}
-
 /// Error that caused [`Worker::create_router`] to fail.
 #[derive(Debug, Error)]
 pub enum CreateRouterError {
     /// RTP capabilities generation error
     #[error("RTP capabilities generation error: {0}")]
     FailedRtpCapabilitiesGeneration(RtpCapabilitiesError),
+    /// Request to worker failed
+    #[error("Request to worker failed: {0}")]
+    Request(RequestError),
+}
+
+/// Error that caused [`Worker::create_webrtc_server`] to fail.
+#[derive(Debug, Error)]
+pub enum CreateWebRtcServerError {
     /// Request to worker failed
     #[error("Request to worker failed: {0}")]
     Request(RequestError),
@@ -683,6 +683,47 @@ impl Worker {
         }
     }
 
+    /// Create a Router.
+    ///
+    /// Worker will be kept alive as long as at least one router instance is alive.
+    pub async fn create_router(
+        &self,
+        router_options: RouterOptions,
+    ) -> Result<Router, CreateRouterError> {
+        debug!("create_router()");
+
+        let RouterOptions {
+            app_data,
+            media_codecs,
+        } = router_options;
+
+        let rtp_capabilities = ortc::generate_router_rtp_capabilities(media_codecs)
+            .map_err(CreateRouterError::FailedRtpCapabilitiesGeneration)?;
+
+        let router_id = RouterId::new();
+
+        let _buffer_guard = self.inner.channel.buffer_messages_for(router_id.into());
+
+        self.inner
+            .channel
+            .request("", WorkerCreateRouterRequest { router_id })
+            .await
+            .map_err(CreateRouterError::Request)?;
+
+        let router = Router::new(
+            router_id,
+            Arc::clone(&self.inner.executor),
+            self.inner.channel.clone(),
+            rtp_capabilities,
+            app_data,
+            self.clone(),
+        );
+
+        self.inner.handlers.new_router.call_simple(&router);
+
+        Ok(router)
+    }
+
     /// Create a WebRtcServer.
     ///
     /// Worker will be kept alive as long as at least one WebRTC server instance is alive.
@@ -732,45 +773,9 @@ impl Worker {
         Ok(webrtc_server)
     }
 
-    /// Create a Router.
-    ///
-    /// Worker will be kept alive as long as at least one router instance is alive.
-    pub async fn create_router(
-        &self,
-        router_options: RouterOptions,
-    ) -> Result<Router, CreateRouterError> {
-        debug!("create_router()");
-
-        let RouterOptions {
-            app_data,
-            media_codecs,
-        } = router_options;
-
-        let rtp_capabilities = ortc::generate_router_rtp_capabilities(media_codecs)
-            .map_err(CreateRouterError::FailedRtpCapabilitiesGeneration)?;
-
-        let router_id = RouterId::new();
-
-        let _buffer_guard = self.inner.channel.buffer_messages_for(router_id.into());
-
-        self.inner
-            .channel
-            .request("", WorkerCreateRouterRequest { router_id })
-            .await
-            .map_err(CreateRouterError::Request)?;
-
-        let router = Router::new(
-            router_id,
-            Arc::clone(&self.inner.executor),
-            self.inner.channel.clone(),
-            rtp_capabilities,
-            app_data,
-            self.clone(),
-        );
-
-        self.inner.handlers.new_router.call_simple(&router);
-
-        Ok(router)
+    /// Callback is called when a new router is created.
+    pub fn on_new_router<F: Fn(&Router) + Send + Sync + 'static>(&self, callback: F) -> HandlerId {
+        self.inner.handlers.new_router.add(Arc::new(callback))
     }
 
     /// Callback is called when a new WebRTC server is created.
@@ -782,11 +787,6 @@ impl Worker {
             .handlers
             .new_webrtc_server
             .add(Arc::new(callback))
-    }
-
-    /// Callback is called when a new router is created.
-    pub fn on_new_router<F: Fn(&Router) + Send + Sync + 'static>(&self, callback: F) -> HandlerId {
-        self.inner.handlers.new_router.add(Arc::new(callback))
     }
 
     /// Callback is called when the worker thread unexpectedly dies.

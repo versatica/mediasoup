@@ -67,8 +67,8 @@ test('worker.createWebRtcServer() succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -135,8 +135,8 @@ test('worker.createWebRtcServer() with portRange succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -190,8 +190,8 @@ test('worker.createWebRtcServer() without specifying port/portRange succeeds', a
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -618,8 +618,8 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [],
 		routerIds: [router.id],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [router.id],
 			channelNotificationHandlers: [],

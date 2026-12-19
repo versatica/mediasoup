@@ -164,8 +164,8 @@ test('worker.dump() succeeds', async () => {
 
 	await expect(worker.dump()).resolves.toMatchObject({
 		pid: worker.pid,
-		webRtcServerIds: [],
 		routerIds: [],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [],
 			channelNotificationHandlers: [],

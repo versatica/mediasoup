@@ -166,6 +166,23 @@ flatbuffers::Offset<FBS::WorkerGetResourceUsageResponse> Worker::FillBufferResou
 	  uvRusage.ru_nivcsw);
 }
 
+RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, std::string_view method) const
+{
+	MS_TRACE();
+
+	const auto it = this->mapRouters.find(routerId);
+
+	if (it == this->mapRouters.end())
+	{
+		MS_THROW_NOT_FOUND_ERROR(
+		  "Router not found [method:%.*s]", static_cast<int>(method.size()), method.data());
+	}
+
+	const auto& router = it->second;
+
+	return router.get();
+}
+
 RTC::WebRtcServer* Worker::AssertAndGetWebRtcServerById(
   const std::string& webRtcServerId, std::string_view method) const
 {
@@ -184,21 +201,17 @@ RTC::WebRtcServer* Worker::AssertAndGetWebRtcServerById(
 	return webRtcServer.get();
 }
 
-RTC::Router* Worker::AssertAndGetRouterById(const std::string& routerId, std::string_view method) const
+void Worker::CheckNoRouter(const std::string& routerId, std::string_view method) const
 {
 	MS_TRACE();
 
-	const auto it = this->mapRouters.find(routerId);
-
-	if (it == this->mapRouters.end())
+	if (this->mapRouters.contains(routerId))
 	{
-		MS_THROW_NOT_FOUND_ERROR(
-		  "Router not found [method:%.*s]", static_cast<int>(method.size()), method.data());
+		MS_THROW_ERROR(
+		  "a Router with same routerId already exists [method:%.*s]",
+		  static_cast<int>(method.size()),
+		  method.data());
 	}
-
-	const auto& router = it->second;
-
-	return router.get();
 }
 
 void Worker::CheckNoWebRtcServer(const std::string& webRtcServerId, std::string_view method) const
@@ -209,19 +222,6 @@ void Worker::CheckNoWebRtcServer(const std::string& webRtcServerId, std::string_
 	{
 		MS_THROW_ERROR(
 		  "a WebRtcServer with same webRtcServerId already exists [method:%.*s]",
-		  static_cast<int>(method.size()),
-		  method.data());
-	}
-}
-
-void Worker::CheckNoRouter(const std::string& routerId, std::string_view method) const
-{
-	MS_TRACE();
-
-	if (this->mapRouters.contains(routerId))
-	{
-		MS_THROW_ERROR(
-		  "a Router with same routerId already exists [method:%.*s]",
 		  static_cast<int>(method.size()),
 		  method.data());
 	}
@@ -264,6 +264,39 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			break;
 		}
 
+		case Channel::ChannelRequest::Method::WorkerCreateRouter:
+		{
+			const auto* const body = request->data->body_as<FBS::WorkerCreateRouterRequest>();
+			const auto routerId    = body->routerId()->str();
+
+			CheckNoRouter(routerId, request->methodStr);
+
+			this->mapRouters[routerId] = std::make_unique<RTC::Router>(this->shared, routerId, this);
+
+			MS_DEBUG_DEV("Router created [routerId:%s]", routerId.c_str());
+
+			request->Accept();
+
+			break;
+		}
+
+		case Channel::ChannelRequest::Method::WorkerCloseRouter:
+		{
+			const auto* const body   = request->data->body_as<FBS::WorkerCloseRouterRequest>();
+			const auto routerId      = body->routerId()->str();
+			const auto* const router = AssertAndGetRouterById(routerId, request->methodStr);
+
+			// Remove it from the map. The extracted entry also keeps the Router alive,
+			// so `router` remains valid below, and deletes it when leaving this block.
+			const auto extractedRouter = this->mapRouters.extract(router->id);
+
+			MS_DEBUG_DEV("Router closed [id:%s]", router->id.c_str());
+
+			request->Accept();
+
+			break;
+		}
+
 		case Channel::ChannelRequest::Method::WorkerCreateWebRtcServer:
 		{
 			const auto* const body    = request->data->body_as<FBS::WorkerCreateWebRtcServerRequest>();
@@ -294,39 +327,6 @@ void Worker::HandleRequest(Channel::ChannelRequest* request)
 			const auto extractedWebRtcServer = this->mapWebRtcServers.extract(webRtcServer->id);
 
 			MS_DEBUG_DEV("WebRtcServer closed [id:%s]", webRtcServer->id.c_str());
-
-			request->Accept();
-
-			break;
-		}
-
-		case Channel::ChannelRequest::Method::WorkerCreateRouter:
-		{
-			const auto* const body = request->data->body_as<FBS::WorkerCreateRouterRequest>();
-			const auto routerId    = body->routerId()->str();
-
-			CheckNoRouter(routerId, request->methodStr);
-
-			this->mapRouters[routerId] = std::make_unique<RTC::Router>(this->shared, routerId, this);
-
-			MS_DEBUG_DEV("Router created [routerId:%s]", routerId.c_str());
-
-			request->Accept();
-
-			break;
-		}
-
-		case Channel::ChannelRequest::Method::WorkerCloseRouter:
-		{
-			const auto* const body   = request->data->body_as<FBS::WorkerCloseRouterRequest>();
-			const auto routerId      = body->routerId()->str();
-			const auto* const router = AssertAndGetRouterById(routerId, request->methodStr);
-
-			// Remove it from the map. The extracted entry also keeps the Router alive,
-			// so `router` remains valid below, and deletes it when leaving this block.
-			const auto extractedRouter = this->mapRouters.extract(router->id);
-
-			MS_DEBUG_DEV("Router closed [id:%s]", router->id.c_str());
 
 			request->Accept();
 

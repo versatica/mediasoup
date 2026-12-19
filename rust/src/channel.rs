@@ -808,20 +808,20 @@ macro_rules! channel_notification {
 
 channel_request!(WorkerDump: fbs::WorkerDumpRequest => create_worker_dump, fbs::WorkerDumpRef => WorkerDump);
 channel_request!(WorkerUpdateSettings: fbs::WorkerUpdateSettingsRequest => create_worker_update_settings);
-channel_request!(WorkerCreateWebRtcServer: fbs::WorkerCreateWebRtcServerRequest => create_worker_create_web_rtc_server);
 channel_request!(WorkerCreateRouter: fbs::WorkerCreateRouterRequest => create_worker_create_router);
-channel_request!(WorkerCloseWebRtcServer: fbs::WorkerCloseWebRtcServerRequest => create_worker_close_web_rtc_server);
 channel_request!(WorkerCloseRouter: fbs::WorkerCloseRouterRequest => create_worker_close_router);
-channel_request!(WebRtcServerDump: fbs::rtc::WebRtcServerDumpRequest => create_web_rtc_server_dump, fbs::rtc::WebRtcServerDumpRef => WebRtcServerDump);
+channel_request!(WorkerCreateWebRtcServer: fbs::WorkerCreateWebRtcServerRequest => create_worker_create_web_rtc_server);
+channel_request!(WorkerCloseWebRtcServer: fbs::WorkerCloseWebRtcServerRequest => create_worker_close_web_rtc_server);
 channel_request!(RouterDump: fbs::rtc::RouterDumpRequest => create_router_dump, fbs::rtc::RouterDumpRef => RouterDump);
 channel_request!(RouterCreateWebRtcTransport: fbs::rtc::RouterCreateWebRtcTransportRequest => create_router_create_web_rtc_transport, fbs::rtc::WebRtcTransportDumpRef => WebRtcTransportDump);
 channel_request!(RouterCreatePlainTransport: fbs::rtc::RouterCreatePlainTransportRequest => create_router_create_plain_transport, fbs::rtc::PlainTransportDumpRef => PlainTransportDump);
 channel_request!(RouterCreatePipeTransport: fbs::rtc::RouterCreatePipeTransportRequest => create_router_create_pipe_transport, fbs::rtc::PipeTransportDumpRef => PipeTransportDump);
 channel_request!(RouterCreateDirectTransport: fbs::rtc::RouterCreateDirectTransportRequest => create_router_create_direct_transport, fbs::rtc::DirectTransportDumpRef => DirectTransportDump);
 channel_request!(RouterCloseTransport: fbs::rtc::RouterCloseTransportRequest => create_router_close_transport);
-channel_request!(RouterCreateActiveSpeakerObserver: fbs::rtc::RouterCreateActiveSpeakerObserverRequest => create_router_create_active_speaker_observer);
 channel_request!(RouterCreateAudioLevelObserver: fbs::rtc::RouterCreateAudioLevelObserverRequest => create_router_create_audio_level_observer);
+channel_request!(RouterCreateActiveSpeakerObserver: fbs::rtc::RouterCreateActiveSpeakerObserverRequest => create_router_create_active_speaker_observer);
 channel_request!(RouterCloseRtpObserver: fbs::rtc::RouterCloseRtpObserverRequest => create_router_close_rtp_observer);
+channel_request!(WebRtcServerDump: fbs::rtc::WebRtcServerDumpRequest => create_web_rtc_server_dump, fbs::rtc::WebRtcServerDumpRef => WebRtcServerDump);
 channel_request!(TransportDump: fbs::rtc::TransportDumpRequest => create_transport_dump, *);
 channel_request!(TransportGetStats: fbs::rtc::TransportGetStatsRequest => create_transport_get_stats, fbs::rtc::StatsCollectorGetStatsResponseRef => StatsCollectorGetStatsResponse);
 channel_request!(TransportSetMaxIncomingBitrate: fbs::rtc::TransportSetMaxIncomingBitrateRequest => create_transport_set_max_incoming_bitrate);
@@ -836,10 +836,14 @@ channel_request!(TransportCloseProducer: fbs::rtc::TransportCloseProducerRequest
 channel_request!(TransportCloseConsumer: fbs::rtc::TransportCloseConsumerRequest => create_transport_close_consumer);
 channel_request!(TransportCloseDataProducer: fbs::rtc::TransportCloseDataProducerRequest => create_transport_close_data_producer);
 channel_request!(TransportCloseDataConsumer: fbs::rtc::TransportCloseDataConsumerRequest => create_transport_close_data_consumer);
-channel_request!(PlainTransportConnect: fbs::rtc::PlainTransportConnectRequest => create_plain_transport_connect, fbs::rtc::PlainTransportConnectResponseRef => PlainTransportConnectResponse);
-channel_request!(PipeTransportConnect: fbs::rtc::PipeTransportConnectRequest => create_pipe_transport_connect, fbs::rtc::PipeTransportConnectResponseRef => PipeTransportConnectResponse);
 channel_request!(WebRtcTransportConnect: fbs::rtc::WebRtcTransportConnectRequest => create_web_rtc_transport_connect, fbs::rtc::WebRtcTransportConnectResponseRef => WebRtcTransportConnectResponse);
 channel_request!(WebRtcTransportRestartIce: fbs::rtc::WebRtcTransportRestartIceRequest => create_web_rtc_transport_restart_ice, fbs::rtc::WebRtcTransportRestartIceResponseRef => WebRtcTransportRestartIceResponse);
+channel_request!(PlainTransportConnect: fbs::rtc::PlainTransportConnectRequest => create_plain_transport_connect, fbs::rtc::PlainTransportConnectResponseRef => PlainTransportConnectResponse);
+channel_request!(PipeTransportConnect: fbs::rtc::PipeTransportConnectRequest => create_pipe_transport_connect, fbs::rtc::PipeTransportConnectResponseRef => PipeTransportConnectResponse);
+channel_request!(RtpObserverPause: fbs::rtc::RtpObserverPauseRequest => create_rtp_observer_pause);
+channel_request!(RtpObserverResume: fbs::rtc::RtpObserverResumeRequest => create_rtp_observer_resume);
+channel_request!(RtpObserverAddProducer: fbs::rtc::RtpObserverAddProducerRequest => create_rtp_observer_add_producer);
+channel_request!(RtpObserverRemoveProducer: fbs::rtc::RtpObserverRemoveProducerRequest => create_rtp_observer_remove_producer);
 channel_request!(ProducerDump: fbs::rtc::ProducerDumpRequest => create_producer_dump, fbs::rtc::ProducerDumpRef => ProducerDump);
 channel_request!(ProducerGetStats: fbs::rtc::ProducerGetStatsRequest => create_producer_get_stats, fbs::rtc::StatsCollectorGetStatsResponseRef => StatsCollectorGetStatsResponse);
 channel_request!(ProducerPause: fbs::rtc::ProducerPauseRequest => create_producer_pause);
@@ -867,10 +871,6 @@ channel_request!(DataConsumerSend: fbs::rtc::DataConsumerSendRequest => create_d
 channel_request!(DataConsumerSetSubchannels: fbs::rtc::DataConsumerSetSubchannelsRequest => create_data_consumer_set_subchannels, fbs::rtc::DataConsumerSetSubchannelsResponseRef => DataConsumerSetSubchannelsResponse);
 channel_request!(DataConsumerAddSubchannel: fbs::rtc::DataConsumerAddSubchannelRequest => create_data_consumer_add_subchannel, fbs::rtc::DataConsumerAddSubchannelResponseRef => DataConsumerAddSubchannelResponse);
 channel_request!(DataConsumerRemoveSubchannel: fbs::rtc::DataConsumerRemoveSubchannelRequest => create_data_consumer_remove_subchannel, fbs::rtc::DataConsumerRemoveSubchannelResponseRef => DataConsumerRemoveSubchannelResponse);
-channel_request!(RtpObserverPause: fbs::rtc::RtpObserverPauseRequest => create_rtp_observer_pause);
-channel_request!(RtpObserverResume: fbs::rtc::RtpObserverResumeRequest => create_rtp_observer_resume);
-channel_request!(RtpObserverAddProducer: fbs::rtc::RtpObserverAddProducerRequest => create_rtp_observer_add_producer);
-channel_request!(RtpObserverRemoveProducer: fbs::rtc::RtpObserverRemoveProducerRequest => create_rtp_observer_remove_producer);
 
 // Notifications to the worker, in the order of `fbs::channel::ChannelNotificationBody`.
 

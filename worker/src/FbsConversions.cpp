@@ -31,19 +31,9 @@ std::string_view FbsConversions::ChannelRequestBodyToString(FBS::Channel::Channe
 			return "worker.updateSettings";
 		}
 
-		case FBS::Channel::ChannelRequestBody::WorkerCreateWebRtcServer:
-		{
-			return "worker.createWebRtcServer";
-		}
-
 		case FBS::Channel::ChannelRequestBody::WorkerCreateRouter:
 		{
 			return "worker.createRouter";
-		}
-
-		case FBS::Channel::ChannelRequestBody::WorkerCloseWebRtcServer:
-		{
-			return "worker.closeWebRtcServer";
 		}
 
 		case FBS::Channel::ChannelRequestBody::WorkerCloseRouter:
@@ -51,9 +41,14 @@ std::string_view FbsConversions::ChannelRequestBodyToString(FBS::Channel::Channe
 			return "worker.closeRouter";
 		}
 
-		case FBS::Channel::ChannelRequestBody::WebRtcServerDump:
+		case FBS::Channel::ChannelRequestBody::WorkerCreateWebRtcServer:
 		{
-			return "webRtcServer.dump";
+			return "worker.createWebRtcServer";
+		}
+
+		case FBS::Channel::ChannelRequestBody::WorkerCloseWebRtcServer:
+		{
+			return "worker.closeWebRtcServer";
 		}
 
 		case FBS::Channel::ChannelRequestBody::RouterDump:
@@ -99,6 +94,11 @@ std::string_view FbsConversions::ChannelRequestBodyToString(FBS::Channel::Channe
 		case FBS::Channel::ChannelRequestBody::RouterCloseRtpObserver:
 		{
 			return "router.closeRtpObserver";
+		}
+
+		case FBS::Channel::ChannelRequestBody::WebRtcServerDump:
+		{
+			return "webRtcServer.dump";
 		}
 
 		case FBS::Channel::ChannelRequestBody::TransportDump:

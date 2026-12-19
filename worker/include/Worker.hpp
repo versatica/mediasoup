@@ -32,14 +32,14 @@ private:
 	flatbuffers::Offset<FBS::WorkerGetResourceUsageResponse> FillBufferResourceUsage(
 	  flatbuffers::FlatBufferBuilder& builder) const;
 
+	RTC::Router* AssertAndGetRouterById(const std::string& routerId, std::string_view method) const;
+
 	RTC::WebRtcServer* AssertAndGetWebRtcServerById(
 	  const std::string& webRtcServerId, std::string_view method) const;
 
-	RTC::Router* AssertAndGetRouterById(const std::string& routerId, std::string_view method) const;
+	void CheckNoRouter(const std::string& routerId, std::string_view method) const;
 
 	void CheckNoWebRtcServer(const std::string& webRtcServerId, std::string_view method) const;
-
-	void CheckNoRouter(const std::string& routerId, std::string_view method) const;
 
 public:
 	// Methods inherited from Channel::ChannelSocket::RequestHandler.

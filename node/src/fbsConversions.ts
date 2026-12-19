@@ -1370,8 +1370,8 @@ export function transportTupleFromFbs(
 export function workerDumpFromFbs(binary: FbsWorkerDump): WorkerDump {
 	return {
 		pid: binary.pid(),
-		webRtcServerIds: vectorFromFbs(binary, 'webRtcServerIds'),
 		routerIds: vectorFromFbs(binary, 'routerIds'),
+		webRtcServerIds: vectorFromFbs(binary, 'webRtcServerIds'),
 		channelMessageHandlers: {
 			channelRequestHandlers: vectorFromFbs(
 				binary.channelMessageHandlers()!,
