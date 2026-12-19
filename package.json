@@ -17,6 +17,12 @@
 		"type": "opencollective",
 		"url": "https://opencollective.com/mediasoup"
 	},
+	"keywords": [
+		"webrtc",
+		"ortc",
+		"sfu",
+		"nodejs"
+	],
 	"main": "node/lib/index.js",
 	"types": "node/lib/index.d.ts",
 	"exports": {
@@ -56,14 +62,8 @@
 		"worker/tasks.py"
 	],
 	"engines": {
-		"node": ">=22"
+		"node": ">=22.12"
 	},
-	"keywords": [
-		"webrtc",
-		"ortc",
-		"sfu",
-		"nodejs"
-	],
 	"scripts": {
 		"prepare": "node npm-scripts.mjs prepare",
 		"postinstall": "node npm-scripts.mjs postinstall",

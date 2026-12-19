@@ -1,17 +1,17 @@
 include "../Worker.fbs";
-include "../RTC/Consumer.fbs";
-include "../RTC/DataConsumer.fbs";
-include "../RTC/DataProducer.fbs";
-include "../RTC/DirectTransport.fbs";
-include "../RTC/PipeTransport.fbs";
-include "../RTC/PlainTransport.fbs";
-include "../RTC/Producer.fbs";
 include "../RTC/Router.fbs";
-include "../RTC/RtpObserver.fbs";
-include "../RTC/StatsCollector.fbs";
-include "../RTC/Transport.fbs";
 include "../RTC/WebRtcServer.fbs";
+include "../RTC/Transport.fbs";
 include "../RTC/WebRtcTransport.fbs";
+include "../RTC/PlainTransport.fbs";
+include "../RTC/PipeTransport.fbs";
+include "../RTC/DirectTransport.fbs";
+include "../RTC/RtpObserver.fbs";
+include "../RTC/Producer.fbs";
+include "../RTC/Consumer.fbs";
+include "../RTC/DataProducer.fbs";
+include "../RTC/DataConsumer.fbs";
+include "../RTC/StatsCollector.fbs";
 
 namespace FBS.Channel;
 
@@ -19,20 +19,20 @@ union ChannelRequestBody {
     WorkerDump: FBS.WorkerDumpRequest,
     WorkerGetResourceUsage: FBS.WorkerGetResourceUsageRequest,
     WorkerUpdateSettings: FBS.WorkerUpdateSettingsRequest,
-    WorkerCreateWebRtcServer: FBS.WorkerCreateWebRtcServerRequest,
     WorkerCreateRouter: FBS.WorkerCreateRouterRequest,
-    WorkerCloseWebRtcServer: FBS.WorkerCloseWebRtcServerRequest,
     WorkerCloseRouter: FBS.WorkerCloseRouterRequest,
-    WebRtcServerDump: FBS.RTC.WebRtcServerDumpRequest,
+    WorkerCreateWebRtcServer: FBS.WorkerCreateWebRtcServerRequest,
+    WorkerCloseWebRtcServer: FBS.WorkerCloseWebRtcServerRequest,
     RouterDump: FBS.RTC.RouterDumpRequest,
     RouterCreateWebRtcTransport: FBS.RTC.RouterCreateWebRtcTransportRequest,
     RouterCreatePlainTransport: FBS.RTC.RouterCreatePlainTransportRequest,
     RouterCreatePipeTransport: FBS.RTC.RouterCreatePipeTransportRequest,
     RouterCreateDirectTransport: FBS.RTC.RouterCreateDirectTransportRequest,
     RouterCloseTransport: FBS.RTC.RouterCloseTransportRequest,
-    RouterCreateActiveSpeakerObserver: FBS.RTC.RouterCreateActiveSpeakerObserverRequest,
     RouterCreateAudioLevelObserver: FBS.RTC.RouterCreateAudioLevelObserverRequest,
+    RouterCreateActiveSpeakerObserver: FBS.RTC.RouterCreateActiveSpeakerObserverRequest,
     RouterCloseRtpObserver: FBS.RTC.RouterCloseRtpObserverRequest,
+    WebRtcServerDump: FBS.RTC.WebRtcServerDumpRequest,
     TransportDump: FBS.RTC.TransportDumpRequest,
     TransportGetStats: FBS.RTC.TransportGetStatsRequest,
     TransportSetMaxIncomingBitrate: FBS.RTC.TransportSetMaxIncomingBitrateRequest,
@@ -47,10 +47,14 @@ union ChannelRequestBody {
     TransportCloseConsumer: FBS.RTC.TransportCloseConsumerRequest,
     TransportCloseDataProducer: FBS.RTC.TransportCloseDataProducerRequest,
     TransportCloseDataConsumer: FBS.RTC.TransportCloseDataConsumerRequest,
-    PlainTransportConnect: FBS.RTC.PlainTransportConnectRequest,
-    PipeTransportConnect: FBS.RTC.PipeTransportConnectRequest,
     WebRtcTransportConnect: FBS.RTC.WebRtcTransportConnectRequest,
     WebRtcTransportRestartIce: FBS.RTC.WebRtcTransportRestartIceRequest,
+    PlainTransportConnect: FBS.RTC.PlainTransportConnectRequest,
+    PipeTransportConnect: FBS.RTC.PipeTransportConnectRequest,
+    RtpObserverPause: FBS.RTC.RtpObserverPauseRequest,
+    RtpObserverResume: FBS.RTC.RtpObserverResumeRequest,
+    RtpObserverAddProducer: FBS.RTC.RtpObserverAddProducerRequest,
+    RtpObserverRemoveProducer: FBS.RTC.RtpObserverRemoveProducerRequest,
     ProducerDump: FBS.RTC.ProducerDumpRequest,
     ProducerGetStats: FBS.RTC.ProducerGetStatsRequest,
     ProducerPause: FBS.RTC.ProducerPauseRequest,
@@ -77,11 +81,7 @@ union ChannelRequestBody {
     DataConsumerSend: FBS.RTC.DataConsumerSendRequest,
     DataConsumerSetSubchannels: FBS.RTC.DataConsumerSetSubchannelsRequest,
     DataConsumerAddSubchannel: FBS.RTC.DataConsumerAddSubchannelRequest,
-    DataConsumerRemoveSubchannel: FBS.RTC.DataConsumerRemoveSubchannelRequest,
-    RtpObserverPause: FBS.RTC.RtpObserverPauseRequest,
-    RtpObserverResume: FBS.RTC.RtpObserverResumeRequest,
-    RtpObserverAddProducer: FBS.RTC.RtpObserverAddProducerRequest,
-    RtpObserverRemoveProducer: FBS.RTC.RtpObserverRemoveProducerRequest
+    DataConsumerRemoveSubchannel: FBS.RTC.DataConsumerRemoveSubchannelRequest
 }
 
 table ChannelRequest {
@@ -93,8 +93,8 @@ table ChannelRequest {
 union ChannelRequestResponseBody {
     WorkerDump: FBS.WorkerDump,
     WorkerGetResourceUsageResponse: FBS.WorkerGetResourceUsageResponse,
-    WebRtcServerDump: FBS.RTC.WebRtcServerDump,
     RouterDump: FBS.RTC.RouterDump,
+    WebRtcServerDump: FBS.RTC.WebRtcServerDump,
     TransportProduceResponse: FBS.RTC.TransportProduceResponse,
     TransportConsumeResponse: FBS.RTC.TransportConsumeResponse,
     WebRtcTransportDump: FBS.RTC.WebRtcTransportDump,

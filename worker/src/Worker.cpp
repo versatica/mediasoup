@@ -84,28 +84,24 @@ flatbuffers::Offset<FBS::WorkerDump> Worker::FillBuffer(flatbuffers::FlatBufferB
 {
 	MS_TRACE();
 
-	// Add webRtcServerIds.
-	std::vector<flatbuffers::Offset<flatbuffers::String>> webRtcServerIds;
-
-	webRtcServerIds.reserve(this->mapWebRtcServers.size());
-
-	for (const auto& kv : this->mapWebRtcServers)
-	{
-		const auto& webRtcServerId = kv.first;
-
-		webRtcServerIds.push_back(builder.CreateString(webRtcServerId));
-	}
-
 	// Add routerIds.
 	std::vector<flatbuffers::Offset<flatbuffers::String>> routerIds;
 
 	routerIds.reserve(this->mapRouters.size());
 
-	for (const auto& kv : this->mapRouters)
+	for (const auto& [routerId, router] : this->mapRouters)
 	{
-		const auto& routerId = kv.first;
-
 		routerIds.push_back(builder.CreateString(routerId));
+	}
+
+	// Add webRtcServerIds.
+	std::vector<flatbuffers::Offset<flatbuffers::String>> webRtcServerIds;
+
+	webRtcServerIds.reserve(this->mapWebRtcServers.size());
+
+	for (const auto& [webRtcServerId, webRtcServer] : this->mapWebRtcServers)
+	{
+		webRtcServerIds.push_back(builder.CreateString(webRtcServerId));
 	}
 
 	// Add channelMessageHandlers.
@@ -115,8 +111,8 @@ flatbuffers::Offset<FBS::WorkerDump> Worker::FillBuffer(flatbuffers::FlatBufferB
 	return FBS::CreateWorkerDumpDirect(
 	  builder,
 	  Logger::Pid,
-	  std::addressof(webRtcServerIds),
 	  std::addressof(routerIds),
+	  std::addressof(webRtcServerIds),
 	  channelMessageHandlers);
 }
 

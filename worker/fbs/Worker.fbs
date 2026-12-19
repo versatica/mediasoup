@@ -5,8 +5,8 @@ namespace FBS;
 
 table WorkerDump {
     pid: uint32;
-    web_rtc_server_ids: [string] (required);
     router_ids: [string] (required);
+    web_rtc_server_ids: [string] (required);
     channel_message_handlers: FBS.Channel.ChannelMessageRegistratorDump (required);
 }
 
@@ -40,6 +40,14 @@ table WorkerUpdateSettingsRequest {
     log_tags: [string];
 }
 
+table WorkerCreateRouterRequest {
+    router_id: string (required);
+}
+
+table WorkerCloseRouterRequest {
+    router_id: string (required);
+}
+
 table WorkerCreateWebRtcServerRequest {
     web_rtc_server_id: string (required);
     listen_infos: [FBS.RTC.TransportTypes.ListenInfo] (required);
@@ -47,14 +55,6 @@ table WorkerCreateWebRtcServerRequest {
 
 table WorkerCloseWebRtcServerRequest {
     web_rtc_server_id: string (required);
-}
-
-table WorkerCreateRouterRequest {
-    router_id: string (required);
-}
-
-table WorkerCloseRouterRequest {
-    router_id: string (required);
 }
 
 // Notifications to Worker.

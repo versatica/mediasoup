@@ -807,7 +807,6 @@ macro_rules! channel_notification {
 // Requests, in the order of `fbs::channel::ChannelRequestBody`.
 
 channel_request!(WorkerDump: fbs::WorkerDumpRequest => create_worker_dump, fbs::WorkerDumpRef => WorkerDump);
-channel_request!(WorkerGetResourceUsage: fbs::WorkerGetResourceUsageRequest => create_worker_get_resource_usage, fbs::WorkerGetResourceUsageResponseRef => WorkerGetResourceUsageResponse);
 channel_request!(WorkerUpdateSettings: fbs::WorkerUpdateSettingsRequest => create_worker_update_settings);
 channel_request!(WorkerCreateWebRtcServer: fbs::WorkerCreateWebRtcServerRequest => create_worker_create_web_rtc_server);
 channel_request!(WorkerCreateRouter: fbs::WorkerCreateRouterRequest => create_worker_create_router);

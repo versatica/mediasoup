@@ -1,6 +1,9 @@
 //! Conversions between Rust and FlatBuffers data structures, with the same
 //! functions, in the same order, as `node/src/fbsConversions.ts`.
 
+use crate::router::RouterId;
+use crate::webrtc_server::WebRtcServerId;
+use crate::worker::{ChannelMessageHandlers, WorkerDump};
 use mediasoup_sys::fbs;
 use mediasoup_types::dtls_types::{
     DtlsState, DtlsRole, DtlsFingerprintAlgorithm, DtlsFingerprint, DtlsParameters,
@@ -26,6 +29,7 @@ use std::error::Error;
 use std::num::NonZeroU8;
 use std::ops::RangeInclusive;
 use std::str::FromStr;
+use uuid::Uuid;
 
 // ICE.
 
@@ -763,6 +767,39 @@ pub(crate) fn transport_tuple_from_fbs(
             local_address,
             local_port,
             protocol,
+        },
+    })
+}
+
+// Worker.
+
+pub(crate) fn worker_dump_from_fbs(
+    dump: fbs::WorkerDumpRef<'_>,
+) -> Result<WorkerDump, Box<dyn Error + Send + Sync>> {
+    let channel_message_handlers = dump.channel_message_handlers()?;
+
+    Ok(WorkerDump {
+        router_ids: dump
+            .router_ids()?
+            .iter()
+            .map(|id| Ok(RouterId::from_str(id?)?))
+            .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
+        webrtc_server_ids: dump
+            .web_rtc_server_ids()?
+            .iter()
+            .map(|id| Ok(WebRtcServerId::from_str(id?)?))
+            .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
+        channel_message_handlers: ChannelMessageHandlers {
+            channel_request_handlers: channel_message_handlers
+                .channel_request_handlers()?
+                .iter()
+                .map(|id| Ok(Uuid::parse_str(id?)?))
+                .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
+            channel_notification_handlers: channel_message_handlers
+                .channel_notification_handlers()?
+                .iter()
+                .map(|id| Ok(Uuid::parse_str(id?)?))
+                .collect::<Result<_, Box<dyn Error + Send + Sync>>>()?,
         },
     })
 }

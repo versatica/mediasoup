@@ -1,14 +1,14 @@
 include "../Worker.fbs";
-include "../RTC/ActiveSpeakerObserver.fbs";
-include "../RTC/AudioLevelObserver.fbs";
-include "../RTC/Consumer.fbs";
-include "../RTC/DataConsumer.fbs";
-include "../RTC/DataProducer.fbs";
-include "../RTC/DirectTransport.fbs";
-include "../RTC/PlainTransport.fbs";
-include "../RTC/Producer.fbs";
 include "../RTC/Transport.fbs";
 include "../RTC/WebRtcTransport.fbs";
+include "../RTC/PlainTransport.fbs";
+include "../RTC/DirectTransport.fbs";
+include "../RTC/AudioLevelObserver.fbs";
+include "../RTC/ActiveSpeakerObserver.fbs";
+include "../RTC/Producer.fbs";
+include "../RTC/Consumer.fbs";
+include "../RTC/DataProducer.fbs";
+include "../RTC/DataConsumer.fbs";
 
 namespace FBS.Channel;
 
@@ -30,6 +30,9 @@ union ChannelNotificationBody {
     PlainTransportTuple: FBS.RTC.PlainTransportTupleNotification,
     PlainTransportRtcpTuple: FBS.RTC.PlainTransportRtcpTupleNotification,
     DirectTransportRtcp: FBS.RTC.DirectTransportRtcpNotification,
+    AudioLevelObserverVolumes: FBS.RTC.AudioLevelObserverVolumesNotification,
+    AudioLevelObserverSilence: FBS.RTC.AudioLevelObserverSilenceNotification,
+    ActiveSpeakerObserverDominantSpeaker: FBS.RTC.ActiveSpeakerObserverDominantSpeakerNotification,
     ProducerScore: FBS.RTC.ProducerScoreNotification,
     ProducerTrace: FBS.RTC.ProducerTraceNotification,
     ProducerVideoOrientationChange: FBS.RTC.ProducerVideoOrientationChangeNotification,
@@ -45,10 +48,7 @@ union ChannelNotificationBody {
     DataConsumerDataProducerPause: FBS.RTC.DataConsumerDataProducerPauseNotification,
     DataConsumerDataProducerResume: FBS.RTC.DataConsumerDataProducerResumeNotification,
     DataConsumerDataProducerClose: FBS.RTC.DataConsumerDataProducerCloseNotification,
-    DataConsumerMessage: FBS.RTC.DataConsumerMessageNotification,
-    ActiveSpeakerObserverDominantSpeaker: FBS.RTC.ActiveSpeakerObserverDominantSpeakerNotification,
-    AudioLevelObserverSilence: FBS.RTC.AudioLevelObserverSilenceNotification,
-    AudioLevelObserverVolumes: FBS.RTC.AudioLevelObserverVolumesNotification
+    DataConsumerMessage: FBS.RTC.DataConsumerMessageNotification
 }
 
 table ChannelNotification {
