@@ -10,7 +10,7 @@
 #include "RTC/RTP/Codecs/VP8.hpp"
 #include "RTC/RTP/Codecs/VP9.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 
 namespace RTC
 {
@@ -21,20 +21,20 @@ namespace RTC
 			class Tools
 			{
 			public:
-				static bool CanBeKeyFrame(const RTC::RTP::RtpCodecMimeType& mimeType)
+				static bool CanBeKeyFrame(const RTC::RTP::Types::RtpCodecMimeType& mimeType)
 				{
 					// NOTE: We want a switch here, as in every other check per media type.
 					// NOLINTNEXTLINE(readability-trivial-switch)
-					switch (mimeType.type)
+					switch (mimeType.GetType())
 					{
-						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
+						case RTC::RTP::Types::MediaKind::VIDEO:
 						{
-							switch (mimeType.subtype)
+							switch (mimeType.GetSubtype())
 							{
-								case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
-								case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
-								case RTC::RTP::RtpCodecMimeType::Subtype::H264:
-								case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::VP8:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::VP9:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::H264:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::AV1:
 								{
 									return true;
 								}
@@ -69,34 +69,34 @@ namespace RTC
 				 */
 				[[nodiscard]] static bool ProcessRtpPacket(
 				  RTP::Packet* packet,
-				  const RTC::RTP::RtpCodecMimeType& mimeType,
+				  const RTC::RTP::Types::RtpCodecMimeType& mimeType,
 				  Codecs::DependencyDescriptor::Context& dependencyDescriptorContext,
 				  Codecs::PictureIdUnwrapper& pictureIdUnwrapper)
 				{
-					switch (mimeType.type)
+					switch (mimeType.GetType())
 					{
-						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
+						case RTC::RTP::Types::MediaKind::VIDEO:
 						{
-							switch (mimeType.subtype)
+							switch (mimeType.GetSubtype())
 							{
-								case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::VP8:
 								{
 									return Codecs::VP8::ProcessRtpPacket(
 									  packet, dependencyDescriptorContext, pictureIdUnwrapper);
 								}
 
-								case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::VP9:
 								{
 									return Codecs::VP9::ProcessRtpPacket(
 									  packet, dependencyDescriptorContext, pictureIdUnwrapper);
 								}
 
-								case RTC::RTP::RtpCodecMimeType::Subtype::H264:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::H264:
 								{
 									return Codecs::H264::ProcessRtpPacket(packet, dependencyDescriptorContext);
 								}
 
-								case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::AV1:
 								{
 									return Codecs::AV1::ProcessRtpPacket(packet, dependencyDescriptorContext);
 								}
@@ -107,12 +107,12 @@ namespace RTC
 							break;
 						}
 
-						case RTC::RTP::RtpCodecMimeType::Type::AUDIO:
+						case RTC::RTP::Types::MediaKind::AUDIO:
 						{
-							switch (mimeType.subtype)
+							switch (mimeType.GetSubtype())
 							{
-								case RTC::RTP::RtpCodecMimeType::Subtype::OPUS:
-								case RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::OPUS:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::MULTIOPUS:
 								{
 									Codecs::Opus::ProcessRtpPacket(packet);
 
@@ -132,29 +132,29 @@ namespace RTC
 				}
 
 				static bool IsValidTypeForCodec(
-				  RTC::RTP::RtpParameters::Type type, const RTC::RTP::RtpCodecMimeType& mimeType)
+				  RTC::RTP::Types::RtpParametersType type, const RTC::RTP::Types::RtpCodecMimeType& mimeType)
 				{
 					switch (type)
 					{
-						case RTC::RTP::RtpParameters::Type::SIMPLE:
+						case RTC::RTP::Types::RtpParametersType::SIMPLE:
 						{
 							return true;
 						}
 
-						case RTC::RTP::RtpParameters::Type::SIMULCAST:
+						case RTC::RTP::Types::RtpParametersType::SIMULCAST:
 						{
 							// NOTE: We want a switch here, as in every other check per media type.
 							// NOLINTNEXTLINE(readability-trivial-switch)
-							switch (mimeType.type)
+							switch (mimeType.GetType())
 							{
-								case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
+								case RTC::RTP::Types::MediaKind::VIDEO:
 								{
-									switch (mimeType.subtype)
+									switch (mimeType.GetSubtype())
 									{
-										case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
-										case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
-										case RTC::RTP::RtpCodecMimeType::Subtype::H264:
-										case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::VP8:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::VP9:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::H264:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::AV1:
 										{
 											return true;
 										}
@@ -173,20 +173,20 @@ namespace RTC
 							}
 						}
 
-						case RTC::RTP::RtpParameters::Type::SVC:
+						case RTC::RTP::Types::RtpParametersType::SVC:
 						{
 							// NOTE: We want a switch here, as in every other check per media type.
 							// NOLINTNEXTLINE(readability-trivial-switch)
-							switch (mimeType.type)
+							switch (mimeType.GetType())
 							{
-								case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
+								case RTC::RTP::Types::MediaKind::VIDEO:
 								{
-									switch (mimeType.subtype)
+									switch (mimeType.GetSubtype())
 									{
-										case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
-										case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
-										case RTC::RTP::RtpCodecMimeType::Subtype::H264:
-										case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::VP8:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::VP9:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::H264:
+										case RTC::RTP::Types::RtpCodecMimeSubtype::AV1:
 										{
 											return true;
 										}
@@ -205,7 +205,7 @@ namespace RTC
 							}
 						}
 
-						case RTC::RTP::RtpParameters::Type::PIPE:
+						case RTC::RTP::Types::RtpParametersType::PIPE:
 						{
 							return true;
 						}
@@ -215,30 +215,31 @@ namespace RTC
 				}
 
 				static EncodingContext* CreateEncodingContext(
-				  const RTC::RTP::RtpCodecMimeType& mimeType, const Codecs::EncodingContext::Params& params)
+				  const RTC::RTP::Types::RtpCodecMimeType& mimeType,
+				  const Codecs::EncodingContext::Params& params)
 				{
-					switch (mimeType.type)
+					switch (mimeType.GetType())
 					{
-						case RTC::RTP::RtpCodecMimeType::Type::VIDEO:
+						case RTC::RTP::Types::MediaKind::VIDEO:
 						{
-							switch (mimeType.subtype)
+							switch (mimeType.GetSubtype())
 							{
-								case RTC::RTP::RtpCodecMimeType::Subtype::VP8:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::VP8:
 								{
 									return new Codecs::VP8::EncodingContext(params);
 								}
 
-								case RTC::RTP::RtpCodecMimeType::Subtype::VP9:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::VP9:
 								{
 									return new Codecs::VP9::EncodingContext(params);
 								}
 
-								case RTC::RTP::RtpCodecMimeType::Subtype::AV1:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::AV1:
 								{
 									return new Codecs::AV1::EncodingContext(params);
 								}
 
-								case RTC::RTP::RtpCodecMimeType::Subtype::H264:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::H264:
 								{
 									return new Codecs::H264::EncodingContext(params);
 								}
@@ -250,12 +251,12 @@ namespace RTC
 							}
 						}
 
-						case RTC::RTP::RtpCodecMimeType::Type::AUDIO:
+						case RTC::RTP::Types::MediaKind::AUDIO:
 						{
-							switch (mimeType.subtype)
+							switch (mimeType.GetSubtype())
 							{
-								case RTC::RTP::RtpCodecMimeType::Subtype::OPUS:
-								case RTC::RTP::RtpCodecMimeType::Subtype::MULTIOPUS:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::OPUS:
+								case RTC::RTP::Types::RtpCodecMimeSubtype::MULTIOPUS:
 								{
 									return new Codecs::Opus::EncodingContext(params);
 								}

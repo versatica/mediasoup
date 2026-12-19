@@ -1,22 +1,27 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type {
-	Transport,
-	TransportListenInfo,
-	TransportListenIp,
-	TransportProtocol,
-	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
-	BaseTransportDump,
-	BaseTransportStats,
-	TransportEvents,
-	TransportObserverEvents,
-} from './TransportTypes';
 import type { WebRtcServer } from './WebRtcServerTypes';
 import type {
+	TransportListenInfo,
+	TransportListenIp,
+	TransportTuple,
+	TransportBaseDump,
+	TransportEvents,
+	TransportObserverEvents,
+	Transport,
+} from './TransportTypes';
+import type {
+	IceState,
+	IceRole,
+	IceCandidate,
+	IceParameters,
+} from './iceTypes';
+import type { DtlsState, DtlsParameters } from './dtlsTypes';
+import type {
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type { Either, AppData } from './types';
 
 export type WebRtcTransportOptions<
@@ -169,76 +174,13 @@ type WebRtcTransportListenServer = {
 	webRtcServer: WebRtcServer;
 };
 
-export type IceParameters = {
-	usernameFragment: string;
-	password: string;
-	iceLite?: boolean;
-};
-
-export type IceCandidate = {
-	foundation: string;
-	priority: number;
-	// @deprecated Use |address| instead.
-	ip: string;
-	address: string;
-	protocol: TransportProtocol;
-	port: number;
-	type: IceCandidateType;
-	tcpType?: IceCandidateTcpType;
-};
-
-export type DtlsParameters = {
-	role?: DtlsRole;
-	fingerprints: DtlsFingerprint[];
-};
-
-/**
- * The hash function algorithm (as defined in the "Hash function Textual Names"
- * registry initially specified in RFC 4572 Section 8).
- */
-export type FingerprintAlgorithm =
-	'sha-1' | 'sha-224' | 'sha-256' | 'sha-384' | 'sha-512';
-
-/**
- * The hash function algorithm and its corresponding certificate fingerprint
- * value (in lowercase hex string as expressed utilizing the syntax of
- * "fingerprint" in RFC 4572 Section 5).
- */
-export type DtlsFingerprint = {
-	algorithm: FingerprintAlgorithm;
-	value: string;
-};
-
-export type IceRole = 'controlled' | 'controlling';
-
-export type IceState =
-	'new' | 'connected' | 'completed' | 'disconnected' | 'closed';
-
-export type IceCandidateType = 'host';
-
-export type IceCandidateTcpType = 'passive';
-
-export type DtlsRole = 'auto' | 'client' | 'server';
-
-export type DtlsState =
-	'new' | 'connecting' | 'connected' | 'failed' | 'closed';
-
-export type WebRtcTransportDump = BaseTransportDump & {
-	iceRole: 'controlled';
+export type WebRtcTransportDump = TransportBaseDump & {
+	iceRole: IceRole;
 	iceParameters: IceParameters;
 	iceCandidates: IceCandidate[];
 	iceState: IceState;
 	iceSelectedTuple?: TransportTuple;
 	dtlsParameters: DtlsParameters;
-	dtlsState: DtlsState;
-	dtlsRemoteCert?: string;
-};
-
-export type WebRtcTransportStat = BaseTransportStats & {
-	type: string;
-	iceRole: string;
-	iceState: IceState;
-	iceSelectedTuple?: TransportTuple;
 	dtlsState: DtlsState;
 };
 
@@ -283,7 +225,7 @@ export interface WebRtcTransport<
 	/**
 	 * ICE role.
 	 */
-	get iceRole(): 'controlled';
+	get iceRole(): IceRole;
 
 	/**
 	 * ICE parameters.
@@ -344,13 +286,6 @@ export interface WebRtcTransport<
 	 * @override
 	 */
 	dump(): Promise<WebRtcTransportDump>;
-
-	/**
-	 * Get WebRtcTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<WebRtcTransportStat[]>;
 
 	/**
 	 * Provide the WebRtcTransport remote parameters.

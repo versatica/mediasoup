@@ -1,23 +1,22 @@
 import * as h264 from 'h264-profile-level-id';
-import { supportedRtpCapabilities } from './supportedRtpCapabilities';
-import { parseScalabilityMode } from './scalabilityModesUtils';
 import type {
-	RtpCapabilities,
-	RouterRtpCapabilities,
 	MediaKind,
-	RtpCodecCapability,
-	RouterRtpCodecCapability,
-	RtpHeaderExtension,
-	RtpParameters,
-	RtpCodecParameters,
 	RtcpFeedback,
+	RtpCodecParameters,
 	RtpEncodingParameters,
 	RtpHeaderExtensionParameters,
 	RtcpParameters,
-} from './rtpParametersTypes';
-import type { SctpStreamParameters } from './sctpParametersTypes';
-import * as utils from './utils';
+	RtpParameters,
+	RtpCodecCapability,
+	RouterRtpCodecCapability,
+	RtpHeaderExtension,
+	RtpCapabilities,
+	RouterRtpCapabilities,
+} from './rtpTypes';
+import { supportedRtpCapabilities } from './supportedRtpCapabilities';
+import type { SctpStreamParameters } from './sctpTypes';
 import { UnsupportedError } from './errors';
+import * as utils from './utils';
 
 export type RtpCodecsEncodingsMapping = {
 	codecs: {
@@ -749,7 +748,7 @@ export function getConsumerRtpParameters({
 
 		// If there is simulast, mangle spatial layers in scalabilityMode.
 		if (consumableRtpParameters.encodings!.length > 1) {
-			const { temporalLayers } = parseScalabilityMode(scalabilityMode);
+			const { temporalLayers } = utils.parseScalabilityMode(scalabilityMode);
 
 			scalabilityMode = `L${
 				consumableRtpParameters.encodings!.length

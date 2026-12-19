@@ -7,7 +7,7 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RtpObserver.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/activeSpeakerObserver.h>
+#include <FBS/RTC/ActiveSpeakerObserver.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 #include <vector>
@@ -91,7 +91,7 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::RtpObserver::Listener* listener,
-		  const FBS::ActiveSpeakerObserver::ActiveSpeakerObserverOptions* options);
+		  const FBS::RTC::ActiveSpeakerObserverOptions* options);
 
 		~ActiveSpeakerObserver() override;
 

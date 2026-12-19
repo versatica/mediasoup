@@ -68,6 +68,10 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			const auto zeroChecksumAlternateErrorDetectionMethodStringView =
+			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
+			    this->zeroChecksumAlternateErrorDetectionMethod);
+
 			MS_DUMP_CLEAN(indentation, "<SCTP::Capabilities>");
 			MS_DUMP_CLEAN(indentation, "  max outbound streams: %" PRIu16, this->maxOutboundStreams);
 			MS_DUMP_CLEAN(indentation, "  max inbound streams: %" PRIu16, this->maxInboundStreams);
@@ -77,11 +81,10 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "  re-config: %s", this->reConfig ? "yes" : "no");
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  zero checksum alternate error detection method: 0x%08" PRIX32 " (%s)",
+			  "  zero checksum alternate error detection method: 0x%08" PRIX32 " (%.*s)",
 			  static_cast<uint32_t>(this->zeroChecksumAlternateErrorDetectionMethod),
-			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
-			    this->zeroChecksumAlternateErrorDetectionMethod)
-			    .c_str());
+			  static_cast<int>(zeroChecksumAlternateErrorDetectionMethodStringView.size()),
+			  zeroChecksumAlternateErrorDetectionMethodStringView.data());
 			MS_DUMP_CLEAN(indentation, "</SCTP::Capabilities>");
 		}
 	} // namespace SCTP

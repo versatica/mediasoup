@@ -8,6 +8,7 @@ use crate::messages::{
     ProducerGetStatsRequest, ProducerPauseRequest, ProducerResumeRequest, ProducerSendNotification,
 };
 pub use crate::ortc::RtpMapping;
+use crate::stats::parse_stats;
 use crate::transport::Transport;
 use crate::uuid_based_wrapper_type;
 use crate::worker::{
@@ -20,7 +21,8 @@ use mediasoup_sys::fbs::{notification, producer, response, rtp_parameters, rtp_s
 use mediasoup_types::data_structures::{
     AppData, RtpPacketTraceInfo, SrTraceInfo, SsrcTraceInfo, TraceEventDirection,
 };
-use mediasoup_types::rtp_parameters::{MediaKind, MimeType, RtpParameters};
+use mediasoup_types::rtp_parameters::{MediaKind, RtpParameters};
+use mediasoup_types::stats::Stats;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
@@ -114,13 +116,13 @@ pub struct RtpStreamRecv {
 }
 
 impl<'a> TryFromFbs<'a> for RtpStreamRecv {
-    type FbsType = rtp_stream::DumpRef<'a>;
+    type FbsType = rtp_stream::RecvDumpRef<'a>;
     type Error = Box<dyn Error + Send + Sync>;
 
     fn try_from_fbs(dump: Self::FbsType) -> Result<Self, Self::Error> {
         Ok(Self {
-            params: RtpStreamParams::try_from_fbs(dump.params()?)?,
-            score: dump.score()?,
+            params: RtpStreamParams::try_from_fbs(dump.base()?.params()?)?,
+            score: dump.base()?.score()?,
             rtx_stream: if let Some(rtx_stream) = dump.rtx_stream()? {
                 Some(RtxStream {
                     params: RtxStreamParams::try_from_fbs(rtx_stream.params()?)?,
@@ -270,97 +272,6 @@ impl FromFbs for ProducerVideoOrientation {
                 270 => Rotation::CounterClockwise,
                 _ => Rotation::None,
             },
-        }
-    }
-}
-
-/// Bitrate  by layer.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-#[allow(missing_docs)]
-pub struct BitrateByLayer {
-    layer: String,
-    bitrate: u64,
-}
-
-/// RTC statistics of the producer.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-#[allow(missing_docs)]
-pub struct ProducerStat {
-    // Common to all RtpStreams.
-    // `type` field is present in worker, but ignored here
-    pub timestamp: u64,
-    pub ssrc: u32,
-    pub rtx_ssrc: Option<u32>,
-    pub rid: Option<String>,
-    pub kind: MediaKind,
-    pub mime_type: MimeType,
-    pub packets_lost: i32,
-    pub fraction_lost: u8,
-    pub jitter: u32,
-    pub packets_discarded: u64,
-    pub packets_retransmitted: u64,
-    pub packets_repaired: u64,
-    pub nack_count: u64,
-    pub nack_packet_count: u64,
-    pub pli_count: u64,
-    pub fir_count: u64,
-    pub packet_count: u64,
-    pub byte_count: u64,
-    pub bitrate: u64,
-    pub round_trip_time: Option<f32>,
-    pub rtx_packets_discarded: Option<u64>,
-    pub score: u8,
-    // RtpStreamRecv specific.
-    pub bitrate_by_layer: Vec<BitrateByLayer>,
-}
-
-impl FromFbs for ProducerStat {
-    type FbsType = rtp_stream::Stats;
-
-    fn from_fbs(stats: &rtp_stream::Stats) -> Self {
-        let rtp_stream::StatsData::RecvStats(ref stats) = stats.data else {
-            panic!("Wrong message from worker: {stats:?}");
-        };
-
-        let rtp_stream::StatsData::BaseStats(ref base) = stats.base.data else {
-            panic!("Wrong message from worker: {stats:?}");
-        };
-
-        Self {
-            timestamp: base.timestamp,
-            ssrc: base.ssrc,
-            rtx_ssrc: base.rtx_ssrc,
-            rid: base.rid.clone(),
-            kind: MediaKind::from_fbs(&base.kind),
-            mime_type: base.mime_type.to_string().parse().unwrap(),
-            packets_lost: base.packets_lost,
-            fraction_lost: base.fraction_lost,
-            jitter: base.jitter,
-            packets_discarded: base.packets_discarded,
-            packets_retransmitted: base.packets_retransmitted,
-            packets_repaired: base.packets_repaired,
-            nack_count: base.nack_count,
-            nack_packet_count: base.nack_packet_count,
-            pli_count: base.pli_count,
-            fir_count: base.fir_count,
-            packet_count: stats.packet_count,
-            byte_count: stats.byte_count,
-            bitrate: stats.bitrate,
-            round_trip_time: base.round_trip_time,
-            rtx_packets_discarded: Some(base.rtx_packets_discarded),
-            score: base.score,
-            bitrate_by_layer: stats
-                .bitrate_by_layer
-                .iter()
-                .map(|bitrate_by_layer| BitrateByLayer {
-                    layer: bitrate_by_layer.layer.to_string(),
-                    bitrate: bitrate_by_layer.bitrate,
-                })
-                .collect(),
         }
     }
 }
@@ -927,7 +838,7 @@ impl Producer {
     ///
     /// Check the [RTC Statistics](https://mediasoup.org/documentation/v3/mediasoup/rtc-statistics/)
     /// section for more details (TypeScript-oriented, but concepts apply here as well).
-    pub async fn get_stats(&self) -> Result<Vec<ProducerStat>, RequestError> {
+    pub async fn get_stats(&self) -> Result<Vec<Stats>, RequestError> {
         debug!("get_stats()");
 
         let response = self
@@ -936,8 +847,8 @@ impl Producer {
             .request(self.id(), ProducerGetStatsRequest {})
             .await?;
 
-        if let response::Body::ProducerGetStatsResponse(data) = response {
-            Ok(FromFbs::from_fbs(&data.stats))
+        if let response::Body::StatsGetStatsResponse(data) = response {
+            Ok(parse_stats(&data))
         } else {
             panic!("Wrong message from worker: {response:?}");
         }

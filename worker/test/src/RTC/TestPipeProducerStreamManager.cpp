@@ -5,8 +5,9 @@
 #include "RTC/ProducerStreamManager.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/RTC/RTP/rtpTypesHelpers.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <vector>
@@ -113,18 +114,16 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 	    MockListener* listener,
 	    const std::vector<uint32_t>& ssrcs,
 	    bool keyFrameSupported = true,
-	    RTC::RTP::Media::Kind kind =
-	      RTC::RTP::Media::Kind::VIDEO) -> std::unique_ptr<RTC::PipeProducerStreamManager>
+	    RTC::RTP::Types::MediaKind kind =
+	      RTC::RTP::Types::MediaKind::VIDEO) -> std::unique_ptr<RTC::PipeProducerStreamManager>
 	{
-		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
+		std::vector<RTC::RTP::Types::RtpEncodingParameters> consumableRtpEncodings;
+
+		consumableRtpEncodings.reserve(ssrcs.size());
 
 		for (const auto ssrc : ssrcs)
 		{
-			RTC::RTP::RtpEncodingParameters encoding;
-
-			encoding.ssrc = ssrc;
-
-			consumableRtpEncodings.push_back(encoding);
+			consumableRtpEncodings.push_back(rtpTypesHelpers::CreateRtpEncodingParameters(ssrc));
 		}
 
 		const RTC::ConsumerTypes::VideoLayers preferredLayers;
@@ -383,7 +382,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		  std::addressof(listener),
 		  { MappedSsrc0 },
 		  /*keyFrameSupported*/ false,
-		  RTC::RTP::Media::Kind::AUDIO);
+		  RTC::RTP::Types::MediaKind::AUDIO);
 
 		manager->OnTransportConnected();
 
@@ -482,7 +481,7 @@ SCENARIO("PipeProducerStreamManager", "[rtp][producerstreammanager][pipe]")
 		  std::addressof(listener),
 		  { MappedSsrc0 },
 		  /*keyFrameSupported*/ false,
-		  RTC::RTP::Media::Kind::AUDIO);
+		  RTC::RTP::Types::MediaKind::AUDIO);
 
 		manager->RequestKeyFrame();
 

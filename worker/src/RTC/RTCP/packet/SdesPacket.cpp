@@ -12,42 +12,7 @@ namespace RTC
 {
 	namespace RTCP
 	{
-		/* Static. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		static const std::string UnknownItemType{ "UNKNOWN" };
-
-		/* Class variables. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<SdesPacket::ItemType, std::string> SdesPacket::ItemType2String = {
-			{ SdesPacket::ItemType::CNAME, "CNAME" },
-      { SdesPacket::ItemType::NAME,  "NAME"  },
-			{ SdesPacket::ItemType::EMAIL, "EMAIL" },
-      { SdesPacket::ItemType::PHONE, "PHONE" },
-			{ SdesPacket::ItemType::LOC,   "LOC"   },
-      { SdesPacket::ItemType::TOOL,  "TOOL"  },
-			{ SdesPacket::ItemType::NOTE,  "NOTE"  },
-      { SdesPacket::ItemType::PRIV,  "PRIV"  }
-		};
-
 		/* Class methods. */
-
-		const std::string& SdesPacket::ItemTypeToString(ItemType itemType)
-		{
-			MS_TRACE();
-
-			const auto it = SdesPacket::ItemType2String.find(itemType);
-
-			if (it == SdesPacket::ItemType2String.end())
-			{
-				return UnknownItemType;
-			}
-
-			const std::string& itemTypeString = it->second;
-
-			return itemTypeString;
-		}
 
 		SdesPacket* SdesPacket::Parse(const uint8_t* buffer, size_t bufferLength)
 		{
@@ -264,12 +229,15 @@ namespace RTC
 
 			for (const auto& item : GetItems())
 			{
+				const auto typeStringView = SdesPacket::ItemTypeToString(item.type);
+
 				MS_DUMP_CLEAN(
 				  indentation,
-				  "  - ssrc: %" PRIu32 ", type: %" PRIu8 " (%s), value: \"%.*s\"",
+				  "  - ssrc: %" PRIu32 ", type: %" PRIu8 " (%.*s), value: \"%.*s\"",
 				  item.ssrc,
 				  static_cast<uint8_t>(item.type),
-				  SdesPacket::ItemTypeToString(item.type).c_str(),
+				  static_cast<int>(typeStringView.size()),
+				  typeStringView.data(),
 				  static_cast<int>(item.value.size()),
 				  item.value.data());
 			}

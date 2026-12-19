@@ -11,7 +11,8 @@
 #include "RTC/UdpSocket.hpp"
 #include "RTC/WebRtcTransport.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/webRtcServer.h>
+#include <FBS/RTC/TransportTypes.h>
+#include <FBS/RTC/WebRtcServer.h>
 #include <flatbuffers/flatbuffers.h>
 #include <uv.h>
 #include <ankerl/unordered_dense.h>
@@ -55,12 +56,12 @@ namespace RTC
 		WebRtcServer(
 		  SharedInterface* shared,
 		  const std::string& id,
-		  const flatbuffers::Vector<flatbuffers::Offset<FBS::Transport::ListenInfo>>* listenInfos);
+		  const flatbuffers::Vector<flatbuffers::Offset<FBS::RTC::TransportTypes::ListenInfo>>* listenInfos);
 
 		~WebRtcServer() override;
 
 	public:
-		flatbuffers::Offset<FBS::WebRtcServer::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::WebRtcServerDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		std::vector<RTC::ICE::IceCandidate> GetIceCandidates(

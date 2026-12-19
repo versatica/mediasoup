@@ -5,7 +5,8 @@
 #include "channel/ChannelMessageRegistratorInterface.hpp"
 // TODO: We should have a `ChannelSocketInterface` class instead.
 #include "channel/ChannelSocket.hpp"
-#include <FBS/worker.h>
+#include <FBS/channel/ChannelMessageRegistrator.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
@@ -22,7 +23,7 @@ namespace mocks
 			~MockChannelMessageRegistrator() override;
 
 		public:
-			flatbuffers::Offset<FBS::Worker::ChannelMessageHandlers> FillBuffer(
+			flatbuffers::Offset<FBS::Channel::ChannelMessageRegistratorDump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) override;
 
 			void RegisterHandler(

@@ -1,16 +1,21 @@
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, ConsumerEvents } from '../types';
 import type { ConsumerImpl } from '../Consumer';
 import { UnsupportedError, NotFoundError } from '../errors';
+import type {
+	WorkerEvents,
+	ConsumerEvents,
+	OutboundRtpStats,
+	RemoteInboundRtpStats,
+	CodecStats,
+} from '../types';
 import * as utils from '../utils';
-import {
-	Notification,
-	Body as NotificationBody,
-	Event,
-} from '../fbs/notification';
-import * as FbsConsumer from '../fbs/consumer';
+import { createRtpPacket, createRtcpReceiverReportPacket } from './testUtils';
+import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from '../fbs/channel/channel-notification-body';
+import { ConsumerScoreT as FbsConsumerScoreT } from '../fbs/rtc/consumer-score';
+import { ConsumerScoreNotificationT as FbsConsumerScoreNotificationT } from '../fbs/rtc/consumer-score-notification';
 
 type TestContext = {
 	mediaCodecs: mediasoup.types.RouterRtpCodecCapability[];
@@ -72,6 +77,7 @@ const ctx: TestContext = {
 						usedtx: 1,
 						foo: 222.222,
 						bar: '333',
+						baz: '',
 					},
 				},
 			],
@@ -397,6 +403,7 @@ test('transport.consume() succeeds', async () => {
 			usedtx: 1,
 			foo: 222.222,
 			bar: '333',
+			baz: '',
 		},
 		rtcpFeedback: [],
 	});
@@ -633,6 +640,7 @@ test('transport.consume() with enableRtx succeeds', async () => {
 			usedtx: 1,
 			foo: 222.222,
 			bar: '333',
+			baz: '',
 		},
 		rtcpFeedback: [{ type: 'nack', parameter: '' }],
 	});
@@ -804,6 +812,7 @@ test('consumer.dump() succeeds', async () => {
 		usedtx: 1,
 		foo: 222.222,
 		bar: '333',
+		baz: '',
 	});
 	expect(dump1.rtpParameters.codecs[0]!.rtcpFeedback).toEqual([]);
 	expect(Array.isArray(dump1.rtpParameters.headerExtensions)).toBe(true);
@@ -835,7 +844,7 @@ test('consumer.dump() succeeds', async () => {
 	);
 	expect(dump1.type).toBe('simple');
 	expect(Array.isArray(dump1.consumableRtpEncodings)).toBe(true);
-	expect(dump1.consumableRtpEncodings!.length).toBe(1);
+	expect(dump1.consumableRtpEncodings.length).toBe(1);
 	expect(dump1.consumableRtpEncodings).toEqual([
 		expect.objectContaining({
 			ssrc: ctx.audioProducer!.consumableRtpParameters.encodings![0]!.ssrc,
@@ -909,26 +918,26 @@ test('consumer.dump() succeeds', async () => {
 	]);
 	expect(dump2.rtpParameters.msid).toBe(undefined);
 	expect(Array.isArray(dump2.consumableRtpEncodings)).toBe(true);
-	expect(dump2.consumableRtpEncodings!.length).toBe(4);
-	expect(dump2.consumableRtpEncodings![0]).toEqual(
+	expect(dump2.consumableRtpEncodings.length).toBe(4);
+	expect(dump2.consumableRtpEncodings[0]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![0]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
-	expect(dump2.consumableRtpEncodings![1]).toEqual(
+	expect(dump2.consumableRtpEncodings[1]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![1]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
-	expect(dump2.consumableRtpEncodings![2]).toEqual(
+	expect(dump2.consumableRtpEncodings[2]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![2]!.ssrc,
 			scalabilityMode: 'L1T5',
 		})
 	);
-	expect(dump2.consumableRtpEncodings![3]).toEqual(
+	expect(dump2.consumableRtpEncodings[3]).toEqual(
 		expect.objectContaining({
 			ssrc: ctx.videoProducer!.consumableRtpParameters.encodings![3]!.ssrc,
 			scalabilityMode: 'L1T5',
@@ -946,13 +955,41 @@ test('consumer.getStats() succeeds', async () => {
 		rtpCapabilities: ctx.consumerDeviceCapabilities,
 	});
 
-	await expect(audioConsumer.getStats()).resolves.toEqual([
-		expect.objectContaining({
+	await expect(audioConsumer.getStats()).resolves.toStrictEqual([
+		{
+			id: expect.any(String),
 			type: 'outbound-rtp',
-			kind: 'audio',
-			mimeType: 'audio/opus',
+			timestamp: expect.any(Number),
 			ssrc: audioConsumer.rtpParameters.encodings![0]!.ssrc,
-		}),
+			kind: 'audio',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			mid: audioConsumer.rtpParameters.mid,
+			active: false,
+			packetsSent: 0,
+			bytesSent: 0,
+			headerBytesSent: 0,
+			retransmittedPacketsSent: 0,
+			retransmittedBytesSent: 0,
+			packetsDiscardedOnSend: 0,
+			bytesDiscardedOnSend: 0,
+			nackCount: 0,
+			pliCount: 0,
+			firCount: 0,
+			score: expect.any(Number),
+			sendBitrate: 0,
+		},
+		{
+			id: expect.any(String),
+			type: 'codec',
+			timestamp: expect.any(Number),
+			transportId: expect.any(String),
+			payloadType: 100,
+			mimeType: 'audio/opus',
+			clockRate: 48000,
+			channels: 2,
+			sdpFmtpLine: 'useinbandfec=1;usedtx=1;foo=222.222;bar=333;baz=',
+		},
 	]);
 
 	const videoConsumer = await ctx.webRtcTransport2!.consume({
@@ -960,14 +997,136 @@ test('consumer.getStats() succeeds', async () => {
 		rtpCapabilities: ctx.consumerDeviceCapabilities,
 	});
 
-	await expect(videoConsumer.getStats()).resolves.toEqual([
+	await expect(videoConsumer.getStats()).resolves.toStrictEqual([
+		{
+			id: expect.any(String),
+			type: 'outbound-rtp',
+			timestamp: expect.any(Number),
+			ssrc: videoConsumer.rtpParameters.encodings![0]!.ssrc,
+			kind: 'video',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			mid: videoConsumer.rtpParameters.mid,
+			rtxSsrc: videoConsumer.rtpParameters.encodings![0]!.rtx!.ssrc,
+			active: false,
+			scalabilityMode: expect.any(String),
+			packetsSent: 0,
+			bytesSent: 0,
+			headerBytesSent: 0,
+			retransmittedPacketsSent: 0,
+			retransmittedBytesSent: 0,
+			packetsDiscardedOnSend: 0,
+			bytesDiscardedOnSend: 0,
+			nackCount: 0,
+			pliCount: 0,
+			firCount: 0,
+			score: expect.any(Number),
+			sendBitrate: 0,
+		},
+		{
+			id: expect.any(String),
+			type: 'codec',
+			timestamp: expect.any(Number),
+			transportId: expect.any(String),
+			payloadType: 103,
+			mimeType: 'video/H264',
+			clockRate: 90000,
+			sdpFmtpLine: 'packetization-mode=1;profile-level-id=4d0032',
+		},
+	]);
+
+	const directTransport = await ctx.router!.createDirectTransport();
+	const directAudioProducer = await directTransport.produce({
+		kind: 'audio',
+		rtpParameters: {
+			codecs: [
+				{
+					mimeType: 'audio/opus',
+					payloadType: 1,
+					clockRate: 48000,
+					channels: 2,
+				},
+			],
+			encodings: [{ ssrc: 5 }],
+			rtcp: { cname: 'audio-rtp' },
+		},
+	});
+	const directAudioConsumer = await directTransport.consume({
+		producerId: directAudioProducer.id,
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+	});
+	const consumerSsrc = directAudioConsumer.rtpParameters.encodings![0]!.ssrc!;
+
+	const onRtp = enhancedOnce<ConsumerEvents>(directAudioConsumer, 'rtp');
+
+	directAudioProducer.send(
+		createRtpPacket({
+			ssrc: 5,
+			payloadType: 1,
+			seq: 8,
+			timestamp: 4,
+			body: Buffer.alloc(10),
+		})
+	);
+
+	const [sentRtpPacket] = await onRtp;
+
+	// The remote-inbound-rtp stats object only exists once the Consumer has
+	// received a Receiver Report.
+	directTransport.sendRtcp(
+		createRtcpReceiverReportPacket({
+			ssrc: 1234,
+			reportedSsrc: consumerSsrc,
+			fractionLost: 0,
+			totalLost: 0,
+			extendedHighestSeq: sentRtpPacket.readUInt16BE(2),
+			jitter: 10,
+			lastSenderReport: 0,
+			delaySinceLastSenderReport: 0,
+		})
+	);
+
+	const stats = await directAudioConsumer.getStats();
+
+	expect(stats).toStrictEqual([
 		expect.objectContaining({
 			type: 'outbound-rtp',
-			kind: 'video',
-			mimeType: 'video/H264',
-			ssrc: videoConsumer.rtpParameters.encodings![0]!.ssrc,
+			ssrc: consumerSsrc,
+			remoteId: expect.any(String),
+			active: true,
+			packetsSent: 1,
+			bytesSent: 10,
+			headerBytesSent: sentRtpPacket.length - 10,
+			lastPacketSentTimestamp: expect.any(Number),
 		}),
+		{
+			id: expect.any(String),
+			type: 'remote-inbound-rtp',
+			timestamp: expect.any(Number),
+			ssrc: consumerSsrc,
+			kind: 'audio',
+			transportId: expect.any(String),
+			codecId: expect.any(String),
+			localId: expect.any(String),
+			packetsReceived: 1,
+			packetsLost: 0,
+			fractionLost: 0,
+			reportsReceived: 1,
+			jitter: 10 / 48000,
+		},
+		expect.objectContaining({ type: 'codec' }),
 	]);
+
+	const [outboundRtpStats, remoteInboundRtpStats, codecStats] = stats as [
+		OutboundRtpStats,
+		RemoteInboundRtpStats,
+		CodecStats,
+	];
+
+	expect(outboundRtpStats.remoteId).toBe(remoteInboundRtpStats.id);
+	expect(remoteInboundRtpStats.localId).toBe(outboundRtpStats.id);
+	expect(remoteInboundRtpStats.codecId).toBe(codecStats.id);
+	expect(remoteInboundRtpStats.transportId).toBe(codecStats.transportId);
 }, 2000);
 
 test('consumer.pause() and resume() succeed', async () => {
@@ -1474,27 +1633,38 @@ test('Consumer emits "score"', async () => {
 
 	// Simulate a 'score' notification coming through the channel.
 	const builder = new flatbuffers.Builder();
-	const consumerScore = new FbsConsumer.ConsumerScoreT(9, 10, [8]);
-	const consumerScoreNotification = new FbsConsumer.ScoreNotificationT(
+	const consumerScore = new FbsConsumerScoreT(9, 10, [8]);
+	const consumerScoreNotification = new FbsConsumerScoreNotificationT(
 		consumerScore
 	);
-	const notificationOffset = Notification.createNotification(
+	const notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(audioConsumer.id),
-		Event.CONSUMER_SCORE,
-		NotificationBody.Consumer_ScoreNotification,
+		FbsChannelNotificationBody.ConsumerScore,
 		consumerScoreNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	const notification = Notification.getRootAsNotification(
+	const notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(audioConsumer.id, Event.CONSUMER_SCORE, notification);
-	channel.emit(audioConsumer.id, Event.CONSUMER_SCORE, notification);
-	channel.emit(audioConsumer.id, Event.CONSUMER_SCORE, notification);
+	channel.emit(
+		audioConsumer.id,
+		FbsChannelNotificationBody.ConsumerScore,
+		notification
+	);
+	channel.emit(
+		audioConsumer.id,
+		FbsChannelNotificationBody.ConsumerScore,
+		notification
+	);
+	channel.emit(
+		audioConsumer.id,
+		FbsChannelNotificationBody.ConsumerScore,
+		notification
+	);
 
 	expect(onScore).toHaveBeenCalledTimes(3);
 	expect(audioConsumer.score).toEqual({

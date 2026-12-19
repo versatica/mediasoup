@@ -3,8 +3,8 @@ import * as process from 'node:process';
 import * as path from 'node:path';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents } from '../types';
 import { WorkerClosedError } from '../errors';
+import type { WorkerEvents } from '../types';
 
 test('mediasoup.workerBin matches mediasoup-worker absolute path', () => {
 	const workerBin = process.env['MEDIASOUP_WORKER_BIN']
@@ -164,8 +164,8 @@ test('worker.dump() succeeds', async () => {
 
 	await expect(worker.dump()).resolves.toMatchObject({
 		pid: worker.pid,
-		webRtcServerIds: [],
 		routerIds: [],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [],
 			channelNotificationHandlers: [],

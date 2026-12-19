@@ -14,9 +14,12 @@
 #include "RTC/Transport.hpp"
 #include "RTC/WebRtcServer.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/router.h>
+#include <FBS/RTC/Router.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace RTC
@@ -42,8 +45,7 @@ namespace RTC
 		~Router() override;
 
 	public:
-		flatbuffers::Offset<FBS::Router::DumpResponse> FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const;
+		flatbuffers::Offset<FBS::RTC::RouterDump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
 
 	public:
 		// Methods inherited from Channel::ChannelSocket::RequestHandler.
@@ -52,14 +54,14 @@ namespace RTC
 
 	private:
 		RTC::Transport* AssertAndGetTransportById(
-		  const std::string& transportId, const std::string& method) const;
+		  const std::string& transportId, std::string_view method) const;
 
 		RTC::RtpObserver* AssertAndGetRtpObserverById(
-		  const std::string& rtpObserverId, const std::string& method) const;
+		  const std::string& rtpObserverId, std::string_view method) const;
 
-		void CheckNoTransport(const std::string& transportId, const std::string& method) const;
+		void CheckNoTransport(const std::string& transportId, std::string_view method) const;
 
-		void CheckNoRtpObserver(const std::string& rtpObserverId, const std::string& method) const;
+		void CheckNoRtpObserver(const std::string& rtpObserverId, std::string_view method) const;
 
 	public:
 		// Pure virtual methods inherited from RTC::Transport::Listener.

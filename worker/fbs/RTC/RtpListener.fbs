@@ -1,0 +1,22 @@
+namespace FBS.RTC;
+
+table RtpListenerSsrcEntry {
+    ssrc: uint32;
+    producer_id: string (required);
+}
+
+table RtpListenerMidEntry {
+    mid: string (required);
+    producer_id: string (required);
+}
+
+table RtpListenerRidEntry {
+    rid: string (required);
+    producer_id: string (required);
+}
+
+table RtpListenerDump {
+    ssrc_table: [RtpListenerSsrcEntry] (required);
+    mid_table: [RtpListenerMidEntry] (required);
+    rid_table: [RtpListenerRidEntry] (required);
+}

@@ -10,7 +10,7 @@
 #include "RTC/RTCP/packet/RembPacket.hpp"
 #include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "SharedInterface.hpp"
 #include <vector>
 
@@ -94,7 +94,7 @@ namespace RTC
 			 */
 			void ReceiveRtpPacket(
 			  const RTC::RTP::Packet* packet,
-			  std::optional<RTC::RTP::Media::Kind> kind,
+			  std::optional<RTC::RTP::Types::MediaKind> kind,
 			  int64_t receivedAtUs);
 
 			/**

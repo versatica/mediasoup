@@ -1618,6 +1618,109 @@ fn data_consume_for_pipe_data_producer_succeeds_with_subchannels() {
 }
 
 #[test]
+fn pipe_data_consumer_and_pipe_data_producer_stats_do_not_count_subchannels_header() {
+    future::block_on(async move {
+        let (_worker1, _worker2, router1, router2, _transport1, _transport2) = init().await;
+
+        let direct_transport_1 = router1
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport in router1");
+
+        let data_producer = direct_transport_1
+            .produce_data(DataProducerOptions::new_direct())
+            .await
+            .expect("Failed to produce data");
+
+        let PipeDataProducerToRouterPair {
+            pipe_data_producer,
+            pipe_data_consumer,
+        } = router1
+            .pipe_data_producer_to_router(
+                data_producer.id(),
+                PipeToRouterOptions::new(router2.clone()),
+            )
+            .await
+            .expect("Failed to pipe data producer to router");
+
+        let direct_transport_2 = router2
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create direct transport in router2");
+
+        let data_consumer = direct_transport_2
+            .consume_data(DataConsumerOptions::new_direct(data_producer.id(), None))
+            .await
+            .expect("Failed to create data consumer");
+
+        // Resolved once the last sent message is received.
+        let (received_tx, received_rx) = async_oneshot::oneshot::<()>();
+        let _handler = data_consumer.on_message({
+            let received_tx = Mutex::new(Some(received_tx));
+
+            move |message| {
+                if let WebRtcMessage::String(binary) = message {
+                    if binary.as_ref() == "bye".as_bytes() {
+                        if let Some(mut received_tx) = received_tx.lock().take() {
+                            let _ = received_tx.send(());
+                        }
+                    }
+                }
+            }
+        });
+
+        let direct_data_producer = match &data_producer {
+            DataProducer::Direct(direct_data_producer) => direct_data_producer,
+            _ => {
+                panic!("Expected direct data producer");
+            }
+        };
+
+        direct_data_producer
+            .send(
+                WebRtcMessage::String(Cow::Borrowed("hello".as_bytes())),
+                Some(vec![123, 456]),
+                Some(789),
+                None,
+            )
+            .expect("Failed to send message");
+
+        // Wait for reception of the last message so at this time we know that the
+        // previous one already went through the pipe.
+        direct_data_producer
+            .send(
+                WebRtcMessage::String(Cow::Borrowed("bye".as_bytes())),
+                None,
+                None,
+                None,
+            )
+            .expect("Failed to send message");
+
+        received_rx.await.expect("Failed to receive message");
+
+        let sent_bytes = ("hello".len() + "bye".len()) as u64;
+
+        let pipe_data_consumer_stats = pipe_data_consumer
+            .get_stats()
+            .await
+            .expect("Failed to get pipe data consumer stats");
+
+        assert_eq!(pipe_data_consumer_stats.len(), 1);
+        assert_eq!(pipe_data_consumer_stats[0].messages_sent, 2);
+        assert_eq!(pipe_data_consumer_stats[0].bytes_sent, sent_bytes);
+
+        let pipe_data_producer_stats = pipe_data_producer
+            .get_stats()
+            .await
+            .expect("Failed to get pipe data producer stats");
+
+        assert_eq!(pipe_data_producer_stats.len(), 1);
+        assert_eq!(pipe_data_producer_stats[0].messages_received, 2);
+        assert_eq!(pipe_data_producer_stats[0].bytes_received, sent_bytes);
+    });
+}
+
+#[test]
 fn data_consume_for_pipe_data_producer_succeeds_with_ignored_subchannel() {
     future::block_on(async move {
         let (_worker1, _worker2, router1, router2, _transport1, _transport2) = init().await;

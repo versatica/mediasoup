@@ -6,12 +6,15 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpStreamSend.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/RTC/RTP/rtpTypesHelpers.hpp"
 #include "mocks/include/MockShared.hpp"
-#include <FBS/rtpParameters.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/RTP/RtpTypes.h>
+#include <FBS/RTC/Transport.h>
 #include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
 #include <vector>
@@ -54,12 +57,18 @@ namespace
 	class ConsumerListener : public RTC::Consumer::Listener
 	{
 	public:
-		void OnConsumerSendRtpPacket(RTC::Consumer* /*consumer*/, RTC::RTP::Packet* packet) final
+		void OnConsumerSendRtpPacket(
+		  RTC::Consumer* /*consumer*/,
+		  RTC::RTP::Packet* packet,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& /*discardedOnSend*/) final
 		{
 			this->sent.push_back(packet->GetSequenceNumber());
 		}
 
-		void OnConsumerRetransmitRtpPacket(RTC::Consumer* /*consumer*/, RTC::RTP::Packet* /*packet*/) final
+		void OnConsumerRetransmitRtpPacket(
+		  RTC::Consumer* /*consumer*/,
+		  RTC::RTP::Packet* /*packet*/,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& /*discardedOnSend*/) final
 		{
 		}
 
@@ -122,43 +131,38 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 	                              const std::string& consumerId,
 	                              uint32_t numEncodings) -> std::unique_ptr<RTC::Consumer>
 	{
-		RTC::RTP::RtpParameters rtpParameters;
-		RTC::RTP::RtpCodecParameters codec;
-		RTC::RTP::RtpEncodingParameters encoding;
+		const auto codec =
+		  rtpTypesHelpers::CreateRtpCodecParameters("audio/opus", PayloadType, /*clockRate*/ 48000);
+		const auto encoding = rtpTypesHelpers::CreateRtpEncodingParameters(Ssrc);
 
-		codec.mimeType.SetMimeType("audio/opus");
-		codec.payloadType = PayloadType;
+		std::vector<RTC::RTP::Types::RtpEncodingParameters> encodings;
 
-		encoding.ssrc = Ssrc;
-
-		rtpParameters.mid        = "mid";
-		rtpParameters.rtcp.cname = "cname";
-		rtpParameters.codecs.emplace_back(codec);
+		encodings.reserve(numEncodings);
 
 		for (uint32_t idx{ 0 }; idx < numEncodings; ++idx)
 		{
-			auto& rtpEncoding = rtpParameters.encodings.emplace_back(encoding);
-
-			rtpEncoding.ssrc = Ssrc + idx;
+			encodings.push_back(rtpTypesHelpers::CreateRtpEncodingParameters(Ssrc + idx));
 		}
+
+		const auto rtpParameters =
+		  rtpTypesHelpers::CreateRtpParameters("mid", { codec }, encodings, "cname");
 
 		flatbuffers::FlatBufferBuilder bufferBuilder;
 
 		const auto consumerIdOffset    = bufferBuilder.CreateString(consumerId);
 		const auto producerIdOffset    = bufferBuilder.CreateString("producerId");
 		const auto rtpParametersOffset = rtpParameters.FillBuffer(bufferBuilder);
-		const std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters>> consumableEncodings{
-			encoding.FillBuffer(bufferBuilder)
-		};
+		const std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::RtpEncodingParameters>>
+		  consumableEncodings{ encoding.FillBuffer(bufferBuilder) };
 		const auto consumableEncodingsOffset = bufferBuilder.CreateVector(consumableEncodings);
 
-		auto consumeRequestBuilder = FBS::Transport::ConsumeRequestBuilder(bufferBuilder);
+		auto consumeRequestBuilder = FBS::RTC::TransportConsumeRequestBuilder(bufferBuilder);
 
 		consumeRequestBuilder.add_consumerId(consumerIdOffset);
 		consumeRequestBuilder.add_producerId(producerIdOffset);
-		consumeRequestBuilder.add_kind(FBS::RtpParameters::MediaKind::AUDIO);
+		consumeRequestBuilder.add_kind(FBS::RTC::RTP::Types::MediaKind::AUDIO);
 		consumeRequestBuilder.add_rtpParameters(rtpParametersOffset);
-		consumeRequestBuilder.add_type(FBS::RtpParameters::Type::SIMPLE);
+		consumeRequestBuilder.add_type(FBS::RTC::RTP::Types::RtpParametersType::SIMPLE);
 		consumeRequestBuilder.add_consumableRtpEncodings(consumableEncodingsOffset);
 		consumeRequestBuilder.add_paused(false);
 		consumeRequestBuilder.add_ignoreDtx(false);
@@ -166,11 +170,12 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 		bufferBuilder.Finish(consumeRequestBuilder.Finish());
 
 		const auto* const consumeRequest =
-		  flatbuffers::GetRoot<FBS::Transport::ConsumeRequest>(bufferBuilder.GetBufferPointer());
+		  flatbuffers::GetRoot<FBS::RTC::TransportConsumeRequest>(bufferBuilder.GetBufferPointer());
 
 		return std::make_unique<RTC::Consumer>(
 		  std::addressof(shared),
 		  consumeRequest->consumerId()->str(),
+		  "transportId",
 		  consumeRequest->producerId()->str(),
 		  listener,
 		  consumeRequest);
@@ -182,7 +187,9 @@ SCENARIO("Consumer with SimpleProducerStreamManager", "[rtp][consumer]")
 	ConsumerListener listener;
 
 	const auto consumer = createConsumer(std::addressof(listener), "consumerId", /*numEncodings*/ 1);
-	const RTC::RTP::RtpStream::Params params{};
+	const RTC::RTP::RtpStream::Params params{ .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+		                                          RTC::RTP::Types::MediaKind::AUDIO,
+		                                          RTC::RTP::Types::RtpCodecMimeSubtype::OPUS) };
 	const auto rtpStream = std::make_unique<RTC::RTP::RtpStreamRecv>(
 	  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
 
@@ -435,55 +442,47 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 	                             });
 
 	const std::vector<uint8_t> scores{ 10 };
+	const RTC::RTP::RtpStream::Params params{ .ssrc     = Ssrc,
+	                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+		                                          RTC::RTP::Types::MediaKind::VIDEO,
+		                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP9),
+	                                          .clockRate      = ClockRate,
+	                                          .spatialLayers  = 1,
+	                                          .temporalLayers = 3 };
 
 	RtpStreamRecvListener streamRecvListener;
 	ConsumerListener listener;
 
-	RTC::RTP::RtpStream::Params params;
-
-	params.ssrc             = Ssrc;
-	params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-	params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP9;
-	params.clockRate        = ClockRate;
-	params.spatialLayers    = 1;
-	params.temporalLayers   = 3;
-
 	const auto rtpStream = std::make_unique<RTC::RTP::RtpStreamRecv>(
 	  std::addressof(streamRecvListener), std::addressof(mockShared), params, 0, false);
 
-	RTC::RTP::RtpParameters rtpParameters;
-	RTC::RTP::RtpCodecParameters codec;
-	RTC::RTP::RtpEncodingParameters encoding;
+	const auto codec =
+	  rtpTypesHelpers::CreateRtpCodecParameters("video/VP9", VideoPayloadType, ClockRate);
 
-	codec.mimeType.SetMimeType("video/VP9");
-	codec.payloadType = VideoPayloadType;
-	codec.clockRate   = ClockRate;
+	auto encoding = rtpTypesHelpers::CreateRtpEncodingParameters(Ssrc);
 
-	encoding.ssrc            = Ssrc;
 	encoding.scalabilityMode = "L1T3";
 
-	rtpParameters.mid        = "mid";
-	rtpParameters.rtcp.cname = "cname";
-	rtpParameters.codecs.emplace_back(codec);
-	rtpParameters.encodings.emplace_back(encoding);
+	const auto rtpParameters =
+	  rtpTypesHelpers::CreateRtpParameters("mid", { codec }, { encoding }, "cname");
 
 	flatbuffers::FlatBufferBuilder bufferBuilder;
 
 	const auto consumerIdOffset    = bufferBuilder.CreateString("consumerId");
 	const auto producerIdOffset    = bufferBuilder.CreateString("producerId");
 	const auto rtpParametersOffset = rtpParameters.FillBuffer(bufferBuilder);
-	const std::vector<flatbuffers::Offset<FBS::RtpParameters::RtpEncodingParameters>> consumableEncodings{
+	const std::vector<flatbuffers::Offset<FBS::RTC::RTP::Types::RtpEncodingParameters>> consumableEncodings{
 		encoding.FillBuffer(bufferBuilder)
 	};
 	const auto consumableEncodingsOffset = bufferBuilder.CreateVector(consumableEncodings);
 
-	auto consumeRequestBuilder = FBS::Transport::ConsumeRequestBuilder(bufferBuilder);
+	auto consumeRequestBuilder = FBS::RTC::TransportConsumeRequestBuilder(bufferBuilder);
 
 	consumeRequestBuilder.add_consumerId(consumerIdOffset);
 	consumeRequestBuilder.add_producerId(producerIdOffset);
-	consumeRequestBuilder.add_kind(FBS::RtpParameters::MediaKind::VIDEO);
+	consumeRequestBuilder.add_kind(FBS::RTC::RTP::Types::MediaKind::VIDEO);
 	consumeRequestBuilder.add_rtpParameters(rtpParametersOffset);
-	consumeRequestBuilder.add_type(FBS::RtpParameters::Type::SVC);
+	consumeRequestBuilder.add_type(FBS::RTC::RTP::Types::RtpParametersType::SVC);
 	consumeRequestBuilder.add_consumableRtpEncodings(consumableEncodingsOffset);
 	consumeRequestBuilder.add_paused(false);
 	consumeRequestBuilder.add_ignoreDtx(false);
@@ -491,11 +490,12 @@ SCENARIO("Consumer with SvcProducerStreamManager", "[rtp][consumer]")
 	bufferBuilder.Finish(consumeRequestBuilder.Finish());
 
 	const auto* const consumeRequest =
-	  flatbuffers::GetRoot<FBS::Transport::ConsumeRequest>(bufferBuilder.GetBufferPointer());
+	  flatbuffers::GetRoot<FBS::RTC::TransportConsumeRequest>(bufferBuilder.GetBufferPointer());
 
 	const auto consumer = std::make_unique<RTC::Consumer>(
 	  std::addressof(mockShared),
 	  consumeRequest->consumerId()->str(),
+	  "transportId",
 	  consumeRequest->producerId()->str(),
 	  std::addressof(listener),
 	  consumeRequest);

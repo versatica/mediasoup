@@ -130,7 +130,7 @@ namespace RTC
 			// The feedback reports on whoever sent last.
 			this->feedbackMediaSsrc = packet->GetSsrc();
 
-			this->incomingDataCounter.Update(packet);
+			this->incomingDataCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 		}
 
 		void TransportWideCcFeedbackGenerator::FillAndSendFeedback()

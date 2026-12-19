@@ -1,19 +1,18 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	AudioLevelObserver,
 	AudioLevelObserverVolume,
 	AudioLevelObserverEvents,
 	AudioLevelObserverObserver,
 	AudioLevelObserverObserverEvents,
+	AudioLevelObserver,
 } from './AudioLevelObserverTypes';
 import type { RtpObserver } from './RtpObserverTypes';
-import { RtpObserverImpl, RtpObserverConstructorOptions } from './RtpObserver';
-import type { Producer } from './ProducerTypes';
+import { RtpObserverConstructorOptions, RtpObserverImpl } from './RtpObserver';
 import type { AppData } from './types';
-import * as fbsUtils from './fbsUtils';
-import { Event, Notification } from './fbs/notification';
-import * as FbsAudioLevelObserver from './fbs/audio-level-observer';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { AudioLevelObserverVolumesNotification as FbsAudioLevelObserverVolumesNotification } from './fbs/rtc/audio-level-observer-volumes-notification';
 
 type AudioLevelObserverConstructorOptions<AudioLevelObserverAppData> =
 	RtpObserverConstructorOptions<AudioLevelObserverAppData>;
@@ -53,31 +52,25 @@ export class AudioLevelObserverImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.rtpObserverId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.AUDIOLEVELOBSERVER_VOLUMES: {
-						const notification =
-							new FbsAudioLevelObserver.VolumesNotification();
+					case FbsChannelNotificationBody.AudioLevelObserverVolumes: {
+						const notification = new FbsAudioLevelObserverVolumesNotification();
 
 						data!.body(notification);
 
-						// Get the corresponding Producer instance and remove entries with
-						// no Producer (it may have been closed in the meanwhile).
-						const volumes: AudioLevelObserverVolume[] = fbsUtils
-							.parseVector(notification, 'volumes', parseVolume)
-							.map(
-								({
-									producerId,
-									volume,
-								}: {
-									producerId: string;
-									volume: number;
-								}) => ({
-									producer: this.getProducerById(producerId)!,
-									volume,
-								})
-							)
-							.filter(({ producer }: { producer: Producer }) => producer);
+						const volumes: AudioLevelObserverVolume[] = [];
+
+						for (let i = 0; i < notification.volumesLength(); ++i) {
+							const entry = notification.volumes(i)!;
+							const producer = this.getProducerById(entry.producerId()!);
+
+							// Ignore entries with no Producer (it may have been closed in the
+							// meanwhile).
+							if (producer) {
+								volumes.push({ producer, volume: entry.volume() });
+							}
+						}
 
 						if (volumes.length > 0) {
 							this.safeEmit('volumes', volumes);
@@ -89,7 +82,7 @@ export class AudioLevelObserverImpl<
 						break;
 					}
 
-					case Event.AUDIOLEVELOBSERVER_SILENCE: {
+					case FbsChannelNotificationBody.AudioLevelObserverSilence: {
 						this.safeEmit('silence');
 
 						// Emit observer event.
@@ -114,14 +107,4 @@ export class AudioLevelObserverImpl<
 			);
 		});
 	}
-}
-
-function parseVolume(binary: FbsAudioLevelObserver.Volume): {
-	producerId: string;
-	volume: number;
-} {
-	return {
-		producerId: binary.producerId()!,
-		volume: binary.volume(),
-	};
 }

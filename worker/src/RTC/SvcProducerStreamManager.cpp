@@ -9,10 +9,10 @@ namespace RTC
 	/* Instance methods. */
 
 	SvcProducerStreamManager::SvcProducerStreamManager(
-	  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
+	  const std::vector<RTC::RTP::Types::RtpEncodingParameters>& consumableRtpEncodings,
 	  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-	  RTC::RTP::Media::Kind kind,
+	  RTC::RTP::Types::MediaKind kind,
 	  bool keyFrameSupported,
 	  Listener* listener,
 	  SharedInterface* shared)
@@ -206,7 +206,7 @@ namespace RTC
 				    : this->producerRtpStream->GetCumulativeBitrate(nowMs, spatialLayer, temporalLayer);
 
 				const RTC::BWE::BitrateAllocator::Candidate::BitrateOption option{
-					.bitrate = bitrate, .layers = { spatialLayer, temporalLayer }
+					.bitrate = bitrate, .layers = { .spatial = spatialLayer, .temporal = temporalLayer }
 				};
 
 				// Lowering the frame rate is only on offer within the lowest usable
@@ -426,7 +426,7 @@ namespace RTC
 		MS_TRACE();
 
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		const auto mappedSsrc = this->consumableRtpEncodings[0].ssrc;
+		const auto mappedSsrc = this->consumableRtpEncodings[0].ssrc.value();
 
 		this->listener->OnProducerStreamManagerKeyFrameRequested(mappedSsrc);
 	}

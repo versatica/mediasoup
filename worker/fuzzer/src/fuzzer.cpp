@@ -4,11 +4,11 @@
 #include "DepLibSRTP.hpp"
 #include "DepLibUV.hpp"
 #include "DepOpenSSL.hpp"
-#include "RTC/DtlsTransport.hpp"
+#include "RTC/DTLS/DtlsTransport.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
 #include "fuzzer/include/FuzzerUtils.hpp"
-#include "fuzzer/include/RTC/FuzzerDtlsTransport.hpp"
+#include "fuzzer/include/RTC/DTLS/FuzzerDtlsTransport.hpp"
 #include "fuzzer/include/RTC/FuzzerRateCalculator.hpp"
 #include "fuzzer/include/RTC/FuzzerSeqManager.hpp"
 #include "fuzzer/include/RTC/ICE/FuzzerStunPacket.hpp"
@@ -140,7 +140,7 @@ namespace
 		DepOpenSSL::ClassInit();
 		DepLibSRTP::ClassInit();
 		Utils::Crypto::ClassInit();
-		RTC::DtlsTransport::ClassInit();
+		RTC::DTLS::DtlsTransport::ClassInit();
 
 		return enabledFuzzers;
 	}
@@ -158,7 +158,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t len)
 
 	if (Enabled.dtls)
 	{
-		FuzzerRtcDtlsTransport::Fuzz(data, len);
+		FuzzerRtcDtlsDtlsTransport::Fuzz(data, len);
 	}
 
 	if (Enabled.sctp)

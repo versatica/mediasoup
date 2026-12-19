@@ -2,7 +2,7 @@
 #include "DepLibSRTP.hpp"
 #include "DepLibUV.hpp"
 #include "DepOpenSSL.hpp"
-#include "RTC/DtlsTransport.hpp"
+#include "RTC/DTLS/DtlsTransport.hpp"
 #include "Settings.hpp"
 #include "Utils.hpp"
 #include <uv.h>
@@ -54,7 +54,7 @@ int main(int argc, char* argv[])
 	DepOpenSSL::ClassInit();
 	DepLibSRTP::ClassInit();
 	Utils::Crypto::ClassInit();
-	RTC::DtlsTransport::ClassInit();
+	RTC::DTLS::DtlsTransport::ClassInit();
 
 	Catch::Session session;
 
@@ -68,7 +68,7 @@ int main(int argc, char* argv[])
 	// Free static stuff.
 	DepLibSRTP::ClassDestroy();
 	Utils::Crypto::ClassDestroy();
-	RTC::DtlsTransport::ClassDestroy();
+	RTC::DTLS::DtlsTransport::ClassDestroy();
 	DepLibUV::ClassDestroy();
 
 	return status;

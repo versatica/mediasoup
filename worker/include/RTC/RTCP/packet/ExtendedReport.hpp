@@ -4,8 +4,7 @@
 #include "common.hpp"
 #include "RTC/Serializable.hpp"
 #include "Utils.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -61,7 +60,7 @@ namespace RTC
 				/**
 				 * DLRR Report Block.
 				 */
-				DLRR = 5,
+				DLRR = 5
 			};
 
 			/**
@@ -78,7 +77,26 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& BlockTypeToString(BlockType blockType);
+			static constexpr std::string_view BlockTypeToString(BlockType blockType)
+			{
+				switch (blockType)
+				{
+					case BlockType::RRT:
+					{
+						return "RRT";
+					}
+
+					case BlockType::DLRR:
+					{
+						return "DLRR";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		protected:
 			/**
@@ -95,9 +113,6 @@ namespace RTC
 			 */
 			static bool IsExtendedReport(
 			  const uint8_t* buffer, size_t bufferLength, BlockType& blockType, size_t& extendedReportLength);
-
-		private:
-			static const ankerl::unordered_dense::map<BlockType, std::string> BlockType2String;
 
 		protected:
 			/**

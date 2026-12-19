@@ -8,27 +8,7 @@ namespace RTC
 {
 	namespace RtcLogger
 	{
-		const ankerl::unordered_dense::map<RtpPacket::DiscardReason, std::string>
-		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		  RtpPacket::DiscardReason2String = {
-			  { RtpPacket::DiscardReason::NONE,                                    "None"                        },
-			  { RtpPacket::DiscardReason::PRODUCER_NOT_FOUND,                      "ProducerNotFound"            },
-			  { RtpPacket::DiscardReason::RECV_RTP_STREAM_NOT_FOUND,               "RecvRtpStreamNotFound"       },
-			  { RtpPacket::DiscardReason::RECV_RTP_STREAM_DISCARDED,               "RecvRtpStreamDiscarded"      },
-			  { RtpPacket::DiscardReason::RECV_RTP_RTX_STREAM_DISCARDED,           "RecvRtpRtxStreamDiscarded"   },
-			  { RtpPacket::DiscardReason::CONSUMER_INACTIVE,                       "ConsumerInactive"            },
-			  { RtpPacket::DiscardReason::INVALID_TARGET_LAYER,                    "InvalidTargetLayer"          },
-			  { RtpPacket::DiscardReason::UNSUPPORTED_PAYLOAD_TYPE,                "UnsupportedPayloadType"      },
-			  { RtpPacket::DiscardReason::NOT_A_KEYFRAME,                          "NotAKeyframe"                },
-			  { RtpPacket::DiscardReason::EMPTY_PAYLOAD,                           "EmptyPayload"                },
-			  { RtpPacket::DiscardReason::SPATIAL_LAYER_MISMATCH,                  "SpatialLayerMismatch"        },
-			  { RtpPacket::DiscardReason::PACKET_PREVIOUS_TO_SPATIAL_LAYER_SWITCH,
-				 "PacketPreviousToSpatialLayerSwitch"                                                              },
-			  { RtpPacket::DiscardReason::DROPPED_BY_CODEC,                        "DroppedByCodec"              },
-			  { RtpPacket::DiscardReason::TOO_HIGH_TIMESTAMP_EXTRA_NEEDED,         "TooHighTimestampExtraNeeded" },
-			  { RtpPacket::DiscardReason::ALREADY_DROPPED_SEQ_NUMBER,              "AlreadyDroppedSeqNumber"     },
-			  { RtpPacket::DiscardReason::SEND_RTP_STREAM_DISCARDED,               "SendRtpStreamDiscarded"      }
-		};
+		/* Instance methods. */
 
 		void RtpPacket::Sent()
 		{
@@ -102,7 +82,7 @@ namespace RTC
 			jsonStr += ", \"discarded\": ";
 			jsonStr += this->discarded ? "true" : "false";
 			jsonStr += R"(, "discardReason": ")";
-			jsonStr += RtpPacket::DiscardReason2String.at(this->discardReason);
+			jsonStr += RtpPacket::DiscardReasonToString(this->discardReason);
 			jsonStr += "\"}";
 
 			MS_DUMP_CLEAN(0, "%s", jsonStr.c_str());

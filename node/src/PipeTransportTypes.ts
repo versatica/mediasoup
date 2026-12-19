@@ -1,22 +1,21 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
-	BaseTransportDump,
-	BaseTransportStats,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
 import type { Consumer } from './ConsumerTypes';
-import type { SrtpParameters } from './srtpParametersTypes';
+import type { SrtpParameters } from './srtpTypes';
 import type {
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type { Either, AppData } from './types';
 
 export type PipeTransportOptions<
@@ -131,15 +130,10 @@ export type PipeConsumerOptions<ConsumerAppData extends AppData = AppData> = {
 	appData?: ConsumerAppData;
 };
 
-export type PipeTransportDump = BaseTransportDump & {
+export type PipeTransportDump = TransportBaseDump & {
 	tuple: TransportTuple;
 	rtx: boolean;
 	srtpParameters?: SrtpParameters;
-};
-
-export type PipeTransportStat = BaseTransportStats & {
-	type: string;
-	tuple: TransportTuple;
 };
 
 export type PipeTransportEvents = TransportEvents & {
@@ -208,13 +202,6 @@ export interface PipeTransport<
 	 * @override
 	 */
 	dump(): Promise<PipeTransportDump>;
-
-	/**
-	 * Get PipeTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<PipeTransportStat[]>;
 
 	/**
 	 * Provide the PipeTransport remote parameters.

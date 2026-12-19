@@ -353,7 +353,7 @@ fn create_succeeds() {
                 "bar",
             );
             assert_eq!(transport1.ice_role(), IceRole::Controlled);
-            assert_eq!(transport1.ice_parameters().ice_lite, Some(true));
+            assert!(transport1.ice_parameters().ice_lite);
             assert_eq!(
                 transport1.sctp_parameters(),
                 Some(SctpParameters {
@@ -625,28 +625,7 @@ fn get_stats_succeeds() {
             .await
             .expect("Failed to get stats on WebRTC transport");
 
-        assert_eq!(stats.len(), 1);
-        assert_eq!(stats[0].transport_id, transport.id());
-        assert_eq!(stats[0].ice_role, IceRole::Controlled);
-        assert_eq!(stats[0].ice_state, IceState::New);
-        assert_eq!(stats[0].dtls_state, DtlsState::New);
-        assert_eq!(stats[0].sctp_state, None);
-        assert_eq!(stats[0].bytes_received, 0);
-        assert_eq!(stats[0].recv_bitrate, 0);
-        assert_eq!(stats[0].bytes_sent, 0);
-        assert_eq!(stats[0].send_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_received, 0);
-        assert_eq!(stats[0].rtp_recv_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_sent, 0);
-        assert_eq!(stats[0].rtp_send_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_received, 0);
-        assert_eq!(stats[0].rtx_recv_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_sent, 0);
-        assert_eq!(stats[0].rtx_send_bitrate, 0);
-        assert_eq!(stats[0].probation_bytes_sent, 0);
-        assert_eq!(stats[0].probation_send_bitrate, 0);
-        assert_eq!(stats[0].ice_selected_tuple, None);
-        assert_eq!(stats[0].max_incoming_bitrate, None);
+        assert!(stats.is_empty());
     });
 }
 

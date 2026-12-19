@@ -4,7 +4,7 @@
 #include "common.hpp"
 #include "handles/UdpSocketHandle.hpp"
 #include "RTC/PortManager.hpp"
-#include "RTC/Transport.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "SharedInterface.hpp"
 #include <string>
 
@@ -35,7 +35,7 @@ namespace RTC
 		  std::string& ip,
 		  const std::string& announcedAddress,
 		  uint16_t port,
-		  const RTC::Transport::SocketFlags& flags);
+		  const RTC::TransportTypes::SocketFlags& flags);
 
 		UdpSocket(
 		  Listener* listener,
@@ -44,7 +44,7 @@ namespace RTC
 		  const std::string& announcedAddress,
 		  uint16_t minPort,
 		  uint16_t maxPort,
-		  const RTC::Transport::SocketFlags& flags,
+		  const RTC::TransportTypes::SocketFlags& flags,
 		  RTC::PortManager::PortRangeKey& portRangeKey);
 
 		~UdpSocket() override;

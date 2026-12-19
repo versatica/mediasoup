@@ -11,6 +11,10 @@
 - `ListenInfo`: Add `tcp_validation_timeout_ms` (default 10000): Time given to an accepted TCP connection to become an ICE tuple before it is closed, 0 disables it, ignored in UDP listen infos ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
 - Fix MID extension usage when consuming with `pipe: true` ([PR #2115](https://github.com/versatica/mediasoup/pull/2115)).
 - Worker: Fix, consider subchannel overhead in pipe transports ([PR #2112](https://github.com/versatica/mediasoup/pull/2112)).
+- **Breaking change:** New stats ([PR #2116](https://github.com/versatica/mediasoup/pull/2116)).
+- Huge types refactor ([PR #2120](https://github.com/versatica/mediasoup/pull/2120)).
+  - **Breaking change:** New stats TODO.
+  - TODO.
 
 ### 0.36.0
 

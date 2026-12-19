@@ -11,15 +11,19 @@
 #include "RTC/BWE/ReceiverTransportCongestionController.hpp"
 #include "RTC/BWE/SenderTransportCongestionController.hpp"
 #include "RTC/Consumer.hpp"
+#include "RTC/DTLS/DtlsTypes.hpp"
 #include "RTC/DataConsumer.hpp"
 #include "RTC/DataProducer.hpp"
+#include "RTC/ICE/IceTypes.hpp"
 #include "RTC/Producer.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "RTC/RTP/RtpStreamSend.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/RateCalculator.hpp"
 #include "RTC/RemoteCaptureTimeEstimator.hpp"
 #include "RTC/RtpListener.hpp"
@@ -28,12 +32,17 @@
 #include "RTC/SCTP/public/AssociationListenerInterface.hpp"
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
+#include "RTC/SRTP/SrtpTypes.hpp"
 #include "RTC/SctpListener.hpp"
+#include "RTC/StatsCollector.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/transport.h>
+#include <FBS/RTC/Transport.h>
 #ifdef MS_RTC_LOGGER_SEND_BURST
 #include "RTC/RtcLogger/SendBurst.hpp"
 #endif
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <span>
 #include <string>
@@ -150,39 +159,6 @@ namespace RTC
 			virtual void OnTransportListenServerClosed(RTC::Transport* transport) = 0;
 		};
 
-	public:
-		struct SocketFlags
-		{
-			bool ipv6Only{ false };
-			bool udpReusePort{ false };
-		};
-
-	public:
-		struct PortRange
-		{
-			uint16_t min{ 0 };
-			uint16_t max{ 0 };
-		};
-
-	public:
-		struct ListenInfo
-		{
-			std::string ip;
-			std::string announcedAddress;
-			uint16_t port{ 0 };
-			PortRange portRange;
-			SocketFlags flags;
-			uint32_t sendBufferSize{ 0 };
-			uint32_t recvBufferSize{ 0 };
-		};
-
-	private:
-		struct TraceEventTypes
-		{
-			bool probation{ false };
-			bool bwe{ false };
-		};
-
 	private:
 		/**
 		 * RTCP Receiver Reference Time Extended Report received from a remote
@@ -201,6 +177,28 @@ namespace RTC
 			int64_t receivedAtUs;
 		};
 
+	protected:
+		/**
+		 * Transport stats that depend on the kind of transport. Fields that do not
+		 * apply stay empty.
+		 */
+		struct PerTransportStats
+		{
+			std::optional<RTC::ICE::Types::IceRole> iceRole;
+			std::optional<std::string_view> iceLocalUsernameFragment;
+			std::optional<RTC::ICE::Types::IceState> iceState;
+			std::optional<std::string_view> selectedTupleId;
+			std::optional<uint32_t> selectedTupleChanges;
+			std::optional<RTC::DTLS::Types::DtlsState> dtlsState;
+			std::optional<RTC::DTLS::Types::DtlsRole> dtlsRole;
+			std::optional<RTC::DTLS::Types::DtlsVersion> tlsVersion;
+			std::optional<std::string_view> dtlsCipher;
+			std::optional<std::string_view> tlsGroup;
+			std::optional<std::string_view> localCertificateId;
+			std::optional<std::string_view> remoteCertificateId;
+			std::optional<RTC::SRTP::Types::SrtpCryptoSuite> srtpCipher;
+		};
+
 	public:
 		/**
 		 * @param requireSctpStateCookieAuthentication - Whether the SCTP association
@@ -217,7 +215,7 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::Transport::Options* options,
+		  const FBS::RTC::TransportOptions* options,
 		  bool requireSctpStateCookieAuthentication,
 		  size_t maxSubchannelsHeaderLen);
 
@@ -227,12 +225,6 @@ namespace RTC
 		void CloseProducersAndConsumers();
 
 		void ListenServerClosed();
-
-		flatbuffers::Offset<FBS::Transport::Dump> FillBufferBase(
-		  flatbuffers::FlatBufferBuilder& builder) const;
-
-		flatbuffers::Offset<FBS::Transport::Stats> FillBufferStatsBase(
-		  flatbuffers::FlatBufferBuilder& builder);
 
 	public:
 		// Methods inherited from Channel::ChannelSocket::RequestHandler.
@@ -245,6 +237,16 @@ namespace RTC
 		void HandleNotification(Channel::ChannelNotification* notification) override;
 
 	protected:
+		flatbuffers::Offset<FBS::RTC::TransportBaseDump> FillBufferBase(
+		  flatbuffers::FlatBufferBuilder& builder) const;
+
+		/**
+		 * Adds the stats objects common to every transport. A subclass with stats
+		 * objects of its own overrides it, calls this one and adds them.
+		 */
+		virtual void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector);
+
 		/**
 		 * Must be called from the subclass.
 		 */
@@ -263,17 +265,19 @@ namespace RTC
 		 */
 		virtual void PacketOverheadChanged() final;
 
-		virtual void DataReceived(size_t len) final
-		{
-			this->recvTransmission.Update(len, this->shared->GetTimeMs());
-		}
+		virtual void PacketReceived(size_t len) final;
 
-		virtual void DataSent(size_t len) final
-		{
-			this->sendTransmission.Update(len, this->shared->GetTimeMs());
-		}
+		virtual void PacketSent(size_t len) final;
 
 		virtual void ReceiveRtpPacket(RTC::RTP::Packet* packet, int64_t receivedAtUs) final;
+
+		/**
+		 * Count a received SRTP packet that failed to be decrypted in the stream of
+		 * the Producer it belongs to, if any.
+		 *
+		 * @param packet - The packet as received. Its RTP header is not encrypted.
+		 */
+		virtual void ReceiveRtpPacketFailedDecryption(const RTC::RTP::Packet* packet) final;
 
 		virtual void ReceiveRtcpCompoundPacket(
 		  const RTC::RTCP::CompoundPacket* compoundPacket, int64_t receivedAtUs) final;
@@ -291,34 +295,34 @@ namespace RTC
 		virtual bool IsPipe() const = 0;
 
 		virtual RTC::Producer* AssertAndGetProducerById(
-		  const std::string& producerId, const std::string& method) const final;
+		  const std::string& producerId, std::string_view method) const final;
 
 		virtual RTC::Consumer* AssertAndGetConsumerById(
-		  const std::string& consumerId, const std::string& method) const final;
+		  const std::string& consumerId, std::string_view method) const final;
 
 		virtual RTC::Consumer* GetConsumerByMediaSsrc(uint32_t ssrc) const final;
 
 		virtual RTC::Consumer* GetConsumerByRtxSsrc(uint32_t ssrc) const final;
 
 		virtual RTC::DataProducer* AssertAndGetDataProducerById(
-		  const std::string& dataProducerId, const std::string& method) const final;
+		  const std::string& dataProducerId, std::string_view method) const final;
 
 		virtual RTC::DataConsumer* AssertAndGetDataConsumerById(
-		  const std::string& dataConsumerId, const std::string& method) const final;
+		  const std::string& dataConsumerId, std::string_view method) const final;
 
 		virtual RTC::DataConsumer* GetSctpDataConsumerByStreamId(uint16_t streamId) const final;
 
-		virtual void CheckNoProducer(const std::string& producerId, const std::string& method) const final;
+		virtual void CheckNoProducer(const std::string& producerId, std::string_view method) const final;
 
-		virtual void CheckNoConsumer(const std::string& consumerId, const std::string& method) const final;
+		virtual void CheckNoConsumer(const std::string& consumerId, std::string_view method) const final;
 
 		virtual void CheckNoDataProducer(
-		  const std::string& dataProducerId, const std::string& method) const final;
+		  const std::string& dataProducerId, std::string_view method) const final;
 
 		virtual void CheckNoDataConsumer(
-		  const std::string& dataConsumerId, const std::string& method) const final;
+		  const std::string& dataConsumerId, std::string_view method) const final;
 
-		virtual void CheckNoSctpDataConsumer(uint16_t streamId, const std::string& method) const final;
+		virtual void CheckNoSctpDataConsumer(uint16_t streamId, std::string_view method) const final;
 
 		virtual bool IsConnected() const = 0;
 
@@ -335,6 +339,20 @@ namespace RTC
 		 *   `PacketOverheadChanged()`.
 		 */
 		virtual size_t GetPacketOverhead() const = 0;
+
+		/**
+		 * Bytes that protecting a received RTP packet added to it (the SRTP
+		 * authentication tag), or 0 if received RTP is not protected.
+		 */
+		virtual size_t GetRecvRtpTrailerLength() const = 0;
+
+		/**
+		 * Bytes that protecting a sent RTP packet adds to it (the SRTP
+		 * authentication tag), or 0 if sent RTP is not protected.
+		 */
+		virtual size_t GetSendRtpTrailerLength() const = 0;
+
+		virtual void FillPerTransportStats(PerTransportStats& perTransportStats) const = 0;
 
 		virtual void SendRtpPacket(
 		  RTC::Consumer* consumer, RTC::RTP::Packet* packet, onSendCallback cb = {}) = 0;
@@ -413,16 +431,10 @@ namespace RTC
 	public:
 		// Pure virtual methods inherited from RTC::Producer::Listener.
 
-		void OnProducerReceiveData(RTC::Producer* /*producer*/, size_t len) override
-		{
-			DataReceived(len);
-		}
+		void OnProducerPacketReceived(RTC::Producer* producer, size_t len) override;
 
 		void OnProducerReceiveRtpPacket(
-		  RTC::Producer* /*producer*/, RTC::RTP::Packet* packet, int64_t receivedAtUs) override
-		{
-			ReceiveRtpPacket(packet, receivedAtUs);
-		}
+		  RTC::Producer* producer, RTC::RTP::Packet* packet, int64_t receivedAtUs) override;
 
 		void OnProducerPaused(RTC::Producer* producer) override;
 
@@ -460,9 +472,15 @@ namespace RTC
 	public:
 		// Pure virtual methods inherited from RTC::Consumer::Listener.
 
-		void OnConsumerSendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) override;
+		void OnConsumerSendRtpPacket(
+		  RTC::Consumer* consumer,
+		  RTC::RTP::Packet* packet,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend) override;
 
-		void OnConsumerRetransmitRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet) override;
+		void OnConsumerRetransmitRtpPacket(
+		  RTC::Consumer* consumer,
+		  RTC::RTP::Packet* packet,
+		  const std::shared_ptr<RTC::RTP::RtpStreamSend::DiscardedOnSend>& discardedOnSend) override;
 
 		void OnConsumerKeyFrameRequested(RTC::Consumer* consumer, uint32_t mappedSsrc) override;
 
@@ -473,10 +491,7 @@ namespace RTC
 	public:
 		// Pure virtual methods inherited from RTC::DataProducer::Listener.
 
-		void OnDataProducerReceiveData(RTC::DataProducer* /*dataProducer*/, size_t len) override
-		{
-			DataReceived(len);
-		}
+		void OnDataProducerPacketReceived(RTC::DataProducer* dataProducer, size_t len) override;
 
 		void OnDataProducerMessageReceived(
 		  RTC::DataProducer* dataProducer,
@@ -576,6 +591,10 @@ namespace RTC
 
 	public:
 		const std::string id;
+		/**
+		 * Id of the transport stats object.
+		 */
+		const std::string statsId;
 
 	protected:
 		SharedInterface* const shared;
@@ -610,16 +629,55 @@ namespace RTC
 		 */
 		const bool direct;
 		bool isDestroying{ false };
-		RTC::RTP::ExtensionMapping recvRtpExtensionMapping;
+		RTC::RTP::Types::ExtensionMapping recvRtpExtensionMapping;
 		RTC::RtpListener rtpListener;
 		RTC::SctpListener sctpListener;
+		/**
+		 * Packets received: RTP, RTCP, DTLS and SCTP. A packet is a UDP datagram or
+		 * a framed TCP message, whatever it carries. Without network, an RTP or RTCP
+		 * packet or a data message received through the API. STUN and unknown
+		 * packets are not counted.
+		 */
+		uint64_t packetsReceived{ 0 };
+		/**
+		 * Packets sent: RTP, RTCP, DTLS and SCTP. A packet is a UDP datagram or a
+		 * framed TCP message, whatever it carries. Without network, an RTP or RTCP
+		 * packet or a data message sent through the API. STUN is not counted.
+		 */
+		uint64_t packetsSent{ 0 };
+		/**
+		 * Bytes and bitrate of the same packets as `packetsReceived`.
+		 */
 		RTC::RateCalculator recvTransmission;
+		/**
+		 * Bytes and bitrate of the same packets as `packetsSent`.
+		 */
 		RTC::RateCalculator sendTransmission;
-		RTC::RtpDataCounter recvRtpTransmission;
-		RTC::RtpDataCounter sendRtpTransmission;
-		RTC::RtpDataCounter recvRtxTransmission;
-		RTC::RtpDataCounter sendRtxTransmission;
-		RTC::RtpDataCounter sendProbationTransmission;
+		/**
+		 * RTP media packets accepted by a Producer, retransmissions excluded. Whole
+		 * packet (header and padding included), SRTP tag included.
+		 */
+		RTC::RTP::RtpRateCalculator recvRtpTransmission;
+		/**
+		 * RTP media packets sent by a Consumer, retransmissions and probation
+		 * excluded. Whole packet (header and padding included), SRTP tag included.
+		 */
+		RTC::RTP::RtpRateCalculator sendRtpTransmission;
+		/**
+		 * RTP retransmissions accepted by a Producer, with or without RTX. Whole
+		 * packet (header and padding included), SRTP tag included.
+		 */
+		RTC::RTP::RtpRateCalculator recvRetransmittedRtpTransmission;
+		/**
+		 * RTP retransmissions sent by a Consumer, with or without RTX. Whole packet
+		 * (header and padding included), SRTP tag included.
+		 */
+		RTC::RTP::RtpRateCalculator sendRetransmittedRtpTransmission;
+		/**
+		 * RTP probation packets sent by the BWE. Whole packet (header and padding
+		 * included), SRTP tag included.
+		 */
+		RTC::RTP::RtpRateCalculator sendRtpProbationTransmission;
 		/**
 		 * Shares the available outgoing bitrate out among the Consumers.
 		 */
@@ -661,7 +719,7 @@ namespace RTC
 		 * For SCTP capable transports.
 		 */
 		const size_t sctpPerStreamSendQueueLimit;
-		TraceEventTypes traceEventTypes;
+		RTC::TransportTypes::TraceEventTypes traceEventTypes;
 #ifdef MS_RTC_LOGGER_SEND_BURST
 		RTC::RtcLogger::SendBurst sendBurstLogger;
 		const std::unique_ptr<TimerHandleInterface> sendBurstLoggerTimer;

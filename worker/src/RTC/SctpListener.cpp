@@ -10,21 +10,21 @@ namespace RTC
 {
 	/* Instance methods. */
 
-	flatbuffers::Offset<FBS::Transport::SctpListener> SctpListener::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::SctpListenerDump> SctpListener::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
 		// Add streamIdTable.
-		std::vector<flatbuffers::Offset<FBS::Common::Uint16String>> streamIdTable;
+		std::vector<flatbuffers::Offset<FBS::RTC::SctpListenerStreamIdEntry>> streamIdTable;
 
 		for (const auto& [streamId, dataProducer] : this->streamIdTable)
 		{
 			streamIdTable.emplace_back(
-			  FBS::Common::CreateUint16StringDirect(builder, streamId, dataProducer->id.c_str()));
+			  FBS::RTC::CreateSctpListenerStreamIdEntryDirect(builder, streamId, dataProducer->id.c_str()));
 		}
 
-		return FBS::Transport::CreateSctpListenerDirect(builder, std::addressof(streamIdTable));
+		return FBS::RTC::CreateSctpListenerDumpDirect(builder, std::addressof(streamIdTable));
 	}
 
 	void SctpListener::AddDataProducer(RTC::DataProducer* dataProducer)

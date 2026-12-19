@@ -4,7 +4,8 @@
 #include "common.hpp"
 // TODO: We should have a ChannelSocketInterface class instead.
 #include "channel/ChannelSocket.hpp"
-#include <FBS/worker.h>
+#include <FBS/channel/ChannelMessageRegistrator.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 
@@ -16,7 +17,7 @@ namespace Channel
 		virtual ~ChannelMessageRegistratorInterface() = default;
 
 	public:
-		virtual flatbuffers::Offset<FBS::Worker::ChannelMessageHandlers> FillBuffer(
+		virtual flatbuffers::Offset<FBS::Channel::ChannelMessageRegistratorDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) = 0;
 
 		virtual void RegisterHandler(

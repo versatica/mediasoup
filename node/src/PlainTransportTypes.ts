@@ -1,21 +1,20 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
 	TransportListenInfo,
 	TransportListenIp,
 	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
-	BaseTransportDump,
-	BaseTransportStats,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
-import type { SrtpParameters, SrtpCryptoSuite } from './srtpParametersTypes';
+import type { SrtpCryptoSuite, SrtpParameters } from './srtpTypes';
 import type {
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
+} from './sctpTypes';
 import type { Either, AppData } from './types';
 
 export type PlainTransportOptions<
@@ -160,20 +159,12 @@ type PlainTransportListenIp = {
 	port?: number;
 };
 
-export type PlainTransportDump = BaseTransportDump & {
+export type PlainTransportDump = TransportBaseDump & {
 	rtcpMux: boolean;
 	comedia: boolean;
 	tuple: TransportTuple;
 	rtcpTuple?: TransportTuple;
 	srtpParameters?: SrtpParameters;
-};
-
-export type PlainTransportStat = BaseTransportStats & {
-	type: string;
-	rtcpMux: boolean;
-	comedia: boolean;
-	tuple: TransportTuple;
-	rtcpTuple?: TransportTuple;
 };
 
 export type PlainTransportEvents = TransportEvents & {
@@ -251,13 +242,6 @@ export interface PlainTransport<
 	 * @override
 	 */
 	dump(): Promise<PlainTransportDump>;
-
-	/**
-	 * Get PlainTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<PlainTransportStat[]>;
 
 	/**
 	 * Provide the PlainTransport remote parameters.

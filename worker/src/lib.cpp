@@ -10,8 +10,8 @@
 #include "DepOpenSSL.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/DtlsTransport.hpp"
-#include "RTC/SrtpSession.hpp"
+#include "RTC/DTLS/DtlsTransport.hpp"
+#include "RTC/SRTP/SrtpSession.hpp"
 #include "Settings.hpp"
 #include "Shared.hpp"
 #include "Utils.hpp"
@@ -160,8 +160,8 @@ extern "C" int mediasoup_worker_run(
 		depLibSrtpInitialized = true;
 #endif
 		Utils::Crypto::ClassInit();
-		RTC::DtlsTransport::ClassInit();
-		RTC::SrtpSession::ClassInit();
+		RTC::DTLS::DtlsTransport::ClassInit();
+		RTC::SRTP::SrtpSession::ClassInit();
 
 		// Ignore some signals.
 		ignoreSignals();
@@ -176,7 +176,7 @@ extern "C" int mediasoup_worker_run(
 		// Free static stuff.
 		DepLibSRTP::ClassDestroy();
 		Utils::Crypto::ClassDestroy();
-		RTC::DtlsTransport::ClassDestroy();
+		RTC::DTLS::DtlsTransport::ClassDestroy();
 		DepLibUV::ClassDestroy();
 
 		return 0;
@@ -198,7 +198,7 @@ extern "C" int mediasoup_worker_run(
 		}
 
 		Utils::Crypto::ClassDestroy();
-		RTC::DtlsTransport::ClassDestroy();
+		RTC::DTLS::DtlsTransport::ClassDestroy();
 		DepLibUV::ClassDestroy();
 
 		// 40 is a custom exit code to notify "unknown error" caller.

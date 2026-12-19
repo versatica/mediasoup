@@ -15,6 +15,7 @@ use mediasoup_types::rtp_parameters::{
     RtpHeaderExtensionDirection, RtpHeaderExtensionParameters, RtpHeaderExtensionUri,
     RtpParameters,
 };
+use mediasoup_types::stats::{DataConsumerStats, DataProducerStats};
 use parking_lot::Mutex;
 use std::borrow::Cow;
 use std::env;
@@ -143,23 +144,7 @@ fn get_stats_succeeds() {
             .await
             .expect("Failed to get stats on Direct transport");
 
-        assert_eq!(stats.len(), 1);
-
-        assert_eq!(stats[0].transport_id, transport.id());
-        assert_eq!(stats[0].bytes_received, 0);
-        assert_eq!(stats[0].recv_bitrate, 0);
-        assert_eq!(stats[0].bytes_sent, 0);
-        assert_eq!(stats[0].send_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_received, 0);
-        assert_eq!(stats[0].rtp_recv_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_sent, 0);
-        assert_eq!(stats[0].rtp_send_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_received, 0);
-        assert_eq!(stats[0].rtx_recv_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_sent, 0);
-        assert_eq!(stats[0].rtx_send_bitrate, 0);
-        assert_eq!(stats[0].probation_bytes_sent, 0);
-        assert_eq!(stats[0].probation_send_bitrate, 0);
+        assert!(stats.is_empty());
     });
 }
 
@@ -322,10 +307,19 @@ fn send_succeeds() {
                 .expect("Failed to get stats on data producer");
 
             assert_eq!(stats.len(), 1);
-            assert_eq!(&stats[0].label, data_producer.label());
-            assert_eq!(&stats[0].protocol, data_producer.protocol());
-            assert_eq!(stats[0].messages_received, num_messages as u64);
-            assert_eq!(stats[0].bytes_received, sent_message_bytes as u64);
+            assert_eq!(
+                stats,
+                vec![DataProducerStats {
+                    id: stats[0].id.clone(),
+                    timestamp: stats[0].timestamp,
+                    label: data_producer.label().clone(),
+                    protocol: data_producer.protocol().clone(),
+                    sctp_stream_id: None,
+                    sctp_state: None,
+                    messages_received: num_messages as u64,
+                    bytes_received: sent_message_bytes as u64,
+                }]
+            );
         }
 
         {
@@ -335,15 +329,19 @@ fn send_succeeds() {
                 .expect("Failed to get stats on data consumer");
 
             assert_eq!(stats.len(), 1);
-            assert_eq!(&stats[0].label, data_consumer.label());
-            assert_eq!(&stats[0].protocol, data_consumer.protocol());
             assert_eq!(
-                stats[0].messages_sent,
-                expected_received_num_messages as u64
-            );
-            assert_eq!(
-                stats[0].bytes_sent,
-                recv_message_bytes.load(Ordering::SeqCst) as u64,
+                stats,
+                vec![DataConsumerStats {
+                    id: stats[0].id.clone(),
+                    timestamp: stats[0].timestamp,
+                    label: data_consumer.label().clone(),
+                    protocol: data_consumer.protocol().clone(),
+                    sctp_stream_id: None,
+                    sctp_state: None,
+                    messages_sent: expected_received_num_messages as u64,
+                    bytes_sent: recv_message_bytes.load(Ordering::SeqCst) as u64,
+                    buffered_amount: 0,
+                }]
             );
         }
     });

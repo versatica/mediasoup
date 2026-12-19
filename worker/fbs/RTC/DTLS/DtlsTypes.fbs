@@ -1,0 +1,41 @@
+namespace FBS.RTC.DTLS.Types;
+
+enum DtlsState: uint8 {
+    NEW = 0,
+    CONNECTING,
+    CONNECTED,
+    FAILED,
+    CLOSED
+}
+
+enum DtlsRole: uint8 {
+    AUTO = 0,
+    CLIENT,
+    SERVER
+}
+
+enum DtlsFingerprintAlgorithm: uint8 {
+    SHA1 = 0,
+    SHA224,
+    SHA256,
+    SHA384,
+    SHA512
+}
+
+table DtlsFingerprint {
+    algorithm: DtlsFingerprintAlgorithm;
+    value: string (required);
+}
+
+table DtlsParameters {
+    fingerprints: [DtlsFingerprint] (required);
+    role: DtlsRole = AUTO;
+}
+
+table DtlsCertificateStats {
+    id: string (required);
+    timestamp: int64;
+    fingerprint: string (required);
+    fingerprint_algorithm: DtlsFingerprintAlgorithm;
+    base64_certificate: string (required);
+}

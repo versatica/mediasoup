@@ -17,10 +17,10 @@ namespace RTC
 	/* Instance methods. */
 
 	SimulcastProducerStreamManager::SimulcastProducerStreamManager(
-	  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
+	  const std::vector<RTC::RTP::Types::RtpEncodingParameters>& consumableRtpEncodings,
 	  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-	  RTC::RTP::Media::Kind kind,
+	  RTC::RTP::Types::MediaKind kind,
 	  bool keyFrameSupported,
 	  Listener* listener,
 	  SharedInterface* shared)
@@ -41,7 +41,7 @@ namespace RTC
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			const auto& encoding = this->consumableRtpEncodings[idx];
 
-			this->mapMappedSsrcSpatialLayer[encoding.ssrc] = static_cast<int16_t>(idx);
+			this->mapMappedSsrcSpatialLayer[encoding.ssrc.value()] = static_cast<int16_t>(idx);
 		}
 
 		this->producerRtpStreams.resize(this->consumableRtpEncodings.size(), nullptr);
@@ -311,7 +311,7 @@ namespace RTC
 				// costs its temporal layers up to this one and nothing else.
 				const RTC::BWE::BitrateAllocator::Candidate::BitrateOption option{
 					.bitrate = producerRtpStream->GetCumulativeTemporalLayerBitrate(nowMs, 0, temporalLayer),
-					.layers  = { spatialLayer, temporalLayer }
+					.layers  = { .spatial = spatialLayer, .temporal = temporalLayer }
 				};
 
 				// Lowering the frame rate is only on offer within the lowest usable
@@ -797,7 +797,7 @@ namespace RTC
 		if (producerTargetRtpStream)
 		{
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-			const auto mappedSsrc = this->consumableRtpEncodings[this->targetLayers.spatial].ssrc;
+			const auto mappedSsrc = this->consumableRtpEncodings[this->targetLayers.spatial].ssrc.value();
 
 			this->listener->OnProducerStreamManagerKeyFrameRequested(mappedSsrc);
 		}
@@ -805,7 +805,7 @@ namespace RTC
 		if (producerCurrentRtpStream && producerCurrentRtpStream != producerTargetRtpStream)
 		{
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-			const auto mappedSsrc = this->consumableRtpEncodings[this->currentSpatialLayer].ssrc;
+			const auto mappedSsrc = this->consumableRtpEncodings[this->currentSpatialLayer].ssrc.value();
 
 			this->listener->OnProducerStreamManagerKeyFrameRequested(mappedSsrc);
 		}
@@ -823,7 +823,7 @@ namespace RTC
 		}
 
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		const auto mappedSsrc = this->consumableRtpEncodings[this->targetLayers.spatial].ssrc;
+		const auto mappedSsrc = this->consumableRtpEncodings[this->targetLayers.spatial].ssrc.value();
 
 		this->listener->OnProducerStreamManagerKeyFrameRequested(mappedSsrc);
 	}
@@ -840,7 +840,7 @@ namespace RTC
 		}
 
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		const auto mappedSsrc = this->consumableRtpEncodings[this->currentSpatialLayer].ssrc;
+		const auto mappedSsrc = this->consumableRtpEncodings[this->currentSpatialLayer].ssrc.value();
 
 		this->listener->OnProducerStreamManagerKeyFrameRequested(mappedSsrc);
 	}

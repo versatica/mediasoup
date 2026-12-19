@@ -101,8 +101,8 @@
 // headers they need are re-exported to them.
 // IWYU pragma: begin_exports
 #include "channel/ChannelSocket.hpp"
-#include "LogLevel.hpp"
 #include "Settings.hpp"
+#include "WorkerTypes.hpp"
 #include <cstdio>    // std::snprintf(), std::fprintf(), std::fflush(), stdout, stderr
 #include <cstdlib>   // std::abort()
 #include <cstring>   // std::strchr()
@@ -198,7 +198,7 @@ public:
 #define MS_TRACE()                                                                                 \
 	do                                                                                               \
 	{                                                                                                \
-		if (Settings::configuration.logLevel == LogLevel::LOG_DEBUG)                                   \
+		if (Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG)                          \
 		{                                                                                              \
 			const int loggerWritten =                                                                    \
 			  std::snprintf(Logger::buffer, Logger::BufferSize, "D(trace) " _MS_LOG_STR, _MS_LOG_ARG);   \
@@ -210,7 +210,7 @@ public:
 #define MS_TRACE_STD()                                                                             \
 	do                                                                                               \
 	{                                                                                                \
-		if (Settings::configuration.logLevel == LogLevel::LOG_DEBUG)                                   \
+		if (Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG)                          \
 		{                                                                                              \
 			std::fprintf(stdout, "(trace) " _MS_LOG_STR _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG);        \
 			std::fflush(stdout);                                                                         \
@@ -226,15 +226,15 @@ public:
 #endif
 
 #define MS_HAS_DEBUG_TAG(tag)                                                                      \
-	(Settings::configuration.logLevel == LogLevel::LOG_DEBUG && _MS_TAG_ENABLED(tag))
+	(Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG && _MS_TAG_ENABLED(tag))
 
 #define MS_HAS_WARN_TAG(tag)                                                                       \
-	(Settings::configuration.logLevel >= LogLevel::LOG_WARN && _MS_TAG_ENABLED(tag))
+	(Settings::configuration.logLevel >= ::Types::LogLevel::LOG_WARN && _MS_TAG_ENABLED(tag))
 
 #define MS_DEBUG_TAG(tag, desc, ...)                                                                \
 	do                                                                                                \
 	{                                                                                                 \
-		if (Settings::configuration.logLevel == LogLevel::LOG_DEBUG && _MS_TAG_ENABLED(tag))            \
+		if (Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG && _MS_TAG_ENABLED(tag))   \
 		{                                                                                               \
 			const int loggerWritten = std::snprintf(                                                      \
 			  Logger::buffer, Logger::BufferSize, "D" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__); \
@@ -246,7 +246,7 @@ public:
 #define MS_DEBUG_TAG_STD(tag, desc, ...)                                                           \
 	do                                                                                               \
 	{                                                                                                \
-		if (Settings::configuration.logLevel == LogLevel::LOG_DEBUG && _MS_TAG_ENABLED(tag))           \
+		if (Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG && _MS_TAG_ENABLED(tag))  \
 		{                                                                                              \
 			std::fprintf(                                                                                \
 			  stdout, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);     \
@@ -257,7 +257,7 @@ public:
 #define MS_WARN_TAG(tag, desc, ...)                                                                 \
 	do                                                                                                \
 	{                                                                                                 \
-		if (Settings::configuration.logLevel >= LogLevel::LOG_WARN && _MS_TAG_ENABLED(tag))             \
+		if (Settings::configuration.logLevel >= ::Types::LogLevel::LOG_WARN && _MS_TAG_ENABLED(tag))    \
 		{                                                                                               \
 			const int loggerWritten = std::snprintf(                                                      \
 			  Logger::buffer, Logger::BufferSize, "W" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__); \
@@ -269,7 +269,7 @@ public:
 #define MS_WARN_TAG_STD(tag, desc, ...)                                                            \
 	do                                                                                               \
 	{                                                                                                \
-		if (Settings::configuration.logLevel >= LogLevel::LOG_WARN && _MS_TAG_ENABLED(tag))            \
+		if (Settings::configuration.logLevel >= ::Types::LogLevel::LOG_WARN && _MS_TAG_ENABLED(tag))   \
 		{                                                                                              \
 			std::fprintf(                                                                                \
 			  stderr, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);     \
@@ -277,50 +277,50 @@ public:
 		}                                                                                              \
 	} while (false)
 
-#define MS_DEBUG_2TAGS(tag1, tag2, desc, ...)                                                       \
-	do                                                                                                \
-	{                                                                                                 \
-		if (Settings::configuration.logLevel == LogLevel::LOG_DEBUG && _MS_TAG_ENABLED_2(tag1, tag2))   \
-		{                                                                                               \
-			const int loggerWritten = std::snprintf(                                                      \
-			  Logger::buffer, Logger::BufferSize, "D" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__); \
-                                                                                                    \
-			Logger::channel->SendLog(Logger::buffer, static_cast<uint32_t>(loggerWritten));               \
-		}                                                                                               \
+#define MS_DEBUG_2TAGS(tag1, tag2, desc, ...)                                                              \
+	do                                                                                                       \
+	{                                                                                                        \
+		if (Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG && _MS_TAG_ENABLED_2(tag1, tag2)) \
+		{                                                                                                      \
+			const int loggerWritten = std::snprintf(                                                             \
+			  Logger::buffer, Logger::BufferSize, "D" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__);        \
+                                                                                                           \
+			Logger::channel->SendLog(Logger::buffer, static_cast<uint32_t>(loggerWritten));                      \
+		}                                                                                                      \
 	} while (false)
 
-#define MS_DEBUG_2TAGS_STD(tag1, tag2, desc, ...)                                                  \
-	do                                                                                               \
-	{                                                                                                \
-		if (Settings::configuration.logLevel == LogLevel::LOG_DEBUG && _MS_TAG_ENABLED_2(tag1, tag2))  \
-		{                                                                                              \
-			std::fprintf(                                                                                \
-			  stdout, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);     \
-			std::fflush(stdout);                                                                         \
-		}                                                                                              \
+#define MS_DEBUG_2TAGS_STD(tag1, tag2, desc, ...)                                                          \
+	do                                                                                                       \
+	{                                                                                                        \
+		if (Settings::configuration.logLevel == ::Types::LogLevel::LOG_DEBUG && _MS_TAG_ENABLED_2(tag1, tag2)) \
+		{                                                                                                      \
+			std::fprintf(                                                                                        \
+			  stdout, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);             \
+			std::fflush(stdout);                                                                                 \
+		}                                                                                                      \
 	} while (false)
 
-#define MS_WARN_2TAGS(tag1, tag2, desc, ...)                                                        \
-	do                                                                                                \
-	{                                                                                                 \
-		if (Settings::configuration.logLevel >= LogLevel::LOG_WARN && _MS_TAG_ENABLED_2(tag1, tag2))    \
-		{                                                                                               \
-			const int loggerWritten = std::snprintf(                                                      \
-			  Logger::buffer, Logger::BufferSize, "W" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__); \
-                                                                                                    \
-			Logger::channel->SendLog(Logger::buffer, static_cast<uint32_t>(loggerWritten));               \
-		}                                                                                               \
+#define MS_WARN_2TAGS(tag1, tag2, desc, ...)                                                              \
+	do                                                                                                      \
+	{                                                                                                       \
+		if (Settings::configuration.logLevel >= ::Types::LogLevel::LOG_WARN && _MS_TAG_ENABLED_2(tag1, tag2)) \
+		{                                                                                                     \
+			const int loggerWritten = std::snprintf(                                                            \
+			  Logger::buffer, Logger::BufferSize, "W" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__);       \
+                                                                                                          \
+			Logger::channel->SendLog(Logger::buffer, static_cast<uint32_t>(loggerWritten));                     \
+		}                                                                                                     \
 	} while (false)
 
-#define MS_WARN_2TAGS_STD(tag1, tag2, desc, ...)                                                   \
-	do                                                                                               \
-	{                                                                                                \
-		if (Settings::configuration.logLevel >= LogLevel::LOG_WARN && _MS_TAG_ENABLED_2(tag1, tag2))   \
-		{                                                                                              \
-			std::fprintf(                                                                                \
-			  stderr, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);     \
-			std::fflush(stderr);                                                                         \
-		}                                                                                              \
+#define MS_WARN_2TAGS_STD(tag1, tag2, desc, ...)                                                          \
+	do                                                                                                      \
+	{                                                                                                       \
+		if (Settings::configuration.logLevel >= ::Types::LogLevel::LOG_WARN && _MS_TAG_ENABLED_2(tag1, tag2)) \
+		{                                                                                                     \
+			std::fprintf(                                                                                       \
+			  stderr, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);            \
+			std::fflush(stderr);                                                                                \
+		}                                                                                                     \
 	} while (false)
 
 #if MS_LOG_DEV_LEVEL == 3
@@ -503,7 +503,7 @@ public:
 #define MS_ERROR(desc, ...)                                                                         \
 	do                                                                                                \
 	{                                                                                                 \
-		if (Settings::configuration.logLevel >= LogLevel::LOG_ERROR || MS_LOG_DEV_LEVEL >= 1)           \
+		if (Settings::configuration.logLevel >= ::Types::LogLevel::LOG_ERROR || MS_LOG_DEV_LEVEL >= 1)  \
 		{                                                                                               \
 			const int loggerWritten = std::snprintf(                                                      \
 			  Logger::buffer, Logger::BufferSize, "E" _MS_LOG_STR_DESC desc, _MS_LOG_ARG, ##__VA_ARGS__); \
@@ -515,7 +515,7 @@ public:
 #define MS_ERROR_STD(desc, ...)                                                                    \
 	do                                                                                               \
 	{                                                                                                \
-		if (Settings::configuration.logLevel >= LogLevel::LOG_ERROR || MS_LOG_DEV_LEVEL >= 1)          \
+		if (Settings::configuration.logLevel >= ::Types::LogLevel::LOG_ERROR || MS_LOG_DEV_LEVEL >= 1) \
 		{                                                                                              \
 			std::fprintf(                                                                                \
 			  stderr, _MS_LOG_STR_DESC desc _MS_LOG_SEPARATOR_CHAR_STD, _MS_LOG_ARG, ##__VA_ARGS__);     \

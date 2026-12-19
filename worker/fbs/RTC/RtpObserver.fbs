@@ -1,0 +1,15 @@
+namespace FBS.RTC;
+
+// Requests to Worker.
+
+table RtpObserverPauseRequest {}
+
+table RtpObserverResumeRequest {}
+
+table RtpObserverAddProducerRequest {
+    producer_id: string (required);
+}
+
+table RtpObserverRemoveProducerRequest {
+    producer_id: string (required);
+}

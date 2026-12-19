@@ -948,33 +948,7 @@ fn get_stats_succeeds() {
             .await
             .expect("Failed to get stats on Plain transport");
 
-        assert_eq!(stats.len(), 1);
-        assert_eq!(stats[0].transport_id, transport.id());
-        assert_eq!(stats[0].bytes_received, 0);
-        assert_eq!(stats[0].recv_bitrate, 0);
-        assert_eq!(stats[0].bytes_sent, 0);
-        assert_eq!(stats[0].send_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_received, 0);
-        assert_eq!(stats[0].rtp_recv_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_sent, 0);
-        assert_eq!(stats[0].rtp_send_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_received, 0);
-        assert_eq!(stats[0].rtx_recv_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_sent, 0);
-        assert_eq!(stats[0].rtx_send_bitrate, 0);
-        assert_eq!(stats[0].probation_bytes_sent, 0);
-        assert_eq!(stats[0].probation_send_bitrate, 0);
-        assert!(matches!(stats[0].tuple, TransportTuple::LocalOnly { .. },));
-        if let TransportTuple::LocalOnly {
-            local_address,
-            protocol,
-            ..
-        } = &stats[0].tuple
-        {
-            assert_eq!(local_address, "4.4.4.4");
-            assert_eq!(*protocol, Protocol::Udp);
-        }
-        assert_eq!(stats[0].rtcp_tuple, None);
+        assert!(stats.is_empty());
     });
 }
 

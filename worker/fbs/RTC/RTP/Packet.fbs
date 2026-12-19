@@ -1,0 +1,18 @@
+namespace FBS.RTC.RTP;
+
+table PacketDump {
+    payload_type: uint8;
+    sequence_number: uint16;
+    timestamp: uint32;
+    marker: bool;
+    ssrc: uint32;
+    size: uint32;
+    payload_size: uint32;
+    mid: string;
+    rid: string;
+    rrid: string;
+    wide_sequence_number: uint16 = null;
+    is_key_frame: bool;
+    spatial_layer: uint8 = null;
+    temporal_layer: uint8 = null;
+}

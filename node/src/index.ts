@@ -1,18 +1,18 @@
-import { Logger, LoggerEmitter } from './Logger';
+import { LoggerEmitter, Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Observer,
 	ObserverEvents,
+	Observer,
 	LogEventListeners,
 	Index,
 } from './indexTypes';
-import type { Worker, WorkerSettings } from './WorkerTypes';
-import { WorkerImpl, defaultWorkerBin as workerBin } from './Worker';
+import type { WorkerSettings, Worker } from './WorkerTypes';
+import { defaultWorkerBin as workerBin, WorkerImpl } from './Worker';
+import type { RouterRtpCapabilities } from './rtpTypes';
 import { supportedRtpCapabilities } from './supportedRtpCapabilities';
-import type { RouterRtpCapabilities } from './rtpParametersTypes';
-import { parseScalabilityMode } from './scalabilityModesUtils';
 import type { AppData } from './types';
 import * as utils from './utils';
+import { parseScalabilityMode } from './utils';
 
 /**
  * Expose all types.
@@ -146,7 +146,7 @@ export function getSupportedRtpCapabilities(): RouterRtpCapabilities {
 /**
  * Expose parseScalabilityMode() function.
  */
-export { parseScalabilityMode } from './scalabilityModesUtils';
+export { parseScalabilityMode } from './utils';
 
 /**
  * Expose all ORTC functions.

@@ -94,12 +94,15 @@ namespace RTC
 			MS_DUMP_CLEAN(indentation, "  number of chunk types: %" PRIu16, GetNumberOfChunkTypes());
 			for (uint32_t idx{ 0 }; idx < GetNumberOfChunkTypes(); ++idx)
 			{
+				const auto chunkTypeStringView = Chunk::ChunkTypeToString(GetChunkTypeAt(idx));
+
 				MS_DUMP_CLEAN(
 				  indentation,
-				  "  - idx: %" PRIu32 ", chunk type: %" PRIu8 " (%s)",
+				  "  - idx: %" PRIu32 ", chunk type: %" PRIu8 " (%.*s)",
 				  idx,
 				  static_cast<uint8_t>(GetChunkTypeAt(idx)),
-				  Chunk::ChunkTypeToString(GetChunkTypeAt(idx)).c_str());
+				  static_cast<int>(chunkTypeStringView.size()),
+				  chunkTypeStringView.data());
 			}
 			MS_DUMP_CLEAN(indentation, "</SCTP::SupportedExtensionsParameter>");
 		}

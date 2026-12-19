@@ -49,6 +49,8 @@
 //! and are a good place to start until we have demo apps built in Rust).
 
 pub use mediasoup_types as types;
+mod channel;
+mod data_message;
 mod data_structures;
 pub(crate) mod fbs;
 mod macros;
@@ -60,10 +62,15 @@ pub mod router;
 mod rtp_parameters;
 mod sctp_parameters;
 mod srtp_parameters;
+mod stats;
 pub mod supported_rtp_capabilities;
+mod utils;
 pub mod webrtc_server;
 pub mod worker;
 pub mod worker_manager;
+
+pub use data_message::{DataMessage, OwnedDataMessage};
+pub use utils::parse_scalability_mode;
 
 pub mod audio_level_observer {
     //! An audio level observer monitors the volume of the selected audio producers.

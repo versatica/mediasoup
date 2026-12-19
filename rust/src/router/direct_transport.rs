@@ -24,6 +24,7 @@ use log::{debug, error};
 use mediasoup_sys::fbs::{direct_transport, notification, response, transport};
 use mediasoup_types::data_structures::{AppData, SctpState};
 use mediasoup_types::sctp_parameters::SctpParameters;
+use mediasoup_types::stats::Stats;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -146,73 +147,6 @@ impl<'a> TryFromFbs<'a> for DirectTransportDump {
                     .expect("Error parsing SctpListner")
             }),
             trace_event_types: FromFbs::from_fbs(&dump.base.trace_event_types),
-        })
-    }
-}
-
-/// RTC statistics of the direct transport.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-#[allow(missing_docs)]
-pub struct DirectTransportStat {
-    // Common to all Transports.
-    pub transport_id: TransportId,
-    pub timestamp: u64,
-    pub sctp_state: Option<SctpState>,
-    pub bytes_received: u64,
-    pub recv_bitrate: u64,
-    pub bytes_sent: u64,
-    pub send_bitrate: u64,
-    pub rtp_bytes_received: u64,
-    pub rtp_recv_bitrate: u64,
-    pub rtp_bytes_sent: u64,
-    pub rtp_send_bitrate: u64,
-    pub rtx_bytes_received: u64,
-    pub rtx_recv_bitrate: u64,
-    pub rtx_bytes_sent: u64,
-    pub rtx_send_bitrate: u64,
-    pub probation_bytes_sent: u64,
-    pub probation_send_bitrate: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub available_outgoing_bitrate: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub available_incoming_bitrate: Option<u64>,
-    pub max_incoming_bitrate: Option<u64>,
-    pub max_outgoing_bitrate: Option<u64>,
-    pub min_outgoing_bitrate: Option<u64>,
-    pub round_trip_time: Option<f32>,
-}
-
-impl<'a> TryFromFbs<'a> for DirectTransportStat {
-    type FbsType = direct_transport::GetStatsResponse;
-    type Error = Box<dyn Error + Send + Sync>;
-
-    fn try_from_fbs(stats: Self::FbsType) -> Result<Self, Self::Error> {
-        Ok(Self {
-            transport_id: stats.base.transport_id.parse()?,
-            timestamp: stats.base.timestamp,
-            sctp_state: FromFbs::from_fbs(&stats.base.sctp_state),
-            bytes_received: stats.base.bytes_received,
-            recv_bitrate: stats.base.recv_bitrate,
-            bytes_sent: stats.base.bytes_sent,
-            send_bitrate: stats.base.send_bitrate,
-            rtp_bytes_received: stats.base.rtp_bytes_received,
-            rtp_recv_bitrate: stats.base.rtp_recv_bitrate,
-            rtp_bytes_sent: stats.base.rtp_bytes_sent,
-            rtp_send_bitrate: stats.base.rtp_send_bitrate,
-            rtx_bytes_received: stats.base.rtx_bytes_received,
-            rtx_recv_bitrate: stats.base.rtx_recv_bitrate,
-            rtx_bytes_sent: stats.base.rtx_bytes_sent,
-            rtx_send_bitrate: stats.base.rtx_send_bitrate,
-            probation_bytes_sent: stats.base.probation_bytes_sent,
-            probation_send_bitrate: stats.base.probation_send_bitrate,
-            available_outgoing_bitrate: stats.base.available_outgoing_bitrate,
-            available_incoming_bitrate: stats.base.available_incoming_bitrate,
-            max_incoming_bitrate: stats.base.max_incoming_bitrate,
-            max_outgoing_bitrate: stats.base.max_outgoing_bitrate,
-            min_outgoing_bitrate: stats.base.min_outgoing_bitrate,
-            round_trip_time: stats.base.round_trip_time,
         })
     }
 }
@@ -380,6 +314,12 @@ impl Transport for DirectTransport {
         self.inner.closed.load(Ordering::SeqCst)
     }
 
+    async fn get_stats(&self) -> Result<Vec<Stats>, RequestError> {
+        debug!("get_stats()");
+
+        self.get_stats_impl().await
+    }
+
     async fn produce(&self, producer_options: ProducerOptions) -> Result<Producer, ProduceError> {
         debug!("produce()");
 
@@ -517,8 +457,6 @@ impl Transport for DirectTransport {
 #[async_trait]
 impl TransportGeneric for DirectTransport {
     type Dump = DirectTransportDump;
-    type Stat = DirectTransportStat;
-
     /// Dump Transport.
     #[doc(hidden)]
     async fn dump(&self) -> Result<Self::Dump, RequestError> {
@@ -529,23 +467,6 @@ impl TransportGeneric for DirectTransport {
         if let response::Body::DirectTransportDumpResponse(data) = response {
             Ok(DirectTransportDump::try_from_fbs(*data)
                 .expect("Error parsing dump response: {response:?}"))
-        } else {
-            panic!("Wrong message from worker: {response:?}");
-        }
-    }
-
-    /// Returns current RTC statistics of the transport.
-    ///
-    /// Check the [RTC Statistics](https://mediasoup.org/documentation/v3/mediasoup/rtc-statistics/)
-    /// section for more details (TypeScript-oriented, but concepts apply here as well).
-    async fn get_stats(&self) -> Result<Vec<Self::Stat>, RequestError> {
-        debug!("get_stats()");
-
-        let response = self.get_stats_impl().await?;
-
-        if let response::Body::DirectTransportGetStatsResponse(data) = response {
-            Ok(vec![DirectTransportStat::try_from_fbs(*data)
-                .expect("Error parsing dump response: {response:?}")])
         } else {
             panic!("Wrong message from worker: {response:?}");
         }

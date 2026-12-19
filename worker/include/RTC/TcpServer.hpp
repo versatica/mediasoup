@@ -6,7 +6,7 @@
 #include "handles/TcpServerHandle.hpp"
 #include "RTC/PortManager.hpp"
 #include "RTC/TcpConnection.hpp"
-#include "RTC/Transport.hpp"
+#include "RTC/TransportTypes.hpp"
 #include <string>
 
 namespace RTC
@@ -32,7 +32,7 @@ namespace RTC
 		  std::string& ip,
 		  const std::string& announcedAddress,
 		  uint16_t port,
-		  const RTC::Transport::SocketFlags& flags,
+		  const RTC::TransportTypes::SocketFlags& flags,
 		  int64_t validationTimeoutMs);
 
 		TcpServer(
@@ -43,7 +43,7 @@ namespace RTC
 		  const std::string& announcedAddress,
 		  uint16_t minPort,
 		  uint16_t maxPort,
-		  const RTC::Transport::SocketFlags& flags,
+		  const RTC::TransportTypes::SocketFlags& flags,
 		  int64_t validationTimeoutMs,
 		  RTC::PortManager::PortRangeKey& portRangeKey);
 

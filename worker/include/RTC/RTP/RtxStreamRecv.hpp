@@ -6,10 +6,9 @@
 #include "RTC/RTCP/packet/ReceiverReportPacket.hpp"
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
-#include <FBS/rtxStream.h>
 #include <string>
 
 namespace RTC
@@ -21,12 +20,9 @@ namespace RTC
 		public:
 			struct Params
 			{
-				flatbuffers::Offset<FBS::RtxStream::Params> FillBuffer(
-				  flatbuffers::FlatBufferBuilder& builder) const;
-
 				uint32_t ssrc{ 0 };
 				uint8_t payloadType{ 0 };
-				RTC::RTP::RtpCodecMimeType mimeType;
+				RTC::RTP::Types::RtpCodecMimeType mimeType;
 				uint32_t clockRate{ 0 };
 				std::string rrid;
 				std::string cname;
@@ -55,9 +51,6 @@ namespace RTC
 			virtual ~RtxStreamRecv();
 
 		public:
-			flatbuffers::Offset<FBS::RtxStream::RtxDump> FillBuffer(
-			  flatbuffers::FlatBufferBuilder& builder) const;
-
 			uint32_t GetSsrc() const
 			{
 				return this->params.ssrc;
@@ -68,7 +61,7 @@ namespace RTC
 				return this->params.payloadType;
 			}
 
-			const RTC::RTP::RtpCodecMimeType& GetMimeType() const
+			const RTC::RTP::Types::RtpCodecMimeType& GetMimeType() const
 			{
 				return this->params.mimeType;
 			}

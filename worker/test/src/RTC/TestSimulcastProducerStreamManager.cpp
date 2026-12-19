@@ -5,15 +5,15 @@
 #include "RTC/RTCP/packet/SenderReportPacket.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/SimulcastProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTCP/rtcpCommon.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/RTC/RTP/rtpTypesHelpers.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cmath> // std::trunc()
@@ -181,24 +181,23 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		                         return nowUs;
 	                         });
 
-	const auto createManager = [&shared](
-	                             MockListener* listener,
-	                             const std::vector<uint32_t>& ssrcs,
-	                             RTC::ConsumerTypes::VideoLayers preferredLayers = { 2, 2 },
-	                             bool keyFrameSupported                          = true,
-	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
-	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
-	                               nullptr) -> std::unique_ptr<RTC::SimulcastProducerStreamManager>
+	const auto createManager =
+	  [&shared](
+	    MockListener* listener,
+	    const std::vector<uint32_t>& ssrcs,
+	    RTC::ConsumerTypes::VideoLayers preferredLayers = { .spatial = 2, .temporal = 2 },
+	    bool keyFrameSupported                          = true,
+	    RTC::RTP::Types::MediaKind kind                 = RTC::RTP::Types::MediaKind::VIDEO,
+	    std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
+	      nullptr) -> std::unique_ptr<RTC::SimulcastProducerStreamManager>
 	{
-		std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
+		std::vector<RTC::RTP::Types::RtpEncodingParameters> consumableRtpEncodings;
+
+		consumableRtpEncodings.reserve(ssrcs.size());
 
 		for (const auto ssrc : ssrcs)
 		{
-			RTC::RTP::RtpEncodingParameters encoding;
-
-			encoding.ssrc = ssrc;
-
-			consumableRtpEncodings.push_back(encoding);
+			consumableRtpEncodings.push_back(rtpTypesHelpers::CreateRtpEncodingParameters(ssrc));
 		}
 
 		if (!encodingContext)
@@ -225,13 +224,12 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	  [&streamRecvListener,
 		 &shared](uint32_t ssrc, uint8_t temporalLayers = 1) -> std::unique_ptr<RTC::RTP::RtpStreamRecv>
 	{
-		RTC::RTP::RtpStream::Params params;
-
-		params.ssrc             = ssrc;
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-		params.clockRate        = 90000;
-		params.temporalLayers   = temporalLayers;
+		const RTC::RTP::RtpStream::Params params{ .ssrc     = ssrc,
+		                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+			                                          RTC::RTP::Types::MediaKind::VIDEO,
+			                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+		                                          .clockRate      = 90000,
+		                                          .temporalLayers = temporalLayers };
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
@@ -323,7 +321,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		absCaptureTimePacket->SetTimestamp(rtpTs);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_CAPTURE_TIME,
 			 AbsCaptureTimeId, /*len*/ 8,
 			 rtpCommon::DataBuffer }
 		};
@@ -332,7 +330,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		  absCaptureTimePacket->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) ==
 		  true);
 
-		RTC::RTP::ExtensionMapping extensionMapping;
+		RTC::RTP::Types::ExtensionMapping extensionMapping;
 
 		extensionMapping.absCaptureTime = AbsCaptureTimeId;
 
@@ -603,7 +601,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
@@ -631,7 +629,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
@@ -663,7 +661,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
@@ -696,7 +694,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
@@ -730,7 +728,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -793,7 +791,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ oneSsrc,
-		  /*preferredLayers*/ { 0, 0 },
+		  /*preferredLayers*/ { .spatial = 0, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
@@ -840,8 +838,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		listener.isActive = false;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { .spatial = 0, .temporal = 0 });
 
 		manager->SetBweManaged(false);
 
@@ -863,8 +861,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { .spatial = 0, .temporal = 0 });
 
 		manager->SetBweManaged(false);
 
@@ -891,8 +889,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { .spatial = 0, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
@@ -911,8 +909,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -968,8 +968,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -1072,8 +1074,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -1130,8 +1134,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -1205,7 +1211,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1274,7 +1280,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1326,8 +1332,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -1395,7 +1403,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 
 		// With nobody to ask for bitrate, the manager applies the layers it works
@@ -1478,7 +1486,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 
 		// With nobody to ask for bitrate, the manager applies the layers it works
@@ -1565,7 +1573,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 
 		// With nobody to ask for bitrate, the manager applies the layers it works
@@ -1653,7 +1661,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1715,7 +1723,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1765,7 +1773,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1815,7 +1823,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1878,7 +1886,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -1955,7 +1963,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2035,7 +2043,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 0, 0 },
+		  /*preferredLayers*/ { .spatial = 0, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 
 		// With nobody to ask for bitrate, the manager applies the layers it works
@@ -2108,7 +2116,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 
 		// With nobody to ask for bitrate, the manager applies the layers it works
@@ -2209,7 +2217,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2242,7 +2250,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2297,7 +2305,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2349,8 +2357,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -2398,7 +2408,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2462,7 +2472,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 2, 0 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2544,7 +2554,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ threeSsrcs,
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
@@ -2620,8 +2630,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { .spatial = 0, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
@@ -2639,8 +2649,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -2676,8 +2688,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs, /*preferredLayers*/ { 2, 2 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ threeSsrcs,
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0, /*temporalLayers*/ 3);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1, /*temporalLayers*/ 3);
 		const auto rtpStream2 = createRtpStreamRecv(MappedSsrc2, /*temporalLayers*/ 3);
@@ -2695,11 +2709,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		// Beyond sending nothing, the temporal layers of the lowest spatial layer
 		// and then the preferred temporal layer of each spatial layer above it.
 		const std::vector<RTC::ConsumerTypes::VideoLayers> expectedLayers{
-			{ 0, 0 },
-      { 0, 1 },
-      { 0, 2 },
-      { 1, 2 },
-      { 2, 2 }
+			{ .spatial = 0, .temporal = 0 },
+			{ .spatial = 0, .temporal = 1 },
+			{ .spatial = 0, .temporal = 2 },
+			{ .spatial = 1, .temporal = 2 },
+			{ .spatial = 2, .temporal = 2 }
 		};
 
 		REQUIRE(bitrateOptions.options.size() == expectedLayers.size() + 1);
@@ -2718,8 +2732,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ threeSsrcs, /*preferredLayers*/ { 2, 2 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ threeSsrcs,
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0, /*temporalLayers*/ 3);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1, /*temporalLayers*/ 3);
 		const auto rtpStream2 = createRtpStreamRecv(MappedSsrc2, /*temporalLayers*/ 3);
@@ -2736,11 +2752,11 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 
 		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
 		const std::vector<RTC::ConsumerTypes::VideoLayers> expectedLayers{
-			{ 0, 0 },
-      { 0, 1 },
-      { 0, 2 },
-      { 1, 1 },
-      { 2, 2 }
+			{ .spatial = 0, .temporal = 0 },
+			{ .spatial = 0, .temporal = 1 },
+			{ .spatial = 0, .temporal = 2 },
+			{ .spatial = 1, .temporal = 1 },
+			{ .spatial = 2, .temporal = 2 }
 		};
 
 		REQUIRE(bitrateOptions.options.size() == expectedLayers.size() + 1);
@@ -2759,8 +2775,8 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { 0, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener), /*ssrcs*/ oneSsrc, /*preferredLayers*/ { .spatial = 0, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 
 		manager->ProducerRtpStream(rtpStream0.get(), MappedSsrc0);
@@ -2789,8 +2805,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
 
@@ -2856,7 +2874,7 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*ssrcs*/ twoSsrcs,
-		  /*preferredLayers*/ { 1, 0 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream0 = createRtpStreamRecv(MappedSsrc0);
 		const auto rtpStream1 = createRtpStreamRecv(MappedSsrc1);
@@ -2889,8 +2907,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 
 		manager->SetBweManaged(false);
 
@@ -2919,8 +2939,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 
 		manager->SetBweManaged(false);
 		manager->UpdateTargetLayers(1, 0);
@@ -2935,8 +2957,10 @@ SCENARIO("SimulcastProducerStreamManager", "[rtp][producerstreammanager][simulca
 	{
 		MockListener listener;
 
-		const auto manager =
-		  createManager(std::addressof(listener), /*ssrcs*/ twoSsrcs, /*preferredLayers*/ { 1, 0 });
+		const auto manager = createManager(
+		  std::addressof(listener),
+		  /*ssrcs*/ twoSsrcs,
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 0 });
 
 		manager->SetBweManaged(false);
 

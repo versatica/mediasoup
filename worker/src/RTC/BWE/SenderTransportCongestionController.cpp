@@ -4,7 +4,7 @@
 #include "RTC/BWE/SenderTransportCongestionController.hpp"
 #include "Logger.hpp"
 #include "RTC/BWE/BitrateUtils.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include <string>
 
 namespace RTC
@@ -77,18 +77,13 @@ namespace RTC
 		{
 			MS_TRACE();
 
-			RTC::RTP::RtpStream::Params params;
-
-			params.ssrc             = RTC::Consts::BweProbeRtpSsrc;
-			params.payloadType      = RTC::Consts::BweProbeRtpPayloadType;
-			params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-			params.clockRate        = RTC::Consts::BweProbeRtpClockRate;
-			params.cname            = std::string(RTC::Consts::BweProbeRtpCname);
-
-			params.mimeType.UpdateMimeType();
-
-			return params;
+			return RTC::RTP::RtpStream::Params{ .ssrc        = RTC::Consts::BweProbeRtpSsrc,
+			                                    .payloadType = RTC::Consts::BweProbeRtpPayloadType,
+			                                    .mimeType    = RTC::RTP::Types::RtpCodecMimeType(
+				                                    RTC::RTP::Types::MediaKind::VIDEO,
+				                                    RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+			                                    .clockRate = RTC::Consts::BweProbeRtpClockRate,
+			                                    .cname     = std::string(RTC::Consts::BweProbeRtpCname) };
 		}
 
 		/* Instance methods. */
@@ -174,7 +169,7 @@ namespace RTC
 		}
 
 		void SenderTransportCongestionController::OnRtpPacketSent(
-		  std::optional<int64_t> sequenceNumber, size_t size, int64_t sentAtUs)
+		  std::optional<int64_t> sequenceNumber, size_t packetLength, int64_t sentAtUs)
 		{
 			MS_TRACE();
 
@@ -182,7 +177,8 @@ namespace RTC
 			// bytes are attributed to the next one that does carry a sequence number.
 			if (!sequenceNumber.has_value())
 			{
-				this->sendPacketHistory.ProcessSentUntrackedPacket(size + this->packetOverhead, sentAtUs);
+				this->sendPacketHistory.ProcessSentUntrackedPacket(
+				  packetLength + this->packetOverhead, sentAtUs);
 
 				return;
 			}
