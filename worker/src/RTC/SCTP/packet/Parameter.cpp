@@ -9,51 +9,7 @@ namespace RTC
 {
 	namespace SCTP
 	{
-		/* Static. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		static const std::string UnknownParameterType{ "UNKNOWN" };
-
-		/* Class variables. */
-
-		const ankerl::unordered_dense::map<Parameter::ParameterType, std::string>
-		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		  Parameter::ParameterType2String = {
-			  { Parameter::ParameterType::HEARTBEAT_INFO,               "HEARTBEAT-INFO"               },
-			  { Parameter::ParameterType::IPV4_ADDRESS,                 "IPV4-ADDRESS"                 },
-			  { Parameter::ParameterType::IPV6_ADDRESS,                 "IPV6-ADDRESS"                 },
-			  { Parameter::ParameterType::STATE_COOKIE,                 "STATE-COOKIE"                 },
-			  { Parameter::ParameterType::UNRECOGNIZED_PARAMETER,       "UNRECOGNIZED-PARAMETER"       },
-			  { Parameter::ParameterType::COOKIE_PRESERVATIVE,          "COOKIE-PRESERVATIVE"          },
-			  { Parameter::ParameterType::SUPPORTED_ADDRESS_TYPES,      "SUPPORTED-ADDRESS-TYPES"      },
-			  { Parameter::ParameterType::FORWARD_TSN_SUPPORTED,        "FORWARD-TSN-SUPPORTED"        },
-			  { Parameter::ParameterType::SUPPORTED_EXTENSIONS,         "SUPPORTED-EXTENSIONS"         },
-			  { Parameter::ParameterType::OUTGOING_SSN_RESET_REQUEST,   "OUTGOING-SSN-RESET-REQUEST"   },
-			  { Parameter::ParameterType::INCOMING_SSN_RESET_REQUEST,   "INCOMING-SSN-RESET-REQUEST"   },
-			  { Parameter::ParameterType::SSN_TSN_RESET_REQUEST,        "SSN-TSN-RESET-REQUEST"        },
-			  { Parameter::ParameterType::RECONFIGURATION_RESPONSE,     "RECONFIGURATION-RESPONSE"     },
-			  { Parameter::ParameterType::ADD_OUTGOING_STREAMS_REQUEST, "ADD-OUTGOING-STREAMS-REQUEST" },
-			  { Parameter::ParameterType::ADD_INCOMING_STREAMS_REQUEST, "ADD-INCOMING-STREAMS-REQUEST" },
-			  { Parameter::ParameterType::ZERO_CHECKSUM_ACCEPTABLE,     "ZERO-CHECKSUM-ACCEPTABLE"     }
-		};
-
 		/* Class methods. */
-
-		const std::string& Parameter::ParameterTypeToString(ParameterType parameterType)
-		{
-			MS_TRACE();
-
-			const auto it = Parameter::ParameterType2String.find(parameterType);
-
-			if (it == Parameter::ParameterType2String.end())
-			{
-				return UnknownParameterType;
-			}
-
-			const std::string& parameterTypeString = it->second;
-
-			return parameterTypeString;
-		}
 
 		bool Parameter::IsParameter(
 		  const uint8_t* buffer,
@@ -90,11 +46,14 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			const auto typeStringView = Parameter::ParameterTypeToString(GetType());
+
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  type: %" PRIu16 " (%s) (unknown: %s)",
+			  "  type: %" PRIu16 " (%.*s) (unknown: %s)",
 			  static_cast<uint16_t>(GetType()),
-			  Parameter::ParameterTypeToString(GetType()).c_str(),
+			  static_cast<int>(typeStringView.size()),
+			  typeStringView.data(),
 			  HasUnknownType() ? "yes" : "no");
 			TLV::DumpCommon(indentation);
 		}

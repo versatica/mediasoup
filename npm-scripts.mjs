@@ -495,15 +495,25 @@ async function flatcNode({ force }) {
 
 	for (const dirent of fs.readdirSync(path.join('worker', 'fbs'), {
 		withFileTypes: true,
+		recursive: true,
 	})) {
 		if (!dirent.isFile() || path.parse(dirent.name).ext !== '.fbs') {
 			continue;
 		}
 
-		const filePath = path.resolve(path.join('worker', 'fbs', dirent.name));
+		const filePath = path.resolve(path.join(dirent.parentPath, dirent.name));
 
+		// NOTE: `--ts-omit-entrypoint` prevents flatc from writing the index file
+		// of each namespace (e.g. `fbs/rtc.ts`), so every type is imported from
+		// its own file. Those index files are wrong:
+		// - Each schema rewrites the index file of its namespace with only its
+		//   own types, so a namespace spread over several schemas loses most of
+		//   them: https://github.com/google/flatbuffers/issues/9599
+		// - Namespaces with three or more levels get wrong paths and re-exports
+		//   of namespaces that are not their children:
+		//   https://github.com/google/flatbuffers/issues/9597
 		executeCmd(
-			`"${flatc}" --ts --ts-no-import-ext --gen-object-api -o "${out}" "${filePath}"`
+			`"${flatc}" --ts --ts-no-import-ext --ts-omit-entrypoint --gen-object-api -o "${out}" "${filePath}"`
 		);
 	}
 }

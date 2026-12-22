@@ -1,9 +1,8 @@
 #include "common.hpp"
 #include "RTC/BWE/TransportWideCcFeedbackGenerator.hpp"
 #include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -99,14 +98,14 @@ SCENARIO("BWE TransportWideCcFeedbackGenerator", "[bwe][transportwideccfeedbackg
 		packet->SetSsrc(Ssrc);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01,
 			 TransportWideCc01Id, /*len*/ 2,
 			 rtpCommon::DataBuffer }
 		};
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::ExtensionMapping extensionMapping;
+		RTC::RTP::Types::ExtensionMapping extensionMapping;
 
 		extensionMapping.transportWideCc01 = TransportWideCc01Id;
 

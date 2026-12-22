@@ -5,6 +5,7 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "Utils.hpp"
+#include <FBS/Worker.h>
 #include <flatbuffers/flatbuffers.h>
 #include <cctype> // std::isprint()
 #include <exception>
@@ -21,22 +22,6 @@ static std::mutex GlobalSyncMutex;
 /* Class variables. */
 
 thread_local Settings::Configuration Settings::configuration;
-
-// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-const ankerl::unordered_dense::map<std::string, LogLevel> Settings::String2LogLevel = {
-	{ "debug", LogLevel::LOG_DEBUG },
-	{ "warn",  LogLevel::LOG_WARN  },
-	{ "error", LogLevel::LOG_ERROR },
-	{ "none",  LogLevel::LOG_NONE  }
-};
-
-// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-const ankerl::unordered_dense::map<LogLevel, std::string> Settings::LogLevel2String = {
-	{ LogLevel::LOG_DEBUG, "debug" },
-	{ LogLevel::LOG_WARN,  "warn"  },
-	{ LogLevel::LOG_ERROR, "error" },
-	{ LogLevel::LOG_NONE,  "none"  }
-};
 
 /* Class methods. */
 
@@ -202,16 +187,14 @@ void Settings::SetLogLevel(std::string& level)
 	// Lowcase given level.
 	Utils::String::ToLowerCase(level);
 
-	const auto it = Settings::String2LogLevel.find(level);
+	const auto logLevel = Types::LogLevelFromString(level);
 
-	if (it == Settings::String2LogLevel.end())
+	if (!logLevel.has_value())
 	{
 		MS_THROW_TYPE_ERROR("invalid value '%s' for logLevel", level.c_str());
 	}
 
-	const auto& [levelString, logLevel] = *it;
-
-	Settings::configuration.logLevel = logLevel;
+	Settings::configuration.logLevel = logLevel.value();
 }
 
 void Settings::SetLogTags(const std::vector<std::string>& tags)
@@ -219,7 +202,7 @@ void Settings::SetLogTags(const std::vector<std::string>& tags)
 	MS_TRACE();
 
 	// Reset `logTags`.
-	LogTags logTags;
+	Types::LogTags logTags;
 
 	for (const auto& tag : tags)
 	{
@@ -287,6 +270,8 @@ void Settings::SetLogTags(const std::vector<std::string>& tags)
 void Settings::PrintConfiguration()
 {
 	MS_TRACE();
+
+	const auto logLevelStringView = Types::LogLevelToString(Settings::configuration.logLevel);
 
 	std::vector<std::string> logTags;
 	std::string logTagsStr;
@@ -361,7 +346,7 @@ void Settings::PrintConfiguration()
 	MS_DEBUG_TAG(info, "<configuration>");
 
 	MS_DEBUG_TAG(
-	  info, "  logLevel: %s", Settings::LogLevel2String.at(Settings::configuration.logLevel).c_str());
+	  info, "  logLevel: %.*s", static_cast<int>(logLevelStringView.size()), logLevelStringView.data());
 	MS_DEBUG_TAG(info, "  logTags: %s", logTagsStr.c_str());
 	MS_DEBUG_TAG(info, "  rtcMinPort: %" PRIu16, Settings::configuration.rtcMinPort);
 	MS_DEBUG_TAG(info, "  rtcMaxPort: %" PRIu16, Settings::configuration.rtcMaxPort);
@@ -384,11 +369,11 @@ void Settings::HandleRequest(Channel::ChannelRequest* request)
 	// NOLINTNEXTLINE(readability-trivial-switch)
 	switch (request->method)
 	{
-		case Channel::ChannelRequest::Method::WORKER_UPDATE_SETTINGS:
+		case Channel::ChannelRequest::Method::WorkerUpdateSettings:
 		{
-			const auto* const body = request->data->body_as<FBS::Worker::UpdateSettingsRequest>();
+			const auto* const body = request->data->body_as<FBS::WorkerUpdateSettingsRequest>();
 
-			if (flatbuffers::IsFieldPresent(body, FBS::Worker::UpdateSettingsRequest::VT_LOGLEVEL))
+			if (flatbuffers::IsFieldPresent(body, FBS::WorkerUpdateSettingsRequest::VT_LOGLEVEL))
 			{
 				std::string logLevel = body->logLevel()->str();
 
@@ -397,7 +382,7 @@ void Settings::HandleRequest(Channel::ChannelRequest* request)
 			}
 
 			// Update `logTags` if requested.
-			if (flatbuffers::IsFieldPresent(body, FBS::Worker::UpdateSettingsRequest::VT_LOGTAGS))
+			if (flatbuffers::IsFieldPresent(body, FBS::WorkerUpdateSettingsRequest::VT_LOGTAGS))
 			{
 				std::vector<std::string> logTags;
 
@@ -419,7 +404,10 @@ void Settings::HandleRequest(Channel::ChannelRequest* request)
 
 		default:
 		{
-			MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+			MS_THROW_ERROR(
+			  "unknown method '%.*s'",
+			  static_cast<int>(request->methodStr.size()),
+			  request->methodStr.data());
 		}
 	}
 }

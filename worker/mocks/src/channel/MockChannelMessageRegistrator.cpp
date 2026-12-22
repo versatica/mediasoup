@@ -4,6 +4,7 @@
 #include "mocks/include/channel/MockChannelMessageRegistrator.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include <flatbuffers/string.h>
 #include <vector>
 
 namespace mocks
@@ -20,7 +21,7 @@ namespace mocks
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::Worker::ChannelMessageHandlers> MockChannelMessageRegistrator::FillBuffer(
+		flatbuffers::Offset<FBS::Channel::ChannelMessageRegistratorDump> MockChannelMessageRegistrator::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder)
 		{
 			MS_TRACE();
@@ -49,7 +50,7 @@ namespace mocks
 				channelNotificationHandlerIds.push_back(builder.CreateString(handlerId));
 			}
 
-			return FBS::Worker::CreateChannelMessageHandlersDirect(
+			return FBS::Channel::CreateChannelMessageRegistratorDumpDirect(
 			  builder,
 			  std::addressof(channelRequestHandlerIds),
 			  std::addressof(channelNotificationHandlerIds));

@@ -4,8 +4,7 @@
 #include "common.hpp"
 #include "Utils/UnwrappedSequenceNumber.hpp"
 #include "Utils.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 #include <vector>
 
 namespace RTC
@@ -142,8 +141,34 @@ namespace RTC
 
 				static DependencyDescriptor* Parse(const uint8_t* data, size_t len, Context& context);
 
-			private:
-				static const ankerl::unordered_dense::map<DecodeTargetIndication, std::string> Dti2String;
+				static constexpr std::string_view DecodeTargetIndicationToString(
+				  DecodeTargetIndication decodeTargetIndication)
+				{
+					switch (decodeTargetIndication)
+					{
+						case DecodeTargetIndication::NOT_PRESENT:
+						{
+							return "-";
+						}
+
+						case DecodeTargetIndication::DISCARDABLE:
+						{
+							return "D";
+						}
+
+						case DecodeTargetIndication::SWITCH:
+						{
+							return "S";
+						}
+
+						case DecodeTargetIndication::REQUIRED:
+						{
+							return "R";
+						}
+
+							NO_DEFAULT();
+					}
+				}
 
 			public:
 				bool startOfFrame{ false };

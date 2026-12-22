@@ -6,382 +6,98 @@
 //! high level use cases (for instance, a "multi-party conference room" could involve various
 //! mediasoup routers, even in different physicals hosts).
 
-pub(super) mod active_speaker_observer;
-pub(super) mod audio_level_observer;
-pub(super) mod consumer;
-pub(super) mod data_consumer;
-pub(super) mod data_producer;
-pub(super) mod direct_transport;
-pub(super) mod pipe_transport;
-pub(super) mod plain_transport;
-pub(super) mod producer;
-pub(super) mod rtp_observer;
 #[cfg(test)]
 mod tests;
-pub(super) mod transport;
-pub(super) mod webrtc_transport;
 
-use crate::active_speaker_observer::{ActiveSpeakerObserver, ActiveSpeakerObserverOptions};
-use crate::audio_level_observer::{AudioLevelObserver, AudioLevelObserverOptions};
-use crate::consumer::{Consumer, ConsumerId, ConsumerOptions};
-use crate::data_consumer::{DataConsumer, DataConsumerId, DataConsumerOptions};
-use crate::data_producer::{
-    DataProducer, DataProducerId, DataProducerOptions, NonClosingDataProducer, WeakDataProducer,
-};
-use crate::direct_transport::{DirectTransport, DirectTransportOptions};
-use crate::messages::{
-    RouterCloseRequest, RouterCreateActiveSpeakerObserverData,
-    RouterCreateActiveSpeakerObserverRequest, RouterCreateAudioLevelObserverData,
-    RouterCreateAudioLevelObserverRequest, RouterCreateDirectTransportData,
-    RouterCreateDirectTransportRequest, RouterCreatePipeTransportData,
-    RouterCreatePipeTransportRequest, RouterCreatePlainTransportData,
-    RouterCreatePlainTransportRequest, RouterCreateWebRtcTransportRequest,
-    RouterCreateWebRtcTransportWithServerRequest, RouterCreateWebrtcTransportData,
-    RouterDumpRequest,
-};
-use crate::pipe_transport::{
-    PipeTransport, PipeTransportOptions, PipeTransportRemoteParameters, WeakPipeTransport,
-};
-use crate::plain_transport::{PlainTransport, PlainTransportOptions};
-use crate::producer::{PipedProducer, Producer, ProducerId, ProducerOptions, WeakProducer};
-use crate::rtp_observer::{RtpObserver, RtpObserverId};
-use crate::transport::{
-    ConsumeDataError, ConsumeError, ProduceDataError, ProduceError, Transport, TransportGeneric,
-    TransportId,
-};
-use crate::webrtc_transport::{WebRtcTransport, WebRtcTransportListen, WebRtcTransportOptions};
-use crate::worker::{Channel, RequestError, Worker};
-use crate::{ortc, uuid_based_wrapper_type};
+use crate::active_speaker_observer::ActiveSpeakerObserver;
+use crate::audio_level_observer::AudioLevelObserver;
+use crate::channel::Channel;
+use crate::consumer::Consumer;
+use crate::data_consumer::DataConsumer;
+use crate::data_producer::{DataProducer, NonClosingDataProducer, WeakDataProducer};
+use crate::direct_transport::DirectTransport;
+use crate::fbs_conversions;
+use crate::ortc;
+use crate::pipe_transport::{PipeTransport, WeakPipeTransport};
+use crate::plain_transport::PlainTransport;
+use crate::producer::{PipedProducer, Producer, WeakProducer};
+use crate::transport::{Transport, TransportGeneric};
+use crate::webrtc_transport::WebRtcTransport;
+use crate::worker::Worker;
 use async_executor::Executor;
 use async_lock::Mutex as AsyncMutex;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use futures_lite::future;
-use hash_hasher::{HashedMap, HashedSet};
+use hash_hasher::HashedMap;
 use log::{debug, error};
-use mediasoup_types::data_structures::{AppData, ListenInfo, Protocol};
-use mediasoup_types::rtp_parameters::{
-    RtpCapabilities, RtpCapabilitiesFinalized, RtpCodecCapability,
+use mediasoup_sys::fbs;
+use mediasoup_types::{
+    ActiveSpeakerObserverOptions, AppData, AudioLevelObserverOptions, ConsumerOptions,
+    DataConsumerOptions, DataProducerId, DataProducerOptions, DirectTransportOptions,
+    PipeDataProducerToRouterError, PipeProducerToRouterError, PipeToRouterOptions,
+    PipeTransportOptions, PipeTransportRemoteParameters, PlainTransportOptions, ProducerId,
+    ProducerOptions, RequestError, RouterDump, RouterId, RouterRtpCodecCapability, RtpCapabilities,
+    RtpObserverId, TransportId, UpdateMediaCodecsError, WebRtcTransportListen,
+    WebRtcTransportOptions,
 };
-use mediasoup_types::sctp_parameters::SctpZeroChecksum;
 use parking_lot::{Mutex, RwLock};
-use serde::{Deserialize, Serialize};
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr};
-use std::ops::Deref;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex as SyncMutex;
 use std::sync::{Arc, Weak};
-use thiserror::Error;
-
-uuid_based_wrapper_type!(
-    /// [`Router`] identifier.
-    RouterId
-);
-
-/// [`Router`] options.
-///
-/// # Notes on usage
-///
-/// * Feature codecs such as `RTX` MUST NOT be placed into the mediaCodecs list.
-/// * If `preferred_payload_type` is given in a [`RtpCodecCapability`] (although it's unnecessary)
-///   it's extremely recommended to use a value in the 96-127 range.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct RouterOptions {
-    /// Router media codecs.
-    pub media_codecs: Vec<RtpCodecCapability>,
-    /// Custom application data.
-    pub app_data: AppData,
-}
-
-impl RouterOptions {
-    /// Create router options with given list of declared media codecs.
-    #[must_use]
-    pub fn new(media_codecs: Vec<RtpCodecCapability>) -> Self {
-        Self {
-            media_codecs,
-            app_data: AppData::default(),
-        }
-    }
-}
-
-impl Default for RouterOptions {
-    fn default() -> Self {
-        Self::new(vec![])
-    }
-}
-
-/// Options used for piping media or data producer to into another router on the same host.
-///
-/// # Notes on usage
-/// * SCTP arguments will only apply the first time the underlying transports are created.
-#[derive(Debug)]
-pub struct PipeToRouterOptions {
-    /// Target Router instance.
-    pub router: Router,
-    /// Whether the `id` of the returned Producer or DataProducer should be the
-    /// same than the `id` of the original Producer or DataProducer. Default true.
-    ///
-    /// # Note
-    /// If set to true, then the origin router and target router cannot be in the
-    /// same worker.
-    pub keep_id: bool,
-    /// IP used in the PipeTransport pair.
-    ///
-    /// Default `{ protocol: 'udp', ip: '127.0.0.1' }`.
-    listen_info: ListenInfo,
-    /// Create a SCTP association.
-    ///
-    /// Default `true`.
-    pub enable_sctp: bool,
-    /// Maximum allowed size for SCTP messages sent by DataConsumers (in bytes).
-    /// Default 262_144.
-    pub max_send_message_size: u32,
-    /// Maximum allowed size for SCTP messages received by DataProducers (in bytes).
-    /// Default 262_144.
-    pub max_receive_message_size: u32,
-    /// Maximum SCTP send buffer used by DataConsumers (in bytes).
-    /// Default 2_000_000. It must be greater than 0.
-    pub sctp_send_buffer_size: u32,
-    /// Per stream send queue size limit. Similar to `sctp_send_buffer_size`, but
-    /// limiting the size of individual streams.
-    /// Default 2_000_000. It must be greater than 0.
-    pub sctp_per_stream_send_queue_limit: u32,
-    /// Maximum received window buffer size (in bytes). This should be a bit larger
-    /// than the largest sized message you want to be able to receive.
-    /// Default 5_242_880. Minimum 65_536.
-    pub sctp_max_receiver_window_buffer_size: u32,
-    /// SCTP default stream buffered amount low threshold (in bytes). When the
-    /// buffered amount of a DataConsumer stream drops to or below this value, the
-    /// buffered amount low event is emitted. It can be overridden per DataConsumer
-    /// via DataConsumer::set_buffered_amount_low_threshold().
-    /// Default 1024. It must be lower than `sctp_per_stream_send_queue_limit`.
-    pub sctp_default_stream_buffered_amount_low_threshold: u32,
-    /// SCTP Zero Checksum (RFC 9653) alternate error detection method to announce.
-    ///
-    /// Default `SctpZeroChecksum::TrustedNetwork` (the PipeTransports listen on localhost by
-    /// default).
-    pub sctp_zero_checksum: SctpZeroChecksum,
-    /// Enable RTX and NACK for RTP retransmission.
-    ///
-    /// Default `false`.
-    pub enable_rtx: bool,
-    /// Enable SRTP.
-    ///
-    /// Default `false`.
-    pub enable_srtp: bool,
-}
-
-impl PipeToRouterOptions {
-    /// Crate pipe options for piping into given local router.
-    #[must_use]
-    pub fn new(router: Router) -> Self {
-        Self {
-            router,
-            keep_id: true,
-            listen_info: ListenInfo {
-                protocol: Protocol::Udp,
-                ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-                announced_address: None,
-                expose_internal_ip: false,
-                port: None,
-                port_range: None,
-                flags: None,
-                send_buffer_size: None,
-                recv_buffer_size: None,
-                tcp_validation_timeout_ms: None,
-            },
-            enable_sctp: true,
-            max_send_message_size: 262_144,
-            max_receive_message_size: 262_144,
-            sctp_send_buffer_size: 2_000_000,
-            sctp_per_stream_send_queue_limit: 2_000_000,
-            sctp_max_receiver_window_buffer_size: 5_242_880,
-            sctp_default_stream_buffered_amount_low_threshold: 1024,
-            sctp_zero_checksum: SctpZeroChecksum::TrustedNetwork,
-            enable_rtx: false,
-            enable_srtp: false,
-        }
-    }
-}
 
 /// Container for pipe consumer and pipe producer pair.
-///
-/// # Notes on usage
-/// Pipe consumer and Pipe producer will not be closed on drop, to control this manually get pipe
-/// producer out of non-closing variant with [`PipedProducer::into_inner()`] call,
-/// otherwise pipe consumer and pipe producer lifetime will be tied to source producer lifetime.
-///
-/// Pipe consumer is always tied to the lifetime of pipe producer.
-#[derive(Debug)]
-pub struct PipeProducerToRouterPair {
-    /// The Consumer created in the current Router.
-    pub pipe_consumer: Consumer,
-    /// The Producer created in the target Router, get regular instance with
-    /// [`PipedProducer::into_inner()`] call.
-    pub pipe_producer: PipedProducer,
-}
-
-/// Error that caused [`Router::pipe_producer_to_router()`] to fail.
-#[derive(Debug, Error)]
-pub enum PipeProducerToRouterError {
-    /// Destination router must be different
-    #[error("Destination router must be different")]
-    SameRouter,
-    /// Producer with specified id not found
-    #[error("Producer with id \"{0}\" not found")]
-    ProducerNotFound(ProducerId),
-    /// Failed to create or connect Pipe transport
-    #[error("Failed to create or connect Pipe transport: \"{0}\"")]
-    TransportFailed(RequestError),
-    /// Failed to consume
-    #[error("Failed to consume: \"{0}\"")]
-    ConsumeFailed(ConsumeError),
-    /// Failed to produce
-    #[error("Failed to produce: \"{0}\"")]
-    ProduceFailed(ProduceError),
-}
-
-impl From<RequestError> for PipeProducerToRouterError {
-    fn from(error: RequestError) -> Self {
-        PipeProducerToRouterError::TransportFailed(error)
-    }
-}
-
-impl From<ConsumeError> for PipeProducerToRouterError {
-    fn from(error: ConsumeError) -> Self {
-        PipeProducerToRouterError::ConsumeFailed(error)
-    }
-}
-
-impl From<ProduceError> for PipeProducerToRouterError {
-    fn from(error: ProduceError) -> Self {
-        PipeProducerToRouterError::ProduceFailed(error)
-    }
-}
+pub type PipeProducerToRouterPair =
+    mediasoup_types::PipeProducerToRouterPair<Consumer, PipedProducer>;
 
 /// Container for pipe data consumer and pipe data producer pair.
-///
-/// # Notes on usage
-/// Pipe data consumer and pipe data producer will not be closed on drop, to control this manually
-/// get pipe data producer out of non-closing variant with [`NonClosingDataProducer::into_inner()`]
-/// call, otherwise pipe data consumer and pipe data producer lifetime will be tied to source data
-/// producer lifetime.
-///
-/// Pipe data consumer is always tied to the lifetime of pipe data producer.
-#[derive(Debug)]
-pub struct PipeDataProducerToRouterPair {
-    /// The DataConsumer created in the current Router.
-    pub pipe_data_consumer: DataConsumer,
-    /// The DataProducer created in the target Router, get regular instance with
-    /// [`NonClosingDataProducer::into_inner()`] call.
-    pub pipe_data_producer: NonClosingDataProducer,
-}
-
-/// Error that caused [`Router::pipe_data_producer_to_router()`] to fail.
-#[derive(Debug, Error)]
-pub enum PipeDataProducerToRouterError {
-    /// Destination router must be different
-    #[error("Destination router must be different")]
-    SameRouter,
-    /// Data producer with specified id not found
-    #[error("Data producer with id \"{0}\" not found")]
-    DataProducerNotFound(DataProducerId),
-    /// Failed to create or connect Pipe transport
-    #[error("Failed to create or connect Pipe transport: \"{0}\"")]
-    TransportFailed(RequestError),
-    /// Failed to consume
-    #[error("Failed to consume: \"{0}\"")]
-    ConsumeFailed(ConsumeDataError),
-    /// Failed to produce
-    #[error("Failed to produce: \"{0}\"")]
-    ProduceFailed(ProduceDataError),
-}
-
-impl From<RequestError> for PipeDataProducerToRouterError {
-    fn from(error: RequestError) -> Self {
-        PipeDataProducerToRouterError::TransportFailed(error)
-    }
-}
-
-impl From<ConsumeDataError> for PipeDataProducerToRouterError {
-    fn from(error: ConsumeDataError) -> Self {
-        PipeDataProducerToRouterError::ConsumeFailed(error)
-    }
-}
-
-impl From<ProduceDataError> for PipeDataProducerToRouterError {
-    fn from(error: ProduceDataError) -> Self {
-        PipeDataProducerToRouterError::ProduceFailed(error)
-    }
-}
-
-/// Error that caused [`Router::update_media_codecs`] to fail.
-#[derive(Debug, Error)]
-pub enum UpdateMediaCodecsError {
-    /// RTP capabilities generation error
-    #[error("RTP capabilities generation error: {0}")]
-    FailedRtpCapabilitiesGeneration(ortc::RtpCapabilitiesError),
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-#[non_exhaustive]
-pub struct RouterDump {
-    pub id: RouterId,
-    pub map_consumer_id_producer_id: HashedMap<ConsumerId, ProducerId>,
-    pub map_data_consumer_id_data_producer_id: HashedMap<DataConsumerId, DataProducerId>,
-    pub map_data_producer_id_data_consumer_ids:
-        HashedMap<DataProducerId, HashedSet<DataConsumerId>>,
-    pub map_producer_id_consumer_ids: HashedMap<ProducerId, HashedSet<ConsumerId>>,
-    pub map_producer_id_observer_ids: HashedMap<ProducerId, HashedSet<RtpObserverId>>,
-    pub rtp_observer_ids: HashedSet<RtpObserverId>,
-    pub transport_ids: HashedSet<TransportId>,
-}
+pub type PipeDataProducerToRouterPair =
+    mediasoup_types::PipeDataProducerToRouterPair<DataConsumer, NonClosingDataProducer>;
 
 /// New transport that was just created.
-#[derive(Debug)]
-pub enum NewTransport<'a> {
-    /// Direct transport
-    Direct(&'a DirectTransport),
-    /// Pipe transport
-    Pipe(&'a PipeTransport),
-    /// Plain transport
-    Plain(&'a PlainTransport),
-    /// WebRtc transport
-    WebRtc(&'a WebRtcTransport),
-}
-
-impl<'a> Deref for NewTransport<'a> {
-    type Target = dyn Transport;
-
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::Direct(transport) => *transport as &Self::Target,
-            Self::Pipe(transport) => *transport as &Self::Target,
-            Self::Plain(transport) => *transport as &Self::Target,
-            Self::WebRtc(transport) => *transport as &Self::Target,
-        }
-    }
-}
+pub type NewTransport<'a> = mediasoup_types::NewTransport<
+    'a,
+    WebRtcTransport,
+    PlainTransport,
+    PipeTransport,
+    DirectTransport,
+>;
 
 /// New RTP observer that was just created.
-#[derive(Debug)]
-pub enum NewRtpObserver<'a> {
-    /// Audio level observer
-    AudioLevel(&'a AudioLevelObserver),
-    /// Active speaker observer
-    ActiveSpeaker(&'a ActiveSpeakerObserver),
-}
+pub type NewRtpObserver<'a> =
+    mediasoup_types::NewRtpObserver<'a, AudioLevelObserver, ActiveSpeakerObserver>;
 
-impl<'a> Deref for NewRtpObserver<'a> {
-    type Target = dyn RtpObserver;
+/// Writes the `WebRtcTransportListen` union. The planus builder of each variant has its own type,
+/// so a single expression cannot pick the variant at runtime.
+struct WebRtcTransportListenFbs<'a>(&'a WebRtcTransportListen);
 
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::AudioLevel(observer) => *observer as &Self::Target,
-            Self::ActiveSpeaker(observer) => *observer as &Self::Target,
+impl planus::WriteAsUnion<fbs::rtc::WebRtcTransportListen> for WebRtcTransportListenFbs<'_> {
+    fn prepare(
+        &self,
+        builder: &mut planus::Builder,
+    ) -> planus::UnionOffset<fbs::rtc::WebRtcTransportListen> {
+        match self.0 {
+            WebRtcTransportListen::Individual { listen_infos } => {
+                fbs::rtc::WebRtcTransportListen::builder()
+                    .web_rtc_transport_listen_individual(
+                        fbs::rtc::WebRtcTransportListenIndividual::builder().listen_infos(
+                            fbs_conversions::vector_to_fbs(
+                                listen_infos.iter(),
+                                fbs_conversions::transport_listen_info_to_fbs,
+                            ),
+                        ),
+                    )
+                    .finish(builder)
+            }
+            WebRtcTransportListen::Server { webrtc_server_id } => {
+                fbs::rtc::WebRtcTransportListen::builder()
+                    .web_rtc_transport_listen_server(
+                        fbs::rtc::WebRtcTransportListenServer::builder()
+                            .web_rtc_server_id(webrtc_server_id.to_string()),
+                    )
+                    .finish(builder)
+            }
         }
     }
 }
@@ -392,25 +108,38 @@ struct PipeTransportPair {
 }
 
 impl PipeTransportPair {
-    fn downgrade(&self) -> WeakPipeTransportPair {
+    fn downgrade(&self, local_router_id: RouterId) -> WeakPipeTransportPair {
         WeakPipeTransportPair {
+            local_router_id,
             local: self.local.downgrade(),
             remote: self.remote.downgrade(),
         }
     }
 }
 
+/// Shared by the two Routers of the pair, so `local` and `remote` are relative to the Router
+/// with id `local_router_id`.
 #[derive(Debug)]
 struct WeakPipeTransportPair {
+    local_router_id: RouterId,
     local: WeakPipeTransport,
     remote: WeakPipeTransport,
 }
 
 impl WeakPipeTransportPair {
-    fn upgrade(&self) -> Option<PipeTransportPair> {
+    /// Upgrades the pair with `local` being the PipeTransport of the Router with id `router_id`.
+    fn upgrade(&self, router_id: RouterId) -> Option<PipeTransportPair> {
         let local = self.local.upgrade()?;
         let remote = self.remote.upgrade()?;
-        Some(PipeTransportPair { local, remote })
+
+        if router_id == self.local_router_id {
+            Some(PipeTransportPair { local, remote })
+        } else {
+            Some(PipeTransportPair {
+                local: remote,
+                remote: local,
+            })
+        }
     }
 }
 
@@ -426,7 +155,7 @@ struct Handlers {
 struct Inner {
     id: RouterId,
     executor: Arc<Executor<'static>>,
-    rtp_capabilities: SyncMutex<RtpCapabilitiesFinalized>,
+    rtp_capabilities: SyncMutex<RtpCapabilities>,
     channel: Channel,
     handlers: Arc<Handlers>,
     app_data: AppData,
@@ -455,12 +184,20 @@ impl Inner {
             self.handlers.close.call_simple();
 
             {
-                let channel = self.channel.clone();
-                let request = RouterCloseRequest { router_id: self.id };
+                let pending_request = self
+                    .channel
+                    .send_request::<fbs::WorkerCloseRouterRequest, _, _>(
+                        fbs::WorkerCloseRouterRequest::builder().router_id(self.id.to_string()),
+                        "",
+                    );
 
                 self.executor
                     .spawn(async move {
-                        match channel.request("", request).await {
+                        match Channel::wait_for_response::<fbs::WorkerCloseRouterRequest>(
+                            pending_request,
+                        )
+                        .await
+                        {
                             Err(RequestError::ChannelClosed) => {
                                 debug!("router closing failed on drop: Channel already closed");
                             }
@@ -504,11 +241,11 @@ impl fmt::Debug for Router {
 }
 
 impl Router {
-    pub(super) fn new(
+    pub(crate) fn new(
         id: RouterId,
         executor: Arc<Executor<'static>>,
         channel: Channel,
-        rtp_capabilities: RtpCapabilitiesFinalized,
+        rtp_capabilities: RtpCapabilities,
         app_data: AppData,
         worker: Worker,
     ) -> Self {
@@ -527,8 +264,8 @@ impl Router {
             move || {
                 let maybe_inner = inner_weak.lock().as_ref().and_then(Weak::upgrade);
                 if let Some(inner) = maybe_inner {
-                    inner.handlers.worker_close.call_simple();
                     if !inner.closed.swap(true, Ordering::SeqCst) {
+                        inner.handlers.worker_close.call_simple();
                         inner.handlers.close.call_simple();
                     }
                 }
@@ -560,11 +297,6 @@ impl Router {
         self.inner.id
     }
 
-    /// Worker to which router belongs.
-    pub fn worker(&self) -> &Worker {
-        &self.inner.worker
-    }
-
     /// Custom application data.
     #[must_use]
     pub fn app_data(&self) -> &AppData {
@@ -586,7 +318,7 @@ impl Router {
     /// * See also how to [filter these RTP capabilities](https://mediasoup.org/documentation/v3/tricks/#rtp-capabilities-filtering)
     ///   before using them into a client.
     #[must_use]
-    pub fn rtp_capabilities(&self) -> RtpCapabilitiesFinalized {
+    pub fn rtp_capabilities(&self) -> RtpCapabilities {
         self.inner.rtp_capabilities.lock().unwrap().clone()
     }
 
@@ -595,10 +327,380 @@ impl Router {
     pub async fn dump(&self) -> Result<RouterDump, RequestError> {
         debug!("dump()");
 
-        self.inner
+        let response = self
+            .inner
             .channel
-            .request(self.inner.id, RouterDumpRequest {})
-            .await
+            .request(fbs::rtc::RouterDumpRequest::builder(), self.inner.id)
+            .await?;
+
+        fbs_conversions::router_dump_from_fbs(response.body()?)
+            .map_err(RequestError::ResponseConversion)
+    }
+
+    /// Create a [`WebRtcTransport`].
+    ///
+    /// Router will be kept alive as long as at least one transport instance is alive.
+    ///
+    /// # Example
+    /// ```rust
+    /// use mediasoup::prelude::*;
+    /// use std::net::{IpAddr, Ipv4Addr};
+    ///
+    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
+    /// let transport = router
+    ///     .create_webrtc_transport(WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(
+    ///         TransportListenInfo {
+    ///             protocol: TransportProtocol::Udp,
+    ///             ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+    ///             announced_address: Some("9.9.9.1".to_string()),
+    ///             expose_internal_ip: None,
+    ///             port: None,
+    ///             port_range: None,
+    ///             flags: None,
+    ///             send_buffer_size: None,
+    ///             recv_buffer_size: None,
+    ///             tcp_validation_timeout_ms: None,
+    ///         },
+    ///     )))
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn create_webrtc_transport(
+        &self,
+        webrtc_transport_options: WebRtcTransportOptions,
+    ) -> Result<WebRtcTransport, RequestError> {
+        debug!("create_webrtc_transport()");
+
+        let transport_id = TransportId::new();
+
+        let _buffer_guard = self.inner.channel.buffer_messages_for(transport_id.into());
+
+        // The transport keeps alive the WebRtcServer it listens on. If it no longer exists, the
+        // worker rejects the request.
+        let webrtc_server = match &webrtc_transport_options.listen {
+            WebRtcTransportListen::Individual { .. } => None,
+            WebRtcTransportListen::Server { webrtc_server_id } => {
+                self.inner.worker.get_webrtc_server(*webrtc_server_id)
+            }
+        };
+
+        let response = self
+            .inner
+            .channel
+            .request(
+                fbs::rtc::RouterCreateWebRtcTransportRequest::builder()
+                    .transport_id(transport_id.to_string())
+                    .options(
+                        fbs::rtc::WebRtcTransportOptions::builder()
+                            .base(
+                                fbs::rtc::TransportOptions::builder()
+                                    .direct(false)
+                                    .enable_bwe(webrtc_transport_options.enable_bwe)
+                                    .initial_available_outgoing_bitrate(Some(
+                                        webrtc_transport_options.initial_available_outgoing_bitrate,
+                                    ))
+                                    .max_incoming_bitrate(
+                                        webrtc_transport_options.max_incoming_bitrate,
+                                    )
+                                    .max_outgoing_bitrate(
+                                        webrtc_transport_options.max_outgoing_bitrate,
+                                    )
+                                    .min_outgoing_bitrate(
+                                        webrtc_transport_options.min_outgoing_bitrate,
+                                    )
+                                    .enable_sctp(webrtc_transport_options.enable_sctp)
+                                    .max_send_message_size(
+                                        webrtc_transport_options.max_send_message_size,
+                                    )
+                                    .max_receive_message_size(
+                                        webrtc_transport_options.max_receive_message_size,
+                                    )
+                                    .sctp_send_buffer_size(
+                                        webrtc_transport_options.sctp_send_buffer_size,
+                                    )
+                                    .sctp_per_stream_send_queue_limit(
+                                        webrtc_transport_options.sctp_per_stream_send_queue_limit,
+                                    )
+                                    .sctp_max_receiver_window_buffer_size(
+                                        webrtc_transport_options
+                                            .sctp_max_receiver_window_buffer_size,
+                                    )
+                                    .sctp_default_stream_buffered_amount_low_threshold(
+                                        webrtc_transport_options
+                                            .sctp_default_stream_buffered_amount_low_threshold,
+                                    )
+                                    .sctp_zero_checksum(fbs_conversions::sctp_zero_checksum_to_fbs(
+                                        webrtc_transport_options.sctp_zero_checksum,
+                                    ))
+                                    .is_data_channel(true),
+                            )
+                            .listen(WebRtcTransportListenFbs(&webrtc_transport_options.listen))
+                            .enable_udp(webrtc_transport_options.enable_udp)
+                            .enable_tcp(webrtc_transport_options.enable_tcp)
+                            .prefer_udp(webrtc_transport_options.prefer_udp)
+                            .prefer_tcp(webrtc_transport_options.prefer_tcp)
+                            .ice_consent_timeout(webrtc_transport_options.ice_consent_timeout),
+                    ),
+                self.inner.id,
+            )
+            .await?;
+        let data = fbs_conversions::webrtc_transport_dump_from_fbs(response.body()?)
+            .map_err(RequestError::ResponseConversion)?;
+
+        let transport = WebRtcTransport::new(
+            transport_id,
+            Arc::clone(&self.inner.executor),
+            self.inner.channel.clone(),
+            data,
+            webrtc_transport_options.enable_bwe,
+            webrtc_transport_options.app_data,
+            self.clone(),
+            webrtc_server,
+        );
+
+        self.inner.handlers.new_transport.call(|callback| {
+            callback(NewTransport::WebRtc(&transport));
+        });
+
+        self.after_transport_creation(&transport);
+
+        Ok(transport)
+    }
+
+    /// Create a [`PlainTransport`].
+    ///
+    /// Router will be kept alive as long as at least one transport instance is alive.
+    ///
+    /// # Example
+    /// ```rust
+    /// use mediasoup::prelude::*;
+    /// use std::net::{IpAddr, Ipv4Addr};
+    ///
+    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
+    /// let transport = router
+    ///     .create_plain_transport(PlainTransportOptions::new(TransportListenInfo {
+    ///         protocol: TransportProtocol::Udp,
+    ///         ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+    ///         announced_address: Some("9.9.9.1".to_string()),
+    ///         expose_internal_ip: None,
+    ///         port: None,
+    ///         port_range: None,
+    ///         flags: None,
+    ///         send_buffer_size: None,
+    ///         recv_buffer_size: None,
+    ///         tcp_validation_timeout_ms: None,
+    ///     }))
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn create_plain_transport(
+        &self,
+        plain_transport_options: PlainTransportOptions,
+    ) -> Result<PlainTransport, RequestError> {
+        debug!("create_plain_transport()");
+
+        let transport_id = TransportId::new();
+
+        let _buffer_guard = self.inner.channel.buffer_messages_for(transport_id.into());
+
+        let response = self
+            .inner
+            .channel
+            .request(
+                fbs::rtc::RouterCreatePlainTransportRequest::builder()
+                    .transport_id(transport_id.to_string())
+                    .options(
+                        fbs::rtc::PlainTransportOptions::builder()
+                            .base(
+                                fbs::rtc::TransportOptions::builder()
+                                    .direct(false)
+                                    .enable_bwe(plain_transport_options.enable_bwe)
+                                    .initial_available_outgoing_bitrate(Some(
+                                        plain_transport_options.initial_available_outgoing_bitrate,
+                                    ))
+                                    .max_incoming_bitrate(
+                                        plain_transport_options.max_incoming_bitrate,
+                                    )
+                                    .max_outgoing_bitrate(
+                                        plain_transport_options.max_outgoing_bitrate,
+                                    )
+                                    .min_outgoing_bitrate(
+                                        plain_transport_options.min_outgoing_bitrate,
+                                    )
+                                    .enable_sctp(plain_transport_options.enable_sctp)
+                                    .max_send_message_size(
+                                        plain_transport_options.max_send_message_size,
+                                    )
+                                    .max_receive_message_size(
+                                        plain_transport_options.max_receive_message_size,
+                                    )
+                                    .sctp_send_buffer_size(
+                                        plain_transport_options.sctp_send_buffer_size,
+                                    )
+                                    .sctp_per_stream_send_queue_limit(
+                                        plain_transport_options.sctp_per_stream_send_queue_limit,
+                                    )
+                                    .sctp_max_receiver_window_buffer_size(
+                                        plain_transport_options
+                                            .sctp_max_receiver_window_buffer_size,
+                                    )
+                                    .sctp_default_stream_buffered_amount_low_threshold(
+                                        plain_transport_options
+                                            .sctp_default_stream_buffered_amount_low_threshold,
+                                    )
+                                    .sctp_zero_checksum(fbs_conversions::sctp_zero_checksum_to_fbs(
+                                        plain_transport_options.sctp_zero_checksum,
+                                    ))
+                                    .is_data_channel(false),
+                            )
+                            .listen_info(fbs_conversions::transport_listen_info_to_fbs(
+                                &plain_transport_options.listen_info,
+                            ))
+                            .rtcp_listen_info(
+                                plain_transport_options
+                                    .rtcp_listen_info
+                                    .as_ref()
+                                    .map(fbs_conversions::transport_listen_info_to_fbs),
+                            )
+                            .comedia(plain_transport_options.comedia)
+                            .enable_srtp(plain_transport_options.enable_srtp)
+                            .srtp_crypto_suite(fbs_conversions::srtp_crypto_suite_to_fbs(
+                                plain_transport_options.srtp_crypto_suite,
+                            )),
+                    ),
+                self.inner.id,
+            )
+            .await?;
+        let data = fbs_conversions::plain_transport_dump_from_fbs(response.body()?)
+            .map_err(RequestError::ResponseConversion)?;
+
+        let transport = PlainTransport::new(
+            transport_id,
+            Arc::clone(&self.inner.executor),
+            self.inner.channel.clone(),
+            data,
+            plain_transport_options.enable_bwe,
+            plain_transport_options.app_data,
+            self.clone(),
+        );
+
+        self.inner.handlers.new_transport.call(|callback| {
+            callback(NewTransport::Plain(&transport));
+        });
+
+        self.after_transport_creation(&transport);
+
+        Ok(transport)
+    }
+
+    /// Create a [`PipeTransport`].
+    ///
+    /// Router will be kept alive as long as at least one transport instance is alive.
+    ///
+    /// # Example
+    /// ```rust
+    /// use mediasoup::prelude::*;
+    /// use std::net::{IpAddr, Ipv4Addr};
+    ///
+    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
+    /// let transport = router
+    ///     .create_pipe_transport(PipeTransportOptions::new(TransportListenInfo {
+    ///         protocol: TransportProtocol::Udp,
+    ///         ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+    ///         announced_address: Some("9.9.9.1".to_string()),
+    ///         expose_internal_ip: None,
+    ///         port: None,
+    ///         port_range: None,
+    ///         flags: None,
+    ///         send_buffer_size: None,
+    ///         recv_buffer_size: None,
+    ///         tcp_validation_timeout_ms: None,
+    ///     }))
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn create_pipe_transport(
+        &self,
+        pipe_transport_options: PipeTransportOptions,
+    ) -> Result<PipeTransport, RequestError> {
+        debug!("create_pipe_transport()");
+
+        let transport_id = TransportId::new();
+
+        let _buffer_guard = self.inner.channel.buffer_messages_for(transport_id.into());
+
+        let response = self
+            .inner
+            .channel
+            .request(
+                fbs::rtc::RouterCreatePipeTransportRequest::builder()
+                    .transport_id(transport_id.to_string())
+                    .options(
+                        fbs::rtc::PipeTransportOptions::builder()
+                            .base(
+                                fbs::rtc::TransportOptions::builder()
+                                    .direct(false)
+                                    .enable_bwe(false)
+                                    .initial_available_outgoing_bitrate_as_null()
+                                    .max_incoming_bitrate_as_null()
+                                    .max_outgoing_bitrate_as_null()
+                                    .min_outgoing_bitrate_as_null()
+                                    .enable_sctp(pipe_transport_options.enable_sctp)
+                                    .max_send_message_size(
+                                        pipe_transport_options.max_send_message_size,
+                                    )
+                                    .max_receive_message_size(
+                                        pipe_transport_options.max_receive_message_size,
+                                    )
+                                    .sctp_send_buffer_size(
+                                        pipe_transport_options.sctp_send_buffer_size,
+                                    )
+                                    .sctp_per_stream_send_queue_limit(
+                                        pipe_transport_options.sctp_per_stream_send_queue_limit,
+                                    )
+                                    .sctp_max_receiver_window_buffer_size(
+                                        pipe_transport_options.sctp_max_receiver_window_buffer_size,
+                                    )
+                                    .sctp_default_stream_buffered_amount_low_threshold(
+                                        pipe_transport_options
+                                            .sctp_default_stream_buffered_amount_low_threshold,
+                                    )
+                                    .sctp_zero_checksum(fbs_conversions::sctp_zero_checksum_to_fbs(
+                                        pipe_transport_options.sctp_zero_checksum,
+                                    ))
+                                    .is_data_channel(false),
+                            )
+                            .listen_info(fbs_conversions::transport_listen_info_to_fbs(
+                                &pipe_transport_options.listen_info,
+                            ))
+                            .enable_rtx(pipe_transport_options.enable_rtx)
+                            .enable_srtp(pipe_transport_options.enable_srtp),
+                    ),
+                self.inner.id,
+            )
+            .await?;
+        let data = fbs_conversions::pipe_transport_dump_from_fbs(response.body()?)
+            .map_err(RequestError::ResponseConversion)?;
+
+        let transport = PipeTransport::new(
+            transport_id,
+            Arc::clone(&self.inner.executor),
+            self.inner.channel.clone(),
+            data,
+            pipe_transport_options.app_data,
+            self.clone(),
+        );
+
+        self.inner.handlers.new_transport.call(|callback| {
+            callback(NewTransport::Pipe(&transport));
+        });
+
+        self.after_transport_creation(&transport);
+
+        Ok(transport)
     }
 
     /// Create a [`DirectTransport`].
@@ -627,13 +729,33 @@ impl Router {
         self.inner
             .channel
             .request(
-                self.inner.id,
-                RouterCreateDirectTransportRequest {
-                    data: RouterCreateDirectTransportData::from_options(
-                        transport_id,
-                        &direct_transport_options,
+                fbs::rtc::RouterCreateDirectTransportRequest::builder()
+                    .transport_id(transport_id.to_string())
+                    .options(
+                        fbs::rtc::DirectTransportOptions::builder().base(
+                            fbs::rtc::TransportOptions::builder()
+                                .direct(true)
+                                .enable_bwe(false)
+                                .initial_available_outgoing_bitrate_as_null()
+                                .max_incoming_bitrate_as_null()
+                                .max_outgoing_bitrate_as_null()
+                                .min_outgoing_bitrate_as_null()
+                                .enable_sctp(false)
+                                .max_send_message_size(
+                                    direct_transport_options.max_send_message_size,
+                                )
+                                .max_receive_message_size(
+                                    direct_transport_options.max_receive_message_size,
+                                )
+                                .sctp_send_buffer_size_as_default()
+                                .sctp_per_stream_send_queue_limit_as_default()
+                                .sctp_max_receiver_window_buffer_size_as_default()
+                                .sctp_default_stream_buffered_amount_low_threshold_as_default()
+                                .sctp_zero_checksum_as_default()
+                                .is_data_channel(false),
+                        ),
                     ),
-                },
+                self.inner.id,
             )
             .await?;
 
@@ -647,238 +769,6 @@ impl Router {
 
         self.inner.handlers.new_transport.call(|callback| {
             callback(NewTransport::Direct(&transport));
-        });
-
-        self.after_transport_creation(&transport);
-
-        Ok(transport)
-    }
-
-    /// Create a [`WebRtcTransport`].
-    ///
-    /// Router will be kept alive as long as at least one transport instance is alive.
-    ///
-    /// # Example
-    /// ```rust
-    /// use mediasoup::prelude::*;
-    /// use std::net::{IpAddr, Ipv4Addr};
-    ///
-    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
-    /// let transport = router
-    ///     .create_webrtc_transport(WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(
-    ///         ListenInfo {
-    ///             protocol: Protocol::Udp,
-    ///             ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-    ///             announced_address: Some("9.9.9.1".to_string()),
-    ///             expose_internal_ip: false,
-    ///             port: None,
-    ///             port_range: None,
-    ///             flags: None,
-    ///             send_buffer_size: None,
-    ///             recv_buffer_size: None,
-    ///             tcp_validation_timeout_ms: None,
-    ///         },
-    ///     )))
-    ///     .await?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub async fn create_webrtc_transport(
-        &self,
-        webrtc_transport_options: WebRtcTransportOptions,
-    ) -> Result<WebRtcTransport, RequestError> {
-        debug!("create_webrtc_transport()");
-
-        let transport_id = TransportId::new();
-
-        let _buffer_guard = self.inner.channel.buffer_messages_for(transport_id.into());
-
-        let data = match webrtc_transport_options.listen {
-            WebRtcTransportListen::Individual { listen_infos: _ } => {
-                self.inner
-                    .channel
-                    .request(
-                        self.inner.id,
-                        RouterCreateWebRtcTransportRequest {
-                            data: RouterCreateWebrtcTransportData::from_options(
-                                transport_id,
-                                &webrtc_transport_options,
-                            ),
-                        },
-                    )
-                    .await?
-            }
-            WebRtcTransportListen::Server { webrtc_server: _ } => {
-                self.inner
-                    .channel
-                    .request(
-                        self.inner.id,
-                        RouterCreateWebRtcTransportWithServerRequest {
-                            data: RouterCreateWebrtcTransportData::from_options(
-                                transport_id,
-                                &webrtc_transport_options,
-                            ),
-                        },
-                    )
-                    .await?
-            }
-        };
-
-        let transport = WebRtcTransport::new(
-            transport_id,
-            Arc::clone(&self.inner.executor),
-            self.inner.channel.clone(),
-            data,
-            webrtc_transport_options.enable_bwe,
-            webrtc_transport_options.app_data,
-            self.clone(),
-            match webrtc_transport_options.listen {
-                WebRtcTransportListen::Individual { .. } => None,
-                WebRtcTransportListen::Server { webrtc_server } => Some(webrtc_server),
-            },
-        );
-
-        self.inner.handlers.new_transport.call(|callback| {
-            callback(NewTransport::WebRtc(&transport));
-        });
-
-        self.after_transport_creation(&transport);
-
-        Ok(transport)
-    }
-
-    /// Create a [`PipeTransport`].
-    ///
-    /// Router will be kept alive as long as at least one transport instance is alive.
-    ///
-    /// # Example
-    /// ```rust
-    /// use mediasoup::prelude::*;
-    /// use std::net::{IpAddr, Ipv4Addr};
-    ///
-    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
-    /// let transport = router
-    ///     .create_pipe_transport(PipeTransportOptions::new(ListenInfo {
-    ///         protocol: Protocol::Udp,
-    ///         ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-    ///         announced_address: Some("9.9.9.1".to_string()),
-    ///         expose_internal_ip: false,
-    ///         port: None,
-    ///         port_range: None,
-    ///         flags: None,
-    ///         send_buffer_size: None,
-    ///         recv_buffer_size: None,
-    ///         tcp_validation_timeout_ms: None,
-    ///     }))
-    ///     .await?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub async fn create_pipe_transport(
-        &self,
-        pipe_transport_options: PipeTransportOptions,
-    ) -> Result<PipeTransport, RequestError> {
-        debug!("create_pipe_transport()");
-
-        let transport_id = TransportId::new();
-
-        let _buffer_guard = self.inner.channel.buffer_messages_for(transport_id.into());
-
-        let data = self
-            .inner
-            .channel
-            .request(
-                self.inner.id,
-                RouterCreatePipeTransportRequest {
-                    data: RouterCreatePipeTransportData::from_options(
-                        transport_id,
-                        &pipe_transport_options,
-                    ),
-                },
-            )
-            .await?;
-
-        let transport = PipeTransport::new(
-            transport_id,
-            Arc::clone(&self.inner.executor),
-            self.inner.channel.clone(),
-            data,
-            pipe_transport_options.app_data,
-            self.clone(),
-        );
-
-        self.inner.handlers.new_transport.call(|callback| {
-            callback(NewTransport::Pipe(&transport));
-        });
-
-        self.after_transport_creation(&transport);
-
-        Ok(transport)
-    }
-
-    /// Create a [`PlainTransport`].
-    ///
-    /// Router will be kept alive as long as at least one transport instance is alive.
-    ///
-    /// # Example
-    /// ```rust
-    /// use mediasoup::prelude::*;
-    /// use std::net::{IpAddr, Ipv4Addr};
-    ///
-    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
-    /// let transport = router
-    ///     .create_plain_transport(PlainTransportOptions::new(ListenInfo {
-    ///         protocol: Protocol::Udp,
-    ///         ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-    ///         announced_address: Some("9.9.9.1".to_string()),
-    ///         expose_internal_ip: false,
-    ///         port: None,
-    ///         port_range: None,
-    ///         flags: None,
-    ///         send_buffer_size: None,
-    ///         recv_buffer_size: None,
-    ///         tcp_validation_timeout_ms: None,
-    ///     }))
-    ///     .await?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    pub async fn create_plain_transport(
-        &self,
-        plain_transport_options: PlainTransportOptions,
-    ) -> Result<PlainTransport, RequestError> {
-        debug!("create_plain_transport()");
-
-        let transport_id = TransportId::new();
-
-        let _buffer_guard = self.inner.channel.buffer_messages_for(transport_id.into());
-
-        let data = self
-            .inner
-            .channel
-            .request(
-                self.inner.id,
-                RouterCreatePlainTransportRequest {
-                    data: RouterCreatePlainTransportData::from_options(
-                        transport_id,
-                        &plain_transport_options,
-                    ),
-                },
-            )
-            .await?;
-
-        let transport = PlainTransport::new(
-            transport_id,
-            Arc::clone(&self.inner.executor),
-            self.inner.channel.clone(),
-            data,
-            plain_transport_options.enable_bwe,
-            plain_transport_options.app_data,
-            self.clone(),
-        );
-
-        self.inner.handlers.new_transport.call(|callback| {
-            callback(NewTransport::Plain(&transport));
         });
 
         self.after_transport_creation(&transport);
@@ -924,13 +814,15 @@ impl Router {
         self.inner
             .channel
             .request(
-                self.inner.id,
-                RouterCreateAudioLevelObserverRequest {
-                    data: RouterCreateAudioLevelObserverData::from_options(
-                        rtp_observer_id,
-                        &audio_level_observer_options,
+                fbs::rtc::RouterCreateAudioLevelObserverRequest::builder()
+                    .rtp_observer_id(rtp_observer_id.to_string())
+                    .options(
+                        fbs::rtc::AudioLevelObserverOptions::builder()
+                            .max_entries(audio_level_observer_options.max_entries.get())
+                            .threshold(audio_level_observer_options.threshold)
+                            .interval(audio_level_observer_options.interval),
                     ),
-                },
+                self.inner.id,
             )
             .await?;
 
@@ -955,9 +847,9 @@ impl Router {
     ///
     /// # Example
     /// ```rust
-    /// use mediasoup::active_speaker_observer::ActiveSpeakerObserverOptions;
+    /// use mediasoup::prelude::*;
     ///
-    /// # async fn f(router: mediasoup::router::Router) -> Result<(), Box<dyn std::error::Error>> {
+    /// # async fn f(router: Router) -> Result<(), Box<dyn std::error::Error>> {
     /// let observer = router
     ///     .create_active_speaker_observer({
     ///         let mut options = ActiveSpeakerObserverOptions::default();
@@ -984,13 +876,13 @@ impl Router {
         self.inner
             .channel
             .request(
-                self.inner.id,
-                RouterCreateActiveSpeakerObserverRequest {
-                    data: RouterCreateActiveSpeakerObserverData::from_options(
-                        rtp_observer_id,
-                        &active_speaker_observer_options,
+                fbs::rtc::RouterCreateActiveSpeakerObserverRequest::builder()
+                    .rtp_observer_id(rtp_observer_id.to_string())
+                    .options(
+                        fbs::rtc::ActiveSpeakerObserverOptions::builder()
+                            .interval(active_speaker_observer_options.interval),
                     ),
-                },
+                self.inner.id,
             )
             .await?;
 
@@ -1011,10 +903,13 @@ impl Router {
 
     /// Pipes [`Producer`] with the given `producer_id` into another [`Router`] on same host.
     ///
+    /// The target Router must belong to a Worker created by the same `WorkerManager` as this
+    /// Router. Otherwise it is not found and [`PipeProducerToRouterError::RouterNotFound`] is
+    /// returned.
+    ///
     /// # Example
     /// ```rust
     /// use mediasoup::prelude::*;
-    /// use mediasoup_types::rtp_parameters::RtpCodecParameters;
     /// use std::net::{IpAddr, Ipv4Addr};
     /// use std::num::{NonZeroU32, NonZeroU8};
     ///
@@ -1025,7 +920,7 @@ impl Router {
     ///
     /// // Create a router in each worker.
     /// let media_codecs = vec![
-    ///     RtpCodecCapability::Audio {
+    ///     RouterRtpCodecCapability::Audio {
     ///         mime_type: MimeTypeAudio::Opus,
     ///         preferred_payload_type: None,
     ///         clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -1042,11 +937,11 @@ impl Router {
     /// // Produce in router1.
     /// let transport1 = router1
     ///     .create_webrtc_transport(WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(
-    ///         ListenInfo {
-    ///             protocol: Protocol::Udp,
+    ///         TransportListenInfo {
+    ///             protocol: TransportProtocol::Udp,
     ///             ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
     ///             announced_address: Some("9.9.9.1".to_string()),
-    ///             expose_internal_ip: false,
+    ///             expose_internal_ip: None,
     ///             port: None,
     ///             port_range: None,
     ///             flags: None,
@@ -1081,18 +976,18 @@ impl Router {
     /// router1
     ///     .pipe_producer_to_router(
     ///         producer1.id(),
-    ///         PipeToRouterOptions::new(router2.clone())
+    ///         PipeToRouterOptions::new(router2.id())
     ///     )
     ///     .await?;
     ///
     /// // Consume producer1 from router2.
     /// let transport2 = router2
     ///     .create_webrtc_transport(WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(
-    ///         ListenInfo {
-    ///             protocol: Protocol::Udp,
+    ///         TransportListenInfo {
+    ///             protocol: TransportProtocol::Udp,
     ///             ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
     ///             announced_address: Some("9.9.9.1".to_string()),
-    ///             expose_internal_ip: false,
+    ///             expose_internal_ip: None,
     ///             port: None,
     ///             port_range: None,
     ///             flags: None,
@@ -1109,7 +1004,7 @@ impl Router {
     ///            codecs: vec![
     ///                RtpCodecCapability::Audio {
     ///                    mime_type: MimeTypeAudio::Opus,
-    ///                    preferred_payload_type: Some(100),
+    ///                    preferred_payload_type: 100,
     ///                    clock_rate: NonZeroU32::new(48000).unwrap(),
     ///                    channels: NonZeroU8::new(2).unwrap(),
     ///                    parameters: RtpCodecParametersParameters::default(),
@@ -1132,14 +1027,16 @@ impl Router {
         debug!("pipe_producer_to_router()");
 
         let PipeToRouterOptions {
-            ref router,
-            keep_id,
-            ..
+            router_id, keep_id, ..
         } = pipe_to_router_options;
 
-        if keep_id && router.id() == self.id() {
+        if router_id == self.id() {
             return Err(PipeProducerToRouterError::SameRouter);
         }
+
+        let Some(router) = self.inner.worker.worker_manager().get_router(router_id) else {
+            return Err(PipeProducerToRouterError::RouterNotFound(router_id));
+        };
 
         let producer = match self
             .inner
@@ -1155,7 +1052,7 @@ impl Router {
         };
 
         let pipe_transport_pair = self
-            .get_or_create_pipe_transport_pair(pipe_to_router_options)
+            .get_or_create_pipe_transport_pair(&router, pipe_to_router_options)
             .await?;
 
         let pipe_consumer = pipe_transport_pair
@@ -1205,9 +1102,11 @@ impl Router {
 
                 move || {
                     if let Some(pipe_producer) = pipe_producer_weak.upgrade() {
+                        let pause = pipe_producer.request_pause();
+
                         executor
                             .spawn(async move {
-                                let _ = pipe_producer.pause().await;
+                                let _ = pause.await;
                             })
                             .detach();
                     }
@@ -1221,9 +1120,11 @@ impl Router {
 
                 move || {
                     if let Some(pipe_producer) = pipe_producer_weak.upgrade() {
+                        let resume = pipe_producer.request_resume();
+
                         executor
                             .spawn(async move {
-                                let _ = pipe_producer.resume().await;
+                                let _ = resume.await;
                             })
                             .detach();
                     }
@@ -1270,6 +1171,10 @@ impl Router {
     /// Pipes [`DataProducer`] with the given `data_producer_id` into another [`Router`] on same
     /// host.
     ///
+    /// The target Router must belong to a Worker created by the same `WorkerManager` as this
+    /// Router. Otherwise it is not found and [`PipeDataProducerToRouterError::RouterNotFound`] is
+    /// returned.
+    ///
     /// # Example
     /// ```rust
     /// use mediasoup::prelude::*;
@@ -1288,11 +1193,11 @@ impl Router {
     /// let transport1 = router1
     ///     .create_webrtc_transport({
     ///         let mut options = WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(
-    ///             ListenInfo {
-    ///                 protocol: Protocol::Udp,
+    ///             TransportListenInfo {
+    ///                 protocol: TransportProtocol::Udp,
     ///                 ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
     ///                 announced_address: Some("9.9.9.1".to_string()),
-    ///                 expose_internal_ip: false,
+    ///                 expose_internal_ip: None,
     ///                 port: None,
     ///                 port_range: None,
     ///                 flags: None,
@@ -1315,7 +1220,7 @@ impl Router {
     /// router1
     ///     .pipe_data_producer_to_router(
     ///         data_producer1.id(),
-    ///         PipeToRouterOptions::new(router2.clone())
+    ///         PipeToRouterOptions::new(router2.id())
     ///     )
     ///     .await?;
     ///
@@ -1323,11 +1228,11 @@ impl Router {
     /// let transport2 = router2
     ///     .create_webrtc_transport({
     ///         let mut options = WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(
-    ///             ListenInfo {
-    ///                 protocol: Protocol::Udp,
+    ///             TransportListenInfo {
+    ///                 protocol: TransportProtocol::Udp,
     ///                 ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
     ///                 announced_address: Some("9.9.9.1".to_string()),
-    ///                 expose_internal_ip: false,
+    ///                 expose_internal_ip: None,
     ///                 port: None,
     ///                 port_range: None,
     ///                 flags: None,
@@ -1355,14 +1260,16 @@ impl Router {
         debug!("pipe_data_producer_to_router()");
 
         let PipeToRouterOptions {
-            ref router,
-            keep_id,
-            ..
+            router_id, keep_id, ..
         } = pipe_to_router_options;
 
-        if keep_id && router.id() == self.id() {
+        if router_id == self.id() {
             return Err(PipeDataProducerToRouterError::SameRouter);
         }
+
+        let Some(router) = self.inner.worker.worker_manager().get_router(router_id) else {
+            return Err(PipeDataProducerToRouterError::RouterNotFound(router_id));
+        };
 
         let data_producer = match self
             .inner
@@ -1380,7 +1287,7 @@ impl Router {
         };
 
         let pipe_transport_pair = self
-            .get_or_create_pipe_transport_pair(pipe_to_router_options)
+            .get_or_create_pipe_transport_pair(&router, pipe_to_router_options)
             .await?;
 
         let pipe_data_consumer = pipe_transport_pair
@@ -1489,7 +1396,7 @@ impl Router {
     /// router.rtp_capabilities() changes.
     pub fn update_media_codecs(
         &mut self,
-        media_codecs: Vec<RtpCodecCapability>,
+        media_codecs: Vec<RouterRtpCodecCapability>,
     ) -> Result<(), UpdateMediaCodecsError> {
         debug!("update_media_codecs()");
 
@@ -1536,37 +1443,68 @@ impl Router {
         handler_id
     }
 
+    /// Downgrade `Router` to [`WeakRouter`] instance.
+    #[must_use]
+    pub fn downgrade(&self) -> WeakRouter {
+        WeakRouter {
+            inner: Arc::downgrade(&self.inner),
+        }
+    }
+
     async fn get_or_create_pipe_transport_pair(
         &self,
+        router: &Router,
         pipe_to_router_options: PipeToRouterOptions,
     ) -> Result<PipeTransportPair, RequestError> {
         // Here we may have to create a new PipeTransport pair to connect source and
         // destination Routers. We just want to keep a PipeTransport pair for each
         // pair of Routers. Since this operation is async, it may happen that two
-        // simultaneous calls piping to the same router would end up generating two pairs of
-        // `PipeTransport`. To prevent that, we have `HashedMap` with mapping behind `Mutex` and
-        // another `Mutex` on the pair of `PipeTransport`.
+        // simultaneous calls piping to the same router, or from each of both Routers to the
+        // other one, would end up generating two pairs of `PipeTransport`. To prevent that, both
+        // Routers share, each in its `mapped_pipe_transports` behind `Mutex`, the same entry
+        // with another `Mutex` on the pair of `PipeTransport`.
 
-        let pipe_transport_pair_mutex = self
-            .inner
-            .mapped_pipe_transports
-            .lock()
-            .entry(pipe_to_router_options.router.id())
-            .or_default()
-            .clone();
+        let pipe_transport_pair_mutex = {
+            // Both maps are always locked in the same order, so that two simultaneous calls
+            // in opposite directions cannot deadlock.
+            let (mut local_mapped_pipe_transports, mut remote_mapped_pipe_transports) =
+                if self.id() < router.id() {
+                    let local = self.inner.mapped_pipe_transports.lock();
+                    let remote = router.inner.mapped_pipe_transports.lock();
+
+                    (local, remote)
+                } else {
+                    let remote = router.inner.mapped_pipe_transports.lock();
+                    let local = self.inner.mapped_pipe_transports.lock();
+
+                    (local, remote)
+                };
+
+            let pipe_transport_pair_mutex = local_mapped_pipe_transports
+                .get(&router.id())
+                .or_else(|| remote_mapped_pipe_transports.get(&self.id()))
+                .cloned()
+                .unwrap_or_default();
+
+            local_mapped_pipe_transports
+                .insert(router.id(), Arc::clone(&pipe_transport_pair_mutex));
+            remote_mapped_pipe_transports.insert(self.id(), Arc::clone(&pipe_transport_pair_mutex));
+
+            pipe_transport_pair_mutex
+        };
 
         let mut pipe_transport_pair_guard = pipe_transport_pair_mutex.lock().await;
 
         let pipe_transport_pair = match pipe_transport_pair_guard
             .as_ref()
-            .and_then(WeakPipeTransportPair::upgrade)
+            .and_then(|pipe_transport_pair| pipe_transport_pair.upgrade(self.id()))
         {
             Some(pipe_transport_pair) => pipe_transport_pair,
             None => {
                 let pipe_transport_pair = self
-                    .create_pipe_transport_pair(pipe_to_router_options)
+                    .create_pipe_transport_pair(router, pipe_to_router_options)
                     .await?;
-                pipe_transport_pair_guard.replace(pipe_transport_pair.downgrade());
+                pipe_transport_pair_guard.replace(pipe_transport_pair.downgrade(self.id()));
 
                 pipe_transport_pair
             }
@@ -1577,10 +1515,11 @@ impl Router {
 
     async fn create_pipe_transport_pair(
         &self,
+        router: &Router,
         pipe_to_router_options: PipeToRouterOptions,
     ) -> Result<PipeTransportPair, RequestError> {
         let PipeToRouterOptions {
-            router,
+            router_id: _,
             keep_id: _,
             listen_info,
             enable_sctp,
@@ -1597,20 +1536,21 @@ impl Router {
 
         let remote_router_id = router.id();
 
-        let transport_options = PipeTransportOptions {
-            enable_sctp,
-            max_send_message_size,
-            max_receive_message_size,
-            sctp_send_buffer_size,
-            sctp_per_stream_send_queue_limit,
-            sctp_max_receiver_window_buffer_size,
-            sctp_default_stream_buffered_amount_low_threshold,
-            sctp_zero_checksum,
-            enable_rtx,
-            enable_srtp,
-            app_data: AppData::default(),
-            ..PipeTransportOptions::new(listen_info)
-        };
+        let mut transport_options = PipeTransportOptions::new(listen_info);
+
+        transport_options.enable_sctp = enable_sctp;
+        transport_options.max_send_message_size = max_send_message_size;
+        transport_options.max_receive_message_size = max_receive_message_size;
+        transport_options.sctp_send_buffer_size = sctp_send_buffer_size;
+        transport_options.sctp_per_stream_send_queue_limit = sctp_per_stream_send_queue_limit;
+        transport_options.sctp_max_receiver_window_buffer_size =
+            sctp_max_receiver_window_buffer_size;
+        transport_options.sctp_default_stream_buffered_amount_low_threshold =
+            sctp_default_stream_buffered_amount_low_threshold;
+        transport_options.sctp_zero_checksum = sctp_zero_checksum;
+        transport_options.enable_rtx = enable_rtx;
+        transport_options.enable_srtp = enable_srtp;
+        transport_options.app_data = AppData::default();
         let local_pipe_transport_fut = self.create_pipe_transport(transport_options.clone());
 
         let remote_pipe_transport_fut = router.create_pipe_transport(transport_options);
@@ -1640,25 +1580,37 @@ impl Router {
 
         future::try_zip(local_connect_fut, remote_connect_fut).await?;
 
-        local_pipe_transport
-            .on_close({
-                let mapped_pipe_transports = Arc::clone(&self.inner.mapped_pipe_transports);
+        let local_router_id = self.id();
 
-                Box::new(move || {
-                    mapped_pipe_transports.lock().remove(&remote_router_id);
+        for (pipe_transport, other_pipe_transport) in [
+            (&local_pipe_transport, &remote_pipe_transport),
+            (&remote_pipe_transport, &local_pipe_transport),
+        ] {
+            pipe_transport
+                .on_close({
+                    // Weak, otherwise each PipeTransport of the pair would keep the other one
+                    // alive forever.
+                    let other_pipe_transport_weak = other_pipe_transport.downgrade();
+                    let local_mapped_pipe_transports =
+                        Arc::clone(&self.inner.mapped_pipe_transports);
+                    let remote_mapped_pipe_transports =
+                        Arc::clone(&router.inner.mapped_pipe_transports);
+
+                    Box::new(move || {
+                        if let Some(other_pipe_transport) = other_pipe_transport_weak.upgrade() {
+                            other_pipe_transport.close();
+                        }
+
+                        local_mapped_pipe_transports
+                            .lock()
+                            .remove(&remote_router_id);
+                        remote_mapped_pipe_transports
+                            .lock()
+                            .remove(&local_router_id);
+                    })
                 })
-            })
-            .detach();
-
-        remote_pipe_transport
-            .on_close({
-                let mapped_pipe_transports = Arc::clone(&self.inner.mapped_pipe_transports);
-
-                Box::new(move || {
-                    mapped_pipe_transports.lock().remove(&remote_router_id);
-                })
-            })
-            .detach();
+                .detach();
+        }
 
         Ok(PipeTransportPair {
             local: local_pipe_transport,
@@ -1713,22 +1665,25 @@ impl Router {
         }
     }
 
-    fn has_producer(&self, producer_id: &ProducerId) -> bool {
+    pub(crate) fn has_producer(&self, producer_id: &ProducerId) -> bool {
         self.inner.producers.read().contains_key(producer_id)
     }
 
-    fn get_producer(&self, producer_id: &ProducerId) -> Option<Producer> {
+    pub(crate) fn get_producer(&self, producer_id: &ProducerId) -> Option<Producer> {
         self.inner.producers.read().get(producer_id)?.upgrade()
     }
 
-    fn has_data_producer(&self, data_producer_id: &DataProducerId) -> bool {
+    pub(crate) fn has_data_producer(&self, data_producer_id: &DataProducerId) -> bool {
         self.inner
             .data_producers
             .read()
             .contains_key(data_producer_id)
     }
 
-    fn get_data_producer(&self, data_producer_id: &DataProducerId) -> Option<DataProducer> {
+    pub(crate) fn get_data_producer(
+        &self,
+        data_producer_id: &DataProducerId,
+    ) -> Option<DataProducer> {
         self.inner
             .data_producers
             .read()
@@ -1737,7 +1692,32 @@ impl Router {
     }
 
     #[cfg(test)]
-    fn close(&self) {
+    pub(crate) fn close(&self) {
         self.inner.close();
+    }
+}
+
+/// [`WeakRouter`] doesn't own router instance on mediasoup-worker and will not prevent one from
+/// being destroyed once last instance of regular [`Router`] is dropped.
+///
+/// [`WeakRouter`] vs [`Router`] is similar to [`Weak`] vs [`Arc`].
+#[derive(Clone)]
+pub struct WeakRouter {
+    inner: Weak<Inner>,
+}
+
+impl fmt::Debug for WeakRouter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WeakRouter").finish()
+    }
+}
+
+impl WeakRouter {
+    /// Attempts to upgrade `WeakRouter` to [`Router`] if last instance of one wasn't dropped yet.
+    #[must_use]
+    pub fn upgrade(&self) -> Option<Router> {
+        let inner = self.inner.upgrade()?;
+
+        Some(Router { inner })
     }
 }

@@ -1,25 +1,18 @@
-# The generator writes a single header per schema, with the same base name and
-# a .h extension since the empty --filename-suffix removes the default one.
-flatbuffers_headers = []
+flatbuffers_dir = '.'
+flatbuffers_inputs = []
+flatbuffers_outputs = []
 
-foreach schema : flatbuffers_schemas
-  flatbuffers_headers += schema.replace('.fbs', '.h')
+foreach schema : flatbuffers_schemas[flatbuffers_dir]
+  flatbuffers_inputs += files(flatbuffers_schemas_dir / flatbuffers_dir / schema)
+  flatbuffers_outputs += schema.replace('.fbs', '.h')
 endforeach
 
-flatc = find_program('flatc')
-
-flatbuffers_generator = custom_target('flatbuffers-generator',
-  output: flatbuffers_headers,
-  input: flatbuffers_schema_files,
-  command : [
-    flatc,
-    '--cpp',
-    '--cpp-field-case-style', 'lower',
-    '--reflect-names',
-    '--scoped-enums',
-    '--filename-suffix', '',
-    '-o', '@OUTDIR@',
-    '@INPUT@'
-  ],
+flatbuffers_generators += custom_target('flatbuffers-generator-FBS',
+  output: flatbuffers_outputs,
+  input: flatbuffers_inputs,
+  command: flatbuffers_generator_command,
   build_by_default: true,
 )
+
+subdir('RTC')
+subdir('channel')

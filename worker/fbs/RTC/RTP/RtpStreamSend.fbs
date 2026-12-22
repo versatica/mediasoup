@@ -1,0 +1,50 @@
+include "RtpTypes.fbs";
+
+namespace FBS.RTC.RTP;
+
+table OutboundRtpStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    codec_id: string (required);
+    ssrc: uint32;
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    remote_id: string;
+    mid: string;
+    rid: string;
+    rtx_ssrc: uint32 = null;
+    active: bool;
+    scalability_mode: string;
+    last_packet_sent_timestamp: int64 = null;
+    voice_activity_flag: bool = null;
+    packets_sent: uint64;
+    bytes_sent: uint64;
+    header_bytes_sent: uint64;
+    retransmitted_packets_sent: uint64;
+    retransmitted_bytes_sent: uint64;
+    packets_discarded_on_send: uint64;
+    bytes_discarded_on_send: uint64;
+    nack_count: uint64;
+    pli_count: uint64;
+    fir_count: uint64;
+    score: uint8;
+    send_bitrate: uint64;
+}
+
+table RemoteInboundRtpStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    codec_id: string (required);
+    ssrc: uint32;
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    local_id: string (required);
+    packets_received: uint64;
+    packets_lost: int64;
+    fraction_lost: double;
+    reports_received: uint64;
+    jitter: double;
+    round_trip_time: double = null;
+    total_round_trip_time: double = null;
+    round_trip_time_measurements: uint64 = null;
+}

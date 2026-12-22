@@ -1,8 +1,8 @@
 //! RTP capabilities supported by mediasoup.
 
-use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeTypeAudio, MimeTypeVideo, RtcpFeedback, RtpCapabilities, RtpCodecCapability,
-    RtpCodecParametersParameters, RtpHeaderExtension, RtpHeaderExtensionDirection,
+use mediasoup_types::{
+    MediaKind, MimeTypeAudio, MimeTypeVideo, RouterRtpCapabilities, RouterRtpCodecCapability,
+    RtcpFeedback, RtpCodecParametersParameters, RtpHeaderExtension, RtpHeaderExtensionDirection,
     RtpHeaderExtensionUri,
 };
 use std::num::{NonZeroU32, NonZeroU8};
@@ -17,10 +17,10 @@ use std::num::{NonZeroU32, NonZeroU8};
 /// methods. There you must use
 /// [`Router::rtp_capabilities`](crate::router::Router::rtp_capabilities) getter instead.
 #[must_use]
-pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
-    RtpCapabilities {
+pub fn get_supported_rtp_capabilities() -> RouterRtpCapabilities {
+    RouterRtpCapabilities {
         codecs: vec![
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Opus,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -28,7 +28,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::MultiChannelOpus,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -41,7 +41,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 ]),
                 rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::MultiChannelOpus,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -54,7 +54,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 ]),
                 rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::MultiChannelOpus,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -67,7 +67,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 ]),
                 rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Pcmu,
                 preferred_payload_type: Some(0),
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -75,7 +75,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Pcma,
                 preferred_payload_type: Some(8),
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -83,7 +83,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Isac,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(32000).unwrap(),
@@ -91,7 +91,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Isac,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(16000).unwrap(),
@@ -99,7 +99,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::G722,
                 preferred_payload_type: Some(9),
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -107,7 +107,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Ilbc,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -115,7 +115,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Silk,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(24000).unwrap(),
@@ -123,7 +123,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Silk,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(16000).unwrap(),
@@ -131,7 +131,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Silk,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(12000).unwrap(),
@@ -139,7 +139,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Silk,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -147,7 +147,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![RtcpFeedback::TransportCc],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Cn,
                 preferred_payload_type: Some(13),
                 clock_rate: NonZeroU32::new(32000).unwrap(),
@@ -155,7 +155,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Cn,
                 preferred_payload_type: Some(13),
                 clock_rate: NonZeroU32::new(16000).unwrap(),
@@ -163,7 +163,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Cn,
                 preferred_payload_type: Some(13),
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -171,7 +171,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::TelephoneEvent,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -179,7 +179,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::TelephoneEvent,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(32000).unwrap(),
@@ -187,7 +187,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::TelephoneEvent,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(16000).unwrap(),
@@ -195,7 +195,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::TelephoneEvent,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(8000).unwrap(),
@@ -203,7 +203,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                 parameters: RtpCodecParametersParameters::default(),
                 rtcp_feedback: vec![],
             },
-            RtpCodecCapability::Video {
+            RouterRtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::Vp8,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(90000).unwrap(),
@@ -216,7 +216,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                     RtcpFeedback::TransportCc,
                 ],
             },
-            RtpCodecCapability::Video {
+            RouterRtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::Vp9,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(90000).unwrap(),
@@ -229,7 +229,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                     RtcpFeedback::TransportCc,
                 ],
             },
-            RtpCodecCapability::Video {
+            RouterRtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::H264,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(90000).unwrap(),
@@ -245,7 +245,7 @@ pub fn get_supported_rtp_capabilities() -> RtpCapabilities {
                     RtcpFeedback::TransportCc,
                 ],
             },
-            RtpCodecCapability::Video {
+            RouterRtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::AV1,
                 preferred_payload_type: None,
                 clock_rate: NonZeroU32::new(90000).unwrap(),

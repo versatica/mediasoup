@@ -1,23 +1,22 @@
 import * as h264 from 'h264-profile-level-id';
-import { supportedRtpCapabilities } from './supportedRtpCapabilities';
-import { parseScalabilityMode } from './scalabilityModesUtils';
 import type {
-	RtpCapabilities,
-	RouterRtpCapabilities,
 	MediaKind,
-	RtpCodecCapability,
-	RouterRtpCodecCapability,
-	RtpHeaderExtension,
-	RtpParameters,
-	RtpCodecParameters,
 	RtcpFeedback,
+	RtpCodecParameters,
 	RtpEncodingParameters,
 	RtpHeaderExtensionParameters,
 	RtcpParameters,
-} from './rtpParametersTypes';
-import type { SctpStreamParameters } from './sctpParametersTypes';
-import * as utils from './utils';
+	RtpParameters,
+	RtpCodecCapability,
+	RouterRtpCodecCapability,
+	RtpHeaderExtension,
+	RtpCapabilities,
+	RouterRtpCapabilities,
+} from './rtpTypes';
+import { supportedRtpCapabilities } from './supportedRtpCapabilities';
+import type { SctpStreamParameters } from './sctpTypes';
 import { UnsupportedError } from './errors';
+import * as utils from './utils';
 
 export type RtpCodecsEncodingsMapping = {
 	codecs: {
@@ -399,7 +398,7 @@ export function getProducerRtpParametersMapping(
 	}
 
 	// Generate encodings mapping.
-	let mappedSsrc = utils.generateRandomNumber();
+	let mappedSsrc = utils.generateSsrc();
 
 	for (const encoding of params.encodings!) {
 		const mappedEncoding = {
@@ -730,7 +729,7 @@ export function getConsumerRtpParameters({
 
 	if (!pipe) {
 		const consumerEncoding: RtpEncodingParameters = {
-			ssrc: utils.generateRandomNumber(),
+			ssrc: utils.generateSsrc(),
 		};
 
 		if (rtxSupported) {
@@ -749,7 +748,7 @@ export function getConsumerRtpParameters({
 
 		// If there is simulast, mangle spatial layers in scalabilityMode.
 		if (consumableRtpParameters.encodings!.length > 1) {
-			const { temporalLayers } = parseScalabilityMode(scalabilityMode);
+			const { temporalLayers } = utils.parseScalabilityMode(scalabilityMode);
 
 			scalabilityMode = `L${
 				consumableRtpParameters.encodings!.length
@@ -781,8 +780,8 @@ export function getConsumerRtpParameters({
 			utils.clone<RtpEncodingParameters[] | undefined>(
 				consumableRtpParameters.encodings
 			) ?? [];
-		const baseSsrc = utils.generateRandomNumber();
-		const baseRtxSsrc = utils.generateRandomNumber();
+		const baseSsrc = utils.generateSsrc();
+		const baseRtxSsrc = utils.generateSsrc();
 
 		for (let i = 0; i < consumableEncodings.length; ++i) {
 			const encoding = consumableEncodings[i]!;
@@ -860,8 +859,8 @@ export function getPipeConsumerRtpParameters({
 		utils.clone<RtpEncodingParameters[] | undefined>(
 			consumableRtpParameters.encodings
 		) ?? [];
-	const baseSsrc = utils.generateRandomNumber();
-	const baseRtxSsrc = utils.generateRandomNumber();
+	const baseSsrc = utils.generateSsrc();
+	const baseRtxSsrc = utils.generateSsrc();
 
 	for (let i = 0; i < consumableEncodings.length; ++i) {
 		const encoding = consumableEncodings[i]!;

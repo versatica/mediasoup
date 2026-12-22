@@ -24,7 +24,7 @@ namespace RTC
 	  std::string& ip,
 	  const std::string& announcedAddress,
 	  uint16_t port,
-	  const RTC::Transport::SocketFlags& flags,
+	  const RTC::TransportTypes::SocketFlags& flags,
 	  int64_t validationTimeoutMs)
 	  : // This may throw.
 	    TcpServerHandle::TcpServerHandle(RTC::PortManager::BindTcp(ip, port, flags)),
@@ -46,7 +46,7 @@ namespace RTC
 	  const std::string& announcedAddress,
 	  uint16_t minPort,
 	  uint16_t maxPort,
-	  const RTC::Transport::SocketFlags& flags,
+	  const RTC::TransportTypes::SocketFlags& flags,
 	  int64_t validationTimeoutMs,
 	  RTC::PortManager::PortRangeKey& portRangeKey)
 	  : // This may throw.

@@ -11,6 +11,10 @@
 - `TransportListenInfo`: Add `tcpValidationTimeoutMs` (default 10000): Time given to an accepted TCP connection to become an ICE tuple before it is closed, 0 disables it, ignored in UDP listen infos ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
 - Fix MID extension usage when consuming with `pipe: true` ([PR #2115](https://github.com/versatica/mediasoup/pull/2115)).
 - Worker: Fix, consider subchannel overhead in pipe transports ([PR #2112](https://github.com/versatica/mediasoup/pull/2112)).
+- Huge types refactor ([PR #2120](https://github.com/versatica/mediasoup/pull/2120)).
+  - **Breaking change:** New W3C-like stats: `getStats()` returns typed stats objects (`TransportStats`, `TupleStats`, `CertificateStats`, `SctpTransportStats`, `CodecStats`, `InboundRtpStats`, `OutboundRtpStats`, `RemoteInboundRtpStats`, `RemoteOutboundRtpStats`, `DataProducerStats`, `DataConsumerStats`) and the old `XxxStat` types are removed.
+  - **Breaking change:** Remove `rtcpMux` option from `router.createPlainTransport()`. RTCP goes in its own port if and only if `rtcpListenInfo` is given.
+  - **Breaking change:** Remove deprecated `listenIp`/`listenIps` and `port` from `router.createWebRtcTransport()`, `router.createPlainTransport()` and `router.createPipeTransport()`, `TransportListenIp` type and deprecated `announcedIp` from `TransportListenInfo`.
 
 ### 3.34.1
 

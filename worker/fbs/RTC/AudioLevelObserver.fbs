@@ -1,0 +1,20 @@
+namespace FBS.RTC;
+
+table AudioLevelObserverOptions {
+    max_entries: uint16;
+    threshold: int8;
+    interval: uint16;
+}
+
+// Notifications from Worker.
+
+table AudioLevelObserverSilenceNotification {}
+
+table AudioLevelObserverVolume {
+    producer_id: string (required);
+    volume: int8;
+}
+
+table AudioLevelObserverVolumesNotification {
+    volumes: [AudioLevelObserverVolume] (required);
+}

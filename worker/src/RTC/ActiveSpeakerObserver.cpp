@@ -3,7 +3,7 @@
 #include "RTC/ActiveSpeakerObserver.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include <cmath> // std::log(), std::sqrt()
 
 namespace RTC
@@ -101,7 +101,7 @@ namespace RTC
 	  SharedInterface* shared,
 	  const std::string& id,
 	  RTC::RtpObserver::Listener* listener,
-	  const FBS::ActiveSpeakerObserver::ActiveSpeakerObserverOptions* options)
+	  const FBS::RTC::ActiveSpeakerObserverOptions* options)
 	  : RTC::RtpObserver(shared, id, listener),
 	    periodicTimer(shared->CreateTimer(this, "active-speaker-observer")),
 	    intervalMs(std::clamp<int64_t>(options->interval(), 100, 5000))
@@ -128,7 +128,7 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (producer->GetKind() != RTC::RTP::Media::Kind::AUDIO)
+		if (producer->GetKind() != RTC::RTP::Types::MediaKind::AUDIO)
 		{
 			MS_THROW_TYPE_ERROR("not an audio Producer");
 		}
@@ -252,14 +252,11 @@ namespace RTC
 
 		if (!this->mapProducerSpeakers.empty() && CalculateActiveSpeaker())
 		{
-			const auto notification = FBS::ActiveSpeakerObserver::CreateDominantSpeakerNotificationDirect(
-			  this->shared->GetChannelNotifier()->GetBufferBuilder(), this->dominantId.c_str());
+			const auto notification =
+			  FBS::RTC::CreateActiveSpeakerObserverDominantSpeakerNotificationDirect(
+			    this->shared->GetChannelNotifier()->GetBufferBuilder(), this->dominantId.c_str());
 
-			this->shared->GetChannelNotifier()->Emit(
-			  this->id,
-			  FBS::Notification::Event::ACTIVESPEAKEROBSERVER_DOMINANT_SPEAKER,
-			  FBS::Notification::Body::ActiveSpeakerObserver_DominantSpeakerNotification,
-			  notification);
+			this->shared->GetChannelNotifier()->Emit(this->id, notification);
 		}
 	}
 

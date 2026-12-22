@@ -1,45 +1,49 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import { Channel } from './Channel';
 import type {
-	Consumer,
 	ConsumerType,
 	ConsumerScore,
 	ConsumerLayers,
 	ConsumerDump,
-	SimpleConsumerDump,
-	SimulcastConsumerDump,
-	SvcConsumerDump,
-	PipeConsumerDump,
-	BaseConsumerDump,
-	ConsumerStat,
 	ConsumerTraceEventType,
 	ConsumerTraceEventData,
 	ConsumerEvents,
 	ConsumerObserver,
 	ConsumerObserverEvents,
+	Consumer,
 } from './ConsumerTypes';
-import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { ProducerStat } from './ProducerTypes';
-import type { MediaKind, RtpParameters } from './rtpParametersTypes';
-import {
-	parseRtpEncodingParameters,
-	parseRtpParameters,
-} from './rtpParametersFbsUtils';
-import { parseRtpStreamStats } from './rtpStreamStatsFbsUtils';
-import { parseRtpStream } from './rtpStreamFbsUtils';
+import type { MediaKind, RtpParameters } from './rtpTypes';
+import type {
+	OutboundRtpStats,
+	RemoteInboundRtpStats,
+	CodecStats,
+} from './statsTypes';
 import type { AppData } from './types';
-import * as fbsUtils from './fbsUtils';
 import * as utils from './utils';
-import { Event, Notification } from './fbs/notification';
-import { TraceDirection as FbsTraceDirection } from './fbs/common';
-import * as FbsRequest from './fbs/request';
-import * as FbsTransport from './fbs/transport';
-import * as FbsConsumer from './fbs/consumer';
-import * as FbsConsumerTraceInfo from './fbs/consumer/trace-info';
-
-import { Type as FbsRtpParametersType } from './fbs/rtp-parameters';
-import * as FbsRtpParameters from './fbs/rtp-parameters';
+import * as fbsConversions from './fbsConversions';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { ConsumerDump as FbsConsumerDump } from './fbs/rtc/consumer-dump';
+import { ConsumerDumpRequest as FbsConsumerDumpRequest } from './fbs/rtc/consumer-dump-request';
+import { ConsumerEnableTraceEventRequestT as FbsConsumerEnableTraceEventRequestT } from './fbs/rtc/consumer-enable-trace-event-request';
+import { ConsumerGetStatsRequest as FbsConsumerGetStatsRequest } from './fbs/rtc/consumer-get-stats-request';
+import { ConsumerLayersChangeNotification as FbsConsumerLayersChangeNotification } from './fbs/rtc/consumer-layers-change-notification';
+import { ConsumerPauseRequest as FbsConsumerPauseRequest } from './fbs/rtc/consumer-pause-request';
+import { ConsumerRequestKeyFrameRequest as FbsConsumerRequestKeyFrameRequest } from './fbs/rtc/consumer-request-key-frame-request';
+import { ConsumerResumeRequest as FbsConsumerResumeRequest } from './fbs/rtc/consumer-resume-request';
+import { ConsumerRtpNotification as FbsConsumerRtpNotification } from './fbs/rtc/consumer-rtp-notification';
+import { ConsumerScoreNotification as FbsConsumerScoreNotification } from './fbs/rtc/consumer-score-notification';
+import { ConsumerSetPreferredLayersRequest as FbsConsumerSetPreferredLayersRequest } from './fbs/rtc/consumer-set-preferred-layers-request';
+import { ConsumerSetPreferredLayersResponse as FbsConsumerSetPreferredLayersResponse } from './fbs/rtc/consumer-set-preferred-layers-response';
+import { ConsumerSetPriorityRequest as FbsConsumerSetPriorityRequest } from './fbs/rtc/consumer-set-priority-request';
+import { ConsumerSetPriorityResponse as FbsConsumerSetPriorityResponse } from './fbs/rtc/consumer-set-priority-response';
+import { TraceEventType as FbsConsumerTraceEventType } from './fbs/rtc/consumer-types/trace-event-type';
+import { ConsumerTraceNotification as FbsConsumerTraceNotification } from './fbs/rtc/consumer-trace-notification';
+import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
+import { TransportCloseConsumerRequestT as FbsTransportCloseConsumerRequestT } from './fbs/rtc/transport-close-consumer-request';
 
 type ConsumerInternal = TransportInternal & {
 	consumerId: string;
@@ -213,14 +217,13 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		this.#channel.removeAllListeners(this.#internal.consumerId);
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.CloseConsumerRequestT(
+		const requestOffset = new FbsTransportCloseConsumerRequestT(
 			this.#internal.consumerId
 		).pack(this.#channel.bufferBuilder);
 
 		this.#channel
 			.request(
-				FbsRequest.Method.TRANSPORT_CLOSE_CONSUMER,
-				FbsRequest.Body.Transport_CloseConsumerRequest,
+				FbsChannelRequestBody.TransportCloseConsumer,
 				requestOffset,
 				this.#internal.transportId
 			)
@@ -254,45 +257,52 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.CONSUMER_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.ConsumerDump,
+			FbsConsumerDumpRequest.createConsumerDumpRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.consumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsConsumer.DumpResponse();
+		const data = new FbsConsumerDump();
 
 		response.body(data);
 
-		return parseConsumerDumpResponse(data);
+		return fbsConversions.consumerDumpFromFbs(data);
 	}
 
-	async getStats(): Promise<(ConsumerStat | ProducerStat)[]> {
+	async getStats(): Promise<
+		(OutboundRtpStats | RemoteInboundRtpStats | CodecStats)[]
+	> {
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.CONSUMER_GET_STATS,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.ConsumerGetStats,
+			FbsConsumerGetStatsRequest.createConsumerGetStatsRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.consumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsConsumer.GetStatsResponse();
+		const data = new FbsStatsCollectorGetStatsResponse();
 
 		response.body(data);
 
-		return parseConsumerStats(data);
+		return fbsConversions.statsFromFbs<
+			OutboundRtpStats | RemoteInboundRtpStats | CodecStats
+		>(data);
 	}
 
 	async pause(): Promise<void> {
 		logger.debug('pause()');
 
 		await this.#channel.request(
-			FbsRequest.Method.CONSUMER_PAUSE,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.ConsumerPause,
+			FbsConsumerPauseRequest.createConsumerPauseRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.consumerId
 		);
 
@@ -310,9 +320,10 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		logger.debug('resume()');
 
 		await this.#channel.request(
-			FbsRequest.Method.CONSUMER_RESUME,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.ConsumerResume,
+			FbsConsumerResumeRequest.createConsumerResumeRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.consumerId
 		);
 
@@ -341,40 +352,32 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 
 		const builder = this.#channel.bufferBuilder;
 
-		const preferredLayersOffset =
-			FbsConsumer.ConsumerLayers.createConsumerLayers(
-				builder,
-				spatialLayer,
-				temporalLayer ?? null
-			);
+		const preferredLayersOffset = fbsConversions.consumerLayersToFbs(builder, {
+			spatialLayer,
+			temporalLayer,
+		});
 		const requestOffset =
-			FbsConsumer.SetPreferredLayersRequest.createSetPreferredLayersRequest(
+			FbsConsumerSetPreferredLayersRequest.createConsumerSetPreferredLayersRequest(
 				builder,
 				preferredLayersOffset
 			);
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.CONSUMER_SET_PREFERRED_LAYERS,
-			FbsRequest.Body.Consumer_SetPreferredLayersRequest,
+			FbsChannelRequestBody.ConsumerSetPreferredLayers,
 			requestOffset,
 			this.#internal.consumerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsConsumer.SetPreferredLayersResponse();
+		const data = new FbsConsumerSetPreferredLayersResponse();
 
 		let preferredLayers: ConsumerLayers | undefined;
 
-		// Response is empty for non Simulcast Consumers.
-		if (response.body(data)) {
-			const status = data.unpack();
-
-			if (status.preferredLayers) {
-				preferredLayers = {
-					spatialLayer: status.preferredLayers.spatialLayer,
-					temporalLayer: status.preferredLayers.temporalLayer ?? undefined,
-				};
-			}
+		// `preferred_layers` is unset for simple and pipe Consumers.
+		if (response.body(data) && data.preferredLayers()) {
+			preferredLayers = fbsConversions.consumerLayersFromFbs(
+				data.preferredLayers()!
+			);
 		}
 
 		this.#preferredLayers = preferredLayers;
@@ -388,25 +391,22 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		}
 
 		const requestOffset =
-			FbsConsumer.SetPriorityRequest.createSetPriorityRequest(
+			FbsConsumerSetPriorityRequest.createConsumerSetPriorityRequest(
 				this.#channel.bufferBuilder,
 				priority
 			);
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.CONSUMER_SET_PRIORITY,
-			FbsRequest.Body.Consumer_SetPriorityRequest,
+			FbsChannelRequestBody.ConsumerSetPriority,
 			requestOffset,
 			this.#internal.consumerId
 		);
 
-		const data = new FbsConsumer.SetPriorityResponse();
+		const data = new FbsConsumerSetPriorityResponse();
 
 		response.body(data);
 
-		const status = data.unpack();
-
-		this.#priority = status.priority;
+		this.#priority = data.priority();
 	}
 
 	async unsetPriority(): Promise<void> {
@@ -419,9 +419,10 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		logger.debug('requestKeyFrame()');
 
 		await this.#channel.request(
-			FbsRequest.Method.CONSUMER_REQUEST_KEY_FRAME,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.ConsumerRequestKeyFrame,
+			FbsConsumerRequestKeyFrameRequest.createConsumerRequestKeyFrameRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.consumerId
 		);
 	}
@@ -437,24 +438,25 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 		}
 
 		// Convert event types.
-		const fbsEventTypes: FbsConsumer.TraceEventType[] = [];
+		const fbsEventTypes: FbsConsumerTraceEventType[] = [];
 
 		for (const eventType of types) {
 			try {
-				fbsEventTypes.push(consumerTraceEventTypeToFbs(eventType));
+				fbsEventTypes.push(
+					fbsConversions.consumerTraceEventTypeToFbs(eventType)
+				);
 			} catch (error) {
 				logger.warn('enableTraceEvent() | [error:${error}]');
 			}
 		}
 
 		/* Build Request. */
-		const requestOffset = new FbsConsumer.EnableTraceEventRequestT(
+		const requestOffset = new FbsConsumerEnableTraceEventRequestT(
 			fbsEventTypes
 		).pack(this.#channel.bufferBuilder);
 
 		await this.#channel.request(
-			FbsRequest.Method.CONSUMER_ENABLE_TRACE_EVENT,
-			FbsRequest.Body.Consumer_EnableTraceEventRequest,
+			FbsChannelRequestBody.ConsumerEnableTraceEvent,
 			requestOffset,
 			this.#internal.consumerId
 		);
@@ -463,9 +465,9 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.#channel.on(
 			this.#internal.consumerId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.CONSUMER_PRODUCER_CLOSE: {
+					case FbsChannelNotificationBody.ConsumerProducerClose: {
 						if (this.#closed) {
 							break;
 						}
@@ -484,7 +486,7 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.CONSUMER_PRODUCER_PAUSE: {
+					case FbsChannelNotificationBody.ConsumerProducerPause: {
 						if (this.#producerPaused) {
 							break;
 						}
@@ -501,7 +503,7 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.CONSUMER_PRODUCER_RESUME: {
+					case FbsChannelNotificationBody.ConsumerProducerResume: {
 						if (!this.#producerPaused) {
 							break;
 						}
@@ -518,12 +520,14 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.CONSUMER_SCORE: {
-						const notification = new FbsConsumer.ScoreNotification();
+					case FbsChannelNotificationBody.ConsumerScore: {
+						const notification = new FbsConsumerScoreNotification();
 
 						data!.body(notification);
 
-						const score: ConsumerScore = notification.score()!.unpack();
+						const score: ConsumerScore = fbsConversions.consumerScoreFromFbs(
+							notification.score()!
+						);
 
 						this.#score = score;
 
@@ -535,13 +539,13 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.CONSUMER_LAYERS_CHANGE: {
-						const notification = new FbsConsumer.LayersChangeNotification();
+					case FbsChannelNotificationBody.ConsumerLayersChange: {
+						const notification = new FbsConsumerLayersChangeNotification();
 
 						data!.body(notification);
 
 						const layers: ConsumerLayers | undefined = notification.layers()
-							? parseConsumerLayers(notification.layers()!)
+							? fbsConversions.consumerLayersFromFbs(notification.layers()!)
 							: undefined;
 
 						this.#currentLayers = layers;
@@ -554,33 +558,28 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 						break;
 					}
 
-					case Event.CONSUMER_TRACE: {
-						const notification = new FbsConsumer.TraceNotification();
+					case FbsChannelNotificationBody.ConsumerTrace: {
+						const notification = new FbsConsumerTraceNotification();
 
 						data!.body(notification);
 
 						const trace: ConsumerTraceEventData =
-							parseTraceEventData(notification);
+							fbsConversions.consumerTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
 						// Emit observer event.
 						this.observer.safeEmit('trace', trace);
 
-						this.safeEmit('trace', trace);
-
-						// Emit observer event.
-						this.#observer.safeEmit('trace', trace);
-
 						break;
 					}
 
-					case Event.CONSUMER_RTP: {
+					case FbsChannelNotificationBody.ConsumerRtp: {
 						if (this.#closed) {
 							break;
 						}
 
-						const notification = new FbsConsumer.RtpNotification();
+						const notification = new FbsConsumerRtpNotification();
 
 						data!.body(notification);
 
@@ -605,232 +604,4 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-function parseTraceEventData(
-	trace: FbsConsumer.TraceNotification
-): ConsumerTraceEventData {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let info: any;
-
-	if (trace.infoType() !== FbsConsumer.TraceInfo.NONE) {
-		const accessor = trace.info.bind(trace);
-
-		info = FbsConsumerTraceInfo.unionToTraceInfo(trace.infoType(), accessor);
-
-		trace.info(info);
-	}
-
-	return {
-		type: consumerTraceEventTypeFromFbs(trace.type()),
-		timestamp: Number(trace.timestamp()),
-		direction:
-			trace.direction() === FbsTraceDirection.DIRECTION_IN ? 'in' : 'out',
-		info: info?.unpack(),
-	};
-}
-
-function consumerTraceEventTypeToFbs(
-	eventType: ConsumerTraceEventType
-): FbsConsumer.TraceEventType {
-	switch (eventType) {
-		case 'keyframe': {
-			return FbsConsumer.TraceEventType.KEYFRAME;
-		}
-
-		case 'fir': {
-			return FbsConsumer.TraceEventType.FIR;
-		}
-
-		case 'nack': {
-			return FbsConsumer.TraceEventType.NACK;
-		}
-
-		case 'pli': {
-			return FbsConsumer.TraceEventType.PLI;
-		}
-
-		case 'rtp': {
-			return FbsConsumer.TraceEventType.RTP;
-		}
-
-		default: {
-			throw new TypeError(`invalid ConsumerTraceEventType: ${eventType}`);
-		}
-	}
-}
-
-function consumerTraceEventTypeFromFbs(
-	traceType: FbsConsumer.TraceEventType
-): ConsumerTraceEventType {
-	switch (traceType) {
-		case FbsConsumer.TraceEventType.KEYFRAME: {
-			return 'keyframe';
-		}
-
-		case FbsConsumer.TraceEventType.FIR: {
-			return 'fir';
-		}
-
-		case FbsConsumer.TraceEventType.NACK: {
-			return 'nack';
-		}
-
-		case FbsConsumer.TraceEventType.PLI: {
-			return 'pli';
-		}
-
-		case FbsConsumer.TraceEventType.RTP: {
-			return 'rtp';
-		}
-
-		default: {
-			throw new TypeError(`invalid FbsConsumer.TraceEventType: ${traceType}`);
-		}
-	}
-}
-
-function parseConsumerLayers(data: FbsConsumer.ConsumerLayers): ConsumerLayers {
-	const spatialLayer = data.spatialLayer();
-	const temporalLayer =
-		data.temporalLayer() !== null ? data.temporalLayer()! : undefined;
-
-	return {
-		spatialLayer,
-		temporalLayer,
-	};
-}
-
-function parseBaseConsumerDump(
-	data: FbsConsumer.BaseConsumerDump
-): BaseConsumerDump {
-	return {
-		id: data.id()!,
-		producerId: data.producerId()!,
-		kind: data.kind() === FbsRtpParameters.MediaKind.AUDIO ? 'audio' : 'video',
-		rtpParameters: parseRtpParameters(data.rtpParameters()!),
-		consumableRtpEncodings:
-			data.consumableRtpEncodingsLength() > 0
-				? fbsUtils.parseVector(
-						data,
-						'consumableRtpEncodings',
-						parseRtpEncodingParameters
-					)
-				: undefined,
-		traceEventTypes: fbsUtils.parseVector(
-			data,
-			'traceEventTypes',
-			consumerTraceEventTypeFromFbs
-		),
-		supportedCodecPayloadTypes: fbsUtils.parseVector(
-			data,
-			'supportedCodecPayloadTypes'
-		),
-		paused: data.paused(),
-		producerPaused: data.producerPaused(),
-		priority: data.priority(),
-	};
-}
-
-function parseSimpleConsumerDump(
-	data: FbsConsumer.ConsumerDump
-): SimpleConsumerDump {
-	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStream = parseRtpStream(data.rtpStreams(0)!);
-
-	return {
-		...base,
-		type: 'simple',
-		rtpStream,
-	};
-}
-
-function parseSimulcastConsumerDump(
-	data: FbsConsumer.ConsumerDump
-): SimulcastConsumerDump {
-	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStream = parseRtpStream(data.rtpStreams(0)!);
-
-	return {
-		...base,
-		type: 'simulcast',
-		rtpStream,
-		preferredSpatialLayer: data.preferredSpatialLayer()!,
-		targetSpatialLayer: data.targetSpatialLayer()!,
-		currentSpatialLayer: data.currentSpatialLayer()!,
-		preferredTemporalLayer: data.preferredTemporalLayer()!,
-		targetTemporalLayer: data.targetTemporalLayer()!,
-		currentTemporalLayer: data.currentTemporalLayer()!,
-	};
-}
-
-function parseSvcConsumerDump(data: FbsConsumer.ConsumerDump): SvcConsumerDump {
-	const dump = parseSimulcastConsumerDump(data);
-
-	dump.type = 'svc';
-
-	return dump;
-}
-
-function parsePipeConsumerDump(
-	data: FbsConsumer.ConsumerDump
-): PipeConsumerDump {
-	const base = parseBaseConsumerDump(data.base()!);
-	const rtpStreams = fbsUtils.parseVector(data, 'rtpStreams', parseRtpStream);
-
-	return {
-		...base,
-		type: 'pipe',
-		rtpStreams,
-	};
-}
-
-function parseConsumerDumpResponse(
-	data: FbsConsumer.DumpResponse
-): ConsumerDump {
-	const type = data.data()!.base()!.type();
-
-	switch (type) {
-		case FbsRtpParametersType.SIMPLE: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parseSimpleConsumerDump(dump);
-		}
-
-		case FbsRtpParametersType.SIMULCAST: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parseSimulcastConsumerDump(dump);
-		}
-
-		case FbsRtpParametersType.SVC: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parseSvcConsumerDump(dump);
-		}
-
-		case FbsRtpParametersType.PIPE: {
-			const dump = new FbsConsumer.ConsumerDump();
-
-			data.data(dump);
-
-			return parsePipeConsumerDump(dump);
-		}
-
-		default: {
-			throw new TypeError(`invalid Consumer type: ${type}`);
-		}
-	}
-}
-
-function parseConsumerStats(
-	binary: FbsConsumer.GetStatsResponse
-): (ConsumerStat | ProducerStat)[] {
-	return fbsUtils.parseVector(binary, 'stats', parseRtpStreamStats);
 }

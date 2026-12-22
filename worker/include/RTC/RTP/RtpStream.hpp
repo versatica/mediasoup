@@ -3,9 +3,11 @@
 
 #include "common.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/rtpStream.h>
+#include <FBS/RTC/RTP/RtpStream.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 #include <vector>
 
@@ -55,13 +57,13 @@ namespace RTC
 		public:
 			struct Params
 			{
-				flatbuffers::Offset<FBS::RtpStream::Params> FillBuffer(
+				flatbuffers::Offset<FBS::RTC::RTP::RtpStreamParams> FillBuffer(
 				  flatbuffers::FlatBufferBuilder& builder, const std::optional<Rtx>& rtx) const;
 
 				size_t encodingIdx{ 0 };
 				uint32_t ssrc{ 0 };
 				uint8_t payloadType{ 0 };
-				RTC::RTP::RtpCodecMimeType mimeType;
+				RTC::RTP::Types::RtpCodecMimeType mimeType;
 				uint32_t clockRate{ 0 };
 				std::string rid;
 				std::string cname;
@@ -121,11 +123,8 @@ namespace RTC
 			virtual ~RtpStream();
 
 		public:
-			virtual flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::RTP::RtpStreamDump> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
-
-			virtual flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
-			  flatbuffers::FlatBufferBuilder& builder);
 
 			uint32_t GetEncodingIdx() const
 			{
@@ -142,7 +141,7 @@ namespace RTC
 				return this->params.payloadType;
 			}
 
-			const RTC::RTP::RtpCodecMimeType& GetMimeType() const
+			const RTC::RTP::Types::RtpCodecMimeType& GetMimeType() const
 			{
 				return this->params.mimeType;
 			}
@@ -312,10 +311,6 @@ namespace RTC
 
 			void UpdateScore(uint8_t score);
 
-			void PacketRetransmitted(const RTP::Packet* packet);
-
-			void PacketRepaired(const RTP::Packet* packet);
-
 			uint32_t GetExpectedPackets() const
 			{
 				return this->expectedPacketsBeforeSeqReset + (this->cycles + this->maxSeq) - this->baseSeq +
@@ -392,29 +387,12 @@ namespace RTC
 			// Counters never reset nor bounded, so as wide as their stats fields.
 
 			uint64_t packetsDiscarded{ 0 };
-			/**
-			 * TODO: Remove when new stats are done.
-			 */
-			uint64_t packetsRetransmitted{ 0 };
-			/**
-			 * TODO: Remove when new stats are done.
-			 */
-			uint64_t packetsRepaired{ 0 };
 			uint64_t nackCount{ 0 };
-			uint64_t nackPacketCount{ 0 };
 			uint64_t pliCount{ 0 };
 			uint64_t firCount{ 0 };
 
 			// Others.
 
-			/**
-			 * Packets repaired at last interval for score calculation.
-			 */
-			uint64_t repairedPriorScore{ 0 };
-			/**
-			 * Packets retransmitted at last interval for score calculation.
-			 */
-			uint64_t retransmittedPriorScore{ 0 };
 			/**
 			 * Correspondence between wall clock and RTP timeline given by the last
 			 * Sender Report.

@@ -1,0 +1,32 @@
+include "Transport.fbs";
+include "TransportTuple.fbs";
+include "TransportTypes.fbs";
+include "SRTP/SrtpTypes.fbs";
+
+namespace FBS.RTC;
+
+table PipeTransportOptions {
+    base: TransportOptions (required);
+    listen_info: FBS.RTC.TransportTypes.ListenInfo (required);
+    enable_rtx: bool;
+    enable_srtp: bool;
+}
+
+table PipeTransportDump {
+    base: TransportBaseDump (required);
+    tuple: TransportTuple (required);
+    rtx: bool;
+    srtp_parameters: FBS.RTC.SRTP.Types.SrtpParameters;
+}
+
+// Requests to Worker.
+
+table PipeTransportConnectRequest {
+    ip: string (required);
+    port: uint16 = null;
+    srtp_parameters: FBS.RTC.SRTP.Types.SrtpParameters;
+}
+
+table PipeTransportConnectResponse {
+    tuple: TransportTuple (required);
+}

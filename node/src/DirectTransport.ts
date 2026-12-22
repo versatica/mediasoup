@@ -1,29 +1,26 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	DirectTransport,
 	DirectTransportDump,
-	DirectTransportStat,
 	DirectTransportEvents,
 	DirectTransportObserver,
 	DirectTransportObserverEvents,
+	DirectTransport,
 } from './DirectTransportTypes';
-import type { Transport, BaseTransportDump } from './TransportTypes';
-import {
-	TransportImpl,
-	TransportConstructorOptions,
-	parseBaseTransportDump,
-	parseBaseTransportStats,
-	parseTransportTraceEventData,
-} from './Transport';
-import type { SctpParameters } from './sctpParametersTypes';
-import type { AppData } from './types';
+import type { Transport } from './TransportTypes';
+import { TransportConstructorOptions, TransportImpl } from './Transport';
+import type { SctpParameters } from './sctpTypes';
 import { UnsupportedError } from './errors';
-import { Event, Notification } from './fbs/notification';
-import * as FbsDirectTransport from './fbs/direct-transport';
-import * as FbsTransport from './fbs/transport';
-import * as FbsNotification from './fbs/notification';
-import * as FbsRequest from './fbs/request';
+import type { AppData } from './types';
+import * as fbsConversions from './fbsConversions';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { DirectTransportDump as FbsDirectTransportDump } from './fbs/rtc/direct-transport-dump';
+import { DirectTransportRtcpNotification as FbsDirectTransportRtcpNotification } from './fbs/rtc/direct-transport-rtcp-notification';
+import { TransportDumpRequest as FbsTransportDumpRequest } from './fbs/rtc/transport-dump-request';
+import { TransportSendRtcpNotification as FbsTransportSendRtcpNotification } from './fbs/rtc/transport-send-rtcp-notification';
+import { TransportTraceNotification as FbsTransportTraceNotification } from './fbs/rtc/transport-trace-notification';
 
 type DirectTransportConstructorOptions<DirectTransportAppData> =
 	TransportConstructorOptions<DirectTransportAppData> & {
@@ -96,36 +93,19 @@ export class DirectTransportImpl<
 		logger.debug('dump()');
 
 		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.TransportDump,
+			FbsTransportDumpRequest.createTransportDumpRequest(
+				this.channel.bufferBuilder
+			),
 			this.internal.transportId
 		);
 
 		/* Decode Response. */
-		const data = new FbsDirectTransport.DumpResponse();
+		const data = new FbsDirectTransportDump();
 
 		response.body(data);
 
-		return parseDirectTransportDumpResponse(data);
-	}
-
-	async getStats(): Promise<DirectTransportStat[]> {
-		logger.debug('getStats()');
-
-		const response = await this.channel.request(
-			FbsRequest.Method.TRANSPORT_GET_STATS,
-			undefined,
-			undefined,
-			this.internal.transportId
-		);
-
-		/* Decode Response. */
-		const data = new FbsDirectTransport.GetStatsResponse();
-
-		response.body(data);
-
-		return [parseGetStatsResponse(data)];
+		return fbsConversions.directTransportDumpFromFbs(data);
 	}
 
 	// eslint-disable-next-line @typescript-eslint/require-await
@@ -160,19 +140,18 @@ export class DirectTransportImpl<
 		}
 
 		const builder = this.channel.bufferBuilder;
-		const dataOffset = FbsTransport.SendRtcpNotification.createDataVector(
+		const dataOffset = FbsTransportSendRtcpNotification.createDataVector(
 			builder,
 			rtcpPacket
 		);
 		const notificationOffset =
-			FbsTransport.SendRtcpNotification.createSendRtcpNotification(
+			FbsTransportSendRtcpNotification.createTransportSendRtcpNotification(
 				builder,
 				dataOffset
 			);
 
 		this.channel.notify(
-			FbsNotification.Event.TRANSPORT_SEND_RTCP,
-			FbsNotification.Body.Transport_SendRtcpNotification,
+			FbsChannelNotificationBody.TransportSendRtcp,
 			notificationOffset,
 			this.internal.transportId
 		);
@@ -181,14 +160,15 @@ export class DirectTransportImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.TRANSPORT_TRACE: {
-						const notification = new FbsTransport.TraceNotification();
+					case FbsChannelNotificationBody.TransportTrace: {
+						const notification = new FbsTransportTraceNotification();
 
 						data!.body(notification);
 
-						const trace = parseTransportTraceEventData(notification);
+						const trace =
+							fbsConversions.transportTraceEventDataFromFbs(notification);
 
 						this.safeEmit('trace', trace);
 
@@ -198,12 +178,12 @@ export class DirectTransportImpl<
 						break;
 					}
 
-					case Event.DIRECTTRANSPORT_RTCP: {
+					case FbsChannelNotificationBody.DirectTransportRtcp: {
 						if (this.closed) {
 							break;
 						}
 
-						const notification = new FbsDirectTransport.RtcpNotification();
+						const notification = new FbsDirectTransportRtcpNotification();
 
 						data!.body(notification);
 
@@ -228,21 +208,4 @@ export class DirectTransportImpl<
 			);
 		});
 	}
-}
-
-export function parseDirectTransportDumpResponse(
-	binary: FbsDirectTransport.DumpResponse
-): BaseTransportDump {
-	return parseBaseTransportDump(binary.base()!);
-}
-
-function parseGetStatsResponse(
-	binary: FbsDirectTransport.GetStatsResponse
-): DirectTransportStat {
-	const base = parseBaseTransportStats(binary.base()!);
-
-	return {
-		...base,
-		type: 'direct-transport',
-	};
 }

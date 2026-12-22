@@ -9,23 +9,6 @@ namespace RTC
 {
 	namespace SCTP
 	{
-		/* Static. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		static const std::string UnknownAlternateErrorDetectionMethod{ "UNKNOWN" };
-
-		/* Class variables. */
-
-		const ankerl::unordered_dense::map<ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod, std::string>
-		  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String = {
-			  { ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::NONE,            "NONE" },
-			  { ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::SCTP_OVER_DTLS,
-				 "SCTP_OVER_DTLS"                                                                         },
-			  { ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod::TRUSTED_NETWORK,
-				 "TRUSTED_NETWORK"                                                                        }
-		};
-
 		/* Class methods. */
 
 		ZeroChecksumAcceptableParameter* ZeroChecksumAcceptableParameter::Parse(
@@ -77,24 +60,6 @@ namespace RTC
 			return parameter;
 		}
 
-		const std::string& ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
-		  AlternateErrorDetectionMethod alternateErrorDetectionMethod)
-		{
-			MS_TRACE();
-
-			const auto it = ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String.find(
-			  alternateErrorDetectionMethod);
-
-			if (it == ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethod2String.end())
-			{
-				return UnknownAlternateErrorDetectionMethod;
-			}
-
-			const std::string& alternateErrorDetectionMethodString = it->second;
-
-			return alternateErrorDetectionMethodString;
-		}
-
 		ZeroChecksumAcceptableParameter* ZeroChecksumAcceptableParameter::ParseStrict(
 		  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t /*padding*/)
 		{
@@ -135,15 +100,18 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			const auto alternateErrorDetectionMethodStringView =
+			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
+			    GetAlternateErrorDetectionMethod());
+
 			MS_DUMP_CLEAN(indentation, "<SCTP::ZeroChecksumAcceptableParameter>");
 			DumpCommon(indentation);
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  alternate error detection method: 0x%08" PRIX32 " (%s)",
+			  "  alternate error detection method: 0x%08" PRIX32 " (%.*s)",
 			  static_cast<uint32_t>(GetAlternateErrorDetectionMethod()),
-			  ZeroChecksumAcceptableParameter::AlternateErrorDetectionMethodToString(
-			    GetAlternateErrorDetectionMethod())
-			    .c_str());
+			  static_cast<int>(alternateErrorDetectionMethodStringView.size()),
+			  alternateErrorDetectionMethodStringView.data());
 			MS_DUMP_CLEAN(indentation, "</SCTP::ZeroChecksumAcceptableParameter>");
 		}
 

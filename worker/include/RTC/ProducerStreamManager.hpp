@@ -7,7 +7,7 @@
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "SharedInterface.hpp"
 #include <vector>
 
@@ -64,10 +64,10 @@ namespace RTC
 
 	public:
 		ProducerStreamManager(
-		  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
+		  const std::vector<RTC::RTP::Types::RtpEncodingParameters>& consumableRtpEncodings,
 		  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 		  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-		  RTC::RTP::Media::Kind kind,
+		  RTC::RTP::Types::MediaKind kind,
 		  bool keyFrameSupported,
 		  Listener* listener,
 		  SharedInterface* shared);
@@ -203,8 +203,8 @@ namespace RTC
 		Listener* const listener;
 		SharedInterface* const shared;
 		const bool keyFrameSupported;
-		const RTC::RTP::Media::Kind kind;
-		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings;
+		const RTC::RTP::Types::MediaKind kind;
+		const std::vector<RTC::RTP::Types::RtpEncodingParameters> consumableRtpEncodings;
 		/**
 		 * Encoding context.
 		 */

@@ -1,20 +1,7 @@
 use futures_lite::future;
 use hash_hasher::HashedSet;
-use mediasoup::data_consumer::DataConsumerOptions;
-use mediasoup::data_producer::{DataProducer, DataProducerOptions};
-use mediasoup::direct_transport::{DirectTransport, DirectTransportOptions};
 use mediasoup::prelude::*;
-use mediasoup::producer::ProducerOptions;
-use mediasoup::router::{Router, RouterOptions};
-use mediasoup::worker::{Worker, WorkerSettings};
-use mediasoup::worker_manager::WorkerManager;
-use mediasoup_types::data_structures::{AppData, WebRtcMessage};
-use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeTypeVideo, RtcpFeedback, RtcpParameters, RtpCapabilities, RtpCodecCapability,
-    RtpCodecParameters, RtpCodecParametersParameters, RtpEncodingParameters, RtpHeaderExtension,
-    RtpHeaderExtensionDirection, RtpHeaderExtensionParameters, RtpHeaderExtensionUri,
-    RtpParameters,
-};
+use mediasoup::router::NewTransport;
 use parking_lot::Mutex;
 use std::borrow::Cow;
 use std::env;
@@ -22,19 +9,17 @@ use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-struct CustomAppData {
-    foo: &'static str,
-}
+fn init() {
+    let mut builder = env_logger::builder();
 
-async fn init() -> (Worker, Router, DirectTransport) {
-    {
-        let mut builder = env_logger::builder();
-        if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
-            builder.filter_level(log::LevelFilter::Off);
-        }
-        let _ = builder.is_test(true).try_init();
+    if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
+        builder.filter_level(log::LevelFilter::Off);
     }
 
+    let _ = builder.is_test(true).try_init();
+}
+
+async fn create_worker_and_router() -> (Worker, Router) {
     let worker_manager = WorkerManager::new();
 
     let worker = worker_manager
@@ -47,44 +32,65 @@ async fn init() -> (Worker, Router, DirectTransport) {
         .await
         .expect("Failed to create router");
 
-    let transport = router
-        .create_direct_transport(DirectTransportOptions::default())
-        .await
-        .expect("Failed to create transport1");
+    (worker, router)
+}
 
-    (worker, router, transport)
+async fn create_vp8_router(worker: &Worker) -> Router {
+    worker
+        .create_router(RouterOptions::new(vec![RouterRtpCodecCapability::Video {
+            mime_type: MimeTypeVideo::Vp8,
+            preferred_payload_type: None,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::default(),
+            rtcp_feedback: vec![],
+        }]))
+        .await
+        .expect("Failed to create router")
+}
+
+fn direct_data_producer(data_producer: &DataProducer) -> &DirectDataProducer {
+    match data_producer {
+        DataProducer::Direct(direct_data_producer) => direct_data_producer,
+        _ => panic!("Expected direct data producer"),
+    }
+}
+
+fn message_to_string(message: &DataMessage<'_>) -> String {
+    match message {
+        DataMessage::String(payload) | DataMessage::Binary(payload) => {
+            String::from_utf8(payload.to_vec()).unwrap()
+        }
+        DataMessage::EmptyString | DataMessage::EmptyBinary => String::new(),
+    }
 }
 
 #[test]
-fn create_succeeds() {
+fn create_direct_transport_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_worker, router, transport) = init().await;
-
-        {
-            let dump = router.dump().await.expect("Failed to dump router");
-
-            assert_eq!(dump.transport_ids, {
-                let mut set = HashedSet::default();
-                set.insert(transport.id());
-                set
-            });
+        #[derive(Debug, PartialEq)]
+        struct CustomAppData {
+            foo: &'static str,
         }
 
-        let new_transports_count = Arc::new(AtomicUsize::new(0));
+        let (_worker, router) = create_worker_and_router().await;
+        let new_transport_ids = Arc::new(Mutex::new(Vec::<TransportId>::new()));
 
-        router
-            .on_new_transport({
-                let new_transports_count = Arc::clone(&new_transports_count);
+        let _handler = router.on_new_transport({
+            let new_transport_ids = Arc::clone(&new_transport_ids);
 
-                move |_transport| {
-                    new_transports_count.fetch_add(1, Ordering::SeqCst);
+            move |new_transport| {
+                if let NewTransport::Direct(transport) = new_transport {
+                    new_transport_ids.lock().push(transport.id());
                 }
-            })
-            .detach();
+            }
+        });
 
-        let transport1 = router
+        let direct_transport = router
             .create_direct_transport({
                 let mut direct_transport_options = DirectTransportOptions::default();
+
                 direct_transport_options.max_send_message_size = 1024;
                 direct_transport_options.max_receive_message_size = 1024;
                 direct_transport_options.app_data = AppData::new(CustomAppData { foo: "bar" });
@@ -94,81 +100,116 @@ fn create_succeeds() {
             .await
             .expect("Failed to create Direct transport");
 
-        assert_eq!(new_transports_count.load(Ordering::SeqCst), 1);
-        assert!(!transport1.closed());
+        let router_dump = router.dump().await.expect("Failed to dump router");
+
+        assert_eq!(router_dump.transport_ids, {
+            let mut set = HashedSet::default();
+            set.insert(direct_transport.id());
+            set
+        });
+
+        assert_eq!(*new_transport_ids.lock(), vec![direct_transport.id()]);
+        assert!(!direct_transport.closed());
         assert_eq!(
-            transport1
-                .app_data()
-                .downcast_ref::<CustomAppData>()
-                .unwrap()
-                .foo,
-            "bar",
+            direct_transport.app_data().downcast_ref::<CustomAppData>(),
+            Some(&CustomAppData { foo: "bar" }),
         );
 
-        {
-            let dump = transport1.dump().await.expect("Failed to dump transport");
+        let dump = direct_transport
+            .dump()
+            .await
+            .expect("Failed to dump Direct transport");
 
-            assert_eq!(dump.id, transport1.id());
-            assert!(dump.direct);
-            assert_eq!(dump.producer_ids, vec![]);
-            assert_eq!(dump.consumer_ids, vec![]);
-            assert_eq!(dump.data_producer_ids, vec![]);
-            assert_eq!(dump.data_consumer_ids, vec![]);
-        }
-    });
-}
-
-#[test]
-fn weak() {
-    future::block_on(async move {
-        let (_worker, _router, transport) = init().await;
-
-        let weak_transport = transport.downgrade();
-
-        assert!(weak_transport.upgrade().is_some());
-
-        drop(transport);
-
-        assert!(weak_transport.upgrade().is_none());
+        assert_eq!(dump.id, direct_transport.id());
+        assert_eq!(dump.producer_ids, vec![]);
+        assert_eq!(dump.consumer_ids, vec![]);
+        assert_eq!(dump.data_producer_ids, vec![]);
+        assert_eq!(dump.data_consumer_ids, vec![]);
     });
 }
 
 #[test]
 fn get_stats_succeeds() {
-    future::block_on(async move {
-        let (_worker, _router, transport) = init().await;
+    init();
 
-        let stats = transport
+    future::block_on(async move {
+        let (_worker, router) = create_worker_and_router().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
+
+        let stats = direct_transport
             .get_stats()
             .await
             .expect("Failed to get stats on Direct transport");
 
-        assert_eq!(stats.len(), 1);
+        let [Stats::Transport(transport_stats)] = stats.as_slice() else {
+            panic!("Unexpected stats: {stats:?}");
+        };
 
-        assert_eq!(stats[0].transport_id, transport.id());
-        assert_eq!(stats[0].bytes_received, 0);
-        assert_eq!(stats[0].recv_bitrate, 0);
-        assert_eq!(stats[0].bytes_sent, 0);
-        assert_eq!(stats[0].send_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_received, 0);
-        assert_eq!(stats[0].rtp_recv_bitrate, 0);
-        assert_eq!(stats[0].rtp_bytes_sent, 0);
-        assert_eq!(stats[0].rtp_send_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_received, 0);
-        assert_eq!(stats[0].rtx_recv_bitrate, 0);
-        assert_eq!(stats[0].rtx_bytes_sent, 0);
-        assert_eq!(stats[0].rtx_send_bitrate, 0);
-        assert_eq!(stats[0].probation_bytes_sent, 0);
-        assert_eq!(stats[0].probation_send_bitrate, 0);
+        assert_eq!(
+            transport_stats,
+            &TransportStats {
+                id: format!("transport-{}", direct_transport.id()),
+                timestamp: transport_stats.timestamp,
+                packets_received: 0,
+                packets_sent: 0,
+                bytes_received: 0,
+                bytes_sent: 0,
+                recv_bitrate: 0,
+                send_bitrate: 0,
+                rtp_bytes_received: 0,
+                rtp_bytes_sent: 0,
+                recv_rtp_bitrate: 0,
+                send_rtp_bitrate: 0,
+                retransmitted_rtp_bytes_received: 0,
+                retransmitted_rtp_bytes_sent: 0,
+                recv_retransmitted_rtp_bitrate: 0,
+                send_retransmitted_rtp_bitrate: 0,
+                probation_rtp_bytes_sent: 0,
+                send_probation_rtp_bitrate: 0,
+                available_outgoing_bitrate: None,
+                available_incoming_bitrate: None,
+                round_trip_time: None,
+                ice_role: None,
+                ice_local_username_fragment: None,
+                ice_state: None,
+                selected_tuple_id: None,
+                selected_tuple_changes: None,
+                dtls_state: None,
+                dtls_role: None,
+                tls_version: None,
+                dtls_cipher: None,
+                tls_group: None,
+                local_certificate_id: None,
+                remote_certificate_id: None,
+                srtp_cipher: None,
+                sctp_state: None,
+            }
+        );
     });
 }
 
 #[test]
-fn send_succeeds() {
-    future::block_on(async move {
-        let (_worker, _router, transport) = init().await;
+fn data_producer_send_succeeds() {
+    init();
 
-        let data_producer = transport
+    future::block_on(async move {
+        #[derive(Debug, PartialEq)]
+        struct CustomAppData {
+            foo: &'static str,
+        }
+
+        let (_worker, router) = create_worker_and_router().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
+
+        let data_producer = direct_transport
             .produce_data({
                 let mut options = DataProducerOptions::new_direct();
 
@@ -181,74 +222,74 @@ fn send_succeeds() {
             .await
             .expect("Failed to produce data");
 
-        let data_consumer = transport
+        let data_consumer = direct_transport
             .consume_data(DataConsumerOptions::new_direct(data_producer.id(), None))
             .await
             .expect("Failed to consume data");
 
-        let num_messages = 200_usize;
-        let pause_sending_at_message = 10_usize;
-        let resume_sending_at_message = 20_usize;
-        let pause_receiving_at_message = 40_usize;
-        let resume_receiving_at_message = 60_usize;
+        let num_messages: usize = 200;
+        let pause_sending_at_message: usize = 10;
+        let resume_sending_at_message: usize = 20;
+        let pause_receiving_at_message: usize = 40;
+        let resume_receiving_at_message: usize = 60;
         let expected_received_num_messages = num_messages
             - (resume_sending_at_message - pause_sending_at_message)
             - (resume_receiving_at_message - pause_receiving_at_message);
 
-        let mut sent_message_bytes = 0_usize;
-        let mut effectively_sent_message_bytes = 0_usize;
+        let mut sent_message_bytes: usize = 0;
+        let mut effectively_sent_message_bytes: usize = 0;
         let recv_message_bytes = Arc::new(AtomicUsize::new(0));
-        let mut last_sent_message_id = 0_usize;
-        let last_recv_message_id = Arc::new(AtomicUsize::new(0));
+        let mut num_sent_messages: usize = 0;
+        let num_received_messages = Arc::new(AtomicUsize::new(0));
+        let (received_tx, received_rx) = async_oneshot::oneshot::<Result<(), String>>();
 
-        let (received_messages_tx, received_messages_rx) = async_oneshot::oneshot::<()>();
         let _handler = data_consumer.on_message({
-            let received_messages_tx = Mutex::new(Some(received_messages_tx));
+            let received_tx = Mutex::new(Some(received_tx));
             let recv_message_bytes = Arc::clone(&recv_message_bytes);
-            let last_recv_message_id = Arc::clone(&last_recv_message_id);
+            let num_received_messages = Arc::clone(&num_received_messages);
 
             move |message| {
-                let id: usize = match message {
-                    WebRtcMessage::String(binary) => {
-                        recv_message_bytes.fetch_add(binary.len(), Ordering::SeqCst);
-                        String::from_utf8(binary.to_vec()).unwrap().parse().unwrap()
-                    }
-                    WebRtcMessage::Binary(binary) => {
-                        recv_message_bytes.fetch_add(binary.len(), Ordering::SeqCst);
-                        String::from_utf8(binary.to_vec()).unwrap().parse().unwrap()
-                    }
-                    WebRtcMessage::EmptyString => {
-                        panic!("Unexpected empty message!");
-                    }
-                    WebRtcMessage::EmptyBinary => {
-                        panic!("Unexpected empty message!");
+                num_received_messages.fetch_add(1, Ordering::SeqCst);
+
+                let payload = match message {
+                    DataMessage::String(payload) | DataMessage::Binary(payload) => payload,
+                    DataMessage::EmptyString | DataMessage::EmptyBinary => {
+                        panic!("Unexpected empty message")
                     }
                 };
 
-                if id < num_messages / 2 {
-                    assert!(matches!(message, &WebRtcMessage::String(_)));
-                } else {
-                    assert!(matches!(message, &WebRtcMessage::Binary(_)));
+                recv_message_bytes.fetch_add(payload.len(), Ordering::SeqCst);
+
+                let id: usize = message_to_string(message).parse().unwrap();
+
+                let result = if id == num_messages {
+                    Some(Ok(()))
                 }
+                // WebRTC DataChannel string.
+                else if id < num_messages / 2 && !matches!(message, DataMessage::String(_)) {
+                    Some(Err(format!("message with id {id} should be a string")))
+                }
+                // WebRTC DataChannel binary.
+                else if id > num_messages / 2 && !matches!(message, DataMessage::Binary(_)) {
+                    Some(Err(format!("message with id {id} should be binary")))
+                } else {
+                    None
+                };
 
-                last_recv_message_id.fetch_add(1, Ordering::SeqCst);
-
-                if id == num_messages {
-                    let _ = received_messages_tx.lock().take().unwrap().send(());
+                if let Some(result) = result {
+                    if let Some(mut received_tx) = received_tx.lock().take() {
+                        let _ = received_tx.send(result);
+                    }
                 }
             }
         });
 
-        let direct_data_producer = match &data_producer {
-            DataProducer::Direct(direct_data_producer) => direct_data_producer,
-            _ => {
-                panic!("Expected direct data producer")
-            }
-        };
+        let direct_data_producer = direct_data_producer(&data_producer);
 
-        loop {
-            last_sent_message_id += 1;
-            let id = last_sent_message_id;
+        while num_sent_messages < num_messages {
+            num_sent_messages += 1;
+
+            let id = num_sent_messages;
 
             if id == pause_sending_at_message {
                 data_producer
@@ -272,102 +313,101 @@ fn send_succeeds() {
                     .expect("Failed to resume data consumer");
             }
 
+            let content = id.to_string().into_bytes();
+            let message_size = content.len();
+            // Send string (WebRTC DataChannel string) or binary (WebRTC DataChannel binary).
             let message = if id < num_messages / 2 {
-                let content = id.to_string().into_bytes();
-                sent_message_bytes += content.len();
-
-                if !data_producer.paused() && !data_consumer.paused() {
-                    effectively_sent_message_bytes += content.len();
-                }
-
-                WebRtcMessage::String(Cow::from(content))
+                DataMessage::String(Cow::from(content))
             } else {
-                let content = id.to_string().into_bytes();
-                sent_message_bytes += content.len();
-
-                if !data_producer.paused() && !data_consumer.paused() {
-                    effectively_sent_message_bytes += content.len();
-                }
-
-                WebRtcMessage::Binary(Cow::from(content))
+                DataMessage::Binary(Cow::from(content))
             };
 
             direct_data_producer
                 .send(message, None, None, None)
                 .expect("Failed to send message");
 
-            if id == num_messages {
-                break;
+            sent_message_bytes += message_size;
+
+            if !data_producer.paused() && !data_consumer.paused() {
+                effectively_sent_message_bytes += message_size;
             }
         }
 
-        received_messages_rx
-            .await
-            .expect("Failed tor receive all messages");
+        if let Err(error) = received_rx.await.expect("Failed to receive all messages") {
+            panic!("{error}");
+        }
 
-        assert_eq!(last_sent_message_id, num_messages);
+        assert_eq!(num_sent_messages, num_messages);
         assert_eq!(
-            last_recv_message_id.load(Ordering::SeqCst),
+            num_received_messages.load(Ordering::SeqCst),
             expected_received_num_messages
         );
         assert_eq!(
             recv_message_bytes.load(Ordering::SeqCst),
-            effectively_sent_message_bytes,
+            effectively_sent_message_bytes
         );
 
-        {
-            let stats = data_producer
-                .get_stats()
-                .await
-                .expect("Failed to get stats on data producer");
+        let data_producer_stats = data_producer
+            .get_stats()
+            .await
+            .expect("Failed to get stats on data producer");
 
-            assert_eq!(stats.len(), 1);
-            assert_eq!(&stats[0].label, data_producer.label());
-            assert_eq!(&stats[0].protocol, data_producer.protocol());
-            assert_eq!(stats[0].messages_received, num_messages as u64);
-            assert_eq!(stats[0].bytes_received, sent_message_bytes as u64);
-        }
+        assert_eq!(data_producer_stats.len(), 1);
+        assert_eq!(
+            data_producer_stats[0],
+            DataProducerStats {
+                id: data_producer_stats[0].id.clone(),
+                timestamp: data_producer_stats[0].timestamp,
+                label: data_producer.label().clone(),
+                protocol: data_producer.protocol().clone(),
+                sctp_stream_id: None,
+                sctp_state: None,
+                messages_received: num_messages as u64,
+                bytes_received: sent_message_bytes as u64,
+            }
+        );
 
-        {
-            let stats = data_consumer
-                .get_stats()
-                .await
-                .expect("Failed to get stats on data consumer");
+        let data_consumer_stats = data_consumer
+            .get_stats()
+            .await
+            .expect("Failed to get stats on data consumer");
 
-            assert_eq!(stats.len(), 1);
-            assert_eq!(&stats[0].label, data_consumer.label());
-            assert_eq!(&stats[0].protocol, data_consumer.protocol());
-            assert_eq!(
-                stats[0].messages_sent,
-                expected_received_num_messages as u64
-            );
-            assert_eq!(
-                stats[0].bytes_sent,
-                recv_message_bytes.load(Ordering::SeqCst) as u64,
-            );
-        }
+        assert_eq!(data_consumer_stats.len(), 1);
+        assert_eq!(
+            data_consumer_stats[0],
+            DataConsumerStats {
+                id: data_consumer_stats[0].id.clone(),
+                timestamp: data_consumer_stats[0].timestamp,
+                label: data_consumer.label().clone(),
+                protocol: data_consumer.protocol().clone(),
+                sctp_stream_id: None,
+                sctp_state: None,
+                messages_sent: expected_received_num_messages as u64,
+                bytes_sent: recv_message_bytes.load(Ordering::SeqCst) as u64,
+                buffered_amount: 0,
+            }
+        );
     });
 }
 
 #[test]
-fn send_with_subchannels_succeeds() {
+fn data_producer_send_with_subchannels_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_worker, _router, transport) = init().await;
+        let (_worker, router) = create_worker_and_router().await;
 
-        let data_producer = transport
-            .produce_data({
-                let mut options = DataProducerOptions::new_direct();
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
 
-                options.label = "foo".to_string();
-                options.protocol = "bar".to_string();
-                options.app_data = AppData::new(CustomAppData { foo: "bar" });
-
-                options
-            })
+        let data_producer = direct_transport
+            .produce_data(DataProducerOptions::new_direct())
             .await
             .expect("Failed to produce data");
 
-        let data_consumer_1 = transport
+        let data_consumer1 = direct_transport
             .consume_data(DataConsumerOptions::new_direct(
                 data_producer.id(),
                 Some(vec![1, 11, 666]),
@@ -375,7 +415,7 @@ fn send_with_subchannels_succeeds() {
             .await
             .expect("Failed to consume data");
 
-        let data_consumer_2 = transport
+        let data_consumer2 = direct_transport
             .consume_data(DataConsumerOptions::new_direct(
                 data_producer.id(),
                 Some(vec![2, 22, 666]),
@@ -383,392 +423,304 @@ fn send_with_subchannels_succeeds() {
             .await
             .expect("Failed to consume data");
 
-        let expected_received_num_messages_1 = 7;
-        let expected_received_num_messages_2 = 5;
-        let received_messages_1: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![]));
-        let received_messages_2: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![]));
+        let expected_received_num_messages1: usize = 7;
+        let expected_received_num_messages2: usize = 5;
+        let received_messages1 = Arc::new(Mutex::new(Vec::<String>::new()));
+        let received_messages2 = Arc::new(Mutex::new(Vec::<String>::new()));
+        let (received_tx, received_rx) = async_oneshot::oneshot::<()>();
+        let received_tx = Arc::new(Mutex::new(Some(received_tx)));
+        let mut handlers = Vec::new();
 
-        let (received_messages_tx_1, received_messages_rx_1) = async_oneshot::oneshot::<()>();
-        let _handler_1 = data_consumer_1.on_message({
-            let received_messages_tx_1 = Mutex::new(Some(received_messages_tx_1));
-            let received_messages_1 = Arc::clone(&received_messages_1);
+        for (data_consumer, own_received_messages) in [
+            (&data_consumer1, &received_messages1),
+            (&data_consumer2, &received_messages2),
+        ] {
+            handlers.push(data_consumer.on_message({
+                let own_received_messages = Arc::clone(own_received_messages);
+                let received_messages1 = Arc::clone(&received_messages1);
+                let received_messages2 = Arc::clone(&received_messages2);
+                let received_tx = Arc::clone(&received_tx);
 
-            move |message| {
-                let text: String = match message {
-                    WebRtcMessage::String(binary) => String::from_utf8(binary.to_vec()).unwrap(),
-                    _ => {
-                        panic!("Unexpected empty message!");
+                move |message| {
+                    own_received_messages
+                        .lock()
+                        .push(message_to_string(message));
+
+                    if received_messages1.lock().len() == expected_received_num_messages1
+                        && received_messages2.lock().len() == expected_received_num_messages2
+                    {
+                        if let Some(mut received_tx) = received_tx.lock().take() {
+                            let _ = received_tx.send(());
+                        }
                     }
-                };
-
-                received_messages_1.lock().push(text);
-
-                if received_messages_1.lock().len() == expected_received_num_messages_1 {
-                    let _ = received_messages_tx_1.lock().take().unwrap().send(());
                 }
-            }
-        });
+            }));
+        }
 
-        let (received_messages_tx_2, received_messages_rx_2) = async_oneshot::oneshot::<()>();
-        let _handler_2 = data_consumer_2.on_message({
-            let received_messages_tx_2 = Mutex::new(Some(received_messages_tx_2));
-            let received_messages_2 = Arc::clone(&received_messages_2);
-
-            move |message| {
-                let text: String = match message {
-                    WebRtcMessage::String(binary) => String::from_utf8(binary.to_vec()).unwrap(),
-                    _ => {
-                        panic!("Unexpected empty message!");
-                    }
-                };
-
-                received_messages_2.lock().push(text);
-
-                if received_messages_2.lock().len() == expected_received_num_messages_2 {
-                    let _ = received_messages_tx_2.lock().take().unwrap().send(());
-                }
-            }
-        });
-
-        let direct_data_producer = match &data_producer {
-            DataProducer::Direct(direct_data_producer) => direct_data_producer,
-            _ => {
-                panic!("Expected direct data producer")
-            }
+        let direct_data_producer = direct_data_producer(&data_producer);
+        let send = |message: &'static str,
+                    subchannels: Option<Vec<u16>>,
+                    required_subchannel: Option<u16>| {
+            direct_data_producer
+                .send(
+                    DataMessage::String(Cow::Borrowed(message.as_bytes())),
+                    subchannels,
+                    required_subchannel,
+                    None,
+                )
+                .expect("Failed to send message");
         };
 
-        let _ = match &data_consumer_2 {
-            DataConsumer::Direct(direct_data_consumer) => direct_data_consumer,
-            _ => {
-                panic!("Expected direct data consumer")
-            }
-        };
+        // Must be received by data_consumer1 and data_consumer2.
+        send("both", None, None);
 
-        let both: &'static str = "both";
-        let none: &'static str = "none";
-        let dc1: &'static str = "dc1";
-        let dc2: &'static str = "dc2";
+        // Must be received by data_consumer1 and data_consumer2.
+        send("both", Some(vec![1, 2]), None);
 
-        // Must be received by dataConsumer1 and dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(both.as_bytes())),
-                None,
-                None,
-                None,
-            )
-            .expect("Failed to send message");
+        // Must be received by data_consumer1 and data_consumer2.
+        send("both", Some(vec![11, 22, 33]), Some(666));
 
-        // Must be received by dataConsumer1 and dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(both.as_bytes())),
-                Some(vec![1, 2]),
-                None,
-                None,
-            )
-            .expect("Failed to send message");
+        // Must not be received by neither data_consumer1 nor data_consumer2.
+        send("none", Some(vec![3]), Some(666));
 
-        // Must be received by dataConsumer1 and dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(both.as_bytes())),
-                Some(vec![11, 22, 33]),
-                Some(666),
-                None,
-            )
-            .expect("Failed to send message");
+        // Must not be received by neither data_consumer1 nor data_consumer2.
+        send("none", Some(vec![666]), Some(3));
 
-        // Must not be received by neither dataConsumer1 nor dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(none.as_bytes())),
-                Some(vec![3]),
-                Some(666),
-                None,
-            )
-            .expect("Failed to send message");
+        // Must be received by data_consumer1.
+        send("dc1", Some(vec![1]), None);
 
-        // Must not be received by neither dataConsumer1 nor dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(none.as_bytes())),
-                Some(vec![666]),
-                Some(3),
-                None,
-            )
-            .expect("Failed to send message");
+        // Must be received by data_consumer1.
+        send("dc1", Some(vec![11]), Some(1));
 
-        // Must be received by dataConsumer1.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(dc1.as_bytes())),
-                Some(vec![1]),
-                None,
-                None,
-            )
-            .expect("Failed to send message");
+        // Must be received by data_consumer1.
+        send("dc1", Some(vec![666]), Some(11));
 
-        // Must be received by dataConsumer1.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(dc1.as_bytes())),
-                Some(vec![11]),
-                None,
-                None,
-            )
-            .expect("Failed to send message");
+        // Must be received by data_consumer2.
+        send("dc2", Some(vec![666]), Some(2));
 
-        // Must be received by dataConsumer1.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(dc1.as_bytes())),
-                Some(vec![666]),
-                Some(11),
-                None,
-            )
-            .expect("Failed to send message");
+        // Make data_consumer2 also subscribe to subchannel 1.
+        let mut subchannels = data_consumer2.subchannels();
 
-        // Must be received by dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(dc2.as_bytes())),
-                Some(vec![666]),
-                Some(2),
-                None,
-            )
-            .expect("Failed to send message");
-
-        let mut subchannels = data_consumer_2.subchannels();
         subchannels.push(1);
 
-        data_consumer_2
+        data_consumer2
             .set_subchannels(subchannels)
             .await
             .expect("Failed to set subchannels");
 
-        // Must be received by dataConsumer2.
-        direct_data_producer
-            .send(
-                WebRtcMessage::String(Cow::Borrowed(both.as_bytes())),
-                Some(vec![1]),
-                Some(666),
-                None,
-            )
-            .expect("Failed to send message");
+        // Must be received by data_consumer1 and data_consumer2.
+        send("both", Some(vec![1]), Some(666));
 
-        received_messages_rx_1
-            .await
-            .expect("Failed tor receive all messages");
+        received_rx.await.expect("Failed to receive all messages");
 
-        received_messages_rx_2
-            .await
-            .expect("Failed tor receive all messages");
+        let received_messages1 = received_messages1.lock().clone();
+        let received_messages2 = received_messages2.lock().clone();
 
-        let received_messages_1 = received_messages_1.lock().clone();
-        assert!(received_messages_1.contains(&both.to_string()));
-        assert!(received_messages_1.contains(&dc1.to_string()));
-        assert!(!received_messages_1.contains(&dc2.to_string()));
+        assert_eq!(received_messages1.len(), expected_received_num_messages1);
+        assert_eq!(received_messages2.len(), expected_received_num_messages2);
 
-        let received_messages_2 = received_messages_2.lock().clone();
-        assert!(received_messages_2.contains(&both.to_string()));
-        assert!(!received_messages_2.contains(&dc1.to_string()));
-        assert!(received_messages_2.contains(&dc2.to_string()));
+        for message in &received_messages1 {
+            assert!(["both", "dc1"].contains(&message.as_str()));
+            assert!(!["dc2"].contains(&message.as_str()));
+        }
+
+        for message in &received_messages2 {
+            assert!(["both", "dc2"].contains(&message.as_str()));
+            assert!(!["dc1"].contains(&message.as_str()));
+        }
     });
 }
 
-async fn init_with_media_codecs() -> (Worker, Router, DirectTransport) {
-    {
-        let mut builder = env_logger::builder();
-        if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
-            builder.filter_level(log::LevelFilter::Off);
-        }
-        let _ = builder.is_test(true).try_init();
-    }
+#[test]
+fn produce_removes_bwe_stuff_from_rtp_parameters() {
+    init();
 
-    let worker_manager = WorkerManager::new();
+    future::block_on(async move {
+        let (worker, _router) = create_worker_and_router().await;
+        let router = create_vp8_router(&worker).await;
 
-    let worker = worker_manager
-        .create_worker(WorkerSettings::default())
-        .await
-        .expect("Failed to create worker");
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
 
-    let router = worker
-        .create_router(RouterOptions::new(vec![RtpCodecCapability::Video {
-            mime_type: MimeTypeVideo::Vp8,
-            preferred_payload_type: None,
-            clock_rate: NonZeroU32::new(90000).unwrap(),
-            parameters: RtpCodecParametersParameters::default(),
-            rtcp_feedback: vec![],
-        }]))
-        .await
-        .expect("Failed to create router");
+        let producer = direct_transport
+            .produce(ProducerOptions::new(
+                MediaKind::Video,
+                RtpParameters {
+                    mid: Some("VIDEO".to_string()),
+                    codecs: vec![RtpCodecParameters::Video {
+                        mime_type: MimeTypeVideo::Vp8,
+                        payload_type: 112,
+                        clock_rate: NonZeroU32::new(90000).unwrap(),
+                        parameters: RtpCodecParametersParameters::default(),
+                        rtcp_feedback: vec![
+                            RtcpFeedback::NackPli,
+                            RtcpFeedback::GoogRemb,
+                            RtcpFeedback::TransportCc,
+                        ],
+                    }],
+                    header_extensions: vec![
+                        RtpHeaderExtensionParameters {
+                            uri: RtpHeaderExtensionUri::AbsSendTime,
+                            id: 4,
+                            encrypt: None,
+                            parameters: RtpCodecParametersParameters::default(),
+                        },
+                        RtpHeaderExtensionParameters {
+                            uri: RtpHeaderExtensionUri::TransportWideCcDraft01,
+                            id: 5,
+                            encrypt: None,
+                            parameters: RtpCodecParametersParameters::default(),
+                        },
+                        RtpHeaderExtensionParameters {
+                            uri: RtpHeaderExtensionUri::VideoOrientation,
+                            id: 13,
+                            encrypt: None,
+                            parameters: RtpCodecParametersParameters::default(),
+                        },
+                    ],
+                    encodings: vec![RtpEncodingParameters {
+                        ssrc: Some(22222222),
+                        ..RtpEncodingParameters::default()
+                    }],
+                    rtcp: RtcpParameters {
+                        cname: Some("video-1".to_string()),
+                        ..RtcpParameters::default()
+                    },
+                    msid: None,
+                },
+            ))
+            .await
+            .expect("Failed to produce");
 
-    let transport = router
-        .create_direct_transport(DirectTransportOptions::default())
-        .await
-        .expect("Failed to create transport");
-
-    (worker, router, transport)
-}
-
-fn video_rtp_parameters(rtcp_feedback: Vec<RtcpFeedback>) -> RtpParameters {
-    RtpParameters {
-        mid: Some("VIDEO".to_string()),
-        codecs: vec![RtpCodecParameters::Video {
-            mime_type: MimeTypeVideo::Vp8,
-            payload_type: 112,
-            clock_rate: NonZeroU32::new(90000).unwrap(),
-            parameters: RtpCodecParametersParameters::default(),
-            rtcp_feedback,
-        }],
-        header_extensions: vec![
-            RtpHeaderExtensionParameters {
-                uri: RtpHeaderExtensionUri::AbsSendTime,
-                id: 4,
-                encrypt: false,
-            },
-            RtpHeaderExtensionParameters {
-                uri: RtpHeaderExtensionUri::TransportWideCcDraft01,
-                id: 5,
-                encrypt: false,
-            },
-            RtpHeaderExtensionParameters {
+        assert_eq!(
+            producer.rtp_parameters().header_extensions,
+            vec![RtpHeaderExtensionParameters {
                 uri: RtpHeaderExtensionUri::VideoOrientation,
                 id: 13,
-                encrypt: false,
-            },
-        ],
-        encodings: vec![RtpEncodingParameters {
-            ssrc: Some(22222222),
-            ..RtpEncodingParameters::default()
-        }],
-        rtcp: RtcpParameters {
-            cname: Some("video-1".to_string()),
-            ..RtcpParameters::default()
-        },
-        msid: None,
-    }
-}
-
-fn consumer_device_capabilities() -> RtpCapabilities {
-    RtpCapabilities {
-        codecs: vec![RtpCodecCapability::Video {
-            mime_type: MimeTypeVideo::Vp8,
-            preferred_payload_type: Some(101),
-            clock_rate: NonZeroU32::new(90000).unwrap(),
-            parameters: RtpCodecParametersParameters::default(),
-            rtcp_feedback: vec![
-                RtcpFeedback::NackPli,
-                RtcpFeedback::GoogRemb,
-                RtcpFeedback::TransportCc,
-            ],
-        }],
-        header_extensions: vec![
-            RtpHeaderExtension {
-                kind: MediaKind::Video,
-                uri: RtpHeaderExtensionUri::AbsSendTime,
-                preferred_id: 4,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::SendRecv,
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Video,
-                uri: RtpHeaderExtensionUri::TransportWideCcDraft01,
-                preferred_id: 5,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::SendRecv,
-            },
-        ],
-    }
-}
-
-#[test]
-fn produce_removes_bwe_stuff() {
-    future::block_on(async move {
-        let (_worker, _router, transport) = init_with_media_codecs().await;
-
-        let producer = transport
-            .produce(ProducerOptions::new(
-                MediaKind::Video,
-                video_rtp_parameters(vec![
-                    RtcpFeedback::NackPli,
-                    RtcpFeedback::GoogRemb,
-                    RtcpFeedback::TransportCc,
-                ]),
-            ))
-            .await
-            .expect("Failed to produce video");
-
-        assert_eq!(
-            producer
-                .rtp_parameters()
-                .header_extensions
-                .iter()
-                .map(|ext| ext.uri)
-                .collect::<Vec<_>>(),
-            vec![RtpHeaderExtensionUri::VideoOrientation],
+                encrypt: Some(false),
+                parameters: RtpCodecParametersParameters::default(),
+            }]
         );
-
         assert_eq!(
             producer.rtp_parameters().codecs[0].rtcp_feedback(),
-            &vec![RtcpFeedback::NackPli],
+            &[RtcpFeedback::NackPli]
         );
     });
 }
 
 #[test]
-fn consume_removes_bwe_stuff() {
-    future::block_on(async move {
-        let (_worker, _router, transport) = init_with_media_codecs().await;
+fn consume_removes_bwe_stuff_from_rtp_parameters() {
+    init();
 
-        let producer = transport
+    future::block_on(async move {
+        let (worker, _router) = create_worker_and_router().await;
+        let router = create_vp8_router(&worker).await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
+
+        let producer = direct_transport
             .produce(ProducerOptions::new(
                 MediaKind::Video,
-                video_rtp_parameters(vec![RtcpFeedback::NackPli]),
+                RtpParameters {
+                    mid: Some("VIDEO".to_string()),
+                    codecs: vec![RtpCodecParameters::Video {
+                        mime_type: MimeTypeVideo::Vp8,
+                        payload_type: 112,
+                        clock_rate: NonZeroU32::new(90000).unwrap(),
+                        parameters: RtpCodecParametersParameters::default(),
+                        rtcp_feedback: vec![RtcpFeedback::NackPli],
+                    }],
+                    header_extensions: vec![],
+                    encodings: vec![RtpEncodingParameters {
+                        ssrc: Some(22222222),
+                        ..RtpEncodingParameters::default()
+                    }],
+                    rtcp: RtcpParameters {
+                        cname: Some("video-1".to_string()),
+                        ..RtcpParameters::default()
+                    },
+                    msid: None,
+                },
             ))
             .await
-            .expect("Failed to produce video");
+            .expect("Failed to produce");
 
-        // Consume with capabilities that do include the BWE header extensions and RTCP feedback.
-        let consumer = transport
+        // Consume with the full Router RTP capabilities, which do include the BWE header
+        // extensions and RTCP feedback.
+        let consumer = direct_transport
             .consume(ConsumerOptions::new(
                 producer.id(),
-                consumer_device_capabilities(),
+                router.rtp_capabilities(),
             ))
             .await
-            .expect("Failed to consume video");
+            .expect("Failed to consume");
 
         for header_extension in &consumer.rtp_parameters().header_extensions {
-            assert!(!matches!(
+            assert_ne!(header_extension.uri, RtpHeaderExtensionUri::AbsSendTime);
+            assert_ne!(
                 header_extension.uri,
-                RtpHeaderExtensionUri::AbsSendTime | RtpHeaderExtensionUri::TransportWideCcDraft01
-            ));
+                RtpHeaderExtensionUri::TransportWideCcDraft01
+            );
         }
 
         for codec in &consumer.rtp_parameters().codecs {
-            for fb in codec.rtcp_feedback() {
-                assert!(!matches!(
-                    fb,
-                    RtcpFeedback::GoogRemb | RtcpFeedback::TransportCc
-                ));
-            }
+            assert!(!codec.rtcp_feedback().contains(&RtcpFeedback::GoogRemb));
+            assert!(!codec.rtcp_feedback().contains(&RtcpFeedback::TransportCc));
         }
     });
 }
 
 #[test]
-fn close_event() {
+fn weak() {
+    init();
+
     future::block_on(async move {
-        let (_worker, _router, transport) = init().await;
+        let (_worker, router) = create_worker_and_router().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
+
+        let weak_direct_transport = direct_transport.downgrade();
+
+        assert!(weak_direct_transport.upgrade().is_some());
+
+        drop(direct_transport);
+
+        assert!(weak_direct_transport.upgrade().is_none());
+    });
+}
+
+#[test]
+fn drop_closes_direct_transport() {
+    init();
+
+    future::block_on(async move {
+        let (_worker, router) = create_worker_and_router().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
 
         let (mut close_tx, close_rx) = async_oneshot::oneshot::<()>();
-        let _handler = transport.on_close(Box::new(move || {
+
+        let _handler = direct_transport.on_close(Box::new(move || {
             let _ = close_tx.send(());
         }));
 
-        drop(transport);
+        drop(direct_transport);
 
         close_rx.await.expect("Failed to receive close event");
+
+        let router_dump = router.dump().await.expect("Failed to dump router");
+
+        assert_eq!(router_dump.transport_ids, HashedSet::default());
     });
 }

@@ -1,0 +1,122 @@
+include "ConsumerTypes.fbs";
+include "RTP/Packet.fbs";
+include "RTP/RtpTypes.fbs";
+include "RTP/RtpStream.fbs";
+
+namespace FBS.RTC;
+
+table ConsumerLayers {
+    spatial_layer: uint8;
+    temporal_layer: uint8 = null;
+}
+
+table ConsumerScore {
+    score: uint8;
+    producer_score: uint8;
+    producer_scores: [uint8] (required);
+}
+
+table ConsumerDump {
+    id: string (required);
+    type: FBS.RTC.RTP.Types.RtpParametersType;
+    producer_id: string (required);
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    rtp_parameters: FBS.RTC.RTP.Types.RtpParameters (required);
+    consumable_rtp_encodings: [FBS.RTC.RTP.Types.RtpEncodingParameters] (required);
+    supported_codec_payload_types: [uint8] (required);
+    trace_event_types: [FBS.RTC.ConsumerTypes.TraceEventType] (required);
+    paused: bool;
+    producer_paused: bool;
+    priority: uint8;
+    rtp_streams: [FBS.RTC.RTP.RtpStreamDump] (required);
+    preferred_spatial_layer: int16;
+    target_spatial_layer: int16;
+    current_spatial_layer: int16;
+    preferred_temporal_layer: int16;
+    target_temporal_layer: int16;
+    current_temporal_layer: int16;
+}
+
+// Requests to Worker.
+
+table ConsumerDumpRequest {}
+
+table ConsumerGetStatsRequest {}
+
+table ConsumerPauseRequest {}
+
+table ConsumerResumeRequest {}
+
+table ConsumerSetPreferredLayersRequest {
+    preferred_layers: ConsumerLayers (required);
+}
+
+table ConsumerSetPreferredLayersResponse {
+    preferred_layers: ConsumerLayers;
+}
+
+table ConsumerSetPriorityRequest {
+    priority: uint8;
+}
+
+table ConsumerSetPriorityResponse {
+    priority: uint8;
+}
+
+table ConsumerRequestKeyFrameRequest {}
+
+table ConsumerEnableTraceEventRequest {
+    events: [FBS.RTC.ConsumerTypes.TraceEventType] (required);
+}
+
+// Notifications from Worker.
+
+table ConsumerProducerPauseNotification {}
+
+table ConsumerProducerResumeNotification {}
+
+table ConsumerProducerCloseNotification {}
+
+table ConsumerLayersChangeNotification {
+    layers: ConsumerLayers;
+}
+
+table ConsumerRtpNotification {
+    data: [uint8] (required);
+}
+
+table ConsumerScoreNotification {
+    score: ConsumerScore (required);
+}
+
+table ConsumerKeyFrameTraceInfo {
+    rtp_packet: FBS.RTC.RTP.PacketDump (required);
+    is_rtx: bool;
+}
+
+table ConsumerFirTraceInfo {
+    ssrc: uint32;
+}
+
+table ConsumerPliTraceInfo {
+    ssrc: uint32;
+}
+
+table ConsumerRtpTraceInfo {
+    rtp_packet: FBS.RTC.RTP.PacketDump (required);
+    is_rtx: bool;
+}
+
+union ConsumerTraceInfo {
+    ConsumerKeyFrameTraceInfo,
+    ConsumerFirTraceInfo,
+    ConsumerPliTraceInfo,
+    ConsumerRtpTraceInfo,
+}
+
+table ConsumerTraceNotification {
+    type: FBS.RTC.ConsumerTypes.TraceEventType;
+    timestamp: uint64;
+    direction: FBS.RTC.ConsumerTypes.TraceDirection;
+    info: ConsumerTraceInfo;
+}

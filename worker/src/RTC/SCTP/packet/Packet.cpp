@@ -81,11 +81,16 @@ namespace RTC
 
 				Chunk* chunk{ nullptr };
 
+#if MS_LOG_DEV_LEVEL == 3
+				const auto chunkTypeStringView = Chunk::ChunkTypeToString(chunkType);
+#endif
+
 				MS_DEBUG_DEV(
-				  "parsing SCTP chunk [ptr:%zu, type:%" PRIu8 " (%s)]",
+				  "parsing SCTP chunk [ptr:%zu, type:%" PRIu8 " (%.*s)]",
 				  ptr - buffer,
 				  static_cast<uint8_t>(chunkType),
-				  Chunk::ChunkTypeToString(chunkType).c_str());
+				  static_cast<int>(chunkTypeStringView.size()),
+				  chunkTypeStringView.data());
 
 				switch (chunkType)
 				{

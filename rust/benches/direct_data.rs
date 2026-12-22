@@ -52,7 +52,7 @@ pub fn criterion_benchmark(c: &mut Criterion) {
                 });
 
                 let _ = direct_data_producer.send(
-                    WebRtcMessage::Binary(Cow::from(data)),
+                    DataMessage::Binary(Cow::from(data)),
                     None,
                     None,
                     None,

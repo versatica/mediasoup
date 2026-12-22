@@ -1593,11 +1593,13 @@ dependencies = [
 name = "mediasoup-types"
 version = "0.10.0"
 dependencies = [
- "once_cell",
- "regex",
+ "hash_hasher",
+ "nohash-hasher",
  "serde",
  "serde_json",
+ "serde_repr",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

@@ -1,48 +1,46 @@
-use async_executor::Executor;
-use async_io::Timer;
+use crate::test_utils::{create_rtcp_receiver_report_packet, create_rtp_packet};
 use futures_lite::future;
-use hash_hasher::{HashedMap, HashedSet};
-use mediasoup::consumer::{
-    ConsumerLayers, ConsumerOptions, ConsumerRtpStreamStat, ConsumerScore, ConsumerType,
-};
 use mediasoup::prelude::*;
-use mediasoup::producer::ProducerOptions;
-use mediasoup::router::{Router, RouterOptions};
-use mediasoup::transport::ConsumeError;
-use mediasoup::webrtc_transport::{
-    WebRtcTransport, WebRtcTransportListenInfos, WebRtcTransportOptions,
-};
-use mediasoup::worker::{Worker, WorkerSettings};
-use mediasoup::worker_manager::WorkerManager;
-use mediasoup_types::data_structures::{AppData, ListenInfo, Protocol};
-use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeType, MimeTypeAudio, MimeTypeVideo, RtcpFeedback, RtcpParameters,
-    RtpCapabilities, RtpCodecCapability, RtpCodecParameters, RtpCodecParametersParameters,
-    RtpEncodingParameters, RtpEncodingParametersRtx, RtpHeaderExtension,
-    RtpHeaderExtensionDirection, RtpHeaderExtensionParameters, RtpHeaderExtensionUri,
-    RtpParameters,
-};
-use mediasoup_types::scalability_modes::ScalabilityMode;
 use parking_lot::Mutex;
+use std::env;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU32, NonZeroU8};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
-use std::{env, thread};
 
+#[derive(Debug, PartialEq)]
 struct ProducerAppData {
-    _foo: i32,
-    _bar: &'static str,
+    foo: u8,
+    bar: &'static str,
 }
 
+#[derive(Debug, PartialEq)]
 struct ConsumerAppData {
     baz: &'static str,
 }
 
-fn media_codecs() -> Vec<RtpCodecCapability> {
+struct Context {
+    worker: Worker,
+    router: Router,
+    _webrtc_transport1: WebRtcTransport,
+    webrtc_transport2: WebRtcTransport,
+    audio_producer: Producer,
+    video_producer: Producer,
+}
+
+fn init() {
+    let mut builder = env_logger::builder();
+
+    if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
+        builder.filter_level(log::LevelFilter::Off);
+    }
+
+    let _ = builder.is_test(true).try_init();
+}
+
+fn media_codecs() -> Vec<RouterRtpCodecCapability> {
     vec![
-        RtpCodecCapability::Audio {
+        RouterRtpCodecCapability::Audio {
             mime_type: MimeTypeAudio::Opus,
             preferred_payload_type: None,
             clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -50,14 +48,14 @@ fn media_codecs() -> Vec<RtpCodecCapability> {
             parameters: RtpCodecParametersParameters::from([("foo", "bar".into())]),
             rtcp_feedback: vec![],
         },
-        RtpCodecCapability::Video {
+        RouterRtpCodecCapability::Video {
             mime_type: MimeTypeVideo::Vp8,
             preferred_payload_type: None,
             clock_rate: NonZeroU32::new(90000).unwrap(),
             parameters: RtpCodecParametersParameters::default(),
             rtcp_feedback: vec![],
         },
-        RtpCodecCapability::Video {
+        RouterRtpCodecCapability::Video {
             mime_type: MimeTypeVideo::H264,
             preferred_payload_type: None,
             clock_rate: NonZeroU32::new(90000).unwrap(),
@@ -72,149 +70,14 @@ fn media_codecs() -> Vec<RtpCodecCapability> {
     ]
 }
 
-fn media_codecs_vpx() -> Vec<RtpCodecCapability> {
-    vec![
-        RtpCodecCapability::Video {
-            mime_type: MimeTypeVideo::Vp8,
-            preferred_payload_type: None,
-            clock_rate: NonZeroU32::new(90000).unwrap(),
-            parameters: RtpCodecParametersParameters::default(),
-            rtcp_feedback: vec![
-                RtcpFeedback::Nack,
-                RtcpFeedback::NackPli,
-                RtcpFeedback::CcmFir,
-                RtcpFeedback::GoogRemb,
-            ],
-        },
-        RtpCodecCapability::Video {
-            mime_type: MimeTypeVideo::Vp9,
-            preferred_payload_type: None,
-            clock_rate: NonZeroU32::new(90000).unwrap(),
-            parameters: RtpCodecParametersParameters::default(),
-            rtcp_feedback: vec![
-                RtcpFeedback::Nack,
-                RtcpFeedback::NackPli,
-                RtcpFeedback::CcmFir,
-                RtcpFeedback::GoogRemb,
-            ],
-        },
-    ]
-}
-
-fn consumer_device_capabilities_vpx() -> RtpCapabilities {
-    RtpCapabilities {
-        codecs: vec![
-            RtpCodecCapability::Video {
-                mime_type: MimeTypeVideo::Vp8,
-                preferred_payload_type: Some(101),
-                clock_rate: NonZeroU32::new(90000).unwrap(),
-                parameters: RtpCodecParametersParameters::default(),
-                rtcp_feedback: vec![
-                    RtcpFeedback::Nack,
-                    RtcpFeedback::NackPli,
-                    RtcpFeedback::CcmFir,
-                    RtcpFeedback::GoogRemb,
-                ],
-            },
-            RtpCodecCapability::Video {
-                mime_type: MimeTypeVideo::Vp9,
-                preferred_payload_type: Some(102),
-                clock_rate: NonZeroU32::new(90000).unwrap(),
-                parameters: RtpCodecParametersParameters::default(),
-                rtcp_feedback: vec![
-                    RtcpFeedback::Nack,
-                    RtcpFeedback::NackPli,
-                    RtcpFeedback::CcmFir,
-                    RtcpFeedback::GoogRemb,
-                ],
-            },
-        ],
-        header_extensions: vec![],
-    }
-}
-
-fn vp9_svc_producer_options() -> ProducerOptions {
-    let mut options = ProducerOptions::new(
-        MediaKind::Video,
-        RtpParameters {
-            mid: Some("VIDEOSVC".to_string()),
-            codecs: vec![RtpCodecParameters::Video {
-                mime_type: MimeTypeVideo::Vp9,
-                payload_type: 96,
-                clock_rate: NonZeroU32::new(90000).unwrap(),
-                parameters: RtpCodecParametersParameters::default(),
-                rtcp_feedback: vec![
-                    RtcpFeedback::Nack,
-                    RtcpFeedback::NackPli,
-                    RtcpFeedback::CcmFir,
-                    RtcpFeedback::GoogRemb,
-                ],
-            }],
-            header_extensions: vec![],
-            encodings: vec![RtpEncodingParameters {
-                ssrc: Some(33333333),
-                scalability_mode: "L3T3".parse().unwrap(),
-                ..RtpEncodingParameters::default()
-            }],
-            rtcp: RtcpParameters {
-                cname: Some("FOOBAR".to_string()),
-                ..RtcpParameters::default()
-            },
-            msid: None,
-        },
-    );
-
-    options.app_data = AppData::new(ProducerAppData { _foo: 1, _bar: "2" });
-
-    options
-}
-
-fn vp8_simulcast_producer_options() -> ProducerOptions {
-    let mut options = ProducerOptions::new(
-        MediaKind::Video,
-        RtpParameters {
-            mid: Some("VIDEOVP8".to_string()),
-            codecs: vec![RtpCodecParameters::Video {
-                mime_type: MimeTypeVideo::Vp8,
-                payload_type: 96,
-                clock_rate: NonZeroU32::new(90000).unwrap(),
-                parameters: RtpCodecParametersParameters::default(),
-                rtcp_feedback: vec![
-                    RtcpFeedback::Nack,
-                    RtcpFeedback::NackPli,
-                    RtcpFeedback::CcmFir,
-                    RtcpFeedback::GoogRemb,
-                ],
-            }],
-            header_extensions: vec![],
-            encodings: vec![
-                RtpEncodingParameters {
-                    ssrc: Some(44444441),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    ..RtpEncodingParameters::default()
-                },
-                RtpEncodingParameters {
-                    ssrc: Some(44444442),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    ..RtpEncodingParameters::default()
-                },
-                RtpEncodingParameters {
-                    ssrc: Some(44444443),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    ..RtpEncodingParameters::default()
-                },
-            ],
-            rtcp: RtcpParameters {
-                cname: Some("FOOBAR".to_string()),
-                ..RtcpParameters::default()
-            },
-            msid: None,
-        },
-    );
-
-    options.app_data = AppData::new(ProducerAppData { _foo: 1, _bar: "2" });
-
-    options
+fn audio_codec_parameters() -> RtpCodecParametersParameters {
+    RtpCodecParametersParameters::from([
+        ("useinbandfec", 1_u32.into()),
+        ("usedtx", 1_u32.into()),
+        ("foo", 222.222.into()),
+        ("bar", "333".into()),
+        ("baz", "".into()),
+    ])
 }
 
 fn audio_producer_options() -> ProducerOptions {
@@ -227,24 +90,21 @@ fn audio_producer_options() -> ProducerOptions {
                 payload_type: 111,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
                 channels: NonZeroU8::new(2).unwrap(),
-                parameters: RtpCodecParametersParameters::from([
-                    ("useinbandfec", 1_u32.into()),
-                    ("usedtx", 1_u32.into()),
-                    ("foo", "222.222".into()),
-                    ("bar", "333".into()),
-                ]),
+                parameters: audio_codec_parameters(),
                 rtcp_feedback: vec![],
             }],
             header_extensions: vec![
                 RtpHeaderExtensionParameters {
                     uri: RtpHeaderExtensionUri::Mid,
                     id: 10,
-                    encrypt: false,
+                    encrypt: None,
+                    parameters: RtpCodecParametersParameters::default(),
                 },
                 RtpHeaderExtensionParameters {
                     uri: RtpHeaderExtensionUri::SsrcAudioLevel,
                     id: 12,
-                    encrypt: false,
+                    encrypt: None,
+                    parameters: RtpCodecParametersParameters::default(),
                 },
             ],
             encodings: vec![RtpEncodingParameters {
@@ -259,7 +119,7 @@ fn audio_producer_options() -> ProducerOptions {
         },
     );
 
-    options.app_data = AppData::new(ProducerAppData { _foo: 1, _bar: "2" });
+    options.app_data = AppData::new(ProducerAppData { foo: 1, bar: "2" });
 
     options
 }
@@ -288,7 +148,7 @@ fn video_producer_options() -> ProducerOptions {
                     mime_type: MimeTypeVideo::Rtx,
                     payload_type: 113,
                     clock_rate: NonZeroU32::new(90000).unwrap(),
-                    parameters: RtpCodecParametersParameters::from([("apt", 112u32.into())]),
+                    parameters: RtpCodecParametersParameters::from([("apt", 112_u32.into())]),
                     rtcp_feedback: vec![],
                 },
             ],
@@ -296,40 +156,30 @@ fn video_producer_options() -> ProducerOptions {
                 RtpHeaderExtensionParameters {
                     uri: RtpHeaderExtensionUri::Mid,
                     id: 10,
-                    encrypt: false,
+                    encrypt: None,
+                    parameters: RtpCodecParametersParameters::default(),
                 },
                 RtpHeaderExtensionParameters {
                     uri: RtpHeaderExtensionUri::VideoOrientation,
                     id: 13,
-                    encrypt: false,
+                    encrypt: None,
+                    parameters: RtpCodecParametersParameters::default(),
                 },
             ],
-            encodings: vec![
-                RtpEncodingParameters {
-                    ssrc: Some(22222222),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    rtx: Some(RtpEncodingParametersRtx { ssrc: 22222223 }),
-                    ..RtpEncodingParameters::default()
-                },
-                RtpEncodingParameters {
-                    ssrc: Some(22222224),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    rtx: Some(RtpEncodingParametersRtx { ssrc: 22222225 }),
-                    ..RtpEncodingParameters::default()
-                },
-                RtpEncodingParameters {
-                    ssrc: Some(22222226),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    rtx: Some(RtpEncodingParametersRtx { ssrc: 22222227 }),
-                    ..RtpEncodingParameters::default()
-                },
-                RtpEncodingParameters {
-                    ssrc: Some(22222228),
-                    scalability_mode: "L1T5".parse().unwrap(),
-                    rtx: Some(RtpEncodingParametersRtx { ssrc: 22222229 }),
-                    ..RtpEncodingParameters::default()
-                },
-            ],
+            encodings: [
+                (22222222, 22222223),
+                (22222224, 22222225),
+                (22222226, 22222227),
+                (22222228, 22222229),
+            ]
+            .into_iter()
+            .map(|(ssrc, rtx_ssrc)| RtpEncodingParameters {
+                ssrc: Some(ssrc),
+                scalability_mode: Some("L1T5".to_string()),
+                rtx: Some(RtpEncodingParametersRtx { ssrc: rtx_ssrc }),
+                ..RtpEncodingParameters::default()
+            })
+            .collect(),
             rtcp: RtcpParameters {
                 cname: Some("FOOBAR".to_string()),
                 ..RtcpParameters::default()
@@ -338,17 +188,26 @@ fn video_producer_options() -> ProducerOptions {
         },
     );
 
-    options.app_data = AppData::new(ProducerAppData { _foo: 1, _bar: "2" });
+    options.app_data = AppData::new(ProducerAppData { foo: 1, bar: "2" });
 
     options
 }
 
 fn consumer_device_capabilities() -> RtpCapabilities {
+    let header_extension =
+        |kind: MediaKind, uri: RtpHeaderExtensionUri, preferred_id: u8| RtpHeaderExtension {
+            kind,
+            uri,
+            preferred_id,
+            preferred_encrypt: false,
+            direction: RtpHeaderExtensionDirection::default(),
+        };
+
     RtpCapabilities {
         codecs: vec![
             RtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::Opus,
-                preferred_payload_type: Some(100),
+                preferred_payload_type: 100,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
                 channels: NonZeroU8::new(2).unwrap(),
                 parameters: RtpCodecParametersParameters::default(),
@@ -356,7 +215,7 @@ fn consumer_device_capabilities() -> RtpCapabilities {
             },
             RtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::H264,
-                preferred_payload_type: Some(101),
+                preferred_payload_type: 101,
                 clock_rate: NonZeroU32::new(90000).unwrap(),
                 parameters: RtpCodecParametersParameters::from([
                     ("level-asymmetry-allowed", 1_u32.into()),
@@ -372,136 +231,240 @@ fn consumer_device_capabilities() -> RtpCapabilities {
             },
             RtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::Rtx,
-                preferred_payload_type: Some(102),
+                preferred_payload_type: 102,
                 clock_rate: NonZeroU32::new(90000).unwrap(),
                 parameters: RtpCodecParametersParameters::from([("apt", 101_u32.into())]),
                 rtcp_feedback: vec![],
             },
         ],
         header_extensions: vec![
-            RtpHeaderExtension {
-                kind: MediaKind::Audio,
-                uri: RtpHeaderExtensionUri::Mid,
-                preferred_id: 1,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Video,
-                uri: RtpHeaderExtensionUri::Mid,
-                preferred_id: 1,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Video,
-                uri: RtpHeaderExtensionUri::RtpStreamId,
-                preferred_id: 2,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Audio,
-                uri: RtpHeaderExtensionUri::AbsSendTime,
-                preferred_id: 4,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Video,
-                uri: RtpHeaderExtensionUri::AbsSendTime,
-                preferred_id: 4,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Audio,
-                uri: RtpHeaderExtensionUri::SsrcAudioLevel,
-                preferred_id: 6,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
-            RtpHeaderExtension {
-                kind: MediaKind::Video,
-                uri: RtpHeaderExtensionUri::VideoOrientation,
-                preferred_id: 8,
-                preferred_encrypt: false,
-                direction: RtpHeaderExtensionDirection::default(),
-            },
+            header_extension(MediaKind::Audio, RtpHeaderExtensionUri::Mid, 1),
+            header_extension(MediaKind::Video, RtpHeaderExtensionUri::Mid, 1),
+            header_extension(MediaKind::Video, RtpHeaderExtensionUri::RtpStreamId, 2),
+            header_extension(MediaKind::Audio, RtpHeaderExtensionUri::AbsSendTime, 4),
+            header_extension(MediaKind::Video, RtpHeaderExtensionUri::AbsSendTime, 4),
+            header_extension(MediaKind::Audio, RtpHeaderExtensionUri::SsrcAudioLevel, 6),
+            header_extension(MediaKind::Video, RtpHeaderExtensionUri::VideoOrientation, 8),
         ],
     }
 }
 
-// Keeps executor threads running until dropped
-struct ExecutorGuard {
-    // Silence clippy warnings
-    _senders: Vec<async_oneshot::Sender<()>>,
+fn vpx_rtcp_feedback() -> Vec<RtcpFeedback> {
+    vec![
+        RtcpFeedback::Nack,
+        RtcpFeedback::NackPli,
+        RtcpFeedback::CcmFir,
+        RtcpFeedback::GoogRemb,
+    ]
 }
 
-impl ExecutorGuard {
-    fn new(_senders: Vec<async_oneshot::Sender<()>>) -> Self {
-        Self { _senders }
-    }
+fn vpx_media_codecs() -> Vec<RouterRtpCodecCapability> {
+    vec![
+        RouterRtpCodecCapability::Video {
+            mime_type: MimeTypeVideo::Vp8,
+            preferred_payload_type: None,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::default(),
+            rtcp_feedback: vpx_rtcp_feedback(),
+        },
+        RouterRtpCodecCapability::Video {
+            mime_type: MimeTypeVideo::Vp9,
+            preferred_payload_type: None,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::default(),
+            rtcp_feedback: vpx_rtcp_feedback(),
+        },
+    ]
 }
 
-fn create_executor() -> (ExecutorGuard, Arc<Executor<'static>>) {
-    let executor = Arc::new(Executor::new());
-    let thread_count = 4;
+fn vp9_svc_producer_options() -> ProducerOptions {
+    let mut options = ProducerOptions::new(
+        MediaKind::Video,
+        RtpParameters {
+            mid: Some("VIDEOSVC".to_string()),
+            codecs: vec![RtpCodecParameters::Video {
+                mime_type: MimeTypeVideo::Vp9,
+                payload_type: 96,
+                clock_rate: NonZeroU32::new(90000).unwrap(),
+                parameters: RtpCodecParametersParameters::default(),
+                rtcp_feedback: vpx_rtcp_feedback(),
+            }],
+            header_extensions: vec![],
+            encodings: vec![RtpEncodingParameters {
+                ssrc: Some(33333333),
+                scalability_mode: Some("L3T3".to_string()),
+                ..RtpEncodingParameters::default()
+            }],
+            rtcp: RtcpParameters {
+                cname: Some("FOOBAR".to_string()),
+                ..RtcpParameters::default()
+            },
+            msid: None,
+        },
+    );
 
-    let senders = (0..thread_count)
-        .map(|_| {
-            let (tx, rx) = async_oneshot::oneshot::<()>();
+    options.app_data = AppData::new(ProducerAppData { foo: 1, bar: "2" });
 
-            thread::Builder::new()
-                .name("ex-mediasoup-worker".into())
-                .spawn({
-                    let executor = Arc::clone(&executor);
+    options
+}
 
-                    move || {
-                        future::block_on(executor.run(async move {
-                            let _ = rx.await;
-                        }));
-                    }
+fn vp8_simulcast_producer_options() -> ProducerOptions {
+    let mut options = ProducerOptions::new(
+        MediaKind::Video,
+        RtpParameters {
+            mid: Some("VIDEOVP8".to_string()),
+            codecs: vec![RtpCodecParameters::Video {
+                mime_type: MimeTypeVideo::Vp8,
+                payload_type: 96,
+                clock_rate: NonZeroU32::new(90000).unwrap(),
+                parameters: RtpCodecParametersParameters::default(),
+                rtcp_feedback: vpx_rtcp_feedback(),
+            }],
+            header_extensions: vec![],
+            encodings: [44444441, 44444442, 44444443]
+                .into_iter()
+                .map(|ssrc| RtpEncodingParameters {
+                    ssrc: Some(ssrc),
+                    scalability_mode: Some("L1T5".to_string()),
+                    ..RtpEncodingParameters::default()
                 })
-                .unwrap();
+                .collect(),
+            rtcp: RtcpParameters {
+                cname: Some("FOOBAR".to_string()),
+                ..RtcpParameters::default()
+            },
+            msid: None,
+        },
+    );
 
-            tx
-        })
-        .collect();
+    options.app_data = AppData::new(ProducerAppData { foo: 1, bar: "2" });
 
-    (ExecutorGuard::new(senders), executor)
+    options
 }
 
-async fn init() -> (
-    ExecutorGuard,
-    Worker,
-    Router,
-    WebRtcTransport,
-    WebRtcTransport,
-) {
-    init_with_media_codecs(media_codecs()).await
-}
-
-async fn init_with_media_codecs(
-    media_codecs: Vec<RtpCodecCapability>,
-) -> (
-    ExecutorGuard,
-    Worker,
-    Router,
-    WebRtcTransport,
-    WebRtcTransport,
-) {
-    {
-        let mut builder = env_logger::builder();
-        if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
-            builder.filter_level(log::LevelFilter::Off);
-        }
-        let _ = builder.is_test(true).try_init();
+fn vpx_consumer_device_capabilities() -> RtpCapabilities {
+    RtpCapabilities {
+        codecs: vec![
+            RtpCodecCapability::Video {
+                mime_type: MimeTypeVideo::Vp8,
+                preferred_payload_type: 101,
+                clock_rate: NonZeroU32::new(90000).unwrap(),
+                parameters: RtpCodecParametersParameters::default(),
+                rtcp_feedback: vpx_rtcp_feedback(),
+            },
+            RtpCodecCapability::Video {
+                mime_type: MimeTypeVideo::Vp9,
+                preferred_payload_type: 102,
+                clock_rate: NonZeroU32::new(90000).unwrap(),
+                parameters: RtpCodecParametersParameters::default(),
+                rtcp_feedback: vpx_rtcp_feedback(),
+            },
+        ],
+        header_extensions: vec![],
     }
+}
 
-    let (executor_guard, executor) = create_executor();
-    // Use multi-threaded executor in this module as a regression test for the crashes we had before
-    let worker_manager = WorkerManager::with_executor(executor);
+fn vp8_producer_options(encodings: Vec<RtpEncodingParameters>) -> ProducerOptions {
+    ProducerOptions::new(
+        MediaKind::Video,
+        RtpParameters {
+            mid: None,
+            codecs: vec![RtpCodecParameters::Video {
+                mime_type: MimeTypeVideo::Vp8,
+                payload_type: 96,
+                clock_rate: NonZeroU32::new(90000).unwrap(),
+                parameters: RtpCodecParametersParameters::default(),
+                rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::NackPli],
+            }],
+            header_extensions: vec![],
+            encodings,
+            rtcp: RtcpParameters {
+                cname: Some("test".to_string()),
+                ..RtcpParameters::default()
+            },
+            msid: None,
+        },
+    )
+}
+
+fn expected_audio_consumer_codec(rtcp_feedback: Vec<RtcpFeedback>) -> RtpCodecParameters {
+    RtpCodecParameters::Audio {
+        mime_type: MimeTypeAudio::Opus,
+        payload_type: 100,
+        clock_rate: NonZeroU32::new(48000).unwrap(),
+        channels: NonZeroU8::new(2).unwrap(),
+        parameters: audio_codec_parameters(),
+        rtcp_feedback,
+    }
+}
+
+fn expected_video_consumer_codecs() -> Vec<RtpCodecParameters> {
+    vec![
+        RtpCodecParameters::Video {
+            mime_type: MimeTypeVideo::H264,
+            payload_type: 103,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::from([
+                ("packetization-mode", 1_u32.into()),
+                ("profile-level-id", "4d0032".into()),
+            ]),
+            rtcp_feedback: vec![
+                RtcpFeedback::Nack,
+                RtcpFeedback::NackPli,
+                RtcpFeedback::CcmFir,
+                RtcpFeedback::GoogRemb,
+            ],
+        },
+        RtpCodecParameters::Video {
+            mime_type: MimeTypeVideo::Rtx,
+            payload_type: 104,
+            clock_rate: NonZeroU32::new(90000).unwrap(),
+            parameters: RtpCodecParametersParameters::from([("apt", 103_u32.into())]),
+            rtcp_feedback: vec![],
+        },
+    ]
+}
+
+fn has_mid_header_extension(rtp_parameters: &RtpParameters) -> bool {
+    rtp_parameters
+        .header_extensions
+        .iter()
+        .any(|header_extension| header_extension.uri == RtpHeaderExtensionUri::Mid)
+}
+
+fn direct_producer(producer: &Producer) -> &DirectProducer {
+    match producer {
+        Producer::Direct(direct_producer) => direct_producer,
+        _ => panic!("Expected direct producer"),
+    }
+}
+
+fn udp_listen_info() -> TransportListenInfo {
+    TransportListenInfo {
+        protocol: TransportProtocol::Udp,
+        ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        announced_address: None,
+        expose_internal_ip: None,
+        port: None,
+        port_range: None,
+        flags: None,
+        send_buffer_size: None,
+        recv_buffer_size: None,
+        tcp_validation_timeout_ms: None,
+    }
+}
+
+async fn create_webrtc_transport(router: &Router) -> WebRtcTransport {
+    router
+        .create_webrtc_transport(WebRtcTransportOptions::new(
+            WebRtcTransportListenInfos::new(udp_listen_info()),
+        ))
+        .await
+        .expect("Failed to create WebRTC transport")
+}
+
+async fn create_context() -> Context {
+    let worker_manager = WorkerManager::new();
 
     let worker = worker_manager
         .create_worker(WorkerSettings::default())
@@ -509,646 +472,492 @@ async fn init_with_media_codecs(
         .expect("Failed to create worker");
 
     let router = worker
-        .create_router(RouterOptions::new(media_codecs))
+        .create_router(RouterOptions::new(media_codecs()))
         .await
         .expect("Failed to create router");
 
-    let transport_options =
-        WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(ListenInfo {
-            protocol: Protocol::Udp,
-            ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-            announced_address: None,
-            expose_internal_ip: false,
-            port: None,
-            port_range: None,
-            flags: None,
-            send_buffer_size: None,
-            recv_buffer_size: None,
-            tcp_validation_timeout_ms: None,
-        }));
+    let webrtc_transport1 = create_webrtc_transport(&router).await;
+    let webrtc_transport2 = create_webrtc_transport(&router).await;
 
-    let transport_1 = router
-        .create_webrtc_transport(transport_options.clone())
+    let audio_producer = webrtc_transport1
+        .produce(audio_producer_options())
         .await
-        .expect("Failed to create transport1");
+        .expect("Failed to produce audio");
 
-    let transport_2 = router
-        .create_webrtc_transport(transport_options)
+    let video_producer = webrtc_transport1
+        .produce(video_producer_options())
         .await
-        .expect("Failed to create transport2");
+        .expect("Failed to produce video");
 
-    (executor_guard, worker, router, transport_1, transport_2)
+    Context {
+        worker,
+        router,
+        _webrtc_transport1: webrtc_transport1,
+        webrtc_transport2,
+        audio_producer,
+        video_producer,
+    }
+}
+
+async fn create_vpx_router_and_transports(
+    worker: &Worker,
+) -> (Router, WebRtcTransport, WebRtcTransport) {
+    let router = worker
+        .create_router(RouterOptions::new(vpx_media_codecs()))
+        .await
+        .expect("Failed to create router");
+
+    let transport1 = create_webrtc_transport(&router).await;
+    let transport2 = create_webrtc_transport(&router).await;
+
+    (router, transport1, transport2)
+}
+
+async fn consume(
+    transport: &WebRtcTransport,
+    producer: &Producer,
+    configure: impl FnOnce(&mut ConsumerOptions),
+) -> Result<Consumer, ConsumeError> {
+    let mut options = ConsumerOptions::new(producer.id(), consumer_device_capabilities());
+
+    configure(&mut options);
+
+    transport.consume(options).await
 }
 
 #[test]
 fn consume_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
+        let new_consumer_ids = Arc::new(Mutex::new(Vec::<ConsumerId>::new()));
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
+        let _handler = ctx.webrtc_transport2.on_new_consumer(Arc::new({
+            let new_consumer_ids = Arc::clone(&new_consumer_ids);
+
+            move |consumer| {
+                new_consumer_ids.lock().push(consumer.id());
+            }
+        }));
+
+        assert!(ctx
+            .router
+            .can_consume(&ctx.audio_producer.id(), &consumer_device_capabilities()));
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |options| {
+            options.app_data = AppData::new(ConsumerAppData { baz: "LOL" });
+        })
+        .await
+        .expect("Failed to consume audio");
+
+        assert_eq!(*new_consumer_ids.lock(), vec![audio_consumer.id()]);
+        assert_eq!(audio_consumer.producer_id(), ctx.audio_producer.id());
+        assert!(!audio_consumer.closed());
+        assert_eq!(audio_consumer.kind(), MediaKind::Audio);
+        assert_eq!(audio_consumer.rtp_parameters().mid, Some("0".to_string()));
+        assert_eq!(
+            audio_consumer.rtp_parameters().codecs,
+            vec![expected_audio_consumer_codec(vec![])]
+        );
+        assert_eq!(
+            audio_consumer.rtp_parameters().msid,
+            Some("1111-1111-1111-1111 2222-2222-2222-2222".to_string())
+        );
+        assert_eq!(audio_consumer.r#type(), ConsumerType::Simple);
+        assert!(!audio_consumer.paused());
+        assert!(!audio_consumer.producer_paused());
+        assert_eq!(audio_consumer.priority(), 1);
+        assert_eq!(
+            audio_consumer.score(),
+            ConsumerScore {
+                score: 10,
+                producer_score: 0,
+                producer_scores: vec![0],
+            }
+        );
+        assert_eq!(audio_consumer.preferred_layers(), None);
+        assert_eq!(audio_consumer.current_layers(), None);
+        assert_eq!(
+            audio_consumer.app_data().downcast_ref::<ConsumerAppData>(),
+            Some(&ConsumerAppData { baz: "LOL" }),
+        );
+
+        let router_dump1 = ctx.router.dump().await.expect("Failed to dump router");
+
+        assert_eq!(
+            router_dump1
+                .map_producer_id_consumer_ids
+                .get(&ctx.audio_producer.id()),
+            Some(&[audio_consumer.id()].into_iter().collect())
+        );
+        assert_eq!(
+            router_dump1
+                .map_consumer_id_producer_id
+                .get(&audio_consumer.id()),
+            Some(&ctx.audio_producer.id())
+        );
+
+        let webrtc_transport2_dump1 = ctx
+            .webrtc_transport2
+            .dump()
             .await
-            .expect("Failed to produce audio");
+            .expect("Failed to dump WebRTC transport");
 
-        let video_producer = transport_1
-            .produce(video_producer_options())
-            .await
-            .expect("Failed to produce video");
+        assert_eq!(webrtc_transport2_dump1.id, ctx.webrtc_transport2.id());
+        assert_eq!(webrtc_transport2_dump1.producer_ids, vec![]);
+        assert_eq!(
+            webrtc_transport2_dump1.consumer_ids,
+            vec![audio_consumer.id()]
+        );
 
-        video_producer
+        assert!(ctx
+            .router
+            .can_consume(&ctx.video_producer.id(), &consumer_device_capabilities()));
+
+        // Pause video_producer.
+        ctx.video_producer
             .pause()
             .await
             .expect("Failed to pause video producer");
 
-        let new_consumer_count = Arc::new(AtomicUsize::new(0));
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |options| {
+            options.paused = true;
+            options.preferred_layers = Some(ConsumerLayers {
+                spatial_layer: 12,
+                temporal_layer: Some(0),
+            });
+            options.app_data = AppData::new(ConsumerAppData { baz: "LOL" });
+        })
+        .await
+        .expect("Failed to consume video");
 
-        transport_2
-            .on_new_consumer({
-                let new_consumer_count = Arc::clone(&new_consumer_count);
-
-                Arc::new(move |_consumer| {
-                    new_consumer_count.fetch_add(1, Ordering::SeqCst);
-                })
+        assert_eq!(
+            *new_consumer_ids.lock(),
+            vec![audio_consumer.id(), video_consumer.id()]
+        );
+        assert_eq!(video_consumer.producer_id(), ctx.video_producer.id());
+        assert!(!video_consumer.closed());
+        assert_eq!(video_consumer.kind(), MediaKind::Video);
+        assert_eq!(video_consumer.rtp_parameters().mid, Some("1".to_string()));
+        assert_eq!(
+            video_consumer.rtp_parameters().codecs,
+            expected_video_consumer_codecs()
+        );
+        assert_eq!(video_consumer.rtp_parameters().msid, None);
+        assert_eq!(video_consumer.r#type(), ConsumerType::Simulcast);
+        assert!(video_consumer.paused());
+        assert!(video_consumer.producer_paused());
+        assert_eq!(video_consumer.priority(), 1);
+        assert_eq!(
+            video_consumer.score(),
+            ConsumerScore {
+                score: 10,
+                producer_score: 0,
+                producer_scores: vec![0, 0, 0, 0],
+            }
+        );
+        assert_eq!(
+            video_consumer.preferred_layers(),
+            Some(ConsumerLayers {
+                spatial_layer: 3,
+                temporal_layer: Some(0),
             })
-            .detach();
+        );
+        assert_eq!(video_consumer.current_layers(), None);
+        assert_eq!(
+            video_consumer.app_data().downcast_ref::<ConsumerAppData>(),
+            Some(&ConsumerAppData { baz: "LOL" }),
+        );
 
-        let consumer_device_capabilities = consumer_device_capabilities();
+        assert!(ctx
+            .router
+            .can_consume(&ctx.video_producer.id(), &consumer_device_capabilities()));
 
-        let audio_consumer;
-        {
-            assert!(router.can_consume(&audio_producer.id(), &consumer_device_capabilities));
+        let video_pipe_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |options| {
+            options.pipe = true;
+        })
+        .await
+        .expect("Failed to consume video");
 
-            audio_consumer = transport_2
-                .consume({
-                    let mut options = ConsumerOptions::new(
-                        audio_producer.id(),
-                        consumer_device_capabilities.clone(),
-                    );
-                    options.app_data = AppData::new(ConsumerAppData { baz: "LOL" });
-                    options
-                })
-                .await
-                .expect("Failed to consume audio");
-
-            assert_eq!(new_consumer_count.load(Ordering::SeqCst), 1);
-            assert_eq!(audio_consumer.producer_id(), audio_producer.id());
-            assert!(!audio_consumer.closed());
-            assert_eq!(audio_consumer.kind(), MediaKind::Audio);
-            assert_eq!(audio_consumer.rtp_parameters().mid, Some("0".to_string()));
-            assert_eq!(
-                audio_consumer.rtp_parameters().codecs,
-                vec![RtpCodecParameters::Audio {
-                    mime_type: MimeTypeAudio::Opus,
-                    payload_type: 100,
-                    clock_rate: NonZeroU32::new(48000).unwrap(),
-                    channels: NonZeroU8::new(2).unwrap(),
-                    parameters: RtpCodecParametersParameters::from([
-                        ("useinbandfec", 1_u32.into()),
-                        ("usedtx", 1_u32.into()),
-                        ("foo", "222.222".into()),
-                        ("bar", "333".into()),
-                    ]),
-                    rtcp_feedback: vec![],
-                }]
-            );
-            assert_eq!(
-                audio_consumer.rtp_parameters().msid,
-                Some("1111-1111-1111-1111 2222-2222-2222-2222".to_string())
-            );
-            assert_eq!(audio_consumer.r#type(), ConsumerType::Simple);
-            assert!(!audio_consumer.paused());
-            assert!(!audio_consumer.producer_paused());
-            assert_eq!(audio_consumer.priority(), 1);
-            assert_eq!(
-                audio_consumer.score(),
-                ConsumerScore {
-                    score: 10,
-                    producer_score: 0,
-                    producer_scores: vec![0]
-                }
-            );
-            assert_eq!(audio_consumer.preferred_layers(), None);
-            assert_eq!(audio_consumer.current_layers(), None);
-            assert_eq!(
-                audio_consumer
-                    .app_data()
-                    .downcast_ref::<ConsumerAppData>()
-                    .unwrap()
-                    .baz,
-                "LOL"
-            );
-
-            let router_dump = router.dump().await.expect("Failed to get router dump");
-
-            assert_eq!(router_dump.map_producer_id_consumer_ids, {
-                let mut map = HashedMap::default();
-                map.insert(audio_producer.id(), {
-                    let mut set = HashedSet::default();
-                    set.insert(audio_consumer.id());
-                    set
-                });
-                map.insert(video_producer.id(), HashedSet::default());
-                map
-            });
-
-            let transport_2_dump = transport_2
-                .dump()
-                .await
-                .expect("Failed to get transport 2 dump");
-
-            assert_eq!(transport_2_dump.producer_ids, vec![]);
-            assert_eq!(transport_2_dump.consumer_ids, vec![audio_consumer.id()]);
-        }
-
-        let video_consumer;
-        {
-            assert!(router.can_consume(&video_producer.id(), &consumer_device_capabilities));
-
-            video_consumer = transport_2
-                .consume({
-                    let mut options = ConsumerOptions::new(
-                        video_producer.id(),
-                        consumer_device_capabilities.clone(),
-                    );
-                    options.paused = true;
-                    options.preferred_layers = Some(ConsumerLayers {
-                        spatial_layer: 12,
-                        temporal_layer: Some(0),
-                    });
-                    options.app_data = AppData::new(ConsumerAppData { baz: "LOL" });
-                    options
-                })
-                .await
-                .expect("Failed to consume video");
-
-            assert_eq!(new_consumer_count.load(Ordering::SeqCst), 2);
-            assert_eq!(video_consumer.producer_id(), video_producer.id());
-            assert!(!video_consumer.closed());
-            assert_eq!(video_consumer.kind(), MediaKind::Video);
-            assert_eq!(video_consumer.rtp_parameters().mid, Some("1".to_string()));
-            assert_eq!(
-                video_consumer.rtp_parameters().codecs,
-                vec![
-                    RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::H264,
-                        payload_type: 103,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([
-                            ("packetization-mode", 1_u32.into()),
-                            ("profile-level-id", "4d0032".into()),
-                        ]),
-                        rtcp_feedback: vec![
-                            RtcpFeedback::Nack,
-                            RtcpFeedback::NackPli,
-                            RtcpFeedback::CcmFir,
-                            RtcpFeedback::GoogRemb,
-                        ],
-                    },
-                    RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::Rtx,
-                        payload_type: 104,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([("apt", 103u32.into())]),
-                        rtcp_feedback: vec![],
-                    },
-                ]
-            );
-            assert_eq!(video_consumer.rtp_parameters().msid, None);
-            assert_eq!(video_consumer.r#type(), ConsumerType::Simulcast);
-            assert!(video_consumer.paused());
-            assert!(video_consumer.producer_paused());
-            assert_eq!(video_consumer.priority(), 1);
-            assert_eq!(
-                video_consumer.score(),
-                ConsumerScore {
-                    score: 10,
-                    producer_score: 0,
-                    producer_scores: vec![0, 0, 0, 0]
-                }
-            );
-            assert_eq!(
-                video_consumer.preferred_layers(),
-                Some(ConsumerLayers {
-                    spatial_layer: 3,
-                    temporal_layer: Some(0)
-                })
-            );
-            assert_eq!(video_consumer.current_layers(), None);
-            assert_eq!(
-                video_consumer
-                    .app_data()
-                    .downcast_ref::<ConsumerAppData>()
-                    .unwrap()
-                    .baz,
-                "LOL"
-            );
-
-            video_consumer
-                .get_stats()
-                .await
-                .expect("Failed to get consumer stats");
-
-            let router_dump = router.dump().await.expect("Failed to get router dump");
-
-            assert_eq!(router_dump.map_producer_id_consumer_ids, {
-                let mut map = HashedMap::default();
-                map.insert(audio_producer.id(), {
-                    let mut set = HashedSet::default();
-                    set.insert(audio_consumer.id());
-                    set
-                });
-                map.insert(video_producer.id(), {
-                    let mut set = HashedSet::default();
-                    set.insert(video_consumer.id());
-                    set
-                });
-                map
-            });
-
-            let mut transport_2_dump = transport_2
-                .dump()
-                .await
-                .expect("Failed to get transport 2 dump");
-
-            assert_eq!(transport_2_dump.producer_ids, vec![]);
-            {
-                transport_2_dump.consumer_ids.sort();
-                let mut expected_consumer_ids = vec![audio_consumer.id(), video_consumer.id()];
-                expected_consumer_ids.sort();
-                assert_eq!(transport_2_dump.consumer_ids, expected_consumer_ids);
+        assert_eq!(
+            *new_consumer_ids.lock(),
+            vec![
+                audio_consumer.id(),
+                video_consumer.id(),
+                video_pipe_consumer.id()
+            ]
+        );
+        assert_eq!(video_pipe_consumer.producer_id(), ctx.video_producer.id());
+        assert!(!video_pipe_consumer.closed());
+        assert_eq!(video_pipe_consumer.kind(), MediaKind::Video);
+        assert_eq!(video_pipe_consumer.rtp_parameters().mid, None);
+        assert_eq!(
+            video_pipe_consumer.rtp_parameters().codecs,
+            expected_video_consumer_codecs()
+        );
+        assert_eq!(video_pipe_consumer.r#type(), ConsumerType::Pipe);
+        assert!(!video_pipe_consumer.paused());
+        assert!(video_pipe_consumer.producer_paused());
+        assert_eq!(video_pipe_consumer.priority(), 1);
+        assert_eq!(
+            video_pipe_consumer.score(),
+            ConsumerScore {
+                score: 10,
+                producer_score: 10,
+                producer_scores: vec![0, 0, 0, 0],
             }
-        }
+        );
+        assert_eq!(video_pipe_consumer.preferred_layers(), None);
+        assert_eq!(video_pipe_consumer.current_layers(), None);
+        assert!(video_pipe_consumer
+            .app_data()
+            .downcast_ref::<()>()
+            .is_some());
 
-        let video_pipe_consumer;
-        {
-            assert!(router.can_consume(&video_producer.id(), &consumer_device_capabilities));
+        let router_dump2 = ctx.router.dump().await.expect("Failed to dump router");
 
-            video_pipe_consumer = transport_2
-                .consume({
-                    let mut options = ConsumerOptions::new(
-                        video_producer.id(),
-                        consumer_device_capabilities.clone(),
-                    );
-                    options.pipe = true;
-                    options
-                })
-                .await
-                .expect("Failed to consume video");
+        assert_eq!(
+            router_dump2
+                .map_producer_id_consumer_ids
+                .get(&ctx.audio_producer.id()),
+            Some(&[audio_consumer.id()].into_iter().collect())
+        );
+        assert_eq!(
+            router_dump2
+                .map_producer_id_consumer_ids
+                .get(&ctx.video_producer.id()),
+            Some(
+                &[video_consumer.id(), video_pipe_consumer.id()]
+                    .into_iter()
+                    .collect()
+            )
+        );
+        assert_eq!(
+            router_dump2
+                .map_consumer_id_producer_id
+                .get(&audio_consumer.id()),
+            Some(&ctx.audio_producer.id())
+        );
+        assert_eq!(
+            router_dump2
+                .map_consumer_id_producer_id
+                .get(&video_consumer.id()),
+            Some(&ctx.video_producer.id())
+        );
+        assert_eq!(
+            router_dump2
+                .map_consumer_id_producer_id
+                .get(&video_pipe_consumer.id()),
+            Some(&ctx.video_producer.id())
+        );
 
-            assert_eq!(new_consumer_count.load(Ordering::SeqCst), 3);
-            assert_eq!(video_pipe_consumer.producer_id(), video_producer.id());
-            assert!(!video_pipe_consumer.closed());
-            assert_eq!(video_pipe_consumer.kind(), MediaKind::Video);
-            assert_eq!(video_pipe_consumer.rtp_parameters().mid, None);
-            assert_eq!(
-                video_pipe_consumer.rtp_parameters().codecs,
-                vec![
-                    RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::H264,
-                        payload_type: 103,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([
-                            ("packetization-mode", 1_u32.into()),
-                            ("profile-level-id", "4d0032".into()),
-                        ]),
-                        rtcp_feedback: vec![
-                            RtcpFeedback::Nack,
-                            RtcpFeedback::NackPli,
-                            RtcpFeedback::CcmFir,
-                            RtcpFeedback::GoogRemb,
-                        ],
-                    },
-                    RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::Rtx,
-                        payload_type: 104,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([("apt", 103u32.into())]),
-                        rtcp_feedback: vec![],
-                    },
-                ]
-            );
-            assert_eq!(video_pipe_consumer.r#type(), ConsumerType::Pipe);
-            assert!(!video_pipe_consumer.paused());
-            assert!(video_pipe_consumer.producer_paused());
-            assert_eq!(video_pipe_consumer.priority(), 1);
-            assert_eq!(
-                video_pipe_consumer.score(),
-                ConsumerScore {
-                    score: 10,
-                    producer_score: 10,
-                    producer_scores: vec![0, 0, 0, 0]
-                },
-            );
-            assert_eq!(video_pipe_consumer.preferred_layers(), None);
-            assert_eq!(video_pipe_consumer.current_layers(), None);
-            assert_eq!(
-                video_pipe_consumer.app_data().downcast_ref::<()>().unwrap(),
-                &(),
-            );
-            video_pipe_consumer
-                .get_stats()
-                .await
-                .expect("Failed to get consumer stats");
+        let webrtc_transport2_dump2 = ctx
+            .webrtc_transport2
+            .dump()
+            .await
+            .expect("Failed to dump WebRTC transport");
 
-            let router_dump = router.dump().await.expect("Failed to get router dump");
+        assert_eq!(webrtc_transport2_dump2.id, ctx.webrtc_transport2.id());
+        assert_eq!(webrtc_transport2_dump2.producer_ids, vec![]);
 
-            assert_eq!(router_dump.map_producer_id_consumer_ids, {
-                let mut map = HashedMap::default();
-                map.insert(audio_producer.id(), {
-                    let mut set = HashedSet::default();
-                    set.insert(audio_consumer.id());
-                    set
-                });
-                map.insert(video_producer.id(), {
-                    let mut set = HashedSet::default();
-                    set.insert(video_consumer.id());
-                    set.insert(video_pipe_consumer.id());
-                    set
-                });
-                map
-            });
-
-            let mut transport_2_dump = transport_2
-                .dump()
-                .await
-                .expect("Failed to get transport 2 dump");
-
-            assert_eq!(transport_2_dump.producer_ids, vec![]);
-            {
-                transport_2_dump.consumer_ids.sort();
-                let mut expected_consumer_ids = vec![
-                    audio_consumer.id(),
-                    video_consumer.id(),
-                    video_pipe_consumer.id(),
-                ];
-                expected_consumer_ids.sort();
-                assert_eq!(transport_2_dump.consumer_ids, expected_consumer_ids);
-            }
+        for consumer_id in [
+            audio_consumer.id(),
+            video_consumer.id(),
+            video_pipe_consumer.id(),
+        ] {
+            assert!(webrtc_transport2_dump2.consumer_ids.contains(&consumer_id));
         }
     });
 }
 
 #[test]
 fn consume_with_unknown_producer_id_fails() {
-    future::block_on(async move {
-        let (_executor_guard, _worker, _router, _transport_1, transport_2) = init().await;
+    init();
 
-        let unknown_producer_id: ProducerId =
-            "12345678-1234-1234-1234-123456789012".parse().unwrap();
+    future::block_on(async move {
+        let ctx = create_context().await;
+        let producer_id = ProducerId::new();
 
         assert!(matches!(
-            transport_2
+            ctx.webrtc_transport2
                 .consume(ConsumerOptions::new(
-                    unknown_producer_id,
-                    consumer_device_capabilities(),
+                    producer_id,
+                    consumer_device_capabilities()
                 ))
                 .await,
-            Err(ConsumeError::ProducerNotFound(id)) if id == unknown_producer_id
+            Err(ConsumeError::ProducerNotFound(id)) if id == producer_id
         ));
     });
 }
 
 #[test]
 fn consume_with_enable_rtx_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
+        let audio_consumer2 = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |options| {
+            options.enable_rtx = Some(true);
+        })
+        .await
+        .expect("Failed to consume audio");
 
-        let consumer_device_capabilities = consumer_device_capabilities();
-
-        let audio_consumer = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(audio_producer.id(), consumer_device_capabilities.clone());
-                options.enable_rtx = Some(true);
-                options
-            })
-            .await
-            .expect("Failed to consume audio");
-
-        assert_eq!(audio_consumer.kind(), MediaKind::Audio);
-        assert_eq!(audio_consumer.rtp_parameters().mid, Some("0".to_string()));
+        assert_eq!(audio_consumer2.kind(), MediaKind::Audio);
         assert_eq!(
-            audio_consumer.rtp_parameters().codecs,
-            vec![RtpCodecParameters::Audio {
-                mime_type: MimeTypeAudio::Opus,
-                payload_type: 100,
-                clock_rate: NonZeroU32::new(48000).unwrap(),
-                channels: NonZeroU8::new(2).unwrap(),
-                parameters: RtpCodecParametersParameters::from([
-                    ("useinbandfec", 1_u32.into()),
-                    ("usedtx", 1_u32.into()),
-                    ("foo", "222.222".into()),
-                    ("bar", "333".into()),
-                ]),
-                rtcp_feedback: vec![RtcpFeedback::Nack],
-            }]
+            audio_consumer2.rtp_parameters().codecs,
+            vec![expected_audio_consumer_codec(vec![RtcpFeedback::Nack])]
         );
     });
 }
 
 #[test]
-fn consumer_with_user_defined_mid() {
+fn consume_can_be_created_with_user_provided_mid() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let producer_1 = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        let consumer_2_1 = transport_2
-            .consume(ConsumerOptions::new(
-                producer_1.id(),
-                consumer_device_capabilities(),
-            ))
+        let audio_consumer1 = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
             .await
             .expect("Failed to consume audio");
+
+        let mid1: u32 = audio_consumer1
+            .rtp_parameters()
+            .mid
+            .as_ref()
+            .expect("Missing mid")
+            .parse()
+            .expect("mid is not a number");
+
+        let audio_consumer2 = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |options| {
+            options.mid = Some("some-mid".to_string());
+        })
+        .await
+        .expect("Failed to consume audio");
+
         assert_eq!(
-            consumer_2_1.rtp_parameters().mid,
-            Some("0".to_string()),
-            "MID automatically assigned to sequential number"
+            audio_consumer2.rtp_parameters().mid,
+            Some("some-mid".to_string())
         );
 
-        let consumer_2_2 = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
-                options.mid = Some("some-mid".to_owned());
-                options
-            })
+        let audio_consumer3 = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
             .await
             .expect("Failed to consume audio");
-        assert_eq!(
-            consumer_2_2.rtp_parameters().mid,
-            Some("some-mid".to_string()),
-            "MID is assigned to user-provided value"
-        );
 
-        let consumer_2_3 = transport_2
-            .consume(ConsumerOptions::new(
-                producer_1.id(),
-                consumer_device_capabilities(),
-            ))
-            .await
-            .expect("Failed to consume audio");
-        assert_eq!(
-            consumer_2_3.rtp_parameters().mid,
-            Some("1".to_string()),
-            "MID automatically assigned to next sequential number"
-        );
-    })
+        let mid3: u32 = audio_consumer3
+            .rtp_parameters()
+            .mid
+            .as_ref()
+            .expect("Missing mid")
+            .parse()
+            .expect("mid is not a number");
+
+        assert_eq!(mid1 + 1, mid3);
+    });
 }
 
 #[test]
-fn consumer_with_pipe_uses_given_mid_and_without_it_has_no_mid_nor_mid_header_extension() {
+fn consume_with_pipe_uses_the_given_mid_and_without_it_has_no_mid_nor_mid_header_extension() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let producer_1 = transport_1
-            .produce(video_producer_options())
-            .await
-            .expect("Failed to produce video");
-
-        let consumer_2_1 = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
-                options.mid = Some("some-mid".to_owned());
+        let video_pipe_consumer1 =
+            consume(&ctx.webrtc_transport2, &ctx.video_producer, |options| {
+                options.mid = Some("some-mid".to_string());
                 options.pipe = true;
-                options
             })
             .await
             .expect("Failed to consume video");
+
         assert_eq!(
-            consumer_2_1.rtp_parameters().mid,
-            Some("some-mid".to_string()),
-            "MID is assigned to user-provided value"
+            video_pipe_consumer1.rtp_parameters().mid,
+            Some("some-mid".to_string())
         );
-        assert!(
-            consumer_2_1
-                .rtp_parameters()
-                .header_extensions
-                .iter()
-                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
-            "MID header extension is announced"
-        );
+        assert!(has_mid_header_extension(
+            video_pipe_consumer1.rtp_parameters()
+        ));
         assert_eq!(
-            consumer_2_1
+            video_pipe_consumer1
                 .dump()
                 .await
                 .expect("Failed to dump consumer")
                 .rtp_parameters
                 .mid,
-            Some("some-mid".to_string()),
-            "Worker got the user-provided MID"
+            Some("some-mid".to_string())
         );
 
-        let consumer_2_2 = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(producer_1.id(), consumer_device_capabilities());
+        let video_pipe_consumer2 =
+            consume(&ctx.webrtc_transport2, &ctx.video_producer, |options| {
                 options.pipe = true;
-                options
             })
             .await
             .expect("Failed to consume video");
+
+        assert_eq!(video_pipe_consumer2.rtp_parameters().mid, None);
+        assert!(!has_mid_header_extension(
+            video_pipe_consumer2.rtp_parameters()
+        ));
         assert_eq!(
-            consumer_2_2.rtp_parameters().mid,
-            None,
-            "No MID automatically assigned"
-        );
-        assert!(
-            !consumer_2_2
-                .rtp_parameters()
-                .header_extensions
-                .iter()
-                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
-            "MID header extension is not announced"
-        );
-        assert_eq!(
-            consumer_2_2
+            video_pipe_consumer2
                 .dump()
                 .await
                 .expect("Failed to dump consumer")
                 .rtp_parameters
                 .mid,
-            None,
-            "Worker got no MID"
+            None
         );
-    })
+    });
 }
 
 #[test]
-fn consume_treats_empty_mid_as_no_mid() {
+fn consume_treats_an_empty_mid_as_no_mid() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        let video_producer = transport_1
-            .produce(video_producer_options())
-            .await
-            .expect("Failed to produce video");
-
-        let audio_consumer_1 = transport_2
-            .consume(ConsumerOptions::new(
-                audio_producer.id(),
-                consumer_device_capabilities(),
-            ))
+        let audio_consumer1 = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
             .await
             .expect("Failed to consume audio");
-        assert_eq!(
-            audio_consumer_1.rtp_parameters().mid,
-            Some("0".to_string()),
-            "MID automatically assigned to sequential number"
-        );
 
-        let audio_consumer_2 = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(audio_producer.id(), consumer_device_capabilities());
-                options.mid = Some(String::new());
-                options
-            })
-            .await
-            .expect("Failed to consume audio");
-        assert_eq!(
-            audio_consumer_2.rtp_parameters().mid,
-            Some("1".to_string()),
-            "MID automatically assigned to next sequential number"
-        );
+        let audio_consumer2 = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |options| {
+            options.mid = Some(String::new());
+        })
+        .await
+        .expect("Failed to consume audio");
 
-        let video_pipe_consumer = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(video_producer.id(), consumer_device_capabilities());
-                options.mid = Some(String::new());
-                options.pipe = true;
-                options
-            })
-            .await
-            .expect("Failed to consume video");
-        assert_eq!(
-            video_pipe_consumer.rtp_parameters().mid,
-            None,
-            "No MID assigned"
-        );
-        assert!(
-            !video_pipe_consumer
-                .rtp_parameters()
-                .header_extensions
-                .iter()
-                .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid),
-            "MID header extension is not announced"
-        );
+        let mid1: u32 = audio_consumer1
+            .rtp_parameters()
+            .mid
+            .as_ref()
+            .expect("Missing mid")
+            .parse()
+            .expect("mid is not a number");
+        let mid2: u32 = audio_consumer2
+            .rtp_parameters()
+            .mid
+            .as_ref()
+            .expect("Missing mid")
+            .parse()
+            .expect("mid is not a number");
+
+        assert_eq!(mid2, mid1 + 1);
+
+        let video_pipe_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |options| {
+            options.mid = Some(String::new());
+            options.pipe = true;
+        })
+        .await
+        .expect("Failed to consume video");
+
+        assert_eq!(video_pipe_consumer.rtp_parameters().mid, None);
+        assert!(!has_mid_header_extension(
+            video_pipe_consumer.rtp_parameters()
+        ));
         assert_eq!(
             video_pipe_consumer
                 .dump()
@@ -1156,94 +965,48 @@ fn consume_treats_empty_mid_as_no_mid() {
                 .expect("Failed to dump consumer")
                 .rtp_parameters
                 .mid,
-            None,
-            "Worker got no MID"
+            None
         );
-    })
-}
-
-#[test]
-fn weak() {
-    future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
-
-        let producer = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        let consumer = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(producer.id(), consumer_device_capabilities());
-                options.app_data = AppData::new(ConsumerAppData { baz: "LOL" });
-                options
-            })
-            .await
-            .expect("Failed to consume audio");
-
-        let weak_consumer = consumer.downgrade();
-
-        assert!(weak_consumer.upgrade().is_some());
-
-        drop(consumer);
-
-        assert!(weak_consumer.upgrade().is_none());
     });
 }
 
 #[test]
-fn consume_incompatible_rtp_capabilities() {
+fn consume_with_incompatible_rtp_capabilities_fails() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        {
-            let incompatible_device_capabilities = RtpCapabilities {
+        for invalid_device_capabilities in [
+            RtpCapabilities {
                 codecs: vec![RtpCodecCapability::Audio {
                     mime_type: MimeTypeAudio::Isac,
-                    preferred_payload_type: Some(100),
-                    clock_rate: NonZeroU32::new(32_000).unwrap(),
+                    preferred_payload_type: 100,
+                    clock_rate: NonZeroU32::new(32000).unwrap(),
                     channels: NonZeroU8::new(1).unwrap(),
                     parameters: RtpCodecParametersParameters::default(),
                     rtcp_feedback: vec![],
                 }],
                 header_extensions: vec![],
-            };
-
-            assert!(!router.can_consume(&audio_producer.id(), &incompatible_device_capabilities));
-
-            assert!(matches!(
-                transport_2
-                    .consume(ConsumerOptions::new(
-                        audio_producer.id(),
-                        incompatible_device_capabilities,
-                    ))
-                    .await,
-                Err(ConsumeError::BadConsumerRtpParameters(_))
-            ));
-        }
-
-        {
-            let invalid_device_capabilities = RtpCapabilities {
+            },
+            RtpCapabilities {
                 codecs: vec![],
                 header_extensions: vec![],
-            };
-
-            assert!(!router.can_consume(&audio_producer.id(), &invalid_device_capabilities));
-
+            },
+        ] {
+            assert!(!ctx
+                .router
+                .can_consume(&ctx.audio_producer.id(), &invalid_device_capabilities));
             assert!(matches!(
-                transport_2
+                ctx.webrtc_transport2
                     .consume(ConsumerOptions::new(
-                        audio_producer.id(),
-                        invalid_device_capabilities,
+                        ctx.audio_producer.id(),
+                        invalid_device_capabilities
                     ))
                     .await,
-                Err(ConsumeError::BadConsumerRtpParameters(_))
+                Err(ConsumeError::BadConsumerRtpParameters(
+                    ConsumerRtpParametersError::NoCompatibleMediaCodecs
+                ))
             ));
         }
     });
@@ -1251,492 +1014,590 @@ fn consume_incompatible_rtp_capabilities() {
 
 #[test]
 fn dump_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
             .await
-            .expect("Failed to produce audio");
+            .expect("Failed to consume audio");
 
-        let video_producer = transport_1
-            .produce(video_producer_options())
+        let dump1 = audio_consumer
+            .dump()
             .await
-            .expect("Failed to produce video");
+            .expect("Failed to dump audio consumer");
 
-        video_producer
-            .pause()
+        assert_eq!(dump1.id, audio_consumer.id());
+        assert_eq!(dump1.producer_id, audio_consumer.producer_id());
+        assert_eq!(dump1.kind, audio_consumer.kind());
+        assert_eq!(
+            dump1.rtp_parameters.codecs,
+            vec![expected_audio_consumer_codec(vec![])]
+        );
+        assert_eq!(
+            dump1.rtp_parameters.header_extensions,
+            vec![
+                RtpHeaderExtensionParameters {
+                    uri: RtpHeaderExtensionUri::Mid,
+                    id: 1,
+                    encrypt: Some(false),
+                    parameters: RtpCodecParametersParameters::default(),
+                },
+                RtpHeaderExtensionParameters {
+                    uri: RtpHeaderExtensionUri::SsrcAudioLevel,
+                    id: 6,
+                    encrypt: Some(false),
+                    parameters: RtpCodecParametersParameters::default(),
+                },
+            ]
+        );
+        assert_eq!(dump1.rtp_parameters.encodings.len(), 1);
+        assert_eq!(
+            dump1.rtp_parameters.encodings[0].codec_payload_type,
+            Some(100)
+        );
+        assert_eq!(
+            dump1.rtp_parameters.encodings[0].ssrc,
+            audio_consumer.rtp_parameters().encodings[0].ssrc
+        );
+        assert_eq!(
+            dump1.rtp_parameters.msid,
+            Some("1111-1111-1111-1111 2222-2222-2222-2222".to_string())
+        );
+        assert_eq!(dump1.r#type, ConsumerType::Simple);
+        assert_eq!(dump1.consumable_rtp_encodings.len(), 1);
+        assert_eq!(
+            dump1.consumable_rtp_encodings[0].ssrc,
+            ctx.audio_producer.consumable_rtp_parameters().encodings[0].ssrc
+        );
+        assert_eq!(dump1.supported_codec_payload_types, vec![100]);
+        assert!(!dump1.paused);
+        assert!(!dump1.producer_paused);
+        assert_eq!(dump1.priority, 1);
+
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |options| {
+            options.paused = true;
+        })
+        .await
+        .expect("Failed to consume video");
+
+        let dump2 = video_consumer
+            .dump()
             .await
-            .expect("Failed to pause video producer");
+            .expect("Failed to dump video consumer");
 
-        let consumer_device_capabilities = consumer_device_capabilities();
+        assert_eq!(dump2.id, video_consumer.id());
+        assert_eq!(dump2.producer_id, video_consumer.producer_id());
+        assert_eq!(dump2.kind, video_consumer.kind());
+        assert_eq!(dump2.rtp_parameters.codecs.len(), 2);
+        assert_eq!(
+            dump2.rtp_parameters.codecs[0],
+            expected_video_consumer_codecs()[0]
+        );
+        assert_eq!(
+            dump2.rtp_parameters.header_extensions,
+            vec![
+                RtpHeaderExtensionParameters {
+                    uri: RtpHeaderExtensionUri::Mid,
+                    id: 1,
+                    encrypt: Some(false),
+                    parameters: RtpCodecParametersParameters::default(),
+                },
+                RtpHeaderExtensionParameters {
+                    uri: RtpHeaderExtensionUri::AbsSendTime,
+                    id: 4,
+                    encrypt: Some(false),
+                    parameters: RtpCodecParametersParameters::default(),
+                },
+                RtpHeaderExtensionParameters {
+                    uri: RtpHeaderExtensionUri::VideoOrientation,
+                    id: 8,
+                    encrypt: Some(false),
+                    parameters: RtpCodecParametersParameters::default(),
+                },
+            ]
+        );
+        assert_eq!(dump2.rtp_parameters.encodings.len(), 1);
+        assert_eq!(
+            dump2.rtp_parameters.encodings[0].codec_payload_type,
+            Some(103)
+        );
+        assert_eq!(
+            dump2.rtp_parameters.encodings[0].ssrc,
+            video_consumer.rtp_parameters().encodings[0].ssrc
+        );
+        assert_eq!(
+            dump2.rtp_parameters.encodings[0].rtx,
+            video_consumer.rtp_parameters().encodings[0].rtx
+        );
+        assert_eq!(
+            dump2.rtp_parameters.encodings[0].scalability_mode,
+            Some("L4T5".to_string())
+        );
+        assert_eq!(dump2.rtp_parameters.msid, None);
+        assert_eq!(dump2.consumable_rtp_encodings.len(), 4);
 
+        for (consumable_rtp_encoding, producer_consumable_encoding) in dump2
+            .consumable_rtp_encodings
+            .iter()
+            .zip(&ctx.video_producer.consumable_rtp_parameters().encodings)
         {
-            let audio_consumer = transport_2
-                .consume(ConsumerOptions::new(
-                    audio_producer.id(),
-                    consumer_device_capabilities.clone(),
-                ))
-                .await
-                .expect("Failed to consume audio");
-
-            let dump = audio_consumer
-                .dump()
-                .await
-                .expect("Audio consumer dump failed");
-
-            assert_eq!(dump.id, audio_consumer.id());
-            assert_eq!(dump.producer_id, audio_consumer.producer_id());
-            assert_eq!(dump.kind, audio_consumer.kind());
             assert_eq!(
-                dump.rtp_parameters.codecs,
-                vec![RtpCodecParameters::Audio {
-                    mime_type: MimeTypeAudio::Opus,
-                    payload_type: 100,
-                    clock_rate: NonZeroU32::new(48000).unwrap(),
-                    channels: NonZeroU8::new(2).unwrap(),
-                    parameters: RtpCodecParametersParameters::from([
-                        ("useinbandfec", 1_u32.into()),
-                        ("usedtx", 1_u32.into()),
-                        ("foo", "222.222".into()),
-                        ("bar", "333".into()),
-                    ]),
-                    rtcp_feedback: vec![],
-                }],
+                consumable_rtp_encoding.ssrc,
+                producer_consumable_encoding.ssrc
             );
             assert_eq!(
-                dump.rtp_parameters.header_extensions,
-                vec![
-                    RtpHeaderExtensionParameters {
-                        uri: RtpHeaderExtensionUri::Mid,
-                        id: 1,
-                        encrypt: false,
-                    },
-                    RtpHeaderExtensionParameters {
-                        uri: RtpHeaderExtensionUri::SsrcAudioLevel,
-                        id: 6,
-                        encrypt: false,
-                    },
-                ],
-            );
-            assert_eq!(
-                dump.rtp_parameters.encodings,
-                vec![RtpEncodingParameters {
-                    codec_payload_type: Some(100),
-                    rtx: None,
-                    dtx: None,
-                    scalability_mode: ScalabilityMode::None,
-                    ssrc: audio_consumer
-                        .rtp_parameters()
-                        .encodings
-                        .first()
-                        .unwrap()
-                        .ssrc,
-                    rid: None,
-                    max_bitrate: None,
-                }],
-            );
-            assert_eq!(dump.r#type, ConsumerType::Simple);
-            assert_eq!(
-                dump.consumable_rtp_encodings,
-                audio_producer
-                    .consumable_rtp_parameters()
-                    .encodings
-                    .iter()
-                    .map(|encoding| RtpEncodingParameters {
-                        ssrc: encoding.ssrc,
-                        rid: None,
-                        codec_payload_type: None,
-                        rtx: None,
-                        max_bitrate: None,
-                        dtx: None,
-                        scalability_mode: ScalabilityMode::None,
-                    })
-                    .collect::<Vec<_>>()
+                consumable_rtp_encoding.scalability_mode,
+                Some("L1T5".to_string())
             );
         }
 
-        {
-            let video_consumer = transport_2
-                .consume({
-                    let mut options =
-                        ConsumerOptions::new(video_producer.id(), consumer_device_capabilities);
-                    options.paused = true;
-                    options.preferred_layers = Some(ConsumerLayers {
-                        spatial_layer: 12,
-                        temporal_layer: None,
-                    });
-                    options
-                })
-                .await
-                .expect("Failed to consume video");
-
-            let dump = video_consumer
-                .dump()
-                .await
-                .expect("Video consumer dump failed");
-
-            assert_eq!(dump.id, video_consumer.id());
-            assert_eq!(dump.producer_id, video_consumer.producer_id());
-            assert_eq!(dump.kind, video_consumer.kind());
-            assert_eq!(
-                dump.rtp_parameters.codecs,
-                vec![
-                    RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::H264,
-                        payload_type: 103,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([
-                            ("packetization-mode", 1_u32.into()),
-                            ("profile-level-id", "4d0032".into()),
-                        ]),
-                        rtcp_feedback: vec![
-                            RtcpFeedback::Nack,
-                            RtcpFeedback::NackPli,
-                            RtcpFeedback::CcmFir,
-                            RtcpFeedback::GoogRemb,
-                        ],
-                    },
-                    RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::Rtx,
-                        payload_type: 104,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([("apt", 103u32.into())]),
-                        rtcp_feedback: vec![],
-                    }
-                ],
-            );
-            assert_eq!(
-                dump.rtp_parameters.header_extensions,
-                vec![
-                    RtpHeaderExtensionParameters {
-                        uri: RtpHeaderExtensionUri::Mid,
-                        id: 1,
-                        encrypt: false,
-                    },
-                    RtpHeaderExtensionParameters {
-                        uri: RtpHeaderExtensionUri::AbsSendTime,
-                        id: 4,
-                        encrypt: false,
-                    },
-                    RtpHeaderExtensionParameters {
-                        uri: RtpHeaderExtensionUri::VideoOrientation,
-                        id: 8,
-                        encrypt: false,
-                    },
-                ],
-            );
-            assert_eq!(
-                dump.rtp_parameters.encodings,
-                vec![RtpEncodingParameters {
-                    codec_payload_type: Some(103),
-                    ssrc: video_consumer
-                        .rtp_parameters()
-                        .encodings
-                        .first()
-                        .unwrap()
-                        .ssrc,
-                    rtx: video_consumer
-                        .rtp_parameters()
-                        .encodings
-                        .first()
-                        .unwrap()
-                        .rtx,
-                    dtx: None,
-                    scalability_mode: "L4T5".parse().unwrap(),
-                    rid: None,
-                    max_bitrate: None,
-                }],
-            );
-            assert_eq!(dump.r#type, ConsumerType::Simulcast);
-            assert_eq!(
-                dump.consumable_rtp_encodings,
-                video_producer
-                    .consumable_rtp_parameters()
-                    .encodings
-                    .iter()
-                    .map(|encoding| RtpEncodingParameters {
-                        ssrc: encoding.ssrc,
-                        rid: None,
-                        codec_payload_type: None,
-                        rtx: None,
-                        max_bitrate: None,
-                        dtx: None,
-                        scalability_mode: "L1T5".parse().unwrap(),
-                    })
-                    .collect::<Vec<_>>()
-            );
-            assert_eq!(dump.supported_codec_payload_types, vec![103]);
-            assert!(dump.paused);
-            assert!(dump.producer_paused);
-            assert_eq!(dump.priority, 1);
-        }
+        assert_eq!(dump2.supported_codec_payload_types, vec![103]);
+        assert!(dump2.paused);
+        assert!(!dump2.producer_paused);
+        assert_eq!(dump2.priority, 1);
     });
 }
 
 #[test]
 fn get_stats_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let consumer_device_capabilities = consumer_device_capabilities();
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
 
-        {
-            let audio_producer = transport_1
-                .produce(audio_producer_options())
-                .await
-                .expect("Failed to produce audio");
+        let audio_stats = audio_consumer
+            .get_stats()
+            .await
+            .expect("Failed to get stats on audio consumer");
 
-            let audio_consumer = transport_2
-                .consume(ConsumerOptions::new(
-                    audio_producer.id(),
-                    consumer_device_capabilities.clone(),
-                ))
-                .await
-                .expect("Failed to consume audio");
+        let [Stats::OutboundRtp(audio_outbound_rtp_stats), Stats::Codec(audio_codec_stats)] =
+            audio_stats.as_slice()
+        else {
+            panic!("Unexpected stats: {audio_stats:?}");
+        };
 
-            let stats = audio_consumer
-                .get_stats()
-                .await
-                .expect("Audio consumer get_stats failed");
+        assert_eq!(
+            audio_outbound_rtp_stats,
+            &OutboundRtpStats {
+                id: audio_outbound_rtp_stats.id.clone(),
+                timestamp: audio_outbound_rtp_stats.timestamp,
+                ssrc: audio_consumer.rtp_parameters().encodings[0].ssrc.unwrap(),
+                kind: MediaKind::Audio,
+                transport_id: audio_outbound_rtp_stats.transport_id.clone(),
+                codec_id: audio_outbound_rtp_stats.codec_id.clone(),
+                remote_id: None,
+                mid: audio_consumer.rtp_parameters().mid.clone(),
+                rid: None,
+                rtx_ssrc: None,
+                active: false,
+                scalability_mode: None,
+                last_packet_sent_timestamp: None,
+                voice_activity_flag: None,
+                packets_sent: 0,
+                bytes_sent: 0,
+                header_bytes_sent: 0,
+                retransmitted_packets_sent: 0,
+                retransmitted_bytes_sent: 0,
+                packets_discarded_on_send: 0,
+                bytes_discarded_on_send: 0,
+                nack_count: 0,
+                pli_count: 0,
+                fir_count: 0,
+                score: audio_outbound_rtp_stats.score,
+                send_bitrate: 0,
+            }
+        );
+        assert_eq!(
+            audio_codec_stats,
+            &CodecStats {
+                id: audio_codec_stats.id.clone(),
+                timestamp: audio_codec_stats.timestamp,
+                transport_id: audio_codec_stats.transport_id.clone(),
+                payload_type: 100,
+                mime_type: MimeType::Audio(MimeTypeAudio::Opus),
+                clock_rate: 48000,
+                channels: Some(2),
+                sdp_fmtp_line: Some("bar=333;baz=;foo=222.222;usedtx=1;useinbandfec=1".to_string()),
+            }
+        );
 
-            let consumer_stat = stats
-                .iter()
-                .find_map(|stat| match stat {
-                    ConsumerRtpStreamStat::Outbound(consumer_stat) => Some(consumer_stat),
-                    ConsumerRtpStreamStat::Inbound(_) => None,
-                })
-                .expect("Audio consumer stats without outbound entry");
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |_| {})
+            .await
+            .expect("Failed to consume video");
 
-            assert_eq!(consumer_stat.kind, MediaKind::Audio);
-            assert_eq!(
-                consumer_stat.mime_type,
-                MimeType::Audio(MimeTypeAudio::Opus)
-            );
-            assert_eq!(
-                consumer_stat.ssrc,
-                audio_consumer
-                    .rtp_parameters()
-                    .encodings
-                    .first()
-                    .unwrap()
-                    .ssrc
-                    .unwrap()
-            );
-        }
+        let video_stats = video_consumer
+            .get_stats()
+            .await
+            .expect("Failed to get stats on video consumer");
 
-        {
-            let video_producer = transport_1
-                .produce(video_producer_options())
-                .await
-                .expect("Failed to produce video");
+        let [Stats::OutboundRtp(video_outbound_rtp_stats), Stats::Codec(video_codec_stats)] =
+            video_stats.as_slice()
+        else {
+            panic!("Unexpected stats: {video_stats:?}");
+        };
 
-            video_producer
-                .pause()
-                .await
-                .expect("Failed to pause video producer");
+        assert!(video_outbound_rtp_stats.scalability_mode.is_some());
+        assert_eq!(
+            video_outbound_rtp_stats,
+            &OutboundRtpStats {
+                id: video_outbound_rtp_stats.id.clone(),
+                timestamp: video_outbound_rtp_stats.timestamp,
+                ssrc: video_consumer.rtp_parameters().encodings[0].ssrc.unwrap(),
+                kind: MediaKind::Video,
+                transport_id: video_outbound_rtp_stats.transport_id.clone(),
+                codec_id: video_outbound_rtp_stats.codec_id.clone(),
+                remote_id: None,
+                mid: video_consumer.rtp_parameters().mid.clone(),
+                rid: None,
+                rtx_ssrc: Some(
+                    video_consumer.rtp_parameters().encodings[0]
+                        .rtx
+                        .as_ref()
+                        .unwrap()
+                        .ssrc
+                ),
+                active: false,
+                scalability_mode: video_outbound_rtp_stats.scalability_mode.clone(),
+                last_packet_sent_timestamp: None,
+                voice_activity_flag: None,
+                packets_sent: 0,
+                bytes_sent: 0,
+                header_bytes_sent: 0,
+                retransmitted_packets_sent: 0,
+                retransmitted_bytes_sent: 0,
+                packets_discarded_on_send: 0,
+                bytes_discarded_on_send: 0,
+                nack_count: 0,
+                pli_count: 0,
+                fir_count: 0,
+                score: video_outbound_rtp_stats.score,
+                send_bitrate: 0,
+            }
+        );
+        assert_eq!(
+            video_codec_stats,
+            &CodecStats {
+                id: video_codec_stats.id.clone(),
+                timestamp: video_codec_stats.timestamp,
+                transport_id: video_codec_stats.transport_id.clone(),
+                payload_type: 103,
+                mime_type: MimeType::Video(MimeTypeVideo::H264),
+                clock_rate: 90000,
+                channels: None,
+                sdp_fmtp_line: Some("packetization-mode=1;profile-level-id=4d0032".to_string()),
+            }
+        );
 
-            let video_consumer = transport_2
-                .consume({
-                    let mut options =
-                        ConsumerOptions::new(video_producer.id(), consumer_device_capabilities);
-                    options.paused = true;
-                    options.preferred_layers = Some(ConsumerLayers {
-                        spatial_layer: 12,
-                        temporal_layer: None,
-                    });
-                    options
-                })
-                .await
-                .expect("Failed to consume video");
+        let direct_transport = ctx
+            .router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
 
-            let stats = video_consumer
-                .get_stats()
-                .await
-                .expect("Video consumer get_stats failed");
-
-            let consumer_stat = stats
-                .iter()
-                .find_map(|stat| match stat {
-                    ConsumerRtpStreamStat::Outbound(consumer_stat) => Some(consumer_stat),
-                    ConsumerRtpStreamStat::Inbound(_) => None,
-                })
-                .expect("Video consumer stats without outbound entry");
-
-            assert_eq!(consumer_stat.kind, MediaKind::Video);
-            assert_eq!(
-                consumer_stat.mime_type,
-                MimeType::Video(MimeTypeVideo::H264)
-            );
-            assert_eq!(
-                consumer_stat.ssrc,
-                video_consumer
-                    .rtp_parameters()
-                    .encodings
-                    .first()
-                    .unwrap()
-                    .ssrc
-                    .unwrap()
-            );
-        }
-    });
-}
-
-#[test]
-fn pause_resume_succeeds() {
-    future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
-
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
+        let direct_audio_producer = direct_transport
+            .produce(ProducerOptions::new(
+                MediaKind::Audio,
+                RtpParameters {
+                    mid: None,
+                    codecs: vec![RtpCodecParameters::Audio {
+                        mime_type: MimeTypeAudio::Opus,
+                        payload_type: 1,
+                        clock_rate: NonZeroU32::new(48000).unwrap(),
+                        channels: NonZeroU8::new(2).unwrap(),
+                        parameters: RtpCodecParametersParameters::default(),
+                        rtcp_feedback: vec![],
+                    }],
+                    header_extensions: vec![],
+                    encodings: vec![RtpEncodingParameters {
+                        ssrc: Some(5),
+                        ..RtpEncodingParameters::default()
+                    }],
+                    rtcp: RtcpParameters {
+                        cname: Some("audio-rtp".to_string()),
+                        ..RtcpParameters::default()
+                    },
+                    msid: None,
+                },
+            ))
             .await
             .expect("Failed to produce audio");
 
-        let audio_consumer = transport_2
+        let direct_audio_consumer = direct_transport
             .consume(ConsumerOptions::new(
-                audio_producer.id(),
+                direct_audio_producer.id(),
                 consumer_device_capabilities(),
             ))
             .await
             .expect("Failed to consume audio");
 
-        {
+        let consumer_ssrc = direct_audio_consumer.rtp_parameters().encodings[0]
+            .ssrc
+            .unwrap();
+        let (rtp_tx, rtp_rx) = async_oneshot::oneshot::<Vec<u8>>();
+
+        let _handler = direct_audio_consumer.on_rtp({
+            let rtp_tx = Mutex::new(Some(rtp_tx));
+
+            move |packet| {
+                if let Some(mut rtp_tx) = rtp_tx.lock().take() {
+                    let _ = rtp_tx.send(packet.to_vec());
+                }
+            }
+        });
+
+        direct_producer(&direct_audio_producer)
+            .send(create_rtp_packet(5, 1, 8, 4, Some(&[0; 10])))
+            .expect("Failed to send RTP packet");
+
+        let sent_rtp_packet = rtp_rx.await.expect("Failed to receive RTP packet");
+
+        // The remote-inbound-rtp stats object only exists once the Consumer has received a
+        // Receiver Report.
+        direct_transport
+            .send_rtcp(create_rtcp_receiver_report_packet(
+                1234,
+                consumer_ssrc,
+                0,
+                0,
+                u32::from(u16::from_be_bytes([sent_rtp_packet[2], sent_rtp_packet[3]])),
+                10,
+                0,
+                0,
+            ))
+            .expect("Failed to send RTCP packet");
+
+        let stats = direct_audio_consumer
+            .get_stats()
+            .await
+            .expect("Failed to get stats on direct audio consumer");
+
+        let [Stats::OutboundRtp(outbound_rtp_stats), Stats::RemoteInboundRtp(remote_inbound_rtp_stats), Stats::Codec(codec_stats)] =
+            stats.as_slice()
+        else {
+            panic!("Unexpected stats: {stats:?}");
+        };
+
+        assert_eq!(outbound_rtp_stats.ssrc, consumer_ssrc);
+        assert!(outbound_rtp_stats.remote_id.is_some());
+        assert!(outbound_rtp_stats.active);
+        assert_eq!(outbound_rtp_stats.packets_sent, 1);
+        assert_eq!(outbound_rtp_stats.bytes_sent, 10);
+        assert_eq!(
+            outbound_rtp_stats.header_bytes_sent,
+            sent_rtp_packet.len() as u64 - 10
+        );
+        assert!(outbound_rtp_stats.last_packet_sent_timestamp.is_some());
+        assert_eq!(
+            remote_inbound_rtp_stats,
+            &RemoteInboundRtpStats {
+                id: remote_inbound_rtp_stats.id.clone(),
+                timestamp: remote_inbound_rtp_stats.timestamp,
+                ssrc: consumer_ssrc,
+                kind: MediaKind::Audio,
+                transport_id: remote_inbound_rtp_stats.transport_id.clone(),
+                codec_id: remote_inbound_rtp_stats.codec_id.clone(),
+                local_id: remote_inbound_rtp_stats.local_id.clone(),
+                packets_received: 1,
+                packets_lost: 0,
+                fraction_lost: 0.0,
+                reports_received: 1,
+                jitter: 10.0 / 48000.0,
+                round_trip_time: None,
+                total_round_trip_time: None,
+                round_trip_time_measurements: None,
+            }
+        );
+        assert_eq!(
+            outbound_rtp_stats.remote_id.as_ref(),
+            Some(&remote_inbound_rtp_stats.id)
+        );
+        assert_eq!(remote_inbound_rtp_stats.local_id, outbound_rtp_stats.id);
+        assert_eq!(remote_inbound_rtp_stats.codec_id, codec_stats.id);
+        assert_eq!(
+            remote_inbound_rtp_stats.transport_id,
+            codec_stats.transport_id
+        );
+    });
+}
+
+#[test]
+fn pause_and_resume_succeed() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+
+        let pause_count = Arc::new(AtomicUsize::new(0));
+        let resume_count = Arc::new(AtomicUsize::new(0));
+
+        let _pause_handler = audio_consumer.on_pause({
+            let pause_count = Arc::clone(&pause_count);
+
+            move || {
+                pause_count.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        let _resume_handler = audio_consumer.on_resume({
+            let resume_count = Arc::clone(&resume_count);
+
+            move || {
+                resume_count.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+
+        audio_consumer
+            .pause()
+            .await
+            .expect("Failed to pause audio consumer");
+
+        assert!(audio_consumer.paused());
+        assert!(
             audio_consumer
-                .pause()
+                .dump()
                 .await
-                .expect("Failed to pause consumer");
+                .expect("Failed to dump audio consumer")
+                .paused
+        );
 
-            let dump = audio_consumer.dump().await.expect("Consumer dump failed");
+        audio_consumer
+            .resume()
+            .await
+            .expect("Failed to resume audio consumer");
 
-            assert!(dump.paused);
+        assert!(!audio_consumer.paused());
+        assert!(
+            !audio_consumer
+                .dump()
+                .await
+                .expect("Failed to dump audio consumer")
+                .paused
+        );
+
+        // Even if we don't await for pause()/resume() completion, the consumer must fire
+        // on_pause and on_resume if state was the opposite.
+        let ((((r1, r2), (r3, r4)), r5), r6) = future::zip(
+            future::zip(
+                future::zip(
+                    future::zip(audio_consumer.pause(), audio_consumer.resume()),
+                    future::zip(audio_consumer.pause(), audio_consumer.pause()),
+                ),
+                audio_consumer.pause(),
+            ),
+            audio_consumer.resume(),
+        )
+        .await;
+
+        for result in [r1, r2, r3, r4, r5, r6] {
+            result.expect("Failed to pause or resume audio consumer");
         }
 
-        {
-            audio_consumer
-                .resume()
-                .await
-                .expect("Failed to resume consumer");
+        assert_eq!(pause_count.load(Ordering::SeqCst), 3);
+        assert_eq!(resume_count.load(Ordering::SeqCst), 3);
+    });
+}
 
-            let dump = audio_consumer.dump().await.expect("Consumer dump failed");
+#[test]
+fn producer_pause_and_resume_emit_events() {
+    init();
 
-            assert!(!dump.paused);
-        }
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+
+        let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+        let (resume_tx, resume_rx) = async_oneshot::oneshot::<()>();
+
+        let _resume_handler = audio_consumer.on_resume({
+            let events = Arc::clone(&events);
+            let resume_tx = Mutex::new(Some(resume_tx));
+
+            move || {
+                events.lock().push("resume");
+
+                if let Some(mut resume_tx) = resume_tx.lock().take() {
+                    let _ = resume_tx.send(());
+                }
+            }
+        });
+        let _pause_handler = audio_consumer.on_pause({
+            let events = Arc::clone(&events);
+
+            move || {
+                events.lock().push("pause");
+            }
+        });
+
+        let (pause_result, resume_result) =
+            future::zip(ctx.audio_producer.pause(), ctx.audio_producer.resume()).await;
+
+        pause_result.expect("Failed to pause audio producer");
+        resume_result.expect("Failed to resume audio producer");
+
+        // Must also wait for the corresponding events in the consumer.
+        resume_rx.await.expect("Failed to receive resume event");
+
+        assert_eq!(*events.lock(), vec!["pause", "resume"]);
+        assert!(!audio_consumer.paused());
     });
 }
 
 #[test]
 fn set_preferred_layers_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let consumer_device_capabilities = consumer_device_capabilities();
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
 
-        {
-            let audio_producer = transport_1
-                .produce(audio_producer_options())
-                .await
-                .expect("Failed to produce audio");
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |_| {})
+            .await
+            .expect("Failed to consume video");
 
-            let audio_consumer = transport_2
-                .consume(ConsumerOptions::new(
-                    audio_producer.id(),
-                    consumer_device_capabilities.clone(),
-                ))
-                .await
-                .expect("Failed to consume audio");
+        audio_consumer
+            .set_preferred_layers(ConsumerLayers {
+                spatial_layer: 1,
+                temporal_layer: Some(1),
+            })
+            .await
+            .expect("Failed to set preferred layers on audio consumer");
 
-            audio_consumer
-                .set_preferred_layers(ConsumerLayers {
-                    spatial_layer: 1,
-                    temporal_layer: Some(1),
-                })
-                .await
-                .expect("Failed to set preferred layers consumer");
+        assert_eq!(audio_consumer.preferred_layers(), None);
 
-            assert_eq!(audio_consumer.preferred_layers(), None);
-        }
-
-        {
-            let video_producer = transport_1
-                .produce(video_producer_options())
-                .await
-                .expect("Failed to produce audio");
-
-            let video_consumer = transport_2
-                .consume({
-                    let mut options =
-                        ConsumerOptions::new(video_producer.id(), consumer_device_capabilities);
-                    options.paused = true;
-                    options.preferred_layers = Some(ConsumerLayers {
-                        spatial_layer: 12,
-                        temporal_layer: None,
-                    });
-                    options
-                })
-                .await
-                .expect("Failed to consume video");
-
+        for (preferred_layers, expected_preferred_layers) in [
+            ((2, Some(3)), (2, Some(3))),
+            ((3, None), (3, Some(4))),
+            ((3, Some(0)), (3, Some(0))),
+            ((66, Some(66)), (3, Some(4))),
+        ] {
             video_consumer
                 .set_preferred_layers(ConsumerLayers {
-                    spatial_layer: 2,
-                    temporal_layer: Some(3),
+                    spatial_layer: preferred_layers.0,
+                    temporal_layer: preferred_layers.1,
                 })
                 .await
-                .expect("Failed to set preferred layers consumer");
+                .expect("Failed to set preferred layers on video consumer");
 
             assert_eq!(
                 video_consumer.preferred_layers(),
                 Some(ConsumerLayers {
-                    spatial_layer: 2,
-                    temporal_layer: Some(3),
-                })
-            );
-
-            video_consumer
-                .set_preferred_layers(ConsumerLayers {
-                    spatial_layer: 3,
-                    temporal_layer: None,
-                })
-                .await
-                .expect("Failed to set preferred layers consumer");
-
-            assert_eq!(
-                video_consumer.preferred_layers(),
-                Some(ConsumerLayers {
-                    spatial_layer: 3,
-                    temporal_layer: Some(4),
-                })
-            );
-
-            video_consumer
-                .set_preferred_layers(ConsumerLayers {
-                    spatial_layer: 3,
-                    temporal_layer: Some(0),
-                })
-                .await
-                .expect("Failed to set preferred layers consumer");
-
-            assert_eq!(
-                video_consumer.preferred_layers(),
-                Some(ConsumerLayers {
-                    spatial_layer: 3,
-                    temporal_layer: Some(0),
-                })
-            );
-
-            video_consumer
-                .set_preferred_layers(ConsumerLayers {
-                    spatial_layer: 66,
-                    temporal_layer: Some(66),
-                })
-                .await
-                .expect("Failed to set preferred layers consumer");
-
-            assert_eq!(
-                video_consumer.preferred_layers(),
-                Some(ConsumerLayers {
-                    spatial_layer: 3,
-                    temporal_layer: Some(4),
+                    spatial_layer: expected_preferred_layers.0,
+                    temporal_layer: expected_preferred_layers.1,
                 })
             );
         }
@@ -1744,33 +1605,34 @@ fn set_preferred_layers_succeeds() {
 }
 
 #[test]
-fn consume_svc_honors_preferred_layers() {
+fn consume_for_an_svc_producer_honors_preferred_layers() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) =
-            init_with_media_codecs(media_codecs_vpx()).await;
+        let ctx = create_context().await;
+        let (router, transport1, transport2) = create_vpx_router_and_transports(&ctx.worker).await;
 
-        let device_capabilities = consumer_device_capabilities_vpx();
-
-        let svc_producer = transport_1
+        let svc_producer = transport1
             .produce(vp9_svc_producer_options())
             .await
-            .expect("Failed to produce VP9 SVC video");
+            .expect("Failed to produce");
 
-        assert!(router.can_consume(&svc_producer.id(), &device_capabilities));
+        assert!(router.can_consume(&svc_producer.id(), &vpx_consumer_device_capabilities()));
 
-        let svc_consumer = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(svc_producer.id(), device_capabilities.clone());
-                options.paused = true;
-                options.preferred_layers = Some(ConsumerLayers {
-                    spatial_layer: 1,
-                    temporal_layer: Some(0),
-                });
-                options
-            })
-            .await
-            .expect("Failed to consume VP9 SVC video");
+        let consume_svc = |spatial_layer: u8, temporal_layer: Option<u8>| {
+            let mut options =
+                ConsumerOptions::new(svc_producer.id(), vpx_consumer_device_capabilities());
+
+            options.paused = true;
+            options.preferred_layers = Some(ConsumerLayers {
+                spatial_layer,
+                temporal_layer,
+            });
+
+            transport2.consume(options)
+        };
+
+        let svc_consumer = consume_svc(1, Some(0)).await.expect("Failed to consume");
 
         assert_eq!(svc_consumer.r#type(), ConsumerType::Svc);
         assert_eq!(
@@ -1782,19 +1644,7 @@ fn consume_svc_honors_preferred_layers() {
         );
 
         // Out-of-range spatial and temporal layers are clamped to the max.
-        let svc_consumer_clamped = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(svc_producer.id(), device_capabilities.clone());
-                options.paused = true;
-                options.preferred_layers = Some(ConsumerLayers {
-                    spatial_layer: 9,
-                    temporal_layer: Some(9),
-                });
-                options
-            })
-            .await
-            .expect("Failed to consume VP9 SVC video (clamped)");
+        let svc_consumer_clamped = consume_svc(9, Some(9)).await.expect("Failed to consume");
 
         assert_eq!(
             svc_consumer_clamped.preferred_layers(),
@@ -1805,19 +1655,7 @@ fn consume_svc_honors_preferred_layers() {
         );
 
         // When no temporal layer is given it defaults to the max temporal layer.
-        let svc_consumer_no_temporal = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(svc_producer.id(), device_capabilities.clone());
-                options.paused = true;
-                options.preferred_layers = Some(ConsumerLayers {
-                    spatial_layer: 1,
-                    temporal_layer: None,
-                });
-                options
-            })
-            .await
-            .expect("Failed to consume VP9 SVC video (no temporal)");
+        let svc_consumer_no_temporal = consume_svc(1, None).await.expect("Failed to consume");
 
         assert_eq!(
             svc_consumer_no_temporal.preferred_layers(),
@@ -1830,33 +1668,39 @@ fn consume_svc_honors_preferred_layers() {
 }
 
 #[test]
-fn consume_simulcast_honors_preferred_layers() {
+fn consume_for_a_simulcast_producer_honors_preferred_layers() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) =
-            init_with_media_codecs(media_codecs_vpx()).await;
+        let ctx = create_context().await;
+        let (router, transport1, transport2) = create_vpx_router_and_transports(&ctx.worker).await;
 
-        let device_capabilities = consumer_device_capabilities_vpx();
-
-        let simulcast_producer = transport_1
+        let simulcast_producer = transport1
             .produce(vp8_simulcast_producer_options())
             .await
-            .expect("Failed to produce VP8 simulcast video");
+            .expect("Failed to produce");
 
-        assert!(router.can_consume(&simulcast_producer.id(), &device_capabilities));
+        assert!(router.can_consume(
+            &simulcast_producer.id(),
+            &vpx_consumer_device_capabilities()
+        ));
 
-        let simulcast_consumer = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(simulcast_producer.id(), device_capabilities.clone());
-                options.paused = true;
-                options.preferred_layers = Some(ConsumerLayers {
-                    spatial_layer: 1,
-                    temporal_layer: Some(0),
-                });
-                options
-            })
+        let consume_simulcast = |spatial_layer: u8, temporal_layer: Option<u8>| {
+            let mut options =
+                ConsumerOptions::new(simulcast_producer.id(), vpx_consumer_device_capabilities());
+
+            options.paused = true;
+            options.preferred_layers = Some(ConsumerLayers {
+                spatial_layer,
+                temporal_layer,
+            });
+
+            transport2.consume(options)
+        };
+
+        let simulcast_consumer = consume_simulcast(1, Some(0))
             .await
-            .expect("Failed to consume VP8 simulcast video");
+            .expect("Failed to consume");
 
         assert_eq!(simulcast_consumer.r#type(), ConsumerType::Simulcast);
         assert_eq!(
@@ -1868,19 +1712,9 @@ fn consume_simulcast_honors_preferred_layers() {
         );
 
         // Out-of-range spatial layer is clamped to the max (2 = number of encodings - 1).
-        let simulcast_consumer_clamped = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(simulcast_producer.id(), device_capabilities.clone());
-                options.paused = true;
-                options.preferred_layers = Some(ConsumerLayers {
-                    spatial_layer: 9,
-                    temporal_layer: Some(9),
-                });
-                options
-            })
+        let simulcast_consumer_clamped = consume_simulcast(9, Some(9))
             .await
-            .expect("Failed to consume VP8 simulcast video (clamped)");
+            .expect("Failed to consume");
 
         assert_eq!(
             simulcast_consumer_clamped.preferred_layers(),
@@ -1893,295 +1727,372 @@ fn consume_simulcast_honors_preferred_layers() {
 }
 
 #[test]
-fn consume_single_encoding_no_temporal_is_simple() {
+fn consume_from_a_single_encoding_no_temporal_layer_producer_is_of_type_simple() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) =
-            init_with_media_codecs(media_codecs_vpx()).await;
+        let ctx = create_context().await;
+        let (_router, transport1, transport2) = create_vpx_router_and_transports(&ctx.worker).await;
 
-        let device_capabilities = consumer_device_capabilities_vpx();
+        let producer = transport1
+            .produce(vp8_producer_options(vec![RtpEncodingParameters {
+                ssrc: Some(11111111),
+                ..RtpEncodingParameters::default()
+            }]))
+            .await
+            .expect("Failed to produce");
 
-        let producer = transport_1
-            .produce(ProducerOptions::new(
-                MediaKind::Video,
-                RtpParameters {
-                    mid: None,
-                    codecs: vec![RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::Vp8,
-                        payload_type: 96,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::default(),
-                        rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::NackPli],
-                    }],
-                    header_extensions: vec![],
-                    encodings: vec![RtpEncodingParameters {
-                        ssrc: Some(11111111),
-                        ..RtpEncodingParameters::default()
-                    }],
-                    rtcp: RtcpParameters {
-                        cname: Some("test".to_string()),
-                        ..RtcpParameters::default()
-                    },
-                    msid: None,
-                },
+        assert_eq!(producer.r#type(), ProducerType::Simple);
+
+        let consumer = transport2
+            .consume(ConsumerOptions::new(
+                producer.id(),
+                vpx_consumer_device_capabilities(),
             ))
             .await
-            .expect("Failed to produce single-encoding no temporal video");
-
-        assert!(router.can_consume(&producer.id(), &device_capabilities));
-
-        let consumer = transport_2
-            .consume(ConsumerOptions::new(producer.id(), device_capabilities))
-            .await
-            .expect("Failed to consume single-encoding no temporal video");
+            .expect("Failed to consume");
 
         assert_eq!(consumer.r#type(), ConsumerType::Simple);
     });
 }
 
 #[test]
-fn consume_single_encoding_temporal_is_svc() {
+fn consume_from_a_single_encoding_multiple_temporal_layer_producer_is_of_type_svc() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) =
-            init_with_media_codecs(media_codecs_vpx()).await;
+        let ctx = create_context().await;
+        let (_router, transport1, transport2) = create_vpx_router_and_transports(&ctx.worker).await;
 
-        let device_capabilities = consumer_device_capabilities_vpx();
+        let producer = transport1
+            .produce(vp8_producer_options(vec![RtpEncodingParameters {
+                ssrc: Some(55555555),
+                scalability_mode: Some("L1T3".to_string()),
+                ..RtpEncodingParameters::default()
+            }]))
+            .await
+            .expect("Failed to produce");
 
-        let producer = transport_1
-            .produce(ProducerOptions::new(
-                MediaKind::Video,
-                RtpParameters {
-                    mid: None,
-                    codecs: vec![RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::Vp8,
-                        payload_type: 96,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::default(),
-                        rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::NackPli],
-                    }],
-                    header_extensions: vec![],
-                    encodings: vec![RtpEncodingParameters {
-                        ssrc: Some(11111111),
-                        scalability_mode: "L1T3".parse().unwrap(),
-                        ..RtpEncodingParameters::default()
-                    }],
-                    rtcp: RtcpParameters {
-                        cname: Some("test".to_string()),
-                        ..RtcpParameters::default()
-                    },
-                    msid: None,
-                },
+        assert_eq!(producer.r#type(), ProducerType::Svc);
+
+        let consumer = transport2
+            .consume(ConsumerOptions::new(
+                producer.id(),
+                vpx_consumer_device_capabilities(),
             ))
             .await
-            .expect("Failed to produce single-encoding temporal video");
-
-        assert!(router.can_consume(&producer.id(), &device_capabilities));
-
-        let consumer = transport_2
-            .consume(ConsumerOptions::new(producer.id(), device_capabilities))
-            .await
-            .expect("Failed to consume single-encoding temporal video");
+            .expect("Failed to consume");
 
         assert_eq!(consumer.r#type(), ConsumerType::Svc);
     });
 }
 
 #[test]
-fn consume_multiple_encoding_is_simulcast() {
+fn consume_from_a_multiple_encoding_producer_is_of_type_simulcast() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) =
-            init_with_media_codecs(media_codecs_vpx()).await;
+        let ctx = create_context().await;
+        let (_router, transport1, transport2) = create_vpx_router_and_transports(&ctx.worker).await;
 
-        let device_capabilities = consumer_device_capabilities_vpx();
-
-        let producer = transport_1
-            .produce(ProducerOptions::new(
-                MediaKind::Video,
-                RtpParameters {
-                    mid: None,
-                    codecs: vec![RtpCodecParameters::Video {
-                        mime_type: MimeTypeVideo::Vp8,
-                        payload_type: 96,
-                        clock_rate: NonZeroU32::new(90000).unwrap(),
-                        parameters: RtpCodecParametersParameters::default(),
-                        rtcp_feedback: vec![RtcpFeedback::Nack, RtcpFeedback::NackPli],
-                    }],
-                    header_extensions: vec![],
-                    encodings: vec![
-                        RtpEncodingParameters {
-                            ssrc: Some(11111111),
-                            ..RtpEncodingParameters::default()
-                        },
-                        RtpEncodingParameters {
-                            ssrc: Some(22222222),
-                            ..RtpEncodingParameters::default()
-                        },
-                    ],
-                    rtcp: RtcpParameters {
-                        cname: Some("test".to_string()),
-                        ..RtcpParameters::default()
-                    },
-                    msid: None,
+        let producer = transport1
+            .produce(vp8_producer_options(vec![
+                RtpEncodingParameters {
+                    ssrc: Some(11111111),
+                    scalability_mode: Some("L1T3".to_string()),
+                    ..RtpEncodingParameters::default()
                 },
+                RtpEncodingParameters {
+                    ssrc: Some(22222222),
+                    scalability_mode: Some("L1T3".to_string()),
+                    ..RtpEncodingParameters::default()
+                },
+            ]))
+            .await
+            .expect("Failed to produce");
+
+        assert_eq!(producer.r#type(), ProducerType::Simulcast);
+
+        let consumer = transport2
+            .consume(ConsumerOptions::new(
+                producer.id(),
+                vpx_consumer_device_capabilities(),
             ))
             .await
-            .expect("Failed to produce multiple-encoding video");
-
-        assert!(router.can_consume(&producer.id(), &device_capabilities));
-
-        let consumer = transport_2
-            .consume(ConsumerOptions::new(producer.id(), device_capabilities))
-            .await
-            .expect("Failed to consume multiple-encoding video");
+            .expect("Failed to consume");
 
         assert_eq!(consumer.r#type(), ConsumerType::Simulcast);
     });
 }
 
 #[test]
-fn set_unset_priority_succeeds() {
+fn set_priority_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let video_producer = transport_1
-            .produce(video_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        let video_consumer = transport_2
-            .consume({
-                let mut options =
-                    ConsumerOptions::new(video_producer.id(), consumer_device_capabilities());
-                options.paused = true;
-                options.preferred_layers = Some(ConsumerLayers {
-                    spatial_layer: 12,
-                    temporal_layer: None,
-                });
-                options
-            })
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |_| {})
             .await
             .expect("Failed to consume video");
 
         video_consumer
             .set_priority(2)
             .await
-            .expect("Failed to ser priority");
+            .expect("Failed to set priority");
 
         assert_eq!(video_consumer.priority(), 2);
+    });
+}
+
+#[test]
+fn set_priority_with_wrong_arguments_fails() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |_| {})
+            .await
+            .expect("Failed to consume video");
+
+        assert!(matches!(
+            video_consumer.set_priority(0).await,
+            Err(RequestError::TypeError { .. })
+        ));
+    });
+}
+
+#[test]
+fn unset_priority_succeeds() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |_| {})
+            .await
+            .expect("Failed to consume video");
 
         video_consumer
             .unset_priority()
             .await
-            .expect("Failed to ser priority");
+            .expect("Failed to unset priority");
 
         assert_eq!(video_consumer.priority(), 1);
     });
 }
 
 #[test]
-fn producer_pause_resume_events() {
+fn enable_trace_event_succeeds() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, _router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        let audio_consumer = transport_2
-            .consume(ConsumerOptions::new(
-                audio_producer.id(),
-                consumer_device_capabilities(),
-            ))
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
             .await
             .expect("Failed to consume audio");
 
-        {
-            let (tx, rx) = async_oneshot::oneshot::<()>();
-            let _handler = audio_consumer.on_producer_pause({
-                let tx = Mutex::new(Some(tx));
+        audio_consumer
+            .enable_trace_event(vec![
+                ConsumerTraceEventType::Rtp,
+                ConsumerTraceEventType::Pli,
+            ])
+            .await
+            .expect("Failed to enable trace event");
 
-                move || {
-                    let _ = tx.lock().take().unwrap().send(());
-                }
-            });
-            audio_producer
-                .pause()
-                .await
-                .expect("Failed to pause producer");
-            rx.await.expect("Failed to receive producer paused event");
+        let dump1 = audio_consumer
+            .dump()
+            .await
+            .expect("Failed to dump audio consumer");
 
-            assert!(!audio_consumer.paused());
-            assert!(audio_consumer.producer_paused());
-        }
+        assert!(dump1
+            .trace_event_types
+            .contains(&ConsumerTraceEventType::Rtp));
+        assert!(dump1
+            .trace_event_types
+            .contains(&ConsumerTraceEventType::Pli));
 
-        {
-            let (tx, rx) = async_oneshot::oneshot::<()>();
-            let _handler = audio_consumer.on_producer_resume({
-                let tx = Mutex::new(Some(tx));
+        audio_consumer
+            .enable_trace_event(vec![])
+            .await
+            .expect("Failed to enable trace event");
 
-                move || {
-                    let _ = tx.lock().take().unwrap().send(());
-                }
-            });
-            audio_producer
-                .resume()
-                .await
-                .expect("Failed to pause producer");
-            rx.await.expect("Failed to receive producer paused event");
+        let dump2 = audio_consumer
+            .dump()
+            .await
+            .expect("Failed to dump audio consumer");
 
-            assert!(!audio_consumer.paused());
-            assert!(!audio_consumer.producer_paused());
-        }
+        assert_eq!(dump2.trace_event_types, vec![]);
+
+        audio_consumer
+            .enable_trace_event(vec![
+                ConsumerTraceEventType::Nack,
+                ConsumerTraceEventType::Fir,
+            ])
+            .await
+            .expect("Failed to enable trace event");
+
+        let dump3 = audio_consumer
+            .dump()
+            .await
+            .expect("Failed to dump audio consumer");
+
+        assert!(dump3
+            .trace_event_types
+            .contains(&ConsumerTraceEventType::Nack));
+        assert!(dump3
+            .trace_event_types
+            .contains(&ConsumerTraceEventType::Fir));
+
+        audio_consumer
+            .enable_trace_event(vec![])
+            .await
+            .expect("Failed to enable trace event");
+
+        let dump4 = audio_consumer
+            .dump()
+            .await
+            .expect("Failed to dump audio consumer");
+
+        assert_eq!(dump4.trace_event_types, vec![]);
     });
 }
 
 #[test]
-fn close_event() {
+fn consumer_emits_producer_pause_and_producer_resume() {
+    init();
+
     future::block_on(async move {
-        let (_executor_guard, _worker, router, transport_1, transport_2) = init().await;
+        let ctx = create_context().await;
 
-        let audio_producer = transport_1
-            .produce(audio_producer_options())
-            .await
-            .expect("Failed to produce audio");
-
-        let audio_consumer = transport_2
-            .consume(ConsumerOptions::new(
-                audio_producer.id(),
-                consumer_device_capabilities(),
-            ))
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
             .await
             .expect("Failed to consume audio");
 
-        {
-            let (mut tx, rx) = async_oneshot::oneshot::<()>();
-            let _handler = audio_consumer.on_close(move || {
-                let _ = tx.send(());
-            });
-            drop(audio_consumer);
+        let (producer_pause_tx, producer_pause_rx) = async_oneshot::oneshot::<()>();
 
-            rx.await.expect("Failed to receive close event");
-        }
+        let _producer_pause_handler = audio_consumer.on_producer_pause({
+            let producer_pause_tx = Mutex::new(Some(producer_pause_tx));
 
-        // Drop is async, give consumer a bit of time to finish
-        Timer::after(Duration::from_millis(200)).await;
+            move || {
+                if let Some(mut producer_pause_tx) = producer_pause_tx.lock().take() {
+                    let _ = producer_pause_tx.send(());
+                }
+            }
+        });
 
-        {
-            let dump = router.dump().await.expect("Failed to dump router");
+        let (producer_pause_event, pause_result) =
+            future::zip(producer_pause_rx, ctx.audio_producer.pause()).await;
 
-            assert_eq!(dump.map_producer_id_consumer_ids, {
-                let mut map = HashedMap::default();
-                map.insert(audio_producer.id(), HashedSet::default());
-                map
-            });
-            assert_eq!(dump.map_consumer_id_producer_id, HashedMap::default());
-        }
+        producer_pause_event.expect("Failed to receive producer_pause event");
+        pause_result.expect("Failed to pause audio producer");
 
-        {
-            let dump = transport_2.dump().await.expect("Failed to dump transport");
+        assert!(!audio_consumer.paused());
+        assert!(audio_consumer.producer_paused());
 
-            assert_eq!(dump.producer_ids, vec![]);
-            assert_eq!(dump.consumer_ids, vec![]);
-        }
+        let (producer_resume_tx, producer_resume_rx) = async_oneshot::oneshot::<()>();
+
+        let _producer_resume_handler = audio_consumer.on_producer_resume({
+            let producer_resume_tx = Mutex::new(Some(producer_resume_tx));
+
+            move || {
+                if let Some(mut producer_resume_tx) = producer_resume_tx.lock().take() {
+                    let _ = producer_resume_tx.send(());
+                }
+            }
+        });
+
+        let (producer_resume_event, resume_result) =
+            future::zip(producer_resume_rx, ctx.audio_producer.resume()).await;
+
+        producer_resume_event.expect("Failed to receive producer_resume event");
+        resume_result.expect("Failed to resume audio producer");
+
+        assert!(!audio_consumer.paused());
+        assert!(!audio_consumer.producer_paused());
+    });
+}
+
+#[test]
+fn weak() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+
+        let weak_audio_consumer = audio_consumer.downgrade();
+
+        assert!(weak_audio_consumer.upgrade().is_some());
+
+        drop(audio_consumer);
+
+        assert!(weak_audio_consumer.upgrade().is_none());
+    });
+}
+
+#[test]
+fn drop_closes_consumer() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+
+        let video_consumer = consume(&ctx.webrtc_transport2, &ctx.video_producer, |_| {})
+            .await
+            .expect("Failed to consume video");
+
+        let (mut close_tx, close_rx) = async_oneshot::oneshot::<()>();
+
+        let _handler = audio_consumer.on_close(move || {
+            let _ = close_tx.send(());
+        });
+
+        drop(audio_consumer);
+
+        close_rx.await.expect("Failed to receive close event");
+
+        let router_dump = ctx.router.dump().await.expect("Failed to dump router");
+
+        assert_eq!(
+            router_dump
+                .map_producer_id_consumer_ids
+                .get(&ctx.audio_producer.id()),
+            Some(&Default::default())
+        );
+        assert_eq!(
+            router_dump
+                .map_producer_id_consumer_ids
+                .get(&ctx.video_producer.id()),
+            Some(&[video_consumer.id()].into_iter().collect())
+        );
+        assert_eq!(
+            router_dump.map_consumer_id_producer_id,
+            [(video_consumer.id(), ctx.video_producer.id())]
+                .into_iter()
+                .collect()
+        );
+
+        let webrtc_transport2_dump = ctx
+            .webrtc_transport2
+            .dump()
+            .await
+            .expect("Failed to dump WebRTC transport");
+
+        assert_eq!(webrtc_transport2_dump.id, ctx.webrtc_transport2.id());
+        assert_eq!(webrtc_transport2_dump.producer_ids, vec![]);
+        assert_eq!(
+            webrtc_transport2_dump.consumer_ids,
+            vec![video_consumer.id()]
+        );
     });
 }

@@ -10,127 +10,26 @@
 #[cfg(test)]
 mod tests;
 
-use crate::messages::{WebRtcServerCloseRequest, WebRtcServerDumpRequest};
-use crate::transport::TransportId;
-use crate::uuid_based_wrapper_type;
+use crate::channel::Channel;
+use crate::fbs_conversions;
+use crate::transport::Transport;
 use crate::webrtc_transport::WebRtcTransport;
-use crate::worker::{Channel, RequestError, Worker};
+use crate::worker::Worker;
 use async_executor::Executor;
-use event_listener_primitives::{BagOnce, HandlerId};
-use hash_hasher::HashedSet;
+use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
-use mediasoup_types::data_structures::{AppData, ListenInfo};
+use mediasoup_sys::fbs;
+use mediasoup_types::{AppData, RequestError, TransportId, WebRtcServerDump, WebRtcServerId};
 use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
 use std::fmt;
-use std::net::IpAddr;
-use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
-use thiserror::Error;
-
-uuid_based_wrapper_type!(
-    /// [`WebRtcServer`] identifier.
-    WebRtcServerId
-);
-
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, Deserialize, Serialize)]
-#[doc(hidden)]
-pub struct WebRtcServerIpPort {
-    pub ip: IpAddr,
-    pub port: u16,
-}
-
-#[derive(Debug, Clone, Eq, PartialEq, Hash, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-pub struct WebRtcServerIceUsernameFragment {
-    pub local_ice_username_fragment: String,
-    #[serde(rename = "webRtcTransportId")]
-    pub webrtc_transport_id: TransportId,
-}
-
-#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[doc(hidden)]
-#[non_exhaustive]
-pub struct WebRtcServerDump {
-    pub id: WebRtcServerId,
-    pub udp_sockets: Vec<WebRtcServerIpPort>,
-    pub tcp_servers: Vec<WebRtcServerIpPort>,
-    #[serde(rename = "webRtcTransportIds")]
-    pub webrtc_transport_ids: HashedSet<TransportId>,
-    pub local_ice_username_fragments: Vec<WebRtcServerIceUsernameFragment>,
-}
-
-/// Struct that protects an invariant of having non-empty list of listen infos.
-#[derive(Debug, Clone, Eq, PartialEq, Serialize)]
-pub struct WebRtcServerListenInfos(Vec<ListenInfo>);
-
-impl WebRtcServerListenInfos {
-    /// Create WebRTC server listen infos with given info populated initially.
-    #[must_use]
-    pub fn new(listen_info: ListenInfo) -> Self {
-        Self(vec![listen_info])
-    }
-
-    /// Insert another listen info.
-    #[must_use]
-    pub fn insert(mut self, listen_info: ListenInfo) -> Self {
-        self.0.push(listen_info);
-        self
-    }
-}
-
-impl Deref for WebRtcServerListenInfos {
-    type Target = Vec<ListenInfo>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-/// Empty list of listen infos provided, should have at least one element.
-#[derive(Error, Debug, Eq, PartialEq)]
-#[error("Empty list of listen infos provided, should have at least one element")]
-pub struct EmptyListError;
-
-impl TryFrom<Vec<ListenInfo>> for WebRtcServerListenInfos {
-    type Error = EmptyListError;
-
-    fn try_from(listen_infos: Vec<ListenInfo>) -> Result<Self, Self::Error> {
-        if listen_infos.is_empty() {
-            Err(EmptyListError)
-        } else {
-            Ok(Self(listen_infos))
-        }
-    }
-}
-
-/// [`WebRtcServer`] options.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct WebRtcServerOptions {
-    /// Listening infos in order of preference (first one is the preferred one).
-    pub listen_infos: WebRtcServerListenInfos,
-    /// Custom application data.
-    pub app_data: AppData,
-}
-
-impl WebRtcServerOptions {
-    /// Create [`WebRtcServer`] options with given listen infos.
-    pub fn new(listen_infos: WebRtcServerListenInfos) -> Self {
-        Self {
-            listen_infos,
-            app_data: AppData::default(),
-        }
-    }
-}
 
 #[derive(Default)]
 #[allow(clippy::type_complexity)]
 struct Handlers {
-    new_webrtc_transport: BagOnce<Box<dyn Fn(&WebRtcTransport) + Send>>,
+    webrtc_transport_handled: Bag<Arc<dyn Fn(&WebRtcTransport) + Send + Sync>, WebRtcTransport>,
+    webrtc_transport_unhandled: Bag<Arc<dyn Fn(&TransportId) + Send + Sync>, TransportId>,
     worker_close: BagOnce<Box<dyn FnOnce() + Send>>,
     close: BagOnce<Box<dyn FnOnce() + Send>>,
 }
@@ -160,14 +59,21 @@ impl Inner {
             self.handlers.close.call_simple();
 
             {
-                let channel = self.channel.clone();
-                let request = WebRtcServerCloseRequest {
-                    webrtc_server_id: self.id,
-                };
+                let pending_request = self
+                    .channel
+                    .send_request::<fbs::WorkerCloseWebRtcServerRequest, _, _>(
+                        fbs::WorkerCloseWebRtcServerRequest::builder()
+                            .web_rtc_server_id(self.id.to_string()),
+                        "",
+                    );
 
                 self.executor
                     .spawn(async move {
-                        match channel.request("", request).await {
+                        match Channel::wait_for_response::<fbs::WorkerCloseWebRtcServerRequest>(
+                            pending_request,
+                        )
+                        .await
+                        {
                             Err(RequestError::ChannelClosed) => {
                                 debug!(
                                     "WebRTC server closing failed on drop: Channel already closed"
@@ -224,8 +130,8 @@ impl WebRtcServer {
             move || {
                 let maybe_inner = inner_weak.lock().as_ref().and_then(Weak::upgrade);
                 if let Some(inner) = maybe_inner {
-                    inner.handlers.worker_close.call_simple();
                     if !inner.closed.swap(true, Ordering::SeqCst) {
+                        inner.handlers.worker_close.call_simple();
                         inner.handlers.close.call_simple();
                     }
                 }
@@ -247,15 +153,10 @@ impl WebRtcServer {
         Self { inner }
     }
 
-    /// Router id.
+    /// WebRTC server id.
     #[must_use]
     pub fn id(&self) -> WebRtcServerId {
         self.inner.id
-    }
-
-    /// Worker to which WebRTC server belongs.
-    pub fn worker(&self) -> &Worker {
-        &self.inner.worker
     }
 
     /// Custom application data.
@@ -275,10 +176,14 @@ impl WebRtcServer {
     pub async fn dump(&self) -> Result<WebRtcServerDump, RequestError> {
         debug!("dump()");
 
-        self.inner
+        let response = self
+            .inner
             .channel
-            .request(self.id(), WebRtcServerDumpRequest {})
-            .await
+            .request(fbs::rtc::WebRtcServerDumpRequest::builder(), self.id())
+            .await?;
+
+        fbs_conversions::webrtc_server_dump_from_fbs(response.body()?)
+            .map_err(RequestError::ResponseConversion)
     }
 
     /// Callback is called when the worker this WebRTC server belongs to is closed for whatever
@@ -289,15 +194,28 @@ impl WebRtcServer {
         self.inner.handlers.worker_close.add(Box::new(callback))
     }
 
-    /// Callback is called when new [`WebRtcTransport`] is added that uses this WebRTC server.
-    pub fn on_new_webrtc_transport<F>(&self, callback: F) -> HandlerId
+    /// Callback is called when a new [`WebRtcTransport`] that uses this WebRTC server is created.
+    pub fn on_webrtc_transport_handled<F>(&self, callback: F) -> HandlerId
     where
-        F: Fn(&WebRtcTransport) + Send + 'static,
+        F: Fn(&WebRtcTransport) + Send + Sync + 'static,
     {
         self.inner
             .handlers
-            .new_webrtc_transport
-            .add(Box::new(callback))
+            .webrtc_transport_handled
+            .add(Arc::new(callback))
+    }
+
+    /// Callback is called when a [`WebRtcTransport`] that uses this WebRTC server is closed, also
+    /// when it is closed because this WebRTC server is closed. It receives the id of the
+    /// transport.
+    pub fn on_webrtc_transport_unhandled<F>(&self, callback: F) -> HandlerId
+    where
+        F: Fn(&TransportId) + Send + Sync + 'static,
+    {
+        self.inner
+            .handlers
+            .webrtc_transport_unhandled
+            .add(Arc::new(callback))
     }
 
     /// Callback is called when the WebRTC server is closed for whatever reason.
@@ -311,15 +229,60 @@ impl WebRtcServer {
         handler_id
     }
 
-    pub(crate) fn notify_new_webrtc_transport(&self, webrtc_transport: &WebRtcTransport) {
+    /// Downgrade `WebRtcServer` to [`WeakWebRtcServer`] instance.
+    #[must_use]
+    pub fn downgrade(&self) -> WeakWebRtcServer {
+        WeakWebRtcServer {
+            inner: Arc::downgrade(&self.inner),
+        }
+    }
+
+    pub(crate) fn handle_webrtc_transport(&self, webrtc_transport: &WebRtcTransport) {
         self.inner
             .handlers
-            .new_webrtc_transport
-            .call(|callback| callback(webrtc_transport));
+            .webrtc_transport_handled
+            .call_simple(webrtc_transport);
+
+        let handlers = Arc::clone(&self.inner.handlers);
+        let webrtc_transport_id = webrtc_transport.id();
+
+        webrtc_transport
+            .on_close(Box::new(move || {
+                handlers
+                    .webrtc_transport_unhandled
+                    .call_simple(&webrtc_transport_id);
+            }))
+            .detach();
     }
 
     #[cfg(test)]
     pub(crate) fn close(&self) {
         self.inner.close();
+    }
+}
+
+/// [`WeakWebRtcServer`] doesn't own WebRTC server instance on mediasoup-worker and will not
+/// prevent one from being destroyed once last instance of regular [`WebRtcServer`] is dropped.
+///
+/// [`WeakWebRtcServer`] vs [`WebRtcServer`] is similar to [`Weak`] vs [`Arc`].
+#[derive(Clone)]
+pub struct WeakWebRtcServer {
+    inner: Weak<Inner>,
+}
+
+impl fmt::Debug for WeakWebRtcServer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WeakWebRtcServer").finish()
+    }
+}
+
+impl WeakWebRtcServer {
+    /// Attempts to upgrade `WeakWebRtcServer` to [`WebRtcServer`] if last instance of one wasn't
+    /// dropped yet.
+    #[must_use]
+    pub fn upgrade(&self) -> Option<WebRtcServer> {
+        let inner = self.inner.upgrade()?;
+
+        Some(WebRtcServer { inner })
     }
 }

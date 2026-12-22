@@ -2,25 +2,26 @@
 #define MS_CHANNEL_NOTIFICATION_HPP
 
 #include "common.hpp"
-#include <FBS/notification.h>
+#include <FBS/channel/ChannelNotification.h>
 #include <string>
+#include <string_view>
 
 namespace Channel
 {
 	class ChannelNotification
 	{
 	public:
-		using Event = FBS::Notification::Event;
+		using Event = FBS::Channel::ChannelNotificationBody;
 
 	public:
-		ChannelNotification(const FBS::Notification::Notification* notification, int64_t receivedAtUs);
+		ChannelNotification(const FBS::Channel::ChannelNotification* notification, int64_t receivedAtUs);
 
 		~ChannelNotification() = default;
 
 	public:
-		const FBS::Notification::Notification* const data;
+		const FBS::Channel::ChannelNotification* const data;
 		const int64_t receivedAtUs;
-		const char* eventCStr;
+		const std::string_view eventStr;
 		const std::string handlerId;
 	};
 } // namespace Channel

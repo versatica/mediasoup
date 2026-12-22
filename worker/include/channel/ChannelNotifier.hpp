@@ -3,8 +3,9 @@
 
 #include "common.hpp"
 #include "channel/ChannelSocket.hpp"
-#include <FBS/message.h>
-#include <FBS/notification.h>
+#include <FBS/channel/ChannelNotification.h>
+#include <FBS/channel/ChannelSocket.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 
@@ -21,19 +22,26 @@ namespace Channel
 			return this->bufferBuilder;
 		}
 
+		/**
+		 * The type of the notification body is deduced from `Body`.
+		 */
 		template<class Body>
-		void Emit(
-		  const std::string& targetId,
-		  FBS::Notification::Event event,
-		  FBS::Notification::Body type,
-		  const flatbuffers::Offset<Body>& body)
+		void Emit(const std::string& targetId, const flatbuffers::Offset<Body>& body)
 		{
+			static_assert(
+			  FBS::Channel::ChannelNotificationBodyTraits<Body>::enum_value !=
+			    FBS::Channel::ChannelNotificationBody::NONE,
+			  "Body is not a notification body");
+
 			auto& builder = this->bufferBuilder;
 
-			const auto notification = FBS::Notification::CreateNotificationDirect(
-			  builder, targetId.c_str(), event, type, body.Union());
-			const auto message =
-			  FBS::Message::CreateMessage(builder, FBS::Message::Body::Notification, notification.Union());
+			const auto notification = FBS::Channel::CreateChannelNotificationDirect(
+			  builder,
+			  targetId.c_str(),
+			  FBS::Channel::ChannelNotificationBodyTraits<Body>::enum_value,
+			  body.Union());
+			const auto message = FBS::Channel::CreateChannelSocketMessage(
+			  builder, FBS::Channel::ChannelSocketMessageBody::ChannelNotification, notification.Union());
 
 			builder.FinishSizePrefixed(message);
 
@@ -41,8 +49,6 @@ namespace Channel
 
 			builder.Clear();
 		}
-
-		void Emit(const std::string& targetId, FBS::Notification::Event event);
 
 	private:
 		Channel::ChannelSocket* const channel;

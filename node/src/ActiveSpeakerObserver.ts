@@ -1,17 +1,18 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	ActiveSpeakerObserver,
 	ActiveSpeakerObserverDominantSpeaker,
 	ActiveSpeakerObserverEvents,
 	ActiveSpeakerObserverObserver,
 	ActiveSpeakerObserverObserverEvents,
+	ActiveSpeakerObserver,
 } from './ActiveSpeakerObserverTypes';
 import type { RtpObserver } from './RtpObserverTypes';
-import { RtpObserverImpl, RtpObserverConstructorOptions } from './RtpObserver';
+import { RtpObserverConstructorOptions, RtpObserverImpl } from './RtpObserver';
 import type { AppData } from './types';
-import { Event, Notification } from './fbs/notification';
-import * as FbsActiveSpeakerObserver from './fbs/active-speaker-observer';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ActiveSpeakerObserverDominantSpeakerNotification as FbsActiveSpeakerObserverDominantSpeakerNotification } from './fbs/rtc/active-speaker-observer-dominant-speaker-notification';
 
 type RtpObserverObserverConstructorOptions<ActiveSpeakerObserverAppData> =
 	RtpObserverConstructorOptions<ActiveSpeakerObserverAppData>;
@@ -51,11 +52,11 @@ export class ActiveSpeakerObserverImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.rtpObserverId,
-			(event: Event, data?: Notification) => {
+			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
 				switch (event) {
-					case Event.ACTIVESPEAKEROBSERVER_DOMINANT_SPEAKER: {
+					case FbsChannelNotificationBody.ActiveSpeakerObserverDominantSpeaker: {
 						const notification =
-							new FbsActiveSpeakerObserver.DominantSpeakerNotification();
+							new FbsActiveSpeakerObserverDominantSpeakerNotification();
 
 						data!.body(notification);
 

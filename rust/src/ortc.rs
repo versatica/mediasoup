@@ -1,22 +1,16 @@
-use crate::fbs::{ToFbs, TryFromFbs};
 use crate::supported_rtp_capabilities;
-use mediasoup_sys::fbs::rtp_parameters;
-use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeType, MimeTypeAudio, MimeTypeVideo, RtcpFeedback, RtcpParameters,
-    RtpCapabilities, RtpCapabilitiesFinalized, RtpCodecCapability, RtpCodecCapabilityFinalized,
-    RtpCodecParameters, RtpCodecParametersParameters, RtpCodecParametersParametersValue,
-    RtpEncodingParameters, RtpEncodingParametersRtx, RtpHeaderExtensionDirection,
-    RtpHeaderExtensionParameters, RtpHeaderExtensionUri, RtpParameters,
+use crate::utils::{generate_ssrc, parse_scalability_mode};
+use mediasoup_types::{
+    ConsumerRtpParametersError, MediaKind, MimeType, MimeTypeAudio, MimeTypeVideo,
+    RouterRtpCapabilities, RouterRtpCodecCapability, RtcpFeedback, RtcpParameters, RtpCapabilities,
+    RtpCapabilitiesError, RtpCodecCapability, RtpCodecParameters, RtpCodecParametersParameters,
+    RtpCodecParametersParametersValue, RtpCodecsEncodingsMapping, RtpCodecsEncodingsMappingCodec,
+    RtpCodecsEncodingsMappingEncoding, RtpEncodingParameters, RtpEncodingParametersRtx,
+    RtpHeaderExtensionDirection, RtpHeaderExtensionParameters, RtpHeaderExtensionUri,
+    RtpParameters, RtpParametersError, RtpParametersMappingError,
 };
-use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
-use std::collections::BTreeMap;
-use std::convert::TryFrom;
-use std::error::Error;
 use std::mem;
 use std::num::{NonZeroU32, NonZeroU8};
-use std::ops::Deref;
-use thiserror::Error;
 
 #[cfg(test)]
 mod tests;
@@ -25,242 +19,6 @@ const DYNAMIC_PAYLOAD_TYPES: &[u8] = &[
     100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118,
     119, 120, 121, 122, 123, 124, 125, 126, 127, 96, 97, 98, 99,
 ];
-
-#[doc(hidden)]
-#[derive(Debug, Default, Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RtpMappingCodec {
-    pub payload_type: u8,
-    pub mapped_payload_type: u8,
-}
-
-#[doc(hidden)]
-#[derive(Debug, Default, Clone, Ord, PartialOrd, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RtpMappingEncoding {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ssrc: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rid: Option<String>,
-    pub mapped_ssrc: u32,
-}
-
-#[doc(hidden)]
-#[derive(Debug, Default, Clone, Ord, PartialOrd, Eq, PartialEq, Deserialize, Serialize)]
-pub struct RtpMapping {
-    pub codecs: Vec<RtpMappingCodec>,
-    pub encodings: Vec<RtpMappingEncoding>,
-}
-
-impl<'a> TryFromFbs<'a> for RtpMapping {
-    type FbsType = rtp_parameters::RtpMappingRef<'a>;
-    type Error = Box<dyn Error + Send + Sync>;
-
-    fn try_from_fbs(mapping: Self::FbsType) -> Result<Self, Self::Error> {
-        Ok(Self {
-            codecs: mapping
-                .codecs()?
-                .iter()
-                .map(|mapping| {
-                    Ok(RtpMappingCodec {
-                        payload_type: mapping?.payload_type()?,
-                        mapped_payload_type: mapping?.mapped_payload_type()?,
-                    })
-                })
-                .collect::<Result<Vec<_>, Box<dyn Error + Send + Sync>>>()?,
-            encodings: mapping
-                .encodings()?
-                .iter()
-                .map(|mapping| {
-                    Ok(RtpMappingEncoding {
-                        rid: mapping?.rid()?.map(|rid| rid.to_string()),
-                        ssrc: mapping?.ssrc()?,
-                        mapped_ssrc: mapping?.mapped_ssrc()?,
-                    })
-                })
-                .collect::<Result<Vec<_>, Box<dyn Error + Send + Sync>>>()?,
-        })
-    }
-}
-
-impl ToFbs for RtpMapping {
-    type FbsType = rtp_parameters::RtpMapping;
-
-    fn to_fbs(&self) -> Self::FbsType {
-        rtp_parameters::RtpMapping {
-            codecs: self
-                .codecs
-                .iter()
-                .map(|mapping| rtp_parameters::CodecMapping {
-                    payload_type: mapping.payload_type,
-                    mapped_payload_type: mapping.mapped_payload_type,
-                })
-                .collect(),
-            encodings: self
-                .encodings
-                .iter()
-                .map(|mapping| rtp_parameters::EncodingMapping {
-                    rid: mapping.rid.clone().map(|rid| rid.to_string()),
-                    ssrc: mapping.ssrc,
-                    mapped_ssrc: mapping.mapped_ssrc,
-                })
-                .collect(),
-        }
-    }
-}
-
-/// Error caused by invalid RTP parameters.
-#[derive(Debug, Error, Eq, PartialEq)]
-pub enum RtpParametersError {
-    /// Invalid codec apt parameter.
-    #[error("Invalid codec apt parameter {0}")]
-    InvalidAptParameter(Cow<'static, str>),
-    /// Codec parameter whose integer value does not fit in 32 bits.
-    #[error("Codec parameter {key} does not fit in 32 bits [value:{value}]")]
-    IntegerParameterOutOfRange {
-        /// Parameter name
-        key: Cow<'static, str>,
-        /// Parameter value
-        value: u32,
-    },
-}
-
-/// Error caused by invalid RTP capabilities.
-#[derive(Debug, Error, Eq, PartialEq)]
-pub enum RtpCapabilitiesError {
-    /// Media codec not supported.
-    #[error("Media codec not supported [mime_type:{mime_type:?}")]
-    UnsupportedCodec {
-        /// Mime type
-        mime_type: MimeType,
-    },
-    /// Cannot allocate more dynamic codec payload types.
-    #[error("Cannot allocate more dynamic codec payload types")]
-    CannotAllocate,
-    /// Invalid codec apt parameter.
-    #[error("Invalid codec apt parameter {0}")]
-    InvalidAptParameter(Cow<'static, str>),
-    /// Codec parameter whose integer value does not fit in 32 bits.
-    #[error("Codec parameter {key} does not fit in 32 bits [value:{value}]")]
-    IntegerParameterOutOfRange {
-        /// Parameter name
-        key: Cow<'static, str>,
-        /// Parameter value
-        value: u32,
-    },
-    /// Duplicated preferred payload type
-    #[error("Duplicated preferred payload type {0}")]
-    DuplicatedPreferredPayloadType(u8),
-}
-
-/// Error caused by invalid or unsupported RTP parameters given.
-#[derive(Debug, Error, Eq, PartialEq)]
-pub enum RtpParametersMappingError {
-    /// Unsupported codec.
-    #[error("Unsupported codec [mime_type:{mime_type:?}, payloadType:{payload_type}]")]
-    UnsupportedCodec {
-        /// Mime type.
-        mime_type: MimeType,
-        /// Payload type.
-        payload_type: u8,
-    },
-    /// No RTX codec for capability codec PT.
-    #[error("No RTX codec for capability codec PT {preferred_payload_type}")]
-    UnsupportedRtxCodec {
-        /// Preferred payload type.
-        preferred_payload_type: u8,
-    },
-    /// Missing media codec found for RTX PT.
-    #[error("Missing media codec found for RTX PT {payload_type}")]
-    MissingMediaCodecForRtx {
-        /// Payload type.
-        payload_type: u8,
-    },
-}
-
-/// Error caused by bad consumer RTP parameters.
-#[derive(Debug, Error, Eq, PartialEq)]
-pub enum ConsumerRtpParametersError {
-    /// Invalid capabilities
-    #[error("Invalid capabilities: {0}")]
-    InvalidCapabilities(RtpCapabilitiesError),
-    /// No compatible media codecs
-    #[error("No compatible media codecs")]
-    NoCompatibleMediaCodecs,
-}
-
-fn generate_ssrc() -> u32 {
-    fastrand::u32(100_000_000..999_999_999)
-}
-
-/// Validates [`RtpParameters`].
-pub(crate) fn validate_rtp_parameters(
-    rtp_parameters: &RtpParameters,
-) -> Result<(), RtpParametersError> {
-    for codec in &rtp_parameters.codecs {
-        validate_rtp_codec_parameters(codec)?;
-    }
-
-    Ok(())
-}
-
-/// Validates [`RtpCodecParameters`].
-fn validate_rtp_codec_parameters(codec: &RtpCodecParameters) -> Result<(), RtpParametersError> {
-    for (key, value) in codec.parameters().iter() {
-        // The worker stores integer values in 32 bit signed integers.
-        if let RtpCodecParametersParametersValue::Number(number) = value {
-            if i32::try_from(*number).is_err() {
-                return Err(RtpParametersError::IntegerParameterOutOfRange {
-                    key: key.clone(),
-                    value: *number,
-                });
-            }
-        }
-
-        // Specific parameters validation.
-        if key.as_ref() == "apt" {
-            match value {
-                RtpCodecParametersParametersValue::Number(_) => {
-                    // Good
-                }
-                RtpCodecParametersParametersValue::String(string) => {
-                    return Err(RtpParametersError::InvalidAptParameter(string.clone()));
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
-
-// Validates [`RtpCodecCapability`].
-fn validate_rtp_codec_capability(codec: &RtpCodecCapability) -> Result<(), RtpCapabilitiesError> {
-    for (key, value) in codec.parameters().iter() {
-        // The worker stores integer values in 32 bit signed integers.
-        if let RtpCodecParametersParametersValue::Number(number) = value {
-            if i32::try_from(*number).is_err() {
-                return Err(RtpCapabilitiesError::IntegerParameterOutOfRange {
-                    key: key.clone(),
-                    value: *number,
-                });
-            }
-        }
-
-        // Specific parameters validation.
-        if key.as_ref() == "apt" {
-            match value {
-                RtpCodecParametersParametersValue::Number(_) => {
-                    // Good
-                }
-                RtpCodecParametersParametersValue::String(string) => {
-                    return Err(RtpCapabilitiesError::InvalidAptParameter(string.clone()));
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
 
 /// Validates [`RtpCapabilities`].
 pub(crate) fn validate_rtp_capabilities(
@@ -273,29 +31,61 @@ pub(crate) fn validate_rtp_capabilities(
     Ok(())
 }
 
+/// Validates [`RouterRtpCapabilities`].
+fn validate_router_rtp_capabilities(
+    caps: &RouterRtpCapabilities,
+) -> Result<(), RtpCapabilitiesError> {
+    for codec in &caps.codecs {
+        validate_router_rtp_codec_capability(codec)?;
+    }
+
+    Ok(())
+}
+
+/// Validates [`RtpParameters`].
+pub(crate) fn validate_and_normalize_rtp_parameters(
+    rtp_parameters: &mut RtpParameters,
+) -> Result<(), RtpParametersError> {
+    for codec in &rtp_parameters.codecs {
+        validate_rtp_codec_parameters(codec)?;
+    }
+
+    for ext in &mut rtp_parameters.header_extensions {
+        validate_and_normalize_rtp_header_extension_parameters(ext)?;
+    }
+
+    for encoding in &mut rtp_parameters.encodings {
+        validate_and_normalize_rtp_encoding_parameters(encoding);
+    }
+
+    validate_and_normalize_rtcp_parameters(&mut rtp_parameters.rtcp);
+
+    Ok(())
+}
+
 /// Generate RTP capabilities for the Router based on the given media codecs and mediasoup supported
 /// RTP capabilities.
 pub(crate) fn generate_router_rtp_capabilities(
-    mut media_codecs: Vec<RtpCodecCapability>,
-) -> Result<RtpCapabilitiesFinalized, RtpCapabilitiesError> {
+    mut media_codecs: Vec<RouterRtpCodecCapability>,
+) -> Result<RtpCapabilities, RtpCapabilitiesError> {
     let supported_rtp_capabilities = supported_rtp_capabilities::get_supported_rtp_capabilities();
 
-    validate_rtp_capabilities(&supported_rtp_capabilities)?;
+    validate_router_rtp_capabilities(&supported_rtp_capabilities)?;
 
     let mut dynamic_payload_types = Vec::from(DYNAMIC_PAYLOAD_TYPES);
-    let mut caps = RtpCapabilitiesFinalized {
+    let mut caps = RtpCapabilities {
         codecs: vec![],
         header_extensions: supported_rtp_capabilities.header_extensions,
     };
 
     for media_codec in &mut media_codecs {
-        validate_rtp_codec_capability(media_codec)?;
+        validate_router_rtp_codec_capability(media_codec)?;
 
         let codec = match supported_rtp_capabilities
             .codecs
             .iter()
             .find(|supported_codec| {
-                match_codecs(media_codec.deref().into(), (*supported_codec).into(), false).is_ok()
+                match_codecs((&*media_codec).into(), (*supported_codec).into(), false).is_ok()
             }) {
             Some(codec) => codec,
             None => {
@@ -339,14 +129,14 @@ pub(crate) fn generate_router_rtp_capabilities(
         }
 
         let codec_finalized = match codec {
-            RtpCodecCapability::Audio {
+            RouterRtpCodecCapability::Audio {
                 mime_type,
                 preferred_payload_type: _,
                 clock_rate,
                 channels,
                 parameters,
                 rtcp_feedback,
-            } => RtpCodecCapabilityFinalized::Audio {
+            } => RtpCodecCapability::Audio {
                 mime_type: *mime_type,
                 preferred_payload_type,
                 clock_rate: *clock_rate,
@@ -359,13 +149,13 @@ pub(crate) fn generate_router_rtp_capabilities(
                 },
                 rtcp_feedback: rtcp_feedback.clone(),
             },
-            RtpCodecCapability::Video {
+            RouterRtpCodecCapability::Video {
                 mime_type,
                 preferred_payload_type: _,
                 clock_rate,
                 parameters,
                 rtcp_feedback,
-            } => RtpCodecCapabilityFinalized::Video {
+            } => RtpCodecCapability::Video {
                 mime_type: *mime_type,
                 preferred_payload_type,
                 clock_rate: *clock_rate,
@@ -380,14 +170,14 @@ pub(crate) fn generate_router_rtp_capabilities(
         };
 
         // Add a RTX video codec if video.
-        if matches!(codec_finalized, RtpCodecCapabilityFinalized::Video { .. }) {
+        if matches!(codec_finalized, RtpCodecCapability::Video { .. }) {
             if dynamic_payload_types.is_empty() {
                 return Err(RtpCapabilitiesError::CannotAllocate);
             }
             // Take the first available payload_type and remove it from the list.
             let payload_type = dynamic_payload_types.remove(0);
 
-            let rtx_codec = RtpCodecCapabilityFinalized::Video {
+            let rtx_codec = RtpCodecCapability::Video {
                 mime_type: MimeTypeVideo::Rtx,
                 preferred_payload_type: payload_type,
                 clock_rate: codec_finalized.clock_rate(),
@@ -413,56 +203,52 @@ pub(crate) fn generate_router_rtp_capabilities(
 /// Get a mapping of codec payloads and encodings of the given Producer RTP parameters as values
 /// expected by the Router.
 pub(crate) fn get_producer_rtp_parameters_mapping(
-    rtp_parameters: &RtpParameters,
-    rtp_capabilities: &RtpCapabilitiesFinalized,
-) -> Result<RtpMapping, RtpParametersMappingError> {
-    let mut rtp_mapping = RtpMapping::default();
+    rtp_parameters: &mut RtpParameters,
+    rtp_capabilities: &RtpCapabilities,
+) -> Result<RtpCodecsEncodingsMapping, RtpParametersMappingError> {
+    let mut rtp_mapping = RtpCodecsEncodingsMapping::default();
 
-    // Match parameters media codecs to capabilities media codecs.
-    let mut codec_to_cap_codec =
-        BTreeMap::<&RtpCodecParameters, Cow<'_, RtpCodecCapabilityFinalized>>::new();
+    // Match parameters media codecs to capabilities media codecs. Each entry is the index of the
+    // codec in the parameters and its capabilities codec, in insertion order.
+    let mut codec_to_cap_codec = Vec::<(usize, &RtpCodecCapability)>::new();
 
-    for codec in &rtp_parameters.codecs {
+    for (idx, codec) in rtp_parameters.codecs.iter_mut().enumerate() {
         if codec.is_rtx() {
             continue;
         }
 
         // Search for the same media codec in capabilities.
-        match rtp_capabilities.codecs.iter().find_map(|cap_codec| {
-            match_codecs(codec.into(), cap_codec.into(), true)
-                .ok()
-                .map(|profile_level_id| {
-                    // This is rather ugly, but we need to fix `profile-level-id` and this was the
-                    // quickest way to do it
-                    profile_level_id.map_or(Cow::Borrowed(cap_codec), |profile_level_id| {
-                        let mut cap_codec = cap_codec.clone();
-                        cap_codec
-                            .parameters_mut()
-                            .insert("profile-level-id", profile_level_id);
-                        Cow::Owned(cap_codec)
-                    })
-                })
-        }) {
-            Some(matched_codec_capability) => {
-                codec_to_cap_codec.insert(codec, matched_codec_capability);
-            }
-            None => {
-                return Err(RtpParametersMappingError::UnsupportedCodec {
-                    mime_type: codec.mime_type(),
-                    payload_type: codec.payload_type(),
-                });
-            }
+        let Some((matched_cap_codec, profile_level_id)) =
+            rtp_capabilities.codecs.iter().find_map(|cap_codec| {
+                match_codecs((&*codec).into(), cap_codec.into(), true)
+                    .ok()
+                    .map(|profile_level_id| (cap_codec, profile_level_id))
+            })
+        else {
+            return Err(RtpParametersMappingError::UnsupportedCodec {
+                mime_type: codec.mime_type(),
+                payload_type: codec.payload_type(),
+            });
+        };
+
+        // Set the selected H264 profile-level-id into the Producer codec.
+        if let Some(profile_level_id) = profile_level_id {
+            codec
+                .parameters_mut()
+                .insert("profile-level-id", profile_level_id);
         }
+
+        codec_to_cap_codec.push((idx, matched_cap_codec));
     }
 
     // Match parameters RTX codecs to capabilities RTX codecs.
-    for codec in &rtp_parameters.codecs {
+    for (idx, codec) in rtp_parameters.codecs.iter().enumerate() {
         if !codec.is_rtx() {
             continue;
         }
 
         // Search for the associated media codec.
-        let associated_media_codec = rtp_parameters.codecs.iter().find(|media_codec| {
+        let associated_media_codec_idx = rtp_parameters.codecs.iter().position(|media_codec| {
             if media_codec.is_rtx() {
                 return false;
             }
@@ -472,15 +258,21 @@ pub(crate) fn get_producer_rtp_parameters_mapping(
 
             match codec_parameters_apt {
                 Some(RtpCodecParametersParametersValue::Number(apt)) => {
-                    u32::from(media_codec_payload_type) == *apt
+                    i64::from(media_codec_payload_type) == *apt
                 }
                 _ => false,
             }
         });
 
-        match associated_media_codec {
-            Some(associated_media_codec) => {
-                let cap_media_codec = codec_to_cap_codec.get(associated_media_codec).unwrap();
+        match associated_media_codec_idx {
+            Some(associated_media_codec_idx) => {
+                // Every media codec was mapped above, or the function already returned.
+                let cap_media_codec = codec_to_cap_codec
+                    .iter()
+                    .find_map(|(codec_idx, cap_codec)| {
+                        (*codec_idx == associated_media_codec_idx).then_some(*cap_codec)
+                    })
+                    .unwrap();
 
                 // Ensure that the capabilities media codec has a RTX codec.
                 let associated_cap_rtx_codec = rtp_capabilities.codecs.iter().find(|cap_codec| {
@@ -491,7 +283,7 @@ pub(crate) fn get_producer_rtp_parameters_mapping(
                     let cap_codec_parameters_apt = cap_codec.parameters().get("apt");
                     match cap_codec_parameters_apt {
                         Some(RtpCodecParametersParametersValue::Number(apt)) => {
-                            u32::from(cap_media_codec.preferred_payload_type()) == *apt
+                            i64::from(cap_media_codec.preferred_payload_type()) == *apt
                         }
                         _ => false,
                     }
@@ -499,7 +291,7 @@ pub(crate) fn get_producer_rtp_parameters_mapping(
 
                 match associated_cap_rtx_codec {
                     Some(associated_cap_rtx_codec) => {
-                        codec_to_cap_codec.insert(codec, Cow::Borrowed(associated_cap_rtx_codec));
+                        codec_to_cap_codec.push((idx, associated_cap_rtx_codec));
                     }
                     None => {
                         return Err(RtpParametersMappingError::UnsupportedRtxCodec {
@@ -517,32 +309,34 @@ pub(crate) fn get_producer_rtp_parameters_mapping(
     }
 
     // Generate codecs mapping.
-    for (codec, cap_codec) in codec_to_cap_codec {
-        rtp_mapping.codecs.push(RtpMappingCodec {
-            payload_type: codec.payload_type(),
+    for (idx, cap_codec) in codec_to_cap_codec {
+        rtp_mapping.codecs.push(RtpCodecsEncodingsMappingCodec {
+            payload_type: rtp_parameters.codecs[idx].payload_type(),
             mapped_payload_type: cap_codec.preferred_payload_type(),
         });
     }
 
     // Generate encodings mapping.
     for (mapped_ssrc, encoding) in (generate_ssrc()..).zip(&rtp_parameters.encodings) {
-        rtp_mapping.encodings.push(RtpMappingEncoding {
-            ssrc: encoding.ssrc,
-            rid: encoding.rid.clone(),
-            mapped_ssrc,
-        });
+        rtp_mapping
+            .encodings
+            .push(RtpCodecsEncodingsMappingEncoding {
+                ssrc: encoding.ssrc,
+                rid: encoding.rid.clone(),
+                mapped_ssrc,
+            });
     }
 
     Ok(rtp_mapping)
 }
 
-// Generate RTP parameters to be internally used by Consumers given the RTP parameters of a Producer
-// and the RTP capabilities of the Router.
+/// Generate RTP parameters to be internally used by Consumers given the RTP parameters of a Producer
+/// and the RTP capabilities of the Router.
 pub(crate) fn get_consumable_rtp_parameters(
     kind: MediaKind,
     params: &RtpParameters,
-    caps: &RtpCapabilitiesFinalized,
-    rtp_mapping: &RtpMapping,
+    caps: &RtpCapabilities,
+    rtp_mapping: &RtpCodecsEncodingsMapping,
 ) -> RtpParameters {
     let mut consumable_params = RtpParameters::default();
 
@@ -564,7 +358,7 @@ pub(crate) fn get_consumable_rtp_parameters(
             .find(|cap_codec| cap_codec.preferred_payload_type() == consumable_codec_pt)
             .unwrap()
         {
-            RtpCodecCapabilityFinalized::Audio {
+            RtpCodecCapability::Audio {
                 mime_type,
                 preferred_payload_type,
                 clock_rate,
@@ -582,7 +376,7 @@ pub(crate) fn get_consumable_rtp_parameters(
                     rtcp_feedback: rtcp_feedback.clone(),
                 }
             }
-            RtpCodecCapabilityFinalized::Video {
+            RtpCodecCapability::Video {
                 mime_type,
                 preferred_payload_type,
                 clock_rate,
@@ -619,7 +413,7 @@ pub(crate) fn get_consumable_rtp_parameters(
 
         if let Some(consumable_cap_rtx_codec) = consumable_cap_rtx_codec {
             let consumable_rtx_codec = match consumable_cap_rtx_codec {
-                RtpCodecCapabilityFinalized::Audio {
+                RtpCodecCapability::Audio {
                     mime_type,
                     preferred_payload_type,
                     clock_rate,
@@ -634,7 +428,7 @@ pub(crate) fn get_consumable_rtp_parameters(
                     parameters: parameters.clone(),
                     rtcp_feedback: rtcp_feedback.clone(),
                 },
-                RtpCodecCapabilityFinalized::Video {
+                RtpCodecCapability::Video {
                     mime_type,
                     preferred_payload_type,
                     clock_rate,
@@ -695,7 +489,8 @@ pub(crate) fn get_consumable_rtp_parameters(
         let consumable_ext = RtpHeaderExtensionParameters {
             uri: cap_ext.uri,
             id: cap_ext.preferred_id,
-            encrypt: cap_ext.preferred_encrypt,
+            encrypt: Some(cap_ext.preferred_encrypt),
+            parameters: RtpCodecParametersParameters::default(),
         };
 
         consumable_params.header_extensions.push(consumable_ext);
@@ -721,7 +516,7 @@ pub(crate) fn get_consumable_rtp_parameters(
 
     consumable_params.rtcp = RtcpParameters {
         cname: params.rtcp.cname.clone(),
-        reduced_size: true,
+        reduced_size: Some(true),
     };
 
     consumable_params.msid.clone_from(&params.msid);
@@ -922,21 +717,27 @@ pub(crate) fn get_consumer_rtp_parameters(
 
         // If any of the consumable_rtp_parameters.encodings has scalability_mode, process it
         // (assume all encodings have the same value).
-        let mut scalability_mode = consumable_rtp_parameters
-            .encodings
-            .first()
-            .map(|encoding| encoding.scalability_mode.clone())
-            .unwrap_or_default();
+        let mut scalability_mode =
+            consumable_rtp_parameters
+                .encodings
+                .iter()
+                .find_map(|encoding| {
+                    encoding
+                        .scalability_mode
+                        .clone()
+                        .filter(|scalability_mode| !scalability_mode.is_empty())
+                });
 
         // If there is simulcast, mangle spatial layers in scalabilityMode.
         if consumable_rtp_parameters.encodings.len() > 1 {
-            scalability_mode = format!(
+            let temporal_layers =
+                parse_scalability_mode(scalability_mode.as_deref()).temporal_layers;
+
+            scalability_mode = Some(format!(
                 "L{}T{}",
                 consumable_rtp_parameters.encodings.len(),
-                scalability_mode.temporal_layers()
-            )
-            .parse()
-            .unwrap();
+                temporal_layers
+            ));
         }
 
         consumer_encoding.scalability_mode = scalability_mode;
@@ -945,9 +746,9 @@ pub(crate) fn get_consumer_rtp_parameters(
         consumer_encoding.max_bitrate = consumable_rtp_parameters
             .encodings
             .iter()
-            .map(|encoding| encoding.max_bitrate)
+            .filter_map(|encoding| encoding.max_bitrate)
             .max()
-            .flatten();
+            .filter(|&max_bitrate| max_bitrate > 0);
 
         // Set a single encoding for the Consumer.
         consumer_params.encodings.push(consumer_encoding);
@@ -959,7 +760,7 @@ pub(crate) fn get_consumer_rtp_parameters(
 /// Generate RTP parameters for a pipe Consumer.
 ///
 /// It keeps all original consumable encodings and removes support for BWE. If
-/// enableRtx is false, it also removes RTX and NACK support.
+/// `enable_rtx` is false, it also removes RTX and NACK support.
 pub(crate) fn get_pipe_consumer_rtp_parameters(
     consumable_rtp_parameters: &RtpParameters,
     enable_rtx: bool,
@@ -1049,6 +850,36 @@ struct CodecToMatch<'a> {
     parameters: &'a RtpCodecParametersParameters,
 }
 
+impl<'a> From<&'a RouterRtpCodecCapability> for CodecToMatch<'a> {
+    fn from(router_rtp_codec_capability: &'a RouterRtpCodecCapability) -> Self {
+        match router_rtp_codec_capability {
+            RouterRtpCodecCapability::Audio {
+                mime_type,
+                channels,
+                clock_rate,
+                parameters,
+                ..
+            } => Self {
+                channels: Some(*channels),
+                clock_rate: *clock_rate,
+                mime_type: MimeType::Audio(*mime_type),
+                parameters,
+            },
+            RouterRtpCodecCapability::Video {
+                mime_type,
+                clock_rate,
+                parameters,
+                ..
+            } => Self {
+                channels: None,
+                clock_rate: *clock_rate,
+                mime_type: MimeType::Video(*mime_type),
+                parameters,
+            },
+        }
+    }
+}
+
 impl<'a> From<&'a RtpCodecCapability> for CodecToMatch<'a> {
     fn from(rtp_codec_capability: &'a RtpCodecCapability) -> Self {
         match rtp_codec_capability {
@@ -1065,36 +896,6 @@ impl<'a> From<&'a RtpCodecCapability> for CodecToMatch<'a> {
                 parameters,
             },
             RtpCodecCapability::Video {
-                mime_type,
-                clock_rate,
-                parameters,
-                ..
-            } => Self {
-                channels: None,
-                clock_rate: *clock_rate,
-                mime_type: MimeType::Video(*mime_type),
-                parameters,
-            },
-        }
-    }
-}
-
-impl<'a> From<&'a RtpCodecCapabilityFinalized> for CodecToMatch<'a> {
-    fn from(rtp_codec_capability: &'a RtpCodecCapabilityFinalized) -> Self {
-        match rtp_codec_capability {
-            RtpCodecCapabilityFinalized::Audio {
-                mime_type,
-                channels,
-                clock_rate,
-                parameters,
-                ..
-            } => Self {
-                channels: Some(*channels),
-                clock_rate: *clock_rate,
-                mime_type: MimeType::Audio(*mime_type),
-                parameters,
-            },
-            RtpCodecCapabilityFinalized::Video {
                 mime_type,
                 clock_rate,
                 parameters,
@@ -1194,7 +995,8 @@ fn match_codecs(
                         .get("profile-level-id")
                         .and_then(|p| match p {
                             RtpCodecParametersParametersValue::String(s) => Some(s.as_ref()),
-                            RtpCodecParametersParametersValue::Number(_) => None,
+                            RtpCodecParametersParametersValue::Number(_)
+                            | RtpCodecParametersParametersValue::Double(_) => None,
                         });
                 let profile_level_id_b =
                     codec_b
@@ -1202,8 +1004,14 @@ fn match_codecs(
                         .get("profile-level-id")
                         .and_then(|p| match p {
                             RtpCodecParametersParametersValue::String(s) => Some(s.as_ref()),
-                            RtpCodecParametersParametersValue::Number(_) => None,
+                            RtpCodecParametersParametersValue::Number(_)
+                            | RtpCodecParametersParametersValue::Double(_) => None,
                         });
+
+                // If neither codec has profile-level-id, both use the default profile and no
+                // profile-level-id is selected.
+                let profile_level_id_missing =
+                    profile_level_id_a.is_none() && profile_level_id_b.is_none();
 
                 let (profile_level_id_a, profile_level_id_b) =
                     match h264_profile_level_id::is_same_profile(
@@ -1217,6 +1025,10 @@ fn match_codecs(
                             return Err(());
                         }
                     };
+
+                if profile_level_id_missing {
+                    return Ok(None);
+                }
 
                 let selected_profile_level_id =
                     h264_profile_level_id::generate_profile_level_id_for_answer(
@@ -1264,4 +1076,109 @@ fn match_codecs(
     }
 
     Ok(None)
+}
+
+/// Validates [`RtpCodecCapability`].
+fn validate_rtp_codec_capability(codec: &RtpCodecCapability) -> Result<(), RtpCapabilitiesError> {
+    validate_rtp_codec_capability_parameters(codec.parameters())
+}
+
+/// Validates [`RouterRtpCodecCapability`].
+fn validate_router_rtp_codec_capability(
+    codec: &RouterRtpCodecCapability,
+) -> Result<(), RtpCapabilitiesError> {
+    validate_rtp_codec_capability_parameters(codec.parameters())
+}
+
+/// Validates the parameters of a [`RtpCodecCapability`] or a [`RouterRtpCodecCapability`].
+fn validate_rtp_codec_capability_parameters(
+    parameters: &RtpCodecParametersParameters,
+) -> Result<(), RtpCapabilitiesError> {
+    for (key, value) in parameters.iter() {
+        // The worker stores integer values in 32 bit signed integers.
+        if let RtpCodecParametersParametersValue::Number(number) = value {
+            if i32::try_from(*number).is_err() {
+                return Err(RtpCapabilitiesError::IntegerParameterOutOfRange {
+                    key: key.clone(),
+                    value: *number,
+                });
+            }
+        }
+
+        // Specific parameters validation.
+        if key.as_ref() == "apt" {
+            match value {
+                RtpCodecParametersParametersValue::Number(_)
+                | RtpCodecParametersParametersValue::Double(_) => {
+                    // Good
+                }
+                RtpCodecParametersParametersValue::String(string) => {
+                    return Err(RtpCapabilitiesError::InvalidAptParameter(string.clone()));
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates [`RtpCodecParameters`].
+fn validate_rtp_codec_parameters(codec: &RtpCodecParameters) -> Result<(), RtpParametersError> {
+    for (key, value) in codec.parameters().iter() {
+        // The worker stores integer values in 32 bit signed integers.
+        if let RtpCodecParametersParametersValue::Number(number) = value {
+            if i32::try_from(*number).is_err() {
+                return Err(RtpParametersError::IntegerParameterOutOfRange {
+                    key: key.clone(),
+                    value: *number,
+                });
+            }
+        }
+
+        // Specific parameters validation.
+        if key.as_ref() == "apt" {
+            match value {
+                RtpCodecParametersParametersValue::Number(_)
+                | RtpCodecParametersParametersValue::Double(_) => {
+                    // Good
+                }
+                RtpCodecParametersParametersValue::String(string) => {
+                    return Err(RtpParametersError::InvalidAptParameter(string.clone()));
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates [`RtpHeaderExtensionParameters`]. It sets `encrypt` to `false` if unset.
+fn validate_and_normalize_rtp_header_extension_parameters(
+    ext: &mut RtpHeaderExtensionParameters,
+) -> Result<(), RtpParametersError> {
+    ext.encrypt.get_or_insert(false);
+
+    for (key, value) in ext.parameters.iter() {
+        // The worker stores integer values in 32 bit signed integers.
+        if let RtpCodecParametersParametersValue::Number(number) = value {
+            if i32::try_from(*number).is_err() {
+                return Err(RtpParametersError::IntegerParameterOutOfRange {
+                    key: key.clone(),
+                    value: *number,
+                });
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates [`RtpEncodingParameters`]. It sets `dtx` to `false` if unset.
+fn validate_and_normalize_rtp_encoding_parameters(encoding: &mut RtpEncodingParameters) {
+    encoding.dtx.get_or_insert(false);
+}
+
+/// Validates [`RtcpParameters`]. It sets `reduced_size` to `true` if unset.
+fn validate_and_normalize_rtcp_parameters(rtcp: &mut RtcpParameters) {
+    rtcp.reduced_size.get_or_insert(true);
 }

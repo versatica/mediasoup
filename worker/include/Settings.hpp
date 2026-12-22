@@ -3,40 +3,20 @@
 
 #include "common.hpp"
 #include "channel/ChannelRequest.hpp"
-#include "LogLevel.hpp"
-#include <ankerl/unordered_dense.h>
+#include "WorkerTypes.hpp"
 #include <string>
 #include <vector>
 
 class Settings
 {
 public:
-	struct LogTags
-	{
-		bool info{ false };
-		bool ice{ false };
-		bool dtls{ false };
-		bool rtp{ false };
-		bool srtp{ false };
-		bool rtcp{ false };
-		bool rtx{ false };
-		bool bwe{ false };
-		bool score{ false };
-		bool simulcast{ false };
-		bool svc{ false };
-		bool codec{ false };
-		bool sctp{ false };
-		bool message{ false };
-	};
-
-public:
 	/**
 	 * Struct with the configuration.
 	 */
 	struct Configuration
 	{
-		LogLevel logLevel{ LogLevel::LOG_ERROR };
-		LogTags logTags;
+		Types::LogLevel logLevel{ Types::LogLevel::LOG_ERROR };
+		Types::LogTags logTags;
 		uint16_t rtcMinPort{ 10000 };
 		uint16_t rtcMaxPort{ 59999 };
 		std::string dtlsCertificateFile;
@@ -59,10 +39,6 @@ private:
 
 public:
 	static thread_local Configuration configuration;
-
-private:
-	static const ankerl::unordered_dense::map<std::string, LogLevel> String2LogLevel;
-	static const ankerl::unordered_dense::map<LogLevel, std::string> LogLevel2String;
 };
 
 #endif

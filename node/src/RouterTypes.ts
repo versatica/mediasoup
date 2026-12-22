@@ -1,22 +1,17 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
+import type { TransportListenInfo, Transport } from './TransportTypes';
 import type {
-	Transport,
-	TransportListenInfo,
-	TransportListenIp,
-	SctpZeroChecksum,
-} from './TransportTypes';
-import type {
-	WebRtcTransport,
 	WebRtcTransportOptions,
+	WebRtcTransport,
 } from './WebRtcTransportTypes';
 import type {
-	PlainTransport,
 	PlainTransportOptions,
+	PlainTransport,
 } from './PlainTransportTypes';
-import type { PipeTransport, PipeTransportOptions } from './PipeTransportTypes';
+import type { PipeTransportOptions, PipeTransport } from './PipeTransportTypes';
 import type {
-	DirectTransport,
 	DirectTransportOptions,
+	DirectTransport,
 } from './DirectTransportTypes';
 import type { Producer } from './ProducerTypes';
 import type { Consumer } from './ConsumerTypes';
@@ -24,18 +19,16 @@ import type { DataProducer } from './DataProducerTypes';
 import type { DataConsumer } from './DataConsumerTypes';
 import type { RtpObserver } from './RtpObserverTypes';
 import type {
-	ActiveSpeakerObserver,
 	ActiveSpeakerObserverOptions,
+	ActiveSpeakerObserver,
 } from './ActiveSpeakerObserverTypes';
 import type {
-	AudioLevelObserver,
 	AudioLevelObserverOptions,
+	AudioLevelObserver,
 } from './AudioLevelObserverTypes';
-import type {
-	RtpCapabilities,
-	RouterRtpCodecCapability,
-} from './rtpParametersTypes';
-import type { Either, AppData } from './types';
+import type { RouterRtpCodecCapability, RtpCapabilities } from './rtpTypes';
+import type { SctpZeroChecksum } from './sctpTypes';
+import type { AppData } from './types';
 
 export type RouterOptions<RouterAppData extends AppData = AppData> = {
 	/**
@@ -74,6 +67,12 @@ export type PipeToRouterOptions = {
 	 *   same worker (if so, `pipeToRouter()` with throw).
 	 */
 	keepId?: boolean;
+
+	/**
+	 * Listening info used in the PipeTransport pair. Default
+	 * `{ protocol: 'udp', ip: '127.0.0.1' }`.
+	 */
+	listenInfo?: TransportListenInfo;
 
 	/**
 	 * Create a SCTP association. Default true.
@@ -137,19 +136,6 @@ export type PipeToRouterOptions = {
 	 * Enable SRTP.
 	 */
 	enableSrtp?: boolean;
-} & PipeToRouterListen;
-
-type PipeToRouterListen = Either<PipeToRouterListenInfo, PipeToRouterListenIp>;
-
-type PipeToRouterListenInfo = {
-	listenInfo: TransportListenInfo;
-};
-
-type PipeToRouterListenIp = {
-	/**
-	 * IP used in the PipeTransport pair. Default '127.0.0.1'.
-	 */
-	listenIp?: TransportListenIp | string;
 };
 
 export type PipeToRouterResult = {

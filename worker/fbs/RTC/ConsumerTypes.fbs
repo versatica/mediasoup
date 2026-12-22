@@ -1,0 +1,15 @@
+namespace FBS.RTC.ConsumerTypes;
+
+enum TraceEventType: uint8 {
+    KEYFRAME = 0,
+    FIR,
+    NACK,
+    PLI,
+    RTP
+}
+
+// NOTE (windows): IN|OUT are macros defined in windef.h.
+enum TraceDirection: uint8 {
+    DIRECTION_IN = 0,
+    DIRECTION_OUT
+}

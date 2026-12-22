@@ -1,0 +1,21 @@
+include "ChannelNotification.fbs";
+include "ChannelRequest.fbs";
+
+namespace FBS.Channel;
+
+table ChannelSocketLog {
+    data: string (required);
+}
+
+union ChannelSocketMessageBody {
+    ChannelRequest: ChannelRequest,
+    ChannelRequestResponse: ChannelRequestResponse,
+    ChannelNotification: ChannelNotification,
+    ChannelSocketLog: ChannelSocketLog
+}
+
+table ChannelSocketMessage {
+    data: ChannelSocketMessageBody (required);
+}
+
+root_type ChannelSocketMessage;

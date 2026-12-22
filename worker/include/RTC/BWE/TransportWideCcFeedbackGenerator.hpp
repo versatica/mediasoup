@@ -6,7 +6,7 @@
 #include "RTC/Consts.hpp"
 #include "RTC/RTCP/packet/TransportWideCcPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RateCalculator.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/SeqManager.hpp"
 #include "SharedInterface.hpp"
 #include <map>
@@ -153,7 +153,7 @@ namespace RTC
 			/**
 			 * Bitrate coming in, which is what decides how often feedback is emitted.
 			 */
-			RTC::RtpDataCounter incomingDataCounter;
+			RTC::RTP::RtpRateCalculator incomingDataCounter;
 			/**
 			 * How often feedback is emitted (ms).
 			 */

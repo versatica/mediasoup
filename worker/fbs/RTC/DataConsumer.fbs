@@ -1,0 +1,102 @@
+include "DataConsumerTypes.fbs";
+include "SCTP/SctpTypes.fbs";
+
+namespace FBS.RTC;
+
+table DataConsumerDump {
+    id: string (required);
+    data_producer_id: string (required);
+    type: FBS.RTC.DataConsumerTypes.Type;
+    sctp_stream_parameters: FBS.RTC.SCTP.Types.SctpStreamParameters;
+    label: string (required);
+    protocol: string (required);
+    buffered_amount: uint32;
+    buffered_amount_low_threshold: uint32;
+    paused: bool;
+    data_producer_paused: bool;
+    subchannels: [uint16] (required);
+}
+
+table DataConsumerStats {
+    id: string (required);
+    timestamp: int64;
+    label: string (required);
+    protocol: string (required);
+    sctp_stream_id: uint16 = null;
+    sctp_state: FBS.RTC.SCTP.Types.SctpState = null;
+    messages_sent: uint64;
+    bytes_sent: uint64;
+    buffered_amount: uint32;
+}
+
+// Requests to Worker.
+
+table DataConsumerDumpRequest {}
+
+table DataConsumerGetStatsRequest {}
+
+table DataConsumerPauseRequest {}
+
+table DataConsumerResumeRequest {}
+
+table DataConsumerGetBufferedAmountRequest {}
+
+table DataConsumerGetBufferedAmountResponse {
+    buffered_amount: uint32;
+}
+
+table DataConsumerSetBufferedAmountLowThresholdRequest {
+    threshold: uint32;
+}
+
+table DataConsumerSendRequest {
+    ppid: uint32;
+    data: [uint8] (required);
+}
+
+table DataConsumerSendResponse {
+    buffered_amount: uint32;
+}
+
+table DataConsumerSetSubchannelsRequest {
+    subchannels: [uint16] (required);
+}
+
+table DataConsumerSetSubchannelsResponse {
+    subchannels: [uint16] (required);
+}
+
+table DataConsumerAddSubchannelRequest {
+    subchannel: uint16;
+}
+
+table DataConsumerAddSubchannelResponse {
+    subchannels: [uint16] (required);
+}
+
+table DataConsumerRemoveSubchannelRequest {
+    subchannel: uint16;
+}
+
+table DataConsumerRemoveSubchannelResponse {
+    subchannels: [uint16] (required);
+}
+
+// Notifications from Worker.
+
+table DataConsumerBufferedAmountLowNotification {
+    buffered_amount: uint32;
+}
+
+table DataConsumerSctpSendBufferFullNotification {}
+
+table DataConsumerDataProducerPauseNotification {}
+
+table DataConsumerDataProducerResumeNotification {}
+
+table DataConsumerDataProducerCloseNotification {}
+
+table DataConsumerMessageNotification {
+    ppid: uint32;
+    data: [uint8] (required);
+}

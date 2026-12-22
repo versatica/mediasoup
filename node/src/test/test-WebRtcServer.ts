@@ -3,10 +3,10 @@ import { pickPort } from 'pick-port';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerImpl } from '../Worker';
-import type { WorkerEvents, WebRtcServerEvents } from '../types';
 import type { WebRtcServerImpl } from '../WebRtcServer';
 import type { RouterImpl } from '../Router';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents, WebRtcServerEvents } from '../types';
 
 type TestContext = {
 	worker?: mediasoup.types.Worker;
@@ -67,8 +67,8 @@ test('worker.createWebRtcServer() succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -135,8 +135,8 @@ test('worker.createWebRtcServer() with portRange succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -190,8 +190,8 @@ test('worker.createWebRtcServer() without specifying port/portRange succeeds', a
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -438,13 +438,11 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and transport is
 	expect(iceCandidates.length).toBe(2);
 
 	expect(iceCandidates[0]!.address).toBe('media1.foo.org');
-	expect(iceCandidates[0]!.ip).toBe('media1.foo.org');
 	expect(iceCandidates[0]!.port).toBe(port2);
 	expect(iceCandidates[0]!.protocol).toBe('tcp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBe('passive');
 	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.port).toBe(port2);
 	expect(iceCandidates[1]!.protocol).toBe('tcp');
 	expect(iceCandidates[1]!.type).toBe('host');
@@ -545,12 +543,12 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 	const iceCandidates = transport.iceCandidates;
 
 	expect(iceCandidates.length).toBe(2);
-	expect(iceCandidates[0]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[0]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[0]!.port).toBe(port1);
 	expect(iceCandidates[0]!.protocol).toBe('udp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBeUndefined();
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.port).toBe(port2);
 	expect(iceCandidates[1]!.protocol).toBe('tcp');
 	expect(iceCandidates[1]!.type).toBe('host');
@@ -620,8 +618,8 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [],
 		routerIds: [router.id],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [router.id],
 			channelNotificationHandlers: [],

@@ -67,7 +67,7 @@ namespace RTC
 	}
 
 	uv_handle_t* PortManager::Bind(
-	  Protocol protocol, std::string& ip, uint16_t port, const RTC::Transport::SocketFlags& flags)
+	  Protocol protocol, std::string& ip, uint16_t port, const RTC::TransportTypes::SocketFlags& flags)
 	{
 		MS_TRACE();
 
@@ -264,7 +264,7 @@ namespace RTC
 	  std::string& ip,
 	  uint16_t minPort,
 	  uint16_t maxPort,
-	  const RTC::Transport::SocketFlags& flags,
+	  const RTC::TransportTypes::SocketFlags& flags,
 	  PortRangeKey& key)
 	{
 		MS_TRACE();
@@ -690,7 +690,7 @@ namespace RTC
 	}
 
 	uint8_t PortManager::ConvertSocketFlags(
-	  const RTC::Transport::SocketFlags& flags, Protocol protocol, int family)
+	  const RTC::TransportTypes::SocketFlags& flags, Protocol protocol, int family)
 	{
 		MS_TRACE();
 

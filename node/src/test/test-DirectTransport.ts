@@ -1,8 +1,8 @@
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { DirectTransportEvents } from '../DirectTransportTypes';
-import type { WorkerEvents } from '../types';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents } from '../types';
 
 type TestContext = {
 	worker?: mediasoup.types.Worker;
@@ -53,7 +53,7 @@ test('router.createDirectTransport() succeeds', async () => {
 	expect(dump.consumerIds).toEqual([]);
 	expect(dump.dataProducerIds).toEqual([]);
 	expect(dump.dataConsumerIds).toEqual([]);
-	expect(dump.recvRtpHeaderExtensions).toBeDefined();
+	expect(dump.recvRtpExtensionMapping).toBeDefined();
 	expect(typeof dump.rtpListener).toBe('object');
 
 	directTransport.close();
@@ -65,25 +65,29 @@ test('directTransport.getStats() succeeds', async () => {
 
 	const stats = await directTransport.getStats();
 
-	expect(Array.isArray(stats)).toBe(true);
-	expect(stats.length).toBe(1);
-	expect(stats[0]!.type).toBe('direct-transport');
-	expect(stats[0]!.transportId).toBe(directTransport.id);
-	expect(typeof stats[0]!.timestamp).toBe('number');
-	expect(stats[0]!.bytesReceived).toBe(0);
-	expect(stats[0]!.recvBitrate).toBe(0);
-	expect(stats[0]!.bytesSent).toBe(0);
-	expect(stats[0]!.sendBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesReceived).toBe(0);
-	expect(stats[0]!.rtpRecvBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesSent).toBe(0);
-	expect(stats[0]!.rtpSendBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesReceived).toBe(0);
-	expect(stats[0]!.rtxRecvBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesSent).toBe(0);
-	expect(stats[0]!.rtxSendBitrate).toBe(0);
-	expect(stats[0]!.probationBytesSent).toBe(0);
-	expect(stats[0]!.probationSendBitrate).toBe(0);
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${directTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+		},
+	]);
 }, 2000);
 
 test('directTransport.connect() succeeds', async () => {
@@ -211,9 +215,11 @@ test('dataProducer.send() succeeds', async () => {
 	expect(numReceivedMessages).toBe(expectedReceivedNumMessages);
 	expect(recvMessageBytes).toBe(effectivelySentMessageBytes);
 
-	await expect(dataProducer.getStats()).resolves.toMatchObject([
+	await expect(dataProducer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-producer',
+			timestamp: expect.any(Number),
 			label: dataProducer.label,
 			protocol: dataProducer.protocol,
 			messagesReceived: numMessages,
@@ -221,13 +227,16 @@ test('dataProducer.send() succeeds', async () => {
 		},
 	]);
 
-	await expect(dataConsumer.getStats()).resolves.toMatchObject([
+	await expect(dataConsumer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: dataConsumer.label,
 			protocol: dataConsumer.protocol,
 			messagesSent: expectedReceivedNumMessages,
 			bytesSent: recvMessageBytes,
+			bufferedAmount: 0,
 		},
 	]);
 }, 5000);
@@ -369,6 +378,34 @@ test('dataProducer.send() with subchannels succeeds', async () => {
 		expect(['dc1'].includes(message)).toBe(false);
 	}
 }, 5000);
+
+test('dataProducer.send() with wrong subchannels throws TypeError', async () => {
+	const directTransport = await ctx.router!.createDirectTransport();
+	const dataProducer = await directTransport.produceData();
+
+	expect(() =>
+		dataProducer.send('foo', /* ppid */ undefined, /* subchannels */ [1, 65536])
+	).toThrow(TypeError);
+
+	expect(() =>
+		dataProducer.send(
+			'foo',
+			/* ppid */ undefined,
+			/* subchannels */ undefined,
+			/* requiredSubchannel */ -1
+		)
+	).toThrow(TypeError);
+
+	expect(() =>
+		dataProducer.send(
+			'foo',
+			/* ppid */ undefined,
+			/* subchannels */ undefined,
+			/* requiredSubchannel */ undefined,
+			/* ignoredSubchannel */ 65536
+		)
+	).toThrow(TypeError);
+}, 2000);
 
 test('directTransport.produce() removes BWE stuff from RTP parameters', async () => {
 	const router = await ctx.worker!.createRouter({

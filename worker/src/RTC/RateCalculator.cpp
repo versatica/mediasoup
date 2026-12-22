@@ -278,16 +278,4 @@ namespace RTC
 
 		return true;
 	}
-
-	void RtpDataCounter::Update(const RTC::RTP::Packet* packet)
-	{
-		MS_TRACE();
-
-		this->packets++;
-
-		if (!this->ignorePaddingOnlyPackets || packet->GetPayloadLength() > 0)
-		{
-			this->rate.Update(packet->GetLength(), this->shared->GetTimeMs());
-		}
-	}
 } // namespace RTC

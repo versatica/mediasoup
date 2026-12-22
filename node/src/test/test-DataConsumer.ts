@@ -1,7 +1,7 @@
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, DataConsumerEvents } from '../types';
 import { NotFoundError } from '../errors';
+import type { WorkerEvents, DataConsumerEvents } from '../types';
 import * as utils from '../utils';
 
 type TestContext = {
@@ -32,11 +32,11 @@ beforeEach(async () => {
 	ctx.worker = await mediasoup.createWorker();
 	ctx.router = await ctx.worker.createRouter();
 	ctx.webRtcTransport1 = await ctx.router.createWebRtcTransport({
-		listenIps: ['127.0.0.1'],
+		listenInfos: [{ protocol: 'udp', ip: '127.0.0.1' }],
 		enableSctp: true,
 	});
 	ctx.webRtcTransport2 = await ctx.router.createWebRtcTransport({
-		listenIps: ['127.0.0.1'],
+		listenInfos: [{ protocol: 'udp', ip: '127.0.0.1' }],
 		enableSctp: true,
 	});
 	ctx.directTransport = await ctx.router.createDirectTransport();
@@ -65,9 +65,8 @@ test('transport.consumeData() succeeds', async () => {
 	const dataConsumer = await ctx.webRtcTransport2!.consumeData({
 		dataProducerId: ctx.sctpDataProducer!.id,
 		maxPacketLifeTime: 4000,
-		// Valid values are 0...65535 so others and duplicated ones will be
-		// discarded.
-		subchannels: [0, 1, 1, 1, 2, 65535, 65536, 65537, 100],
+		// Duplicated values will be discarded.
+		subchannels: [0, 1, 1, 1, 2, 65535, 100],
 		appData: { baz: 'LOL' },
 	});
 
@@ -85,6 +84,7 @@ test('transport.consumeData() succeeds', async () => {
 	expect(dataConsumer.label).toBe('foo');
 	expect(dataConsumer.protocol).toBe('bar');
 	expect(dataConsumer.paused).toBe(false);
+	expect(dataConsumer.subchannels).toHaveLength(5);
 	expect(dataConsumer.subchannels).toEqual(
 		expect.arrayContaining([0, 1, 2, 100, 65535])
 	);
@@ -134,9 +134,8 @@ test('dataConsumer.dump() succeeds', async () => {
 	const dataConsumer = await ctx.webRtcTransport2!.consumeData({
 		dataProducerId: ctx.sctpDataProducer!.id,
 		ordered: true,
-		// Valid values are 0...65535 so others and duplicated ones will be
-		// discarded.
-		subchannels: [0, 1, 1, 1, 2, 65535, 65536, 65537, 100],
+		// Duplicated values will be discarded.
+		subchannels: [0, 1, 1, 1, 2, 65535, 100],
 		appData: { baz: 'LOL' },
 	});
 
@@ -156,6 +155,7 @@ test('dataConsumer.dump() succeeds', async () => {
 	expect(dump.protocol).toBe('bar');
 	expect(dump.paused).toBe(false);
 	expect(dump.dataProducerPaused).toBe(false);
+	expect(dump.subchannels).toHaveLength(5);
 	expect(dump.subchannels).toEqual(
 		expect.arrayContaining([0, 1, 2, 100, 65535])
 	);
@@ -169,13 +169,18 @@ test('dataConsumer.getStats() succeeds', async () => {
 		dataProducerId: ctx.sctpDataProducer!.id,
 	});
 
-	await expect(dataConsumer.getStats()).resolves.toMatchObject([
+	await expect(dataConsumer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: dataConsumer.label,
 			protocol: dataConsumer.protocol,
+			sctpStreamId: dataConsumer.sctpStreamParameters!.streamId,
+			sctpState: ctx.webRtcTransport2!.sctpState,
 			messagesSent: 0,
 			bytesSent: 0,
+			bufferedAmount: 0,
 		},
 	]);
 }, 2000);
@@ -185,11 +190,38 @@ test('dataConsumer.setSubchannels() succeeds', async () => {
 		dataProducerId: ctx.sctpDataProducer!.id,
 	});
 
-	await dataConsumer.setSubchannels([999, 999, 998, 65536]);
+	await dataConsumer.setSubchannels([999, 999, 998]);
 
-	expect(dataConsumer.subchannels).toEqual(
-		expect.arrayContaining([0, 998, 999])
+	expect(dataConsumer.subchannels).toHaveLength(2);
+	expect(dataConsumer.subchannels).toEqual(expect.arrayContaining([998, 999]));
+}, 2000);
+
+test('DataConsumer methods with wrong subchannels reject with TypeError', async () => {
+	await expect(
+		ctx.webRtcTransport2!.consumeData({
+			dataProducerId: ctx.sctpDataProducer!.id,
+			subchannels: [1, 65536],
+		})
+	).rejects.toThrow(TypeError);
+
+	const dataConsumer = await ctx.webRtcTransport2!.consumeData({
+		dataProducerId: ctx.sctpDataProducer!.id,
+		subchannels: [1],
+	});
+
+	await expect(dataConsumer.setSubchannels([2, 65536])).rejects.toThrow(
+		TypeError
 	);
+
+	await expect(dataConsumer.setSubchannels([2, -1])).rejects.toThrow(TypeError);
+
+	await expect(dataConsumer.addSubchannel(65536)).rejects.toThrow(TypeError);
+
+	await expect(dataConsumer.addSubchannel(1.5)).rejects.toThrow(TypeError);
+
+	await expect(dataConsumer.removeSubchannel(65536)).rejects.toThrow(TypeError);
+
+	expect(dataConsumer.subchannels).toEqual([1]);
 }, 2000);
 
 test('dataConsumer.addSubchannel() and .removeSubchannel() succeed', async () => {
@@ -201,19 +233,22 @@ test('dataConsumer.addSubchannel() and .removeSubchannel() succeed', async () =>
 	expect(dataConsumer.subchannels).toEqual([]);
 
 	await dataConsumer.addSubchannel(5);
-	expect(dataConsumer.subchannels).toEqual(expect.arrayContaining([5]));
+	expect(dataConsumer.subchannels).toEqual([5]);
 
 	await dataConsumer.addSubchannel(10);
+	expect(dataConsumer.subchannels).toHaveLength(2);
 	expect(dataConsumer.subchannels).toEqual(expect.arrayContaining([5, 10]));
 
 	await dataConsumer.addSubchannel(5);
+	expect(dataConsumer.subchannels).toHaveLength(2);
 	expect(dataConsumer.subchannels).toEqual(expect.arrayContaining([5, 10]));
 
 	await dataConsumer.removeSubchannel(666);
+	expect(dataConsumer.subchannels).toHaveLength(2);
 	expect(dataConsumer.subchannels).toEqual(expect.arrayContaining([5, 10]));
 
 	await dataConsumer.removeSubchannel(5);
-	expect(dataConsumer.subchannels).toEqual(expect.arrayContaining([10]));
+	expect(dataConsumer.subchannels).toEqual([10]);
 
 	await dataConsumer.setSubchannels([]);
 	expect(dataConsumer.subchannels).toEqual([]);
@@ -322,6 +357,7 @@ test('dataConsumer.dump() consuming from a direct DataProducer succeeds', async 
 	expect(dump.protocol).toBe('');
 	expect(dump.paused).toBe(false);
 	expect(dump.dataProducerPaused).toBe(false);
+	expect(dump.subchannels).toHaveLength(2);
 	expect(dump.subchannels).toEqual(expect.arrayContaining([0, 1]));
 }, 2000);
 
@@ -381,13 +417,16 @@ test('dataConsumer.getStats() on a DirectTransport succeeds', async () => {
 		dataProducerId: ctx.sctpDataProducer!.id,
 	});
 
-	await expect(dataConsumer.getStats()).resolves.toMatchObject([
+	await expect(dataConsumer.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: dataConsumer.label,
 			protocol: dataConsumer.protocol,
 			messagesSent: 0,
 			bytesSent: 0,
+			bufferedAmount: 0,
 		},
 	]);
 }, 2000);
@@ -447,8 +486,11 @@ test('dataProducer.pause() and resume() emit events', async () => {
 	const promises = [];
 	const events: string[] = [];
 
-	dataConsumer.observer.once('resume', () => {
-		events.push('resume');
+	const resumePromise: Promise<void> = new Promise(resolve => {
+		dataConsumer.observer.once('resume', () => {
+			events.push('resume');
+			resolve();
+		});
 	});
 
 	dataConsumer.observer.once('pause', () => {
@@ -460,8 +502,8 @@ test('dataProducer.pause() and resume() emit events', async () => {
 
 	await Promise.all(promises);
 
-	// Must also wait a bit for the corresponding events in the data consumer.
-	await new Promise(resolve => setTimeout(resolve, 100));
+	// Must also wait for the corresponding events in the data consumer.
+	await resumePromise;
 
 	expect(events).toEqual(['pause', 'resume']);
 	expect(dataConsumer.paused).toBe(false);

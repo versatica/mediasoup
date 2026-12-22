@@ -5,7 +5,7 @@
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy()
@@ -92,7 +92,7 @@ SCENARIO("AV1 payload descriptor", "[rtp][codecs][av1]")
 SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR) };
 
 	// Key frame of an L3T3_KEY stream captured from Chrome. Its contents do not
 	// matter here beyond being a descriptor that parses.
@@ -125,7 +125,7 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 		std::memcpy(value, KeyFrameData, sizeof(KeyFrameData));
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, static_cast<uint8_t>(sizeof(KeyFrameData)),
 			 value }
 		};
@@ -177,20 +177,18 @@ SCENARIO("process AV1 RTP packet", "[rtp][codecs][av1]")
 	// chooses its spatial layer and its target spatial layer is never set.
 	SECTION("a simulcast Consumer filters no spatial layer")
 	{
-		RTC::RTP::RtpCodecMimeType mimeType;
-
-		mimeType.SetMimeType("video/AV1");
+		const RTC::RTP::Types::RtpCodecMimeType mimeType("video/AV1");
 
 		REQUIRE(
 		  RTC::RTP::Codecs::Tools::IsValidTypeForCodec(
-		    RTC::RTP::RtpParameters::Type::SIMULCAST, mimeType));
+		    RTC::RTP::Types::RtpParametersType::SIMULCAST, mimeType));
 
 		uint8_t value[RTC::Consts::TwoByteRtpExtensionMaxLength]{};
 
 		std::memcpy(value, KeyFrameData, sizeof(KeyFrameData));
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, static_cast<uint8_t>(sizeof(KeyFrameData)),
 			 value }
 		};

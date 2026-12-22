@@ -3,19 +3,20 @@ import { pickPort } from 'pick-port';
 import * as flatbuffers from 'flatbuffers';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, WebRtcTransportEvents } from '../types';
-import type { WebRtcTransportImpl } from '../WebRtcTransport';
 import type { TransportTuple } from '../TransportTypes';
-import { serializeProtocol } from '../Transport';
+import type { WebRtcTransportImpl } from '../WebRtcTransport';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents, WebRtcTransportEvents } from '../types';
 import * as utils from '../utils';
-import {
-	Notification,
-	Body as NotificationBody,
-	Event,
-} from '../fbs/notification';
-import * as FbsTransport from '../fbs/transport';
-import * as FbsWebRtcTransport from '../fbs/web-rtc-transport';
+import { transportProtocolToFbs } from '../fbsConversions';
+import { ChannelNotification as FbsChannelNotification } from '../fbs/channel/channel-notification';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from '../fbs/channel/channel-notification-body';
+import { DtlsState as FbsDtlsState } from '../fbs/rtc/dtls/types/dtls-state';
+import { IceState as FbsIceState } from '../fbs/rtc/ice/types/ice-state';
+import { TransportTupleT as FbsTransportTupleT } from '../fbs/rtc/transport-tuple';
+import { WebRtcTransportDtlsStateChangeNotificationT as FbsWebRtcTransportDtlsStateChangeNotificationT } from '../fbs/rtc/web-rtc-transport-dtls-state-change-notification';
+import { WebRtcTransportIceSelectedTupleChangeNotificationT as FbsWebRtcTransportIceSelectedTupleChangeNotificationT } from '../fbs/rtc/web-rtc-transport-ice-selected-tuple-change-notification';
+import { WebRtcTransportIceStateChangeNotificationT as FbsWebRtcTransportIceStateChangeNotificationT } from '../fbs/rtc/web-rtc-transport-ice-state-change-notification';
 
 type TestContext = {
 	mediaCodecs: mediasoup.types.RouterRtpCodecCapability[];
@@ -154,31 +155,31 @@ test('router.createWebRtcTransport() succeeds', async () => {
 
 	const iceCandidates = webRtcTransport.iceCandidates;
 
-	expect(iceCandidates[0]!.ip).toBe('9.9.9.1');
+	expect(iceCandidates[0]!.address).toBe('9.9.9.1');
 	expect(iceCandidates[0]!.protocol).toBe('udp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBeUndefined();
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.protocol).toBe('udp');
 	expect(iceCandidates[1]!.type).toBe('host');
 	expect(iceCandidates[1]!.tcpType).toBeUndefined();
-	expect(iceCandidates[2]!.ip).toBe('9.9.9.1');
+	expect(iceCandidates[2]!.address).toBe('9.9.9.1');
 	expect(iceCandidates[2]!.protocol).toBe('tcp');
 	expect(iceCandidates[2]!.type).toBe('host');
 	expect(iceCandidates[2]!.tcpType).toBe('passive');
-	expect(iceCandidates[3]!.ip).toBe('foo1.bar.org');
+	expect(iceCandidates[3]!.address).toBe('foo1.bar.org');
 	expect(iceCandidates[3]!.protocol).toBe('udp');
 	expect(iceCandidates[3]!.type).toBe('host');
 	expect(iceCandidates[3]!.tcpType).toBeUndefined();
-	expect(iceCandidates[4]!.ip).toBe('foo2.bar.org');
+	expect(iceCandidates[4]!.address).toBe('foo2.bar.org');
 	expect(iceCandidates[4]!.protocol).toBe('tcp');
 	expect(iceCandidates[4]!.type).toBe('host');
 	expect(iceCandidates[4]!.tcpType).toBe('passive');
-	expect(iceCandidates[5]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[5]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[5]!.protocol).toBe('udp');
 	expect(iceCandidates[5]!.type).toBe('host');
 	expect(iceCandidates[5]!.tcpType).toBeUndefined();
-	expect(iceCandidates[6]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[6]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[6]!.protocol).toBe('tcp');
 	expect(iceCandidates[6]!.type).toBe('host');
 	expect(iceCandidates[6]!.tcpType).toBe('passive');
@@ -230,39 +231,12 @@ test('router.createWebRtcTransport() succeeds', async () => {
 		negotiatedMaxOutboundStreams: 0,
 		negotiatedMaxInboundStreams: 0,
 	});
-	expect(dump.recvRtpHeaderExtensions).toBeDefined();
+	expect(dump.recvRtpExtensionMapping).toBeDefined();
 	expect(typeof dump.rtpListener).toBe('object');
 
 	webRtcTransport.close();
 
 	expect(webRtcTransport.closed).toBe(true);
-}, 2000);
-
-test('router.createWebRtcTransport() with deprecated listenIps succeeds', async () => {
-	const webRtcTransport = await ctx.router!.createWebRtcTransport({
-		listenIps: [{ ip: '127.0.0.1', announcedIp: undefined }],
-		enableUdp: true,
-		enableTcp: true,
-		preferUdp: false,
-		initialAvailableOutgoingBitrate: 1000000,
-	});
-
-	expect(Array.isArray(webRtcTransport.iceCandidates)).toBe(true);
-	expect(webRtcTransport.iceCandidates.length).toBe(2);
-
-	const iceCandidates = webRtcTransport.iceCandidates;
-
-	expect(iceCandidates[0]!.ip).toBe('127.0.0.1');
-	expect(iceCandidates[0]!.protocol).toBe('udp');
-	expect(iceCandidates[0]!.type).toBe('host');
-	expect(iceCandidates[0]!.tcpType).toBeUndefined();
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
-	expect(iceCandidates[1]!.protocol).toBe('tcp');
-	expect(iceCandidates[1]!.type).toBe('host');
-	expect(iceCandidates[1]!.tcpType).toBe('passive');
-	expect(iceCandidates[0]!.priority).toBeGreaterThan(
-		iceCandidates[1]!.priority
-	);
 }, 2000);
 
 test('router.createWebRtcTransport() with fixed port succeeds', async () => {
@@ -293,7 +267,7 @@ test('router.createWebRtcTransport() with portRange succeeds', async () => {
 
 	const iceCandidate1 = webRtcTransport1.iceCandidates[0]!;
 
-	expect(iceCandidate1.ip).toBe('127.0.0.1');
+	expect(iceCandidate1.address).toBe('127.0.0.1');
 	expect(
 		iceCandidate1.port >= portRange.min && iceCandidate1.port <= portRange.max
 	).toBe(true);
@@ -305,9 +279,9 @@ test('router.createWebRtcTransport() with portRange succeeds', async () => {
 
 	const iceCandidate2 = webRtcTransport2.iceCandidates[0]!;
 
-	expect(iceCandidate2.ip).toBe('127.0.0.1');
+	expect(iceCandidate2.address).toBe('127.0.0.1');
 	expect(
-		iceCandidate1.port >= portRange.min && iceCandidate1.port <= portRange.max
+		iceCandidate2.port >= portRange.min && iceCandidate2.port <= portRange.max
 	).toBe(true);
 	expect(iceCandidate2.protocol).toBe('udp');
 
@@ -339,22 +313,12 @@ test('router.createWebRtcTransport() with wrong arguments rejects with TypeError
 
 	await expect(
 		// @ts-expect-error --- Testing purposes.
-		ctx.router!.createWebRtcTransport({ listenIps: [123] })
-	).rejects.toThrow(TypeError);
-
-	await expect(
-		// @ts-expect-error --- Testing purposes.
 		ctx.router!.createWebRtcTransport({ listenInfos: '127.0.0.1' })
 	).rejects.toThrow(TypeError);
 
 	await expect(
-		// @ts-expect-error --- Testing purposes.
-		ctx.router!.createWebRtcTransport({ listenIps: '127.0.0.1' })
-	).rejects.toThrow(TypeError);
-
-	await expect(
 		ctx.router!.createWebRtcTransport({
-			listenIps: ['127.0.0.1'],
+			listenInfos: [{ protocol: 'udp', ip: '127.0.0.1' }],
 			// @ts-expect-error --- Testing purposes.
 			appData: 'NOT-AN-OBJECT',
 		})
@@ -414,32 +378,56 @@ test('webRtcTransport.getStats() succeeds', async () => {
 	});
 
 	const stats = await webRtcTransport.getStats();
+	const certificateStats = stats.find(
+		(stat): stat is mediasoup.types.CertificateStats =>
+			stat.type === 'certificate'
+	);
 
-	expect(Array.isArray(stats)).toBe(true);
-	expect(stats.length).toBe(1);
-	expect(stats[0]!.type).toBe('webrtc-transport');
-	expect(stats[0]!.transportId).toBe(webRtcTransport.id);
-	expect(typeof stats[0]!.timestamp).toBe('number');
-	expect(stats[0]!.iceRole).toBe('controlled');
-	expect(stats[0]!.iceState).toBe('new');
-	expect(stats[0]!.dtlsState).toBe('new');
-	expect(stats[0]!.sctpState).toBeUndefined();
-	expect(stats[0]!.bytesReceived).toBe(0);
-	expect(stats[0]!.recvBitrate).toBe(0);
-	expect(stats[0]!.bytesSent).toBe(0);
-	expect(stats[0]!.sendBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesReceived).toBe(0);
-	expect(stats[0]!.rtpRecvBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesSent).toBe(0);
-	expect(stats[0]!.rtpSendBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesReceived).toBe(0);
-	expect(stats[0]!.rtxRecvBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesSent).toBe(0);
-	expect(stats[0]!.rtxSendBitrate).toBe(0);
-	expect(stats[0]!.probationBytesSent).toBe(0);
-	expect(stats[0]!.probationSendBitrate).toBe(0);
-	expect(stats[0]!.iceSelectedTuple).toBeUndefined();
-	expect(stats[0]!.maxIncomingBitrate).toBeUndefined();
+	expect(certificateStats).toBeDefined();
+
+	const fingerprintAlgorithm = certificateStats!.fingerprintAlgorithm;
+	const fingerprint = webRtcTransport.dtlsParameters.fingerprints.find(
+		dtlsFingerprint => dtlsFingerprint.algorithm === fingerprintAlgorithm
+	)!.value;
+
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${webRtcTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+			iceRole: 'controlled',
+			iceLocalUsernameFragment: webRtcTransport.iceParameters.usernameFragment,
+			iceState: 'new',
+			selectedTupleChanges: 0,
+			dtlsState: 'new',
+			dtlsRole: 'unknown',
+			localCertificateId: `certificate-${fingerprint}`,
+		},
+		{
+			id: `certificate-${fingerprint}`,
+			type: 'certificate',
+			timestamp: expect.any(Number),
+			fingerprint,
+			fingerprintAlgorithm,
+			base64Certificate: expect.any(String),
+		},
+	]);
 }, 2000);
 
 test('webRtcTransport.connect() succeeds', async () => {
@@ -880,27 +868,24 @@ test('WebRtcTransport events succeed', async () => {
 	// channel.
 	const builder = new flatbuffers.Builder();
 	const iceStateChangeNotification =
-		new FbsWebRtcTransport.IceStateChangeNotificationT(
-			FbsWebRtcTransport.IceState.COMPLETED
-		);
+		new FbsWebRtcTransportIceStateChangeNotificationT(FbsIceState.COMPLETED);
 
-	let notificationOffset = Notification.createNotification(
+	let notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(webRtcTransport.id),
-		Event.WEBRTCTRANSPORT_ICE_STATE_CHANGE,
-		NotificationBody.WebRtcTransport_IceStateChangeNotification,
+		FbsChannelNotificationBody.WebRtcTransportIceStateChange,
 		iceStateChangeNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	let notification = Notification.getRootAsNotification(
+	let notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
 	channel.emit(
 		webRtcTransport.id,
-		Event.WEBRTCTRANSPORT_ICE_STATE_CHANGE,
+		FbsChannelNotificationBody.WebRtcTransportIceStateChange,
 		notification
 	);
 
@@ -925,33 +910,32 @@ test('WebRtcTransport events succeed', async () => {
 
 	// Simulate a 'icestatechange' notification coming through the channel.
 	const iceSelectedTupleChangeNotification =
-		new FbsWebRtcTransport.IceSelectedTupleChangeNotificationT(
-			new FbsTransport.TupleT(
+		new FbsWebRtcTransportIceSelectedTupleChangeNotificationT(
+			new FbsTransportTupleT(
 				iceSelectedTuple.localAddress,
 				iceSelectedTuple.localPort,
 				iceSelectedTuple.remoteIp,
 				iceSelectedTuple.remotePort,
-				serializeProtocol(iceSelectedTuple.protocol)
+				transportProtocolToFbs(iceSelectedTuple.protocol)
 			)
 		);
 
-	notificationOffset = Notification.createNotification(
+	notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(webRtcTransport.id),
-		Event.WEBRTCTRANSPORT_ICE_SELECTED_TUPLE_CHANGE,
-		NotificationBody.WebRtcTransport_IceSelectedTupleChangeNotification,
+		FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange,
 		iceSelectedTupleChangeNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	notification = Notification.getRootAsNotification(
+	notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
 	channel.emit(
 		webRtcTransport.id,
-		Event.WEBRTCTRANSPORT_ICE_SELECTED_TUPLE_CHANGE,
+		FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange,
 		notification
 	);
 
@@ -967,27 +951,24 @@ test('WebRtcTransport events succeed', async () => {
 
 	// Simulate a 'dtlsstatechange' notification coming through the channel.
 	const dtlsStateChangeNotification =
-		new FbsWebRtcTransport.DtlsStateChangeNotificationT(
-			FbsWebRtcTransport.DtlsState.CONNECTING
-		);
+		new FbsWebRtcTransportDtlsStateChangeNotificationT(FbsDtlsState.CONNECTING);
 
-	notificationOffset = Notification.createNotification(
+	notificationOffset = FbsChannelNotification.createChannelNotification(
 		builder,
 		builder.createString(webRtcTransport.id),
-		Event.WEBRTCTRANSPORT_DTLS_STATE_CHANGE,
-		NotificationBody.WebRtcTransport_DtlsStateChangeNotification,
+		FbsChannelNotificationBody.WebRtcTransportDtlsStateChange,
 		dtlsStateChangeNotification.pack(builder)
 	);
 
 	builder.finish(notificationOffset);
 
-	notification = Notification.getRootAsNotification(
+	notification = FbsChannelNotification.getRootAsChannelNotification(
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
 	channel.emit(
 		webRtcTransport.id,
-		Event.WEBRTCTRANSPORT_DTLS_STATE_CHANGE,
+		FbsChannelNotificationBody.WebRtcTransportDtlsStateChange,
 		notification
 	);
 
@@ -1039,7 +1020,7 @@ test('WebRtcTransport methods reject if closed', async () => {
 
 test('WebRtcTransport emits "routerclose" if Router is closed', async () => {
 	const webRtcTransport = await ctx.router!.createWebRtcTransport({
-		listenIps: ['127.0.0.1'],
+		listenInfos: [{ protocol: 'udp', ip: '127.0.0.1' }],
 		enableSctp: true,
 	});
 
