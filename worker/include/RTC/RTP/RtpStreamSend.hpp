@@ -354,13 +354,6 @@ namespace RTC
 
 		private:
 			/**
-			 * Packets sent at last interval for score calculation.
-			 *
-			 * NOTE: As wide as the counter it snapshots, which does not wrap, so that
-			 * the difference against it stays exact however long the stream runs.
-			 */
-			uint64_t sentPriorScore{ 0 };
-			/**
 			 * Packets retransmitted at last interval for score calculation.
 			 */
 			uint64_t retransmittedPriorScore{ 0 };

@@ -848,15 +848,12 @@ namespace RTC
 
 			// Calculate the packets of this interval, which is what each counter has
 			// grown by since the previous score update.
-			const auto totalSentPackets          = this->mediaTransmissionCounter.GetPacketCount();
 			const auto totalRepairedPackets      = this->packetsRepaired;
 			const auto totalRetransmittedPackets = this->retransmissions.packetsCount;
-			const auto sentPackets               = totalSentPackets - this->sentPriorScore;
 			const auto retransmittedPackets = totalRetransmittedPackets - this->retransmittedPriorScore;
 
 			auto repairedPackets = totalRepairedPackets - this->repairedPriorScore;
 
-			this->sentPriorScore          = totalSentPackets;
 			this->repairedPriorScore      = totalRepairedPackets;
 			this->retransmittedPriorScore = totalRetransmittedPackets;
 
@@ -868,35 +865,39 @@ namespace RTC
 				return;
 			}
 
-			// We didn't send any packet.
-			if (sentPackets == 0)
+			// Packets sent in the part of the stream that the Receiver Report covers, the
+			// same part its loss is counted in. Packets still on their way are in neither.
+			// NOTE: `UpdateSendLoss()` never gives a negative count.
+			const auto expectedPackets = static_cast<uint64_t>(loss.value().expectedPackets);
+
+			// No packet was sent in that part of the stream.
+			if (expectedPackets == 0)
 			{
 				RTP::RtpStream::UpdateScore(10);
 
 				return;
 			}
 
-			// Number of packets lost in this interval, which is what this link really
-			// lost and not what the remote endpoint reported, since that one also
-			// counts the sequence numbers that were never sent.
+			// Packets that this link lost in that part of the stream. The sequence
+			// numbers that were never sent, which the remote endpoint also counts as
+			// lost, are already left out of it.
+			// NOTE: `UpdateSendLoss()` keeps it between zero and `expectedPackets`.
 			auto lostPackets = static_cast<uint64_t>(loss.value().lostPackets);
 
-			lostPackets     = std::min(lostPackets, sentPackets);
 			repairedPackets = std::min(repairedPackets, lostPackets);
 
 #if MS_LOG_DEV_LEVEL == 3
 			MS_DEBUG_TAG(
 			  score,
-			  "[totalSentPackets:%" PRIu64 ", totalLostPackets:%" PRIi32 ", totalRepairedPackets:%" PRIu64,
-			  totalSentPackets,
+			  "[totalLostPackets:%" PRIi32 ", totalRepairedPackets:%" PRIu64,
 			  this->packetsLost,
 			  totalRepairedPackets);
 
 			MS_DEBUG_TAG(
 			  score,
-			  "fixed values [sentPackets:%" PRIu64 ", lostPackets:%" PRIu64 ", repairedPackets:%" PRIu64
-			  ", retransmittedPackets:%" PRIu64,
-			  sentPackets,
+			  "fixed values [expectedPackets:%" PRIu64 ", lostPackets:%" PRIu64
+			  ", repairedPackets:%" PRIu64 ", retransmittedPackets:%" PRIu64,
+			  expectedPackets,
 			  lostPackets,
 			  repairedPackets,
 			  retransmittedPackets);
@@ -914,7 +915,7 @@ namespace RTC
 			if (HasRtx())
 			{
 				const auto repairedRatio =
-				  static_cast<float>(repairedPackets) / static_cast<float>(sentPackets);
+				  static_cast<float>(repairedPackets) / static_cast<float>(expectedPackets);
 
 				auto repairedWeight = std::pow(1 / (repairedRatio + 1), 4);
 
@@ -936,7 +937,7 @@ namespace RTC
 			}
 
 			const auto deliveredRatio =
-			  static_cast<float>(sentPackets - lostPackets) / static_cast<float>(sentPackets);
+			  static_cast<float>(expectedPackets - lostPackets) / static_cast<float>(expectedPackets);
 			const auto score = static_cast<uint8_t>(std::round(std::pow(deliveredRatio, 4) * 10));
 
 #if MS_LOG_DEV_LEVEL == 3

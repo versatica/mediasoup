@@ -16,6 +16,7 @@
   - **Breaking change:** Remove `rtcpMux` option from `router.createPlainTransport()`. RTCP goes in its own port if and only if `rtcpListenInfo` is given.
   - **Breaking change:** Remove deprecated `listenIp`/`listenIps` and `port` from `router.createWebRtcTransport()`, `router.createPlainTransport()` and `router.createPipeTransport()`, `TransportListenIp` type and deprecated `announcedIp` from `TransportListenInfo`.
   - **Breaking change:** Remove deprecated `localIp` from `TransportTuple`. Use `localAddress` instead.
+- Fix RTP stream score computation ([PR #XXXX](https://github.com/versatica/mediasoup/pull/XXXX)).
 
 ### 3.34.1
 

@@ -1154,10 +1154,11 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		rtpStream.ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
 
-		// Without discounting the repaired packets, 1 lost out of 21 received gives
-		// round((20 / 21)^4 * 10) = 8. The 2 repaired ones weigh
-		// (1 / (2 / 21 + 1))^4 each, which leaves no loss and gives 10.
-		REQUIRE(rtpStream.GetScore() == 10);
+		// Packet 7 is lost and 5 and 6 are repaired, so 3 packets did not arrive in
+		// time. The 2 repaired ones weigh (1 / (2 / 22 + 1))^4 each, so 1 packet
+		// counts as lost while 22 were expected, and the score is
+		// round((21 / 22)^4 * 10) = 8.
+		REQUIRE(rtpStream.GetScore() == 8);
 	}
 
 	SECTION("the score discounts the packets repaired by RTX, less so when they are retransmitted twice")
@@ -1209,11 +1210,11 @@ SCENARIO("RtpStreamRecv", "[rtp][rtpstream][rtpstreamrecv]")
 
 		rtpStream.ReceiveRtcpSenderReportPacket(senderReportPacket.get(), shared.GetTimeUs());
 
-		// The 2 repaired packets weigh (1 / (2 / 20 + 1))^4 each, halved since only 2
-		// of the 4 retransmissions repaired anything. That leaves 1 lost out of 20
-		// received and gives round(0.95^4 * 10) = 8. Counting only the copies that
-		// repair would leave no loss and give 10, and not discounting them at all
-		// would give round(0.9^4 * 10) = 7.
+		// The 2 repaired packets weigh (1 / (2 / 22 + 1))^4 each, halved since only 2
+		// of the 4 retransmissions repaired anything. So 1 packet counts as lost
+		// while 22 were expected, and the score is round((21 / 22)^4 * 10) = 8.
+		// Counting only the copies that repair would leave no loss and give 10, and
+		// not discounting them at all would give round((20 / 22)^4 * 10) = 7.
 		REQUIRE(rtpStream.GetScore() == 8);
 	}
 
