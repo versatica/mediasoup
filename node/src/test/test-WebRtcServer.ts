@@ -632,6 +632,48 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 	});
 }, 2000);
 
+test('WebRtcTransport with webRtcServer emits "routerclose" if Worker is closed', async () => {
+	const webRtcServer = await ctx.worker!.createWebRtcServer({
+		listenInfos: [
+			{
+				protocol: 'udp',
+				ip: '127.0.0.1',
+			},
+		],
+	});
+	const router = await ctx.worker!.createRouter();
+	const transport = await router.createWebRtcTransport({ webRtcServer });
+	const events: string[] = [];
+
+	transport.on('routerclose', () => {
+		events.push('transport routerclose');
+	});
+
+	transport.on('listenserverclose', () => {
+		events.push('transport listenserverclose');
+	});
+
+	router.on('workerclose', () => {
+		events.push('router workerclose');
+	});
+
+	webRtcServer.on('workerclose', () => {
+		events.push('webRtcServer workerclose');
+	});
+
+	const promise = enhancedOnce<WebRtcServerEvents>(webRtcServer, 'workerclose');
+
+	ctx.worker!.close();
+	await promise;
+
+	expect(transport.closed).toBe(true);
+	expect(events).toEqual([
+		'transport routerclose',
+		'router workerclose',
+		'webRtcServer workerclose',
+	]);
+}, 2000);
+
 test('WebRtcServer closes TCP connections that do not become an ICE tuple', async () => {
 	const port = await pickPort({
 		type: 'tcp',

@@ -396,3 +396,93 @@ fn create_webrtc_transport_with_webrtc_server_succeeds_and_webrtc_server_is_clos
         assert_eq!(router_dump.transport_ids, HashedSet::default());
     });
 }
+
+#[test]
+fn webrtc_transport_with_webrtc_server_gets_router_close_if_worker_is_closed() {
+    init();
+
+    future::block_on(async move {
+        let worker = create_worker().await;
+        let port = pick_unused_port().unwrap();
+
+        let webrtc_server = worker
+            .create_webrtc_server(WebRtcServerOptions::new(WebRtcServerListenInfos::new(
+                TransportListenInfo {
+                    protocol: TransportProtocol::Udp,
+                    ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                    announced_address: None,
+                    expose_internal_ip: None,
+                    port: Some(port),
+                    port_range: None,
+                    flags: None,
+                    send_buffer_size: None,
+                    recv_buffer_size: None,
+                    tcp_validation_timeout_ms: None,
+                },
+            )))
+            .await
+            .expect("Failed to create WebRTC server");
+
+        let router = worker
+            .create_router(RouterOptions::default())
+            .await
+            .expect("Failed to create router");
+
+        let transport = router
+            .create_webrtc_transport(WebRtcTransportOptions::new_with_server(webrtc_server.id()))
+            .await
+            .expect("Failed to create WebRTC transport");
+
+        let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+
+        let _handler = transport.on_router_close(Box::new({
+            let events = Arc::clone(&events);
+
+            move || {
+                events.lock().push("transport router_close");
+            }
+        }));
+        let _handler = transport.on_webrtc_server_close(Box::new({
+            let events = Arc::clone(&events);
+
+            move || {
+                events.lock().push("transport webrtc_server_close");
+            }
+        }));
+        let _handler = router.on_worker_close({
+            let events = Arc::clone(&events);
+
+            move || {
+                events.lock().push("router worker_close");
+            }
+        });
+
+        let (mut worker_close_tx, worker_close_rx) = async_oneshot::oneshot::<()>();
+
+        let _handler = webrtc_server.on_worker_close({
+            let events = Arc::clone(&events);
+
+            move || {
+                events.lock().push("webrtc_server worker_close");
+
+                let _ = worker_close_tx.send(());
+            }
+        });
+
+        worker.close();
+
+        worker_close_rx
+            .await
+            .expect("Failed to receive worker_close event");
+
+        assert!(transport.closed());
+        assert_eq!(
+            *events.lock(),
+            vec![
+                "transport router_close",
+                "router worker_close",
+                "webrtc_server worker_close"
+            ]
+        );
+    });
+}

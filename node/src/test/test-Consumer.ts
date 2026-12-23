@@ -1194,6 +1194,44 @@ test('producer.pause() and resume() emit events', async () => {
 	expect(audioConsumer.paused).toBe(false);
 }, 2000);
 
+test('consumer.resume() does not emit "resume" if Producer is paused', async () => {
+	const audioConsumer = await ctx.webRtcTransport2!.consume({
+		producerId: ctx.audioProducer!.id,
+		rtpCapabilities: ctx.consumerDeviceCapabilities,
+	});
+	const onObserverResume = jest.fn();
+
+	audioConsumer.observer.on('resume', onObserverResume);
+
+	await audioConsumer.pause();
+
+	const producerPausePromise = enhancedOnce<ConsumerEvents>(
+		audioConsumer,
+		'producerpause'
+	);
+
+	await ctx.audioProducer!.pause();
+	await producerPausePromise;
+
+	// The Producer is still paused, so the Consumer does not start sending.
+	await audioConsumer.resume();
+
+	expect(audioConsumer.paused).toBe(false);
+	expect(audioConsumer.producerPaused).toBe(true);
+	expect(onObserverResume).toHaveBeenCalledTimes(0);
+
+	const producerResumePromise = enhancedOnce<ConsumerEvents>(
+		audioConsumer,
+		'producerresume'
+	);
+
+	await ctx.audioProducer!.resume();
+	await producerResumePromise;
+
+	expect(audioConsumer.producerPaused).toBe(false);
+	expect(onObserverResume).toHaveBeenCalledTimes(1);
+}, 2000);
+
 test('consumer.setPreferredLayers() succeed', async () => {
 	const audioConsumer = await ctx.webRtcTransport2!.consume({
 		producerId: ctx.audioProducer!.id,

@@ -45,7 +45,7 @@ pub struct PlainTransportOptions {
     pub enable_bwe: bool,
     /// Initial available outgoing bitrate (in bps).
     /// Default 600000.
-    pub initial_available_outgoing_bitrate: u64,
+    pub initial_available_outgoing_bitrate: Option<u64>,
     /// Maximum incoming bitrate (in bps). Unset by default, meaning no limit.
     pub max_incoming_bitrate: Option<u64>,
     /// Maximum outgoing bitrate (in bps). Unset by default, meaning no limit.
@@ -100,7 +100,7 @@ impl PlainTransportOptions {
             rtcp_listen_info: None,
             comedia: false,
             enable_bwe: true,
-            initial_available_outgoing_bitrate: 600_000,
+            initial_available_outgoing_bitrate: None,
             max_incoming_bitrate: None,
             max_outgoing_bitrate: None,
             min_outgoing_bitrate: None,

@@ -31,6 +31,8 @@ struct Handlers {
     webrtc_transport_handled: Bag<Arc<dyn Fn(&WebRtcTransport) + Send + Sync>, WebRtcTransport>,
     webrtc_transport_unhandled: Bag<Arc<dyn Fn(&TransportId) + Send + Sync>, TransportId>,
     worker_close: BagOnce<Box<dyn FnOnce() + Send>>,
+    /// Closes the WebRtcTransports of the WebRtcServer, before the user is notified.
+    children_close: BagOnce<Box<dyn FnOnce() + Send>>,
     close: BagOnce<Box<dyn FnOnce() + Send>>,
 }
 
@@ -56,6 +58,7 @@ impl Drop for Inner {
 impl Inner {
     fn close(&self) {
         if !self.closed.swap(true, Ordering::SeqCst) {
+            self.handlers.children_close.call_simple();
             self.handlers.close.call_simple();
 
             {
@@ -124,13 +127,15 @@ impl WebRtcServer {
     ) -> Self {
         let handlers = Arc::<Handlers>::default();
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_worker_close_handler = worker.on_close({
+        let on_worker_close_handler = worker.on_webrtc_servers_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             move || {
                 let maybe_inner = inner_weak.lock().as_ref().and_then(Weak::upgrade);
                 if let Some(inner) = maybe_inner {
                     if !inner.closed.swap(true, Ordering::SeqCst) {
+                        // No need to close WebRtcTransports since they are closed by their
+                        // respective Router parents.
                         inner.handlers.worker_close.call_simple();
                         inner.handlers.close.call_simple();
                     }
@@ -225,6 +230,20 @@ impl WebRtcServer {
         let handler_id = self.inner.handlers.close.add(Box::new(callback));
         if self.inner.closed.load(Ordering::Relaxed) {
             self.inner.handlers.close.call_simple();
+        }
+        handler_id
+    }
+
+    /// Callback is called when the WebRTC server is closed, before the `close` callbacks, unless
+    /// it is closed because the worker was closed, since then the WebRtcTransports are closed by
+    /// their Routers. It is used by the WebRtcTransports of the WebRTC server to close
+    /// themselves.
+    ///
+    /// NOTE: Callback will be called in place if WebRTC server is already closed.
+    pub(crate) fn on_children_close<F: FnOnce() + Send + 'static>(&self, callback: F) -> HandlerId {
+        let handler_id = self.inner.handlers.children_close.add(Box::new(callback));
+        if self.inner.closed.load(Ordering::Relaxed) {
+            self.inner.handlers.children_close.call_simple();
         }
         handler_id
     }

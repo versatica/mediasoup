@@ -221,3 +221,29 @@ test('Router emits "workerclose" if Worker is closed', async () => {
 
 	await expect(router.dump()).rejects.toThrow(WorkerClosedError);
 }, 2000);
+
+test('Router emits "workerclose" after its Transports are closed', async () => {
+	const router = await ctx.worker!.createRouter({
+		mediaCodecs: ctx.mediaCodecs,
+	});
+	const directTransport = await router.createDirectTransport();
+	const events: string[] = [];
+	let transportClosedInWorkerClose: boolean | undefined;
+
+	directTransport.on('routerclose', () => {
+		events.push('transport routerclose');
+	});
+
+	router.on('workerclose', () => {
+		events.push('router workerclose');
+		transportClosedInWorkerClose = directTransport.closed;
+	});
+
+	const promise = enhancedOnce<RouterEvents>(router, 'workerclose');
+
+	ctx.worker!.close();
+	await promise;
+
+	expect(events).toEqual(['transport routerclose', 'router workerclose']);
+	expect(transportClosedInWorkerClose).toBe(true);
+}, 2000);

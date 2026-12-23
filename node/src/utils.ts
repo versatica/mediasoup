@@ -1,4 +1,4 @@
-import { randomUUID, randomInt } from 'node:crypto';
+import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import type { ScalabilityMode } from './rtpTypes';
 
 const ScalabilityModeRegex = new RegExp(
@@ -26,6 +26,14 @@ export function clone<T>(value: T): T {
  */
 export function generateUUIDv4(): string {
 	return randomUUID();
+}
+
+/**
+ * Generates a random RTCP CNAME as RFC 7022 recommends: 96 random bits
+ * encoded in Base64 (16 characters).
+ */
+export function generateCname(): string {
+	return randomBytes(12).toString('base64');
 }
 
 /**

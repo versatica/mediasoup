@@ -4,7 +4,7 @@
 //! on separate hosts.
 //!
 //! # Notes on usage
-//! When calling [`PipeTransport::consume`](crate::transport::Transport::consume), all RTP streams
+//! When calling [`PipeTransport::consume`], all RTP streams
 //! of the [`Producer`] are transmitted verbatim (in contrast to what
 //! happens in [`WebRtcTransport`](crate::webrtc_transport::WebRtcTransport) and
 //! [`PlainTransport`](crate::plain_transport::PlainTransport) in which a single and continuous RTP
@@ -20,7 +20,7 @@ use crate::data_producer::DataProducer;
 use crate::fbs_conversions;
 use crate::producer::Producer;
 use crate::router::Router;
-use crate::transport::{Transport, TransportGeneric, TransportImpl};
+use crate::transport::{Transport, TransportChildren, TransportGeneric, TransportImpl};
 use async_executor::Executor;
 use async_trait::async_trait;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
@@ -28,10 +28,11 @@ use log::{debug, error};
 use mediasoup_sys::fbs;
 use mediasoup_types::{
     AppData, ConsumeDataError, ConsumeError, ConsumerOptions, DataConsumerOptions,
-    DataConsumerType, DataProducerOptions, DataProducerType, PipeTransportDump,
-    PipeTransportRemoteParameters, ProduceDataError, ProduceError, ProducerOptions, RequestError,
-    SctpNegotiatedCapabilities, SctpParameters, SctpState, SrtpParameters, Stats, TransportId,
-    TransportTraceEventData, TransportTraceEventType, TransportTuple, TransportType,
+    DataConsumerType, DataProducerOptions, DataProducerType, PipeConsumerOptions,
+    PipeTransportDump, PipeTransportRemoteParameters, ProduceDataError, ProduceError,
+    ProducerOptions, RequestError, RtpCapabilities, SctpNegotiatedCapabilities, SctpParameters,
+    SctpState, SrtpParameters, Stats, TransportId, TransportTraceEventData,
+    TransportTraceEventType, TransportTuple, TransportType,
 };
 use parking_lot::Mutex;
 use std::fmt;
@@ -55,10 +56,12 @@ struct Handlers {
     new_consumer: Bag<Arc<dyn Fn(&Consumer) + Send + Sync>, Consumer>,
     new_data_producer: Bag<Arc<dyn Fn(&DataProducer) + Send + Sync>, DataProducer>,
     new_data_consumer: Bag<Arc<dyn Fn(&DataConsumer) + Send + Sync>, DataConsumer>,
-    tuple: Bag<Arc<dyn Fn(&TransportTuple) + Send + Sync>, TransportTuple>,
     sctp_state_change: Bag<Arc<dyn Fn(SctpState) + Send + Sync>>,
     trace: Bag<Arc<dyn Fn(&TransportTraceEventData) + Send + Sync>, TransportTraceEventData>,
     router_close: BagOnce<Box<dyn FnOnce() + Send>>,
+    /// Closes the Producers, Consumers, DataProducers and DataConsumers of the transport, before
+    /// the user is notified.
+    children_close: BagOnce<Box<dyn FnOnce() + Send>>,
     close: BagOnce<Box<dyn FnOnce() + Send>>,
 }
 
@@ -94,8 +97,9 @@ impl Inner {
         self.close_with_event(close_request, || {});
     }
 
-    /// Same as `close()`, but calls `emit_event` once it is closed and before the `close`
-    /// handlers, so that the event that closes it sees it closed and comes first.
+    /// Same as `close()`, but calls `emit_event` once it is closed, after closing its children
+    /// and before the `close` handlers, so that the event that closes it sees it and its
+    /// children closed and comes first.
     fn close_with_event(&self, close_request: bool, emit_event: impl FnOnce()) {
         if !self.closed.swap(true, Ordering::SeqCst) {
             debug!("close()");
@@ -103,6 +107,8 @@ impl Inner {
             if let Some(sctp_state) = self.data.sctp_state.lock().as_mut() {
                 *sctp_state = SctpState::Closed;
             }
+
+            self.handlers.children_close.call_simple();
 
             emit_event();
 
@@ -203,23 +209,6 @@ impl Transport for PipeTransport {
         Ok(producer)
     }
 
-    async fn consume(&self, consumer_options: ConsumerOptions) -> Result<Consumer, ConsumeError> {
-        debug!("consume()");
-
-        let consumer = self
-            .consume_impl(
-                consumer_options,
-                TransportType::Pipe,
-                self.inner.data.rtx,
-                /* enable_bwe */ false,
-            )
-            .await?;
-
-        self.inner.handlers.new_consumer.call_simple(&consumer);
-
-        Ok(consumer)
-    }
-
     async fn produce_data(
         &self,
         data_producer_options: DataProducerOptions,
@@ -316,6 +305,16 @@ impl Transport for PipeTransport {
         let handler_id = self.inner.handlers.close.add(Box::new(callback));
         if self.inner.closed.load(Ordering::Relaxed) {
             self.inner.handlers.close.call_simple();
+        }
+        handler_id
+    }
+}
+
+impl TransportChildren for PipeTransport {
+    fn on_children_close(&self, callback: Box<dyn FnOnce() + Send + 'static>) -> HandlerId {
+        let handler_id = self.inner.handlers.children_close.add(callback);
+        if self.inner.closed.load(Ordering::Relaxed) {
+            self.inner.handlers.children_close.call_simple();
         }
         handler_id
     }
@@ -454,7 +453,7 @@ impl PipeTransport {
         let next_sctp_stream_id = Mutex::new(0);
         let cname_for_producers = Mutex::new(None);
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_router_close_handler = router.on_close({
+        let on_router_close_handler = router.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             move || {
@@ -484,6 +483,39 @@ impl PipeTransport {
         inner_weak.lock().replace(Arc::downgrade(&inner));
 
         Self { inner }
+    }
+
+    /// Create a pipe Consumer.
+    ///
+    /// Transport will be kept alive as long as at least one consumer instance is alive.
+    pub async fn consume(
+        &self,
+        pipe_consumer_options: PipeConsumerOptions,
+    ) -> Result<Consumer, ConsumeError> {
+        debug!("consume()");
+
+        let PipeConsumerOptions {
+            producer_id,
+            app_data,
+            ..
+        } = pipe_consumer_options;
+
+        let mut consumer_options = ConsumerOptions::new(producer_id, RtpCapabilities::default());
+
+        consumer_options.app_data = app_data;
+
+        let consumer = self
+            .consume_impl(
+                consumer_options,
+                TransportType::Pipe,
+                self.inner.data.rtx,
+                /* enable_bwe */ false,
+            )
+            .await?;
+
+        self.inner.handlers.new_consumer.call_simple(&consumer);
+
+        Ok(consumer)
     }
 
     /// Provide the [`PipeTransport`] with remote parameters.
@@ -528,6 +560,22 @@ impl PipeTransport {
         self.set_max_incoming_bitrate_impl(bitrate).await
     }
 
+    /// Set maximum outgoing bitrate for media streams sent to the remote endpoint over this
+    /// transport.
+    pub async fn set_max_outgoing_bitrate(&self, bitrate: u64) -> Result<(), RequestError> {
+        debug!("set_max_outgoing_bitrate() [bitrate:{}]", bitrate);
+
+        self.set_max_outgoing_bitrate_impl(bitrate).await
+    }
+
+    /// Set minimum outgoing bitrate for media streams sent to the remote endpoint over this
+    /// transport.
+    pub async fn set_min_outgoing_bitrate(&self, bitrate: u64) -> Result<(), RequestError> {
+        debug!("set_min_outgoing_bitrate() [bitrate:{}]", bitrate);
+
+        self.set_min_outgoing_bitrate_impl(bitrate).await
+    }
+
     /// The transport tuple. It refers to both RTP and RTCP since pipe transports use RTCP-mux by
     /// design.
     ///
@@ -565,15 +613,6 @@ impl PipeTransport {
     #[must_use]
     pub fn srtp_parameters(&self) -> Option<SrtpParameters> {
         self.inner.data.srtp_parameters.lock().clone()
-    }
-
-    /// Callback is called after the remote RTP origin has been discovered. Only if `comedia` mode
-    /// was set.
-    pub fn on_tuple<F: Fn(&TransportTuple) + Send + Sync + 'static>(
-        &self,
-        callback: F,
-    ) -> HandlerId {
-        self.inner.handlers.tuple.add(Arc::new(callback))
     }
 
     /// Callback is called when the transport SCTP state changes.

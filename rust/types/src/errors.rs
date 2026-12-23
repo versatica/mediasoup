@@ -108,6 +108,9 @@ pub enum PipeProducerToRouterError {
     /// Producer with specified id not found.
     #[error("Producer with id \"{0}\" not found")]
     ProducerNotFound(ProducerId),
+    /// Producer with specified id was closed while piping it.
+    #[error("Producer with id \"{0}\" closed")]
+    ProducerClosed(ProducerId),
     /// Failed to create or connect Pipe transport.
     #[error("Failed to create or connect Pipe transport: \"{0}\"")]
     TransportFailed(RequestError),
@@ -149,6 +152,9 @@ pub enum PipeDataProducerToRouterError {
     /// Data producer with specified id not found.
     #[error("Data producer with id \"{0}\" not found")]
     DataProducerNotFound(DataProducerId),
+    /// Data producer with specified id was closed while piping it.
+    #[error("Data producer with id \"{0}\" closed")]
+    DataProducerClosed(DataProducerId),
     /// Failed to create or connect Pipe transport.
     #[error("Failed to create or connect Pipe transport: \"{0}\"")]
     TransportFailed(RequestError),
@@ -203,7 +209,7 @@ pub enum ProduceError {
     Request(RequestError),
 }
 
-/// Error that caused `Transport::consume()` to fail.
+/// Error that caused `consume()` of a transport to fail.
 #[derive(Debug, Error)]
 pub enum ConsumeError {
     /// Producer with specified id not found.

@@ -516,7 +516,7 @@ export abstract class TransportImpl<
 			// Otherwise if we don't have yet a CNAME for Producers and the RTP
 			// parameters do not include CNAME, create a random one.
 			else if (!this.#cnameForProducers) {
-				this.#cnameForProducers = utils.generateUUIDv4().substr(0, 8);
+				this.#cnameForProducers = utils.generateCname();
 			}
 
 			// Override Producer's CNAME.
@@ -528,7 +528,7 @@ export abstract class TransportImpl<
 		// tell the worker that they all come from a same sender and share its clock.
 		else if (!clonedRtpParameters.rtcp?.cname) {
 			clonedRtpParameters.rtcp = clonedRtpParameters.rtcp ?? {};
-			clonedRtpParameters.rtcp.cname = utils.generateUUIDv4().substr(0, 8);
+			clonedRtpParameters.rtcp.cname = utils.generateCname();
 		}
 
 		const routerRtpCapabilities = this.getRouterRtpCapabilities();
@@ -1197,7 +1197,7 @@ export abstract class TransportImpl<
 			this.#nextSctpStreamId + 1 > this.#sctpNegotiatedMaxOutboundStreams
 		) {
 			logger.warn(
-				`SCTP negotiated max outbound streams is higher than current next SCTP streamId + 1, resetting it to 0`
+				'SCTP next stream id exceeds negotiated max outbound streams, resetting to 0'
 			);
 
 			this.#nextSctpStreamId = 0;

@@ -6,7 +6,7 @@ mod tests;
 
 use crate::channel::{Channel, SubscriptionHandler};
 use crate::fbs_conversions;
-use crate::transport::Transport;
+use crate::transport::TransportChildren;
 use async_executor::Executor;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
@@ -47,7 +47,7 @@ struct Inner {
     channel: Channel,
     handlers: Arc<Handlers>,
     app_data: AppData,
-    transport: Arc<dyn Transport>,
+    transport: Arc<dyn TransportChildren>,
     closed: AtomicBool,
     // Drop subscription to producer-specific notifications when producer itself is dropped
     _subscription_handler: Mutex<Option<SubscriptionHandler>>,
@@ -207,7 +207,7 @@ impl Producer {
         executor: Arc<Executor<'static>>,
         channel: Channel,
         app_data: AppData,
-        transport: Arc<dyn Transport>,
+        transport: Arc<dyn TransportChildren>,
         direct: bool,
     ) -> Self {
         debug!("new()");
@@ -266,7 +266,7 @@ impl Producer {
         };
 
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_transport_close_handler = transport.on_close({
+        let on_transport_close_handler = transport.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             Box::new(move || {

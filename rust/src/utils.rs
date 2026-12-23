@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use base64::prelude::*;
 use mediasoup_types::ScalabilityMode;
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -13,6 +14,16 @@ static SCALABILITY_MODE_REGEX: Lazy<Regex> =
 /// Generates a random SSRC.
 pub(crate) fn generate_ssrc() -> u32 {
     fastrand::u32(100_000_000..999_999_999)
+}
+
+/// Generates a random RTCP CNAME as RFC 7022 recommends: 96 random bits encoded in Base64 (16
+/// characters).
+pub(crate) fn generate_cname() -> String {
+    let mut bytes = [0_u8; 12];
+
+    getrandom::fill(&mut bytes).expect("Failed to generate random bytes");
+
+    BASE64_STANDARD.encode(bytes)
 }
 
 /// Parse the given scalability mode (e.g. `L1T3`) into its number of spatial and temporal layers.

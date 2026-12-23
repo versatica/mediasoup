@@ -12,7 +12,7 @@ mod tests;
 use crate::channel::{Channel, SubscriptionHandler};
 use crate::data_producer::{DataProducer, WeakDataProducer};
 use crate::fbs_conversions;
-use crate::transport::Transport;
+use crate::transport::TransportChildren;
 use async_executor::Executor;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
@@ -57,7 +57,7 @@ struct Inner {
     channel: Channel,
     handlers: Arc<Handlers>,
     app_data: AppData,
-    transport: Arc<dyn Transport>,
+    transport: Arc<dyn TransportChildren>,
     weak_data_producer: WeakDataProducer,
     closed: Arc<AtomicBool>,
     // Drop subscription to data consumer-specific notifications when data consumer itself is
@@ -149,8 +149,8 @@ impl fmt::Debug for RegularDataConsumer {
 }
 
 impl From<RegularDataConsumer> for DataConsumer {
-    fn from(producer: RegularDataConsumer) -> Self {
-        DataConsumer::Regular(producer)
+    fn from(data_consumer: RegularDataConsumer) -> Self {
+        DataConsumer::Regular(data_consumer)
     }
 }
 
@@ -180,8 +180,8 @@ impl fmt::Debug for DirectDataConsumer {
 }
 
 impl From<DirectDataConsumer> for DataConsumer {
-    fn from(producer: DirectDataConsumer) -> Self {
-        DataConsumer::Direct(producer)
+    fn from(data_consumer: DirectDataConsumer) -> Self {
+        DataConsumer::Direct(data_consumer)
     }
 }
 
@@ -206,8 +206,12 @@ pub enum DataConsumer {
 impl fmt::Debug for DataConsumer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self {
-            DataConsumer::Regular(producer) => f.debug_tuple("Regular").field(&producer).finish(),
-            DataConsumer::Direct(producer) => f.debug_tuple("Direct").field(&producer).finish(),
+            DataConsumer::Regular(data_consumer) => {
+                f.debug_tuple("Regular").field(&data_consumer).finish()
+            }
+            DataConsumer::Direct(data_consumer) => {
+                f.debug_tuple("Direct").field(&data_consumer).finish()
+            }
         }
     }
 }
@@ -227,7 +231,7 @@ impl DataConsumer {
         data_producer_paused: bool,
         subchannels: Vec<u16>,
         app_data: AppData,
-        transport: Arc<dyn Transport>,
+        transport: Arc<dyn TransportChildren>,
         direct: bool,
     ) -> Self {
         debug!("new()");
@@ -279,9 +283,13 @@ impl DataConsumer {
                         fbs::channel::ChannelNotificationBodyRef::DataConsumerDataProducerPause(
                             _,
                         ) => {
-                            let mut data_producer_paused = data_producer_paused.lock();
-                            let paused = *paused.lock();
-                            *data_producer_paused = true;
+                            let paused = {
+                                let paused = paused.lock();
+                                let mut data_producer_paused = data_producer_paused.lock();
+                                *data_producer_paused = true;
+
+                                *paused
+                            };
 
                             handlers.data_producer_pause.call_simple();
 
@@ -292,9 +300,13 @@ impl DataConsumer {
                         fbs::channel::ChannelNotificationBodyRef::DataConsumerDataProducerResume(
                             _,
                         ) => {
-                            let mut data_producer_paused = data_producer_paused.lock();
-                            let paused = *paused.lock();
-                            *data_producer_paused = false;
+                            let paused = {
+                                let paused = paused.lock();
+                                let mut data_producer_paused = data_producer_paused.lock();
+                                *data_producer_paused = false;
+
+                                *paused
+                            };
 
                             handlers.data_producer_resume.call_simple();
 
@@ -342,7 +354,7 @@ impl DataConsumer {
             })
         };
 
-        let on_transport_close_handler = transport.on_close({
+        let on_transport_close_handler = transport.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             Box::new(move || {
@@ -408,9 +420,9 @@ impl DataConsumer {
         *self.inner().paused.lock()
     }
 
-    /// Whether the associate data producer is paused.
+    /// Whether the associated data producer is paused.
     #[must_use]
-    pub fn producer_paused(&self) -> bool {
+    pub fn data_producer_paused(&self) -> bool {
         *self.inner().data_producer_paused.lock()
     }
 
@@ -497,9 +509,13 @@ impl DataConsumer {
             .request(fbs::rtc::DataConsumerPauseRequest::builder(), self.id())
             .await?;
 
-        let mut paused = self.inner().paused.lock();
-        let was_paused = *paused || *self.inner().data_producer_paused.lock();
-        *paused = true;
+        let was_paused = {
+            let mut paused = self.inner().paused.lock();
+            let was_paused = *paused || *self.inner().data_producer_paused.lock();
+            *paused = true;
+
+            was_paused
+        };
 
         if !was_paused {
             self.inner().handlers.pause.call_simple();
@@ -517,11 +533,15 @@ impl DataConsumer {
             .request(fbs::rtc::DataConsumerResumeRequest::builder(), self.id())
             .await?;
 
-        let mut paused = self.inner().paused.lock();
-        let was_paused = *paused || *self.inner().data_producer_paused.lock();
-        *paused = false;
+        let (was_paused, data_producer_paused) = {
+            let mut paused = self.inner().paused.lock();
+            let was_paused = *paused;
+            *paused = false;
 
-        if was_paused {
+            (was_paused, *self.inner().data_producer_paused.lock())
+        };
+
+        if was_paused && !data_producer_paused {
             self.inner().handlers.resume.call_simple();
         }
 
@@ -708,7 +728,7 @@ impl DataConsumer {
         }
     }
 
-    #[cfg(test)]
+    /// Closes the DataConsumer.
     pub(crate) fn close(&self) {
         self.inner().close(true);
     }

@@ -14,6 +14,7 @@ use crate::data_consumer::DataConsumer;
 use crate::data_producer::DataProducer;
 use crate::producer::Producer;
 use crate::router::Router;
+use crate::utils::generate_cname;
 use crate::{fbs_conversions, ortc};
 use async_executor::Executor;
 use async_trait::async_trait;
@@ -32,7 +33,6 @@ use std::error::Error;
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use uuid::Uuid;
 
 /// A transport connects an endpoint with a mediasoup router and enables transmission of media in
 /// both directions by means of [`Producer`], [`Consumer`], [`DataProducer`] and [`DataConsumer`]
@@ -71,35 +71,6 @@ pub trait Transport: Debug + Send + Sync {
     /// Check the [RTP Parameters and Capabilities](https://mediasoup.org/documentation/v3/mediasoup/rtp-parameters-and-capabilities/)
     /// section for more details (TypeScript-oriented, but concepts apply here as well).
     async fn produce(&self, producer_options: ProducerOptions) -> Result<Producer, ProduceError>;
-
-    /// Instructs the router to send audio or video RTP (or SRTP depending on the transport).
-    /// This is the way to extract media from mediasoup.
-    ///
-    /// Transport will be kept alive as long as at least one consumer instance is alive.
-    ///
-    /// # Notes on usage
-    /// Check the [RTP Parameters and Capabilities](https://mediasoup.org/documentation/v3/mediasoup/rtp-parameters-and-capabilities/)
-    /// section for more details (TypeScript-oriented, but concepts apply here as well).
-    ///
-    /// When creating a consumer it's recommended to set [`ConsumerOptions::paused`] to `true`, then
-    /// transmit the consumer parameters to the consuming endpoint and, once the consuming endpoint
-    /// has created its local side consumer, unpause the server side consumer using the
-    /// [`Consumer::resume()`] method.
-    ///
-    /// Reasons for create the server side consumer in `paused` mode:
-    /// * If the remote endpoint is a WebRTC browser or application and it receives a RTP packet of
-    ///   the new consumer before the remote [`RTCPeerConnection`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection)
-    ///   is ready to process it (this is, before the remote consumer is created in the remote
-    ///   endpoint) it may happen that the `RTCPeerConnection` will wrongly associate the SSRC of
-    ///   the received packet to an already existing SDP `m=` section, so the imminent creation of
-    ///   the new consumer and its associated `m=` section will fail.
-    ///   * Related [issue](https://github.com/versatica/libmediasoupclient/issues/57).
-    /// * Also, when creating a video consumer, this is an optimization to make it possible for the
-    ///   consuming endpoint to render the video as far as possible. If the server side consumer was
-    ///   created with `paused: false`, mediasoup will immediately request a key frame to the
-    ///   producer and that key frame may reach the consuming endpoint even before it's ready to
-    ///   consume it, generating "black" video until the device requests a keyframe by itself.
-    async fn consume(&self, consumer_options: ConsumerOptions) -> Result<Consumer, ConsumeError>;
 
     /// Instructs the router to receive data messages. Those messages can be delivered by an
     /// endpoint via SCTP protocol (AKA [`DataChannel`](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel)
@@ -170,6 +141,17 @@ pub trait Transport: Debug + Send + Sync {
     fn on_close(&self, callback: Box<dyn FnOnce() + Send + 'static>) -> HandlerId;
 }
 
+/// Transport methods used by the Producers, Consumers, DataProducers and DataConsumers of the
+/// transport.
+pub(crate) trait TransportChildren: Transport {
+    /// Callback is called when the transport is closed for whatever reason, before the
+    /// `router_close`, `webrtc_server_close` and `close` callbacks. It is used by the Producers,
+    /// Consumers, DataProducers and DataConsumers of the transport to close themselves.
+    ///
+    /// NOTE: Callback will be called in place if transport is already closed.
+    fn on_children_close(&self, callback: Box<dyn FnOnce() + Send + 'static>) -> HandlerId;
+}
+
 /// Generic transport trait with methods available on all transports in addition to [`Transport`].
 #[async_trait]
 pub trait TransportGeneric: Transport + Clone + 'static {
@@ -182,7 +164,7 @@ pub trait TransportGeneric: Transport + Clone + 'static {
 }
 
 #[async_trait]
-pub(crate) trait TransportImpl: TransportGeneric {
+pub(crate) trait TransportImpl: TransportGeneric + TransportChildren {
     fn router(&self) -> &Router;
 
     fn channel(&self) -> &Channel;
@@ -364,7 +346,7 @@ pub(crate) trait TransportImpl: TransportGeneric {
             } else {
                 // Otherwise if we don't have yet a CNAME for Producers and the RTP parameters
                 // do not include CNAME, create a random one.
-                let cname = Uuid::new_v4().to_string();
+                let cname = generate_cname();
                 cname_for_producers.replace(cname.clone());
 
                 // Override Producer's CNAME.
@@ -375,7 +357,7 @@ pub(crate) trait TransportImpl: TransportGeneric {
         // one, since a CNAME shared with the other Producers without CNAME would tell the worker
         // that they all come from a same sender and share its clock.
         else if rtp_parameters.rtcp.cname.is_none() {
-            rtp_parameters.rtcp.cname = Some(Uuid::new_v4().to_string());
+            rtp_parameters.rtcp.cname = Some(generate_cname());
         }
 
         let router_rtp_capabilities = self.router().rtp_capabilities();

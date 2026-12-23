@@ -32,12 +32,12 @@ use hash_hasher::HashedMap;
 use log::{debug, error};
 use mediasoup_sys::fbs;
 use mediasoup_types::{
-    ActiveSpeakerObserverOptions, AppData, AudioLevelObserverOptions, ConsumerOptions,
-    DataConsumerOptions, DataProducerId, DataProducerOptions, DirectTransportOptions,
+    ActiveSpeakerObserverOptions, AppData, AudioLevelObserverOptions, DataConsumerOptions,
+    DataProducerId, DataProducerOptions, DirectTransportOptions, PipeConsumerOptions,
     PipeDataProducerToRouterError, PipeProducerToRouterError, PipeToRouterOptions,
-    PipeTransportOptions, PipeTransportRemoteParameters, PlainTransportOptions, ProducerId,
-    ProducerOptions, RequestError, RouterDump, RouterId, RouterRtpCodecCapability, RtpCapabilities,
-    RtpObserverId, TransportId, UpdateMediaCodecsError, WebRtcTransportListen,
+    PipeTransportOptions, PipeTransportRemoteParameters, PlainTransportOptions, ProduceError,
+    ProducerId, ProducerOptions, RequestError, RouterDump, RouterId, RouterRtpCodecCapability,
+    RtpCapabilities, RtpObserverId, TransportId, UpdateMediaCodecsError, WebRtcTransportListen,
     WebRtcTransportOptions,
 };
 use parking_lot::{Mutex, RwLock};
@@ -149,6 +149,8 @@ struct Handlers {
     new_transport: Bag<Arc<dyn Fn(NewTransport<'_>) + Send + Sync>>,
     new_rtp_observer: Bag<Arc<dyn Fn(NewRtpObserver<'_>) + Send + Sync>>,
     worker_close: BagOnce<Box<dyn FnOnce() + Send>>,
+    /// Closes the Transports and RtpObservers of the Router, before the user is notified.
+    children_close: BagOnce<Box<dyn FnOnce() + Send>>,
     close: BagOnce<Box<dyn FnOnce() + Send>>,
 }
 
@@ -181,6 +183,7 @@ impl Drop for Inner {
 impl Inner {
     fn close(&self) {
         if !self.closed.swap(true, Ordering::SeqCst) {
+            self.handlers.children_close.call_simple();
             self.handlers.close.call_simple();
 
             {
@@ -258,13 +261,14 @@ impl Router {
         >::default();
         let handlers = Arc::<Handlers>::default();
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_worker_close_handler = worker.on_close({
+        let on_worker_close_handler = worker.on_routers_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             move || {
                 let maybe_inner = inner_weak.lock().as_ref().and_then(Weak::upgrade);
                 if let Some(inner) = maybe_inner {
                     if !inner.closed.swap(true, Ordering::SeqCst) {
+                        inner.handlers.children_close.call_simple();
                         inner.handlers.worker_close.call_simple();
                         inner.handlers.close.call_simple();
                     }
@@ -397,9 +401,9 @@ impl Router {
                                 fbs::rtc::TransportOptions::builder()
                                     .direct(false)
                                     .enable_bwe(webrtc_transport_options.enable_bwe)
-                                    .initial_available_outgoing_bitrate(Some(
+                                    .initial_available_outgoing_bitrate(
                                         webrtc_transport_options.initial_available_outgoing_bitrate,
-                                    ))
+                                    )
                                     .max_incoming_bitrate(
                                         webrtc_transport_options.max_incoming_bitrate,
                                     )
@@ -463,6 +467,10 @@ impl Router {
             callback(NewTransport::WebRtc(&transport));
         });
 
+        if let Some(webrtc_server) = transport.webrtc_server() {
+            webrtc_server.handle_webrtc_transport(&transport);
+        }
+
         self.after_transport_creation(&transport);
 
         Ok(transport)
@@ -517,9 +525,9 @@ impl Router {
                                 fbs::rtc::TransportOptions::builder()
                                     .direct(false)
                                     .enable_bwe(plain_transport_options.enable_bwe)
-                                    .initial_available_outgoing_bitrate(Some(
+                                    .initial_available_outgoing_bitrate(
                                         plain_transport_options.initial_available_outgoing_bitrate,
-                                    ))
+                                    )
                                     .max_incoming_bitrate(
                                         plain_transport_options.max_incoming_bitrate,
                                     )
@@ -1057,10 +1065,7 @@ impl Router {
 
         let pipe_consumer = pipe_transport_pair
             .local
-            .consume(ConsumerOptions::new(
-                producer_id,
-                RtpCapabilities::default(),
-            ))
+            .consume(PipeConsumerOptions::new(producer_id))
             .await?;
 
         let pipe_producer = pipe_transport_pair
@@ -1082,6 +1087,26 @@ impl Router {
                 producer_options
             })
             .await?;
+
+        // Ensure that the Producer has not been closed in the meanwhile. Dropping the pipe
+        // Consumer and the pipe Producer on return closes them.
+        if producer.closed() {
+            return Err(PipeProducerToRouterError::ProducerClosed(producer_id));
+        }
+
+        // Ensure that the Producer pause state has not changed in the meanwhile and, if so, sync
+        // the pipe Producer.
+        if pipe_producer.paused() != producer.paused() {
+            if producer.paused() {
+                pipe_producer.pause().await.map_err(|error| {
+                    PipeProducerToRouterError::ProduceFailed(ProduceError::Request(error))
+                })?;
+            } else {
+                pipe_producer.resume().await.map_err(|error| {
+                    PipeProducerToRouterError::ProduceFailed(ProduceError::Request(error))
+                })?;
+            }
+        }
 
         // Pipe events from the pipe Consumer to the pipe Producer.
         pipe_consumer
@@ -1135,12 +1160,12 @@ impl Router {
         // Pipe events from the pipe Producer to the pipe Consumer.
         pipe_producer
             .on_close({
+                // Just to make sure consumer on local router outlives producer on the other
+                // router.
                 let pipe_consumer = pipe_consumer.clone();
 
                 move || {
-                    // Just to make sure consumer on local router outlives producer on the other
-                    // router
-                    drop(pipe_consumer);
+                    pipe_consumer.close();
                 }
             })
             .detach();
@@ -1320,6 +1345,14 @@ impl Router {
             })
             .await?;
 
+        // Ensure that the DataProducer has not been closed in the meanwhile. Dropping the pipe
+        // DataConsumer and the pipe DataProducer on return closes them.
+        if data_producer.closed() {
+            return Err(PipeDataProducerToRouterError::DataProducerClosed(
+                data_producer_id,
+            ));
+        }
+
         // Pipe events from the pipe DataConsumer to the pipe DataProducer.
         pipe_data_consumer
             .on_close({
@@ -1335,12 +1368,12 @@ impl Router {
         // Pipe events from the pipe DataProducer to the pipe Consumer.
         pipe_data_producer
             .on_close({
+                // Just to make sure consumer on local router outlives producer on the other
+                // router.
                 let pipe_data_consumer = pipe_data_consumer.clone();
 
                 move || {
-                    // Just to make sure consumer on local router outlives producer on the other
-                    // router
-                    drop(pipe_data_consumer);
+                    pipe_data_consumer.close();
                 }
             })
             .detach();
@@ -1439,6 +1472,19 @@ impl Router {
         let handler_id = self.inner.handlers.close.add(Box::new(callback));
         if self.inner.closed.load(Ordering::Relaxed) {
             self.inner.handlers.close.call_simple();
+        }
+        handler_id
+    }
+
+    /// Callback is called when the router is closed for whatever reason, before the
+    /// `worker_close` and `close` callbacks. It is used by the Transports and RtpObservers of the
+    /// router to close themselves.
+    ///
+    /// NOTE: Callback will be called in place if router is already closed.
+    pub(crate) fn on_children_close<F: FnOnce() + Send + 'static>(&self, callback: F) -> HandlerId {
+        let handler_id = self.inner.handlers.children_close.add(Box::new(callback));
+        if self.inner.closed.load(Ordering::Relaxed) {
+            self.inner.handlers.children_close.call_simple();
         }
         handler_id
     }

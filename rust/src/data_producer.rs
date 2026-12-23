@@ -10,7 +10,7 @@ mod tests;
 
 use crate::channel::Channel;
 use crate::fbs_conversions;
-use crate::transport::Transport;
+use crate::transport::TransportChildren;
 use async_executor::Executor;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
@@ -45,7 +45,7 @@ struct Inner {
     channel: Channel,
     handlers: Arc<Handlers>,
     app_data: AppData,
-    transport: Arc<dyn Transport>,
+    transport: Arc<dyn TransportChildren>,
     closed: AtomicBool,
     _on_transport_close_handler: Mutex<HandlerId>,
 }
@@ -130,8 +130,8 @@ impl fmt::Debug for RegularDataProducer {
 }
 
 impl From<RegularDataProducer> for DataProducer {
-    fn from(producer: RegularDataProducer) -> Self {
-        DataProducer::Regular(producer)
+    fn from(data_producer: RegularDataProducer) -> Self {
+        DataProducer::Regular(data_producer)
     }
 }
 
@@ -158,8 +158,8 @@ impl fmt::Debug for DirectDataProducer {
 }
 
 impl From<DirectDataProducer> for DataProducer {
-    fn from(producer: DirectDataProducer) -> Self {
-        DataProducer::Direct(producer)
+    fn from(data_producer: DirectDataProducer) -> Self {
+        DataProducer::Direct(data_producer)
     }
 }
 
@@ -183,8 +183,12 @@ pub enum DataProducer {
 impl fmt::Debug for DataProducer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self {
-            DataProducer::Regular(producer) => f.debug_tuple("Regular").field(&producer).finish(),
-            DataProducer::Direct(producer) => f.debug_tuple("Direct").field(&producer).finish(),
+            DataProducer::Regular(data_producer) => {
+                f.debug_tuple("Regular").field(&data_producer).finish()
+            }
+            DataProducer::Direct(data_producer) => {
+                f.debug_tuple("Direct").field(&data_producer).finish()
+            }
         }
     }
 }
@@ -201,7 +205,7 @@ impl DataProducer {
         executor: Arc<Executor<'static>>,
         channel: Channel,
         app_data: AppData,
-        transport: Arc<dyn Transport>,
+        transport: Arc<dyn TransportChildren>,
         direct: bool,
     ) -> Self {
         debug!("new()");
@@ -209,7 +213,7 @@ impl DataProducer {
         let handlers = Arc::<Handlers>::default();
 
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_transport_close_handler = transport.on_close({
+        let on_transport_close_handler = transport.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             Box::new(move || {

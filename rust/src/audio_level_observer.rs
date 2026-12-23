@@ -321,7 +321,7 @@ impl AudioLevelObserver {
         };
 
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_router_close_handler = router.on_close({
+        let on_router_close_handler = router.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             move || {

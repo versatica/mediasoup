@@ -7,7 +7,7 @@ mod tests;
 use crate::channel::{Channel, SubscriptionHandler};
 use crate::fbs_conversions;
 use crate::producer::{Producer, WeakProducer};
-use crate::transport::Transport;
+use crate::transport::TransportChildren;
 use async_executor::Executor;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
@@ -55,7 +55,7 @@ struct Inner {
     current_layers: Arc<Mutex<Option<ConsumerLayers>>>,
     handlers: Arc<Handlers>,
     app_data: AppData,
-    transport: Arc<dyn Transport>,
+    transport: Arc<dyn TransportChildren>,
     weak_producer: WeakProducer,
     closed: Arc<AtomicBool>,
     // Drop subscription to consumer-specific notifications when consumer itself is dropped
@@ -159,7 +159,7 @@ impl Consumer {
         score: ConsumerScore,
         preferred_layers: Option<ConsumerLayers>,
         app_data: AppData,
-        transport: Arc<dyn Transport>,
+        transport: Arc<dyn TransportChildren>,
     ) -> Self {
         debug!("new()");
 
@@ -284,7 +284,7 @@ impl Consumer {
             })
         };
 
-        let on_transport_close_handler = transport.on_close({
+        let on_transport_close_handler = transport.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             Box::new(move || {
@@ -472,15 +472,15 @@ impl Consumer {
             .request(fbs::rtc::ConsumerResumeRequest::builder(), self.id())
             .await?;
 
-        let was_paused = {
+        let (was_paused, producer_paused) = {
             let mut paused = self.inner.paused.lock();
-            let was_paused = *paused || *self.inner.producer_paused.lock();
+            let was_paused = *paused;
             *paused = false;
 
-            was_paused
+            (was_paused, *self.inner.producer_paused.lock())
         };
 
-        if was_paused {
+        if was_paused && !producer_paused {
             self.inner.handlers.resume.call_simple();
         }
 
@@ -689,7 +689,7 @@ impl Consumer {
         }
     }
 
-    #[cfg(test)]
+    /// Closes the Consumer.
     pub(crate) fn close(&self) {
         self.inner.close(true);
     }

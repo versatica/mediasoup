@@ -509,6 +509,44 @@ test('dataProducer.pause() and resume() emit events', async () => {
 	expect(dataConsumer.paused).toBe(false);
 }, 2000);
 
+test('dataConsumer.resume() does not emit "resume" if DataProducer is paused', async () => {
+	const dataConsumer = await ctx.webRtcTransport2!.consumeData({
+		dataProducerId: ctx.sctpDataProducer!.id,
+	});
+	const onObserverResume = jest.fn();
+
+	dataConsumer.observer.on('resume', onObserverResume);
+
+	await dataConsumer.pause();
+
+	const dataProducerPausePromise = enhancedOnce<DataConsumerEvents>(
+		dataConsumer,
+		'dataproducerpause'
+	);
+
+	await ctx.sctpDataProducer!.pause();
+	await dataProducerPausePromise;
+
+	// The DataProducer is still paused, so the DataConsumer does not start
+	// sending.
+	await dataConsumer.resume();
+
+	expect(dataConsumer.paused).toBe(false);
+	expect(dataConsumer.dataProducerPaused).toBe(true);
+	expect(onObserverResume).toHaveBeenCalledTimes(0);
+
+	const dataProducerResumePromise = enhancedOnce<DataConsumerEvents>(
+		dataConsumer,
+		'dataproducerresume'
+	);
+
+	await ctx.sctpDataProducer!.resume();
+	await dataProducerResumePromise;
+
+	expect(dataConsumer.dataProducerPaused).toBe(false);
+	expect(onObserverResume).toHaveBeenCalledTimes(1);
+}, 2000);
+
 test('dataConsumer.close() succeeds', async () => {
 	const onObserverClose = jest.fn();
 	const dataConsumer = await ctx.webRtcTransport2!.consumeData({

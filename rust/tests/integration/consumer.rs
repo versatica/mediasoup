@@ -1555,6 +1555,85 @@ fn producer_pause_and_resume_emit_events() {
 }
 
 #[test]
+fn resume_does_not_emit_resume_if_producer_is_paused() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+
+        let resume_count = Arc::new(AtomicUsize::new(0));
+        let (producer_pause_tx, producer_pause_rx) = async_oneshot::oneshot::<()>();
+        let (producer_resume_tx, producer_resume_rx) = async_oneshot::oneshot::<()>();
+
+        let _resume_handler = audio_consumer.on_resume({
+            let resume_count = Arc::clone(&resume_count);
+
+            move || {
+                resume_count.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        let _producer_pause_handler = audio_consumer.on_producer_pause({
+            let producer_pause_tx = Mutex::new(Some(producer_pause_tx));
+
+            move || {
+                if let Some(mut producer_pause_tx) = producer_pause_tx.lock().take() {
+                    let _ = producer_pause_tx.send(());
+                }
+            }
+        });
+        let _producer_resume_handler = audio_consumer.on_producer_resume({
+            let producer_resume_tx = Mutex::new(Some(producer_resume_tx));
+
+            move || {
+                if let Some(mut producer_resume_tx) = producer_resume_tx.lock().take() {
+                    let _ = producer_resume_tx.send(());
+                }
+            }
+        });
+
+        audio_consumer
+            .pause()
+            .await
+            .expect("Failed to pause audio consumer");
+
+        ctx.audio_producer
+            .pause()
+            .await
+            .expect("Failed to pause audio producer");
+
+        producer_pause_rx
+            .await
+            .expect("Failed to receive producer_pause event");
+
+        // The Producer is still paused, so the Consumer does not start sending.
+        audio_consumer
+            .resume()
+            .await
+            .expect("Failed to resume audio consumer");
+
+        assert!(!audio_consumer.paused());
+        assert!(audio_consumer.producer_paused());
+        assert_eq!(resume_count.load(Ordering::SeqCst), 0);
+
+        ctx.audio_producer
+            .resume()
+            .await
+            .expect("Failed to resume audio producer");
+
+        producer_resume_rx
+            .await
+            .expect("Failed to receive producer_resume event");
+
+        assert!(!audio_consumer.producer_paused());
+        assert_eq!(resume_count.load(Ordering::SeqCst), 1);
+    });
+}
+
+#[test]
 fn set_preferred_layers_succeeds() {
     init();
 

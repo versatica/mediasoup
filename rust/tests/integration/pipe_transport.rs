@@ -858,10 +858,7 @@ fn create_pipe_transport_with_enable_rtx_succeeds() {
             .expect("Failed to create Pipe transport");
 
         let pipe_consumer = pipe_transport
-            .consume(ConsumerOptions::new(
-                ctx.video_producer.id(),
-                RtpCapabilities::default(),
-            ))
+            .consume(PipeConsumerOptions::new(ctx.video_producer.id()))
             .await
             .expect("Failed to consume");
 
@@ -2100,10 +2097,7 @@ fn pipe_transport_removes_bwe_stuff_from_rtp_parameters() {
         );
 
         let consumer = pipe_transport
-            .consume(ConsumerOptions::new(
-                producer.id(),
-                RtpCapabilities::default(),
-            ))
+            .consume(PipeConsumerOptions::new(producer.id()))
             .await
             .expect("Failed to consume");
 

@@ -15,6 +15,8 @@
   - **Breaking change:** New W3C-like stats.
   - **Breaking change:** Remove deprecated `WorkerSettings.rtc_port_range`. Use `port_range` in `TransportListenInfo` instead.
   - **Breaking change:** Remove `rtcp_mux` from `PlainTransportOptions`. RTCP goes in its own port if and only if `rtcp_listen_info` is given.
+  - **Breaking change:** `PipeTransport::consume()` now takes `PipeConsumerOptions` (only `producer_id` and `app_data`, without `RtpCapabilities`).
+  - **Breaking change:** Rename `DataConsumer::producer_paused()` to `DataConsumer::data_producer_paused()`.
   - Fix: `AudioLevelObserver::resume()` and `ActiveSpeakerObserver::resume()` called the `on_resume` callbacks when the observer was not paused, and did not call them when it was.
   - Fix: The H264 `profile-level-id` selected when producing was discarded instead of being written into the Producer's RTP parameters, so neither the worker nor the Consumers got it.
   - Fix: `WebRtcServer` callbacks for new WebRTC transports were only called for the first transport.
@@ -22,9 +24,15 @@
   - Fix: A channel request sent after dropping a Router, WebRtcServer, Transport, Producer, Consumer, DataProducer, DataConsumer or RTP observer could reach the worker before its close request (due to the `executor.spawn()` call used to send the close request).
   - Fix: Pausing and resuming a pipe Consumer in quick succession could leave the pipe Producer in the other Router paused.
   - Fix: Objects closed because their parent (Worker, Router, WebRtcServer, Transport, Producer, DataProducer) was closed now report `closed()` as `true` inside the parent close event handlers and right after them.
+  - Fix: Objects closed because their parent (Worker, Router, WebRtcServer, Transport) was closed now emit their close events before the parent's ones, as in Node.
   - Fix: `Router::pipe_producer_to_router()` and `Router::pipe_data_producer_to_router()` no longer create two `PipeTransport` pairs when two Routers pipe to each other at the same time.
   - Fix: Closing one `PipeTransport` of a pair created by `Router::pipe_*_to_router()` now closes the other one too.
   - Fix: `Router::pipe_*_to_router()` now fails with `SameRouter` whenever the destination is the same Router, even without `keep_id`.
+  - Fix: `Router::pipe_producer_to_router()` now fails with `ProducerClosed` if the Producer is closed while being piped, and syncs the pause state of the pipe Producer if the Producer was paused or resumed meanwhile.
+  - Fix: `Router::pipe_data_producer_to_router()` now fails with `DataProducerClosed` if the DataProducer is closed while being piped.
+  - Fix: Add missing `set_max_outgoing_bitrate()` and `set_min_outgoing_bitrate()` to `PlainTransport` and `PipeTransport`.
+  - Fix: `Consumer::resume()` no longer calls `on_resume` handlers if the Producer is paused, so piping a Producer to another Router no longer resumes the pipe Producer while the original one is paused.
+  - Fix: `DataConsumer::resume()` no longer calls `on_resume` handlers if the DataProducer is paused, and `DataConsumer` pause and resume handlers no longer deadlock if they call `DataConsumer::paused()` or `DataConsumer::data_producer_paused()`.
 
 ### 0.36.0
 

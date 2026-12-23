@@ -28,7 +28,7 @@ use crate::data_producer::DataProducer;
 use crate::fbs_conversions;
 use crate::producer::Producer;
 use crate::router::Router;
-use crate::transport::{Transport, TransportGeneric, TransportImpl};
+use crate::transport::{Transport, TransportChildren, TransportGeneric, TransportImpl};
 use async_executor::Executor;
 use async_trait::async_trait;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
@@ -61,6 +61,9 @@ struct Handlers {
     new_data_consumer: Bag<Arc<dyn Fn(&DataConsumer) + Send + Sync>, DataConsumer>,
     trace: Bag<Arc<dyn Fn(&TransportTraceEventData) + Send + Sync>, TransportTraceEventData>,
     router_close: BagOnce<Box<dyn FnOnce() + Send>>,
+    /// Closes the Producers, Consumers, DataProducers and DataConsumers of the transport, before
+    /// the user is notified.
+    children_close: BagOnce<Box<dyn FnOnce() + Send>>,
     close: BagOnce<Box<dyn FnOnce() + Send>>,
 }
 
@@ -93,11 +96,14 @@ impl Inner {
         self.close_with_event(close_request, || {});
     }
 
-    /// Same as `close()`, but calls `emit_event` once it is closed and before the `close`
-    /// handlers, so that the event that closes it sees it closed and comes first.
+    /// Same as `close()`, but calls `emit_event` once it is closed, after closing its children
+    /// and before the `close` handlers, so that the event that closes it sees it and its
+    /// children closed and comes first.
     fn close_with_event(&self, close_request: bool, emit_event: impl FnOnce()) {
         if !self.closed.swap(true, Ordering::SeqCst) {
             debug!("close()");
+
+            self.handlers.children_close.call_simple();
 
             emit_event();
 
@@ -204,23 +210,6 @@ impl Transport for DirectTransport {
         Ok(producer)
     }
 
-    async fn consume(&self, consumer_options: ConsumerOptions) -> Result<Consumer, ConsumeError> {
-        debug!("consume()");
-
-        let consumer = self
-            .consume_impl(
-                consumer_options,
-                TransportType::Direct,
-                false,
-                /* enable_bwe */ false,
-            )
-            .await?;
-
-        self.inner.handlers.new_consumer.call_simple(&consumer);
-
-        Ok(consumer)
-    }
-
     async fn produce_data(
         &self,
         data_producer_options: DataProducerOptions,
@@ -317,6 +306,16 @@ impl Transport for DirectTransport {
         let handler_id = self.inner.handlers.close.add(Box::new(callback));
         if self.inner.closed.load(Ordering::Relaxed) {
             self.inner.handlers.close.call_simple();
+        }
+        handler_id
+    }
+}
+
+impl TransportChildren for DirectTransport {
+    fn on_children_close(&self, callback: Box<dyn FnOnce() + Send + 'static>) -> HandlerId {
+        let handler_id = self.inner.handlers.children_close.add(callback);
+        if self.inner.closed.load(Ordering::Relaxed) {
+            self.inner.handlers.children_close.call_simple();
         }
         handler_id
     }
@@ -424,7 +423,7 @@ impl DirectTransport {
         let next_mid_for_consumers = AtomicUsize::default();
         let cname_for_producers = Mutex::new(None);
         let inner_weak = Arc::<Mutex<Option<Weak<Inner>>>>::default();
-        let on_router_close_handler = router.on_close({
+        let on_router_close_handler = router.on_children_close({
             let inner_weak = Arc::clone(&inner_weak);
 
             move || {
@@ -451,6 +450,53 @@ impl DirectTransport {
         inner_weak.lock().replace(Arc::downgrade(&inner));
 
         Self { inner }
+    }
+
+    /// Instructs the router to send audio or video RTP (or SRTP depending on the transport).
+    /// This is the way to extract media from mediasoup.
+    ///
+    /// Transport will be kept alive as long as at least one consumer instance is alive.
+    ///
+    /// # Notes on usage
+    /// Check the [RTP Parameters and Capabilities](https://mediasoup.org/documentation/v3/mediasoup/rtp-parameters-and-capabilities/)
+    /// section for more details (TypeScript-oriented, but concepts apply here as well).
+    ///
+    /// When creating a consumer it's recommended to set [`ConsumerOptions::paused`] to `true`, then
+    /// transmit the consumer parameters to the consuming endpoint and, once the consuming endpoint
+    /// has created its local side consumer, unpause the server side consumer using the
+    /// [`Consumer::resume()`] method.
+    ///
+    /// Reasons for create the server side consumer in `paused` mode:
+    /// * If the remote endpoint is a WebRTC browser or application and it receives a RTP packet of
+    ///   the new consumer before the remote [`RTCPeerConnection`](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection)
+    ///   is ready to process it (this is, before the remote consumer is created in the remote
+    ///   endpoint) it may happen that the `RTCPeerConnection` will wrongly associate the SSRC of
+    ///   the received packet to an already existing SDP `m=` section, so the imminent creation of
+    ///   the new consumer and its associated `m=` section will fail.
+    ///   * Related [issue](https://github.com/versatica/libmediasoupclient/issues/57).
+    /// * Also, when creating a video consumer, this is an optimization to make it possible for the
+    ///   consuming endpoint to render the video as far as possible. If the server side consumer was
+    ///   created with `paused: false`, mediasoup will immediately request a key frame to the
+    ///   producer and that key frame may reach the consuming endpoint even before it's ready to
+    ///   consume it, generating "black" video until the device requests a keyframe by itself.
+    pub async fn consume(
+        &self,
+        consumer_options: ConsumerOptions,
+    ) -> Result<Consumer, ConsumeError> {
+        debug!("consume()");
+
+        let consumer = self
+            .consume_impl(
+                consumer_options,
+                TransportType::Direct,
+                false,
+                /* enable_bwe */ false,
+            )
+            .await?;
+
+        self.inner.handlers.new_consumer.call_simple(&consumer);
+
+        Ok(consumer)
     }
 
     /// Send a RTCP packet from the Rust process.

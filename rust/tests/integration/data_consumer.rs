@@ -910,6 +910,137 @@ fn data_producer_pause_and_resume_emit_events() {
 }
 
 #[test]
+fn resume_does_not_emit_resume_if_data_producer_is_paused() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let data_consumer = ctx
+            .webrtc_transport2
+            .consume_data(DataConsumerOptions::new_sctp(ctx.sctp_data_producer.id()))
+            .await
+            .expect("Failed to consume data");
+
+        let resume_count = Arc::new(AtomicUsize::new(0));
+        let (data_producer_pause_tx, data_producer_pause_rx) = async_oneshot::oneshot::<()>();
+        let (data_producer_resume_tx, data_producer_resume_rx) = async_oneshot::oneshot::<()>();
+
+        let _resume_handler = data_consumer.on_resume({
+            let resume_count = Arc::clone(&resume_count);
+
+            move || {
+                resume_count.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        let _data_producer_pause_handler = data_consumer.on_data_producer_pause({
+            let data_producer_pause_tx = Mutex::new(Some(data_producer_pause_tx));
+
+            move || {
+                if let Some(mut data_producer_pause_tx) = data_producer_pause_tx.lock().take() {
+                    let _ = data_producer_pause_tx.send(());
+                }
+            }
+        });
+        let _data_producer_resume_handler = data_consumer.on_data_producer_resume({
+            let data_producer_resume_tx = Mutex::new(Some(data_producer_resume_tx));
+
+            move || {
+                if let Some(mut data_producer_resume_tx) = data_producer_resume_tx.lock().take() {
+                    let _ = data_producer_resume_tx.send(());
+                }
+            }
+        });
+
+        data_consumer
+            .pause()
+            .await
+            .expect("Failed to pause data consumer");
+
+        ctx.sctp_data_producer
+            .pause()
+            .await
+            .expect("Failed to pause data producer");
+
+        data_producer_pause_rx
+            .await
+            .expect("Failed to receive data_producer_pause event");
+
+        // The DataProducer is still paused, so the DataConsumer does not start sending.
+        data_consumer
+            .resume()
+            .await
+            .expect("Failed to resume data consumer");
+
+        assert!(!data_consumer.paused());
+        assert!(data_consumer.data_producer_paused());
+        assert_eq!(resume_count.load(Ordering::SeqCst), 0);
+
+        ctx.sctp_data_producer
+            .resume()
+            .await
+            .expect("Failed to resume data producer");
+
+        data_producer_resume_rx
+            .await
+            .expect("Failed to receive data_producer_resume event");
+
+        assert!(!data_consumer.data_producer_paused());
+        assert_eq!(resume_count.load(Ordering::SeqCst), 1);
+    });
+}
+
+#[test]
+fn pause_and_resume_handlers_can_call_paused() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let data_consumer = ctx
+            .webrtc_transport2
+            .consume_data(DataConsumerOptions::new_sctp(ctx.sctp_data_producer.id()))
+            .await
+            .expect("Failed to consume data");
+
+        let paused_in_handlers = Arc::new(Mutex::new(Vec::<bool>::new()));
+
+        let _pause_handler = data_consumer.on_pause({
+            let paused_in_handlers = Arc::clone(&paused_in_handlers);
+            let data_consumer = data_consumer.downgrade();
+
+            move || {
+                if let Some(data_consumer) = data_consumer.upgrade() {
+                    paused_in_handlers.lock().push(data_consumer.paused());
+                }
+            }
+        });
+        let _resume_handler = data_consumer.on_resume({
+            let paused_in_handlers = Arc::clone(&paused_in_handlers);
+            let data_consumer = data_consumer.downgrade();
+
+            move || {
+                if let Some(data_consumer) = data_consumer.upgrade() {
+                    paused_in_handlers.lock().push(data_consumer.paused());
+                }
+            }
+        });
+
+        data_consumer
+            .pause()
+            .await
+            .expect("Failed to pause data consumer");
+
+        data_consumer
+            .resume()
+            .await
+            .expect("Failed to resume data consumer");
+
+        assert_eq!(*paused_in_handlers.lock(), vec![true, false]);
+    });
+}
+
+#[test]
 fn weak() {
     init();
 

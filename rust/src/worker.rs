@@ -35,6 +35,10 @@ struct Handlers {
     new_webrtc_server: Bag<Arc<dyn Fn(&WebRtcServer) + Send + Sync>, WebRtcServer>,
     #[allow(clippy::type_complexity)]
     dead: BagOnce<Box<dyn FnOnce(Result<(), ExitError>) + Send>>,
+    /// Closes the Routers of the Worker, before the user is notified.
+    routers_close: BagOnce<Box<dyn FnOnce() + Send>>,
+    /// Closes the WebRtcServers of the Worker, after its Routers and before the user is notified.
+    webrtc_servers_close: BagOnce<Box<dyn FnOnce() + Send>>,
     close: BagOnce<Box<dyn FnOnce() + Send>>,
 }
 
@@ -227,6 +231,8 @@ impl Inner {
                         warn!("worker exited [id:{}]: {:?}", id, status);
 
                         if !inner.closed.swap(true, Ordering::SeqCst) {
+                            inner.handlers.routers_close.call_simple();
+                            inner.handlers.webrtc_servers_close.call_simple();
                             inner.handlers.dead.call(|callback| {
                                 callback(status);
                             });
@@ -298,6 +304,8 @@ impl Inner {
                 .channel
                 .notify(fbs::WorkerCloseNotification::builder(), "");
 
+            self.handlers.routers_close.call_simple();
+            self.handlers.webrtc_servers_close.call_simple();
             self.handlers.close.call_simple();
         }
     }
@@ -552,6 +560,39 @@ impl Worker {
         let handler_id = self.inner.handlers.close.add(Box::new(callback));
         if self.inner.closed.load(Ordering::Relaxed) {
             self.inner.handlers.close.call_simple();
+        }
+        handler_id
+    }
+
+    /// Callback is called when the worker is closed for whatever reason, before the
+    /// `webrtc_servers_close`, `dead` and `close` callbacks. It is used by the Routers of the
+    /// Worker to close themselves.
+    ///
+    /// NOTE: Callback will be called in place if worker is already closed.
+    pub(crate) fn on_routers_close<F: FnOnce() + Send + 'static>(&self, callback: F) -> HandlerId {
+        let handler_id = self.inner.handlers.routers_close.add(Box::new(callback));
+        if self.inner.closed.load(Ordering::Relaxed) {
+            self.inner.handlers.routers_close.call_simple();
+        }
+        handler_id
+    }
+
+    /// Callback is called when the worker is closed for whatever reason, after the
+    /// `routers_close` callbacks and before the `dead` and `close` callbacks. It is used by the
+    /// WebRtcServers of the Worker to close themselves.
+    ///
+    /// NOTE: Callback will be called in place if worker is already closed.
+    pub(crate) fn on_webrtc_servers_close<F: FnOnce() + Send + 'static>(
+        &self,
+        callback: F,
+    ) -> HandlerId {
+        let handler_id = self
+            .inner
+            .handlers
+            .webrtc_servers_close
+            .add(Box::new(callback));
+        if self.inner.closed.load(Ordering::Relaxed) {
+            self.inner.handlers.webrtc_servers_close.call_simple();
         }
         handler_id
     }

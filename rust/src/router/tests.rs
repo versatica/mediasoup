@@ -1,12 +1,15 @@
+use crate::transport::Transport;
 use crate::worker::Worker;
 use crate::worker_manager::WorkerManager;
 use futures_lite::future;
 use mediasoup_types::{
-    CreateRouterError, MimeTypeAudio, MimeTypeVideo, RequestError, RouterOptions,
-    RouterRtpCodecCapability, RtpCodecParametersParameters, WorkerSettings,
+    CreateRouterError, DirectTransportOptions, MimeTypeAudio, MimeTypeVideo, RequestError,
+    RouterOptions, RouterRtpCodecCapability, RtpCodecParametersParameters, WorkerSettings,
 };
+use parking_lot::Mutex;
 use std::env;
 use std::num::{NonZeroU32, NonZeroU8};
+use std::sync::Arc;
 
 fn init() {
     let mut builder = env_logger::builder();
@@ -146,5 +149,64 @@ fn worker_close_event() {
             router.dump().await,
             Err(RequestError::ChannelClosed)
         ));
+    });
+}
+
+#[test]
+fn worker_close_event_comes_after_transports_are_closed() {
+    init();
+
+    future::block_on(async move {
+        let worker = create_worker().await;
+
+        let router = worker
+            .create_router(RouterOptions::new(media_codecs()))
+            .await
+            .expect("Failed to create router");
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
+
+        let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+        let transport_closed_in_worker_close = Arc::new(Mutex::new(None::<bool>));
+
+        let _handler = direct_transport.on_router_close(Box::new({
+            let events = Arc::clone(&events);
+
+            move || {
+                events.lock().push("transport router_close");
+            }
+        }));
+
+        let (mut worker_close_tx, worker_close_rx) = async_oneshot::oneshot::<()>();
+
+        let _handler = router.on_worker_close({
+            let events = Arc::clone(&events);
+            let transport_closed_in_worker_close = Arc::clone(&transport_closed_in_worker_close);
+            let direct_transport = direct_transport.clone();
+
+            move || {
+                events.lock().push("router worker_close");
+                transport_closed_in_worker_close
+                    .lock()
+                    .replace(direct_transport.closed());
+
+                let _ = worker_close_tx.send(());
+            }
+        });
+
+        worker.close();
+
+        worker_close_rx
+            .await
+            .expect("Failed to receive worker_close event");
+
+        assert_eq!(
+            *events.lock(),
+            vec!["transport router_close", "router worker_close"]
+        );
+        assert_eq!(*transport_closed_in_worker_close.lock(), Some(true));
     });
 }
