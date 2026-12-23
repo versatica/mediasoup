@@ -379,6 +379,25 @@ test('dataProducer.send() with subchannels succeeds', async () => {
 	}
 }, 5000);
 
+test('dataProducer.send() with non WebRTC PPID succeeds', async () => {
+	const directTransport = await ctx.router!.createDirectTransport();
+	const dataProducer = await directTransport.produceData();
+	const dataConsumer = await directTransport.consumeData({
+		dataProducerId: dataProducer.id,
+	});
+
+	const messagePromise: Promise<[Buffer, number]> = new Promise(resolve => {
+		dataConsumer.once('message', (message, ppid) => resolve([message, ppid]));
+	});
+
+	dataProducer.send(Buffer.from('hello'), /* ppid */ 4242);
+
+	const [message, ppid] = await messagePromise;
+
+	expect(message.toString('utf8')).toBe('hello');
+	expect(ppid).toBe(4242);
+}, 2000);
+
 test('dataProducer.send() with wrong subchannels throws TypeError', async () => {
 	const directTransport = await ctx.router!.createDirectTransport();
 	const dataProducer = await directTransport.produceData();

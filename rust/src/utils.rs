@@ -4,9 +4,10 @@
 mod tests;
 
 use base64::prelude::*;
-use mediasoup_types::ScalabilityMode;
+use mediasoup_types::{DataMessage, ScalabilityMode};
 use once_cell::sync::Lazy;
 use regex::Regex;
+use std::borrow::Cow;
 
 static SCALABILITY_MODE_REGEX: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^[LS]([1-9][0-9]?)T([1-9][0-9]?)(_KEY)?").unwrap());
@@ -24,6 +25,25 @@ pub(crate) fn generate_cname() -> String {
     getrandom::fill(&mut bytes).expect("Failed to generate random bytes");
 
     BASE64_STANDARD.encode(bytes)
+}
+
+/// Returns the SCTP PPID and the payload to send for the given message. If no PPID is given, the
+/// WebRTC DataChannel one for the message is used.
+pub(crate) fn data_message_ppid_and_payload<'a>(
+    message: impl DataMessage<'a>,
+    ppid: Option<u32>,
+) -> (u32, Cow<'a, [u8]>) {
+    let (payload, default_ppid) = message.into_payload_and_default_ppid();
+    let ppid = ppid.unwrap_or(default_ppid);
+
+    // Ensure we honor PPIDs.
+    let payload = match ppid {
+        56 => Cow::Borrowed(&b" "[..]),
+        57 => Cow::Borrowed(&[0_u8][..]),
+        _ => payload,
+    };
+
+    (ppid, payload)
 }
 
 /// Parse the given scalability mode (e.g. `L1T3`) into its number of spatial and temporal layers.

@@ -9,6 +9,7 @@
   - Add W3C-like stats types returned by the `get_stats()` methods.
   - Add every type taken or returned by the public mediasoup API (options, dumps, events, errors and protocol parameters).
   - Remove `rtcp_mux` from `PlainTransportOptions`. RTCP goes in its own port if and only if `rtcp_listen_info` is given.
+  - SCTP/DataChannel: Replace the `WebRtcMessage` and `OwnedWebRtcMessage` enums with the `DataMessage` trait, implemented by `&str`, `String`, `&[u8]` and `Vec<u8>`.
 
 ### 0.10.0
 

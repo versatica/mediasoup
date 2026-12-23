@@ -1,6 +1,5 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use mediasoup::prelude::*;
-use std::borrow::Cow;
 use std::sync::mpsc;
 
 async fn create_data_producer_consumer_pair(
@@ -47,16 +46,11 @@ pub fn criterion_benchmark(c: &mut Criterion) {
         group.bench_with_input("recv", &data, |b, data| {
             b.iter(|| {
                 let (sender, receiver) = mpsc::sync_channel(1);
-                let _handler_id = data_consumer.on_message(move |_message| {
+                let _handler_id = data_consumer.on_message(move |_message, _ppid| {
                     let _ = sender.send(());
                 });
 
-                let _ = direct_data_producer.send(
-                    DataMessage::Binary(Cow::from(data)),
-                    None,
-                    None,
-                    None,
-                );
+                let _ = direct_data_producer.send(data.as_slice(), None, None, None, None);
 
                 let _ = receiver.recv();
             })

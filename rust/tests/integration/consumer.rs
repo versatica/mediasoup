@@ -1634,6 +1634,56 @@ fn resume_does_not_emit_resume_if_producer_is_paused() {
 }
 
 #[test]
+fn consumer_can_be_dropped_inside_a_notification_handler() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+
+        let audio_consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+
+        let audio_consumer_slot = Arc::new(Mutex::new(Some(audio_consumer.clone())));
+        let (close_tx, close_rx) = async_oneshot::oneshot::<()>();
+
+        audio_consumer
+            .on_close({
+                let close_tx = Mutex::new(Some(close_tx));
+
+                move || {
+                    if let Some(mut close_tx) = close_tx.lock().take() {
+                        let _ = close_tx.send(());
+                    }
+                }
+            })
+            .detach();
+        audio_consumer
+            .on_producer_pause({
+                let audio_consumer_slot = Arc::clone(&audio_consumer_slot);
+
+                move || {
+                    // Drops the last reference to the Consumer inside the Channel notification
+                    // callback.
+                    drop(audio_consumer_slot.lock().take());
+                }
+            })
+            .detach();
+
+        drop(audio_consumer);
+
+        ctx.audio_producer
+            .pause()
+            .await
+            .expect("Failed to pause audio producer");
+
+        close_rx.await.expect("Failed to receive close event");
+
+        ctx.router.dump().await.expect("Failed to dump router");
+    });
+}
+
+#[test]
 fn set_preferred_layers_succeeds() {
     init();
 

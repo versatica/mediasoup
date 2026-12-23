@@ -170,11 +170,31 @@ impl EventHandlers<NotificationCallback> {
         target_id: &SubscriptionTarget,
         value: fbs::channel::ChannelNotificationRef<'_>,
     ) {
-        let handlers = self.handlers.lock();
-        if let Some(list) = handlers.get(target_id) {
-            for callback in list.callbacks.values() {
-                callback(value);
+        // The callbacks are called with the lock released, so that a callback can drop the last
+        // reference to anything subscribed to the Channel (removing its subscription takes this
+        // lock) without deadlocking. The first one is kept apart so that no `Vec` is allocated in
+        // the usual case of a single callback.
+        let (first_callback, other_callbacks) = {
+            let handlers = self.handlers.lock();
+
+            match handlers.get(target_id) {
+                Some(list) => {
+                    let mut callbacks = list.callbacks.values();
+                    let first_callback = callbacks.next().cloned();
+                    let other_callbacks = callbacks.cloned().collect::<Vec<_>>();
+
+                    (first_callback, other_callbacks)
+                }
+                None => (None, Vec::new()),
             }
+        };
+
+        if let Some(first_callback) = first_callback {
+            first_callback(value);
+        }
+
+        for callback in other_callbacks {
+            callback(value);
         }
     }
 }

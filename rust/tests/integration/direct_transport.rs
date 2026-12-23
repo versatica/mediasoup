@@ -3,7 +3,6 @@ use hash_hasher::HashedSet;
 use mediasoup::prelude::*;
 use mediasoup::router::NewTransport;
 use parking_lot::Mutex;
-use std::borrow::Cow;
 use std::env;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -55,13 +54,8 @@ fn direct_data_producer(data_producer: &DataProducer) -> &DirectDataProducer {
     }
 }
 
-fn message_to_string(message: &DataMessage<'_>) -> String {
-    match message {
-        DataMessage::String(payload) | DataMessage::Binary(payload) => {
-            String::from_utf8(payload.to_vec()).unwrap()
-        }
-        DataMessage::EmptyString | DataMessage::EmptyBinary => String::new(),
-    }
+fn message_to_string(message: &[u8]) -> String {
+    String::from_utf8(message.to_vec()).unwrap()
 }
 
 #[test]
@@ -248,30 +242,26 @@ fn data_producer_send_succeeds() {
             let recv_message_bytes = Arc::clone(&recv_message_bytes);
             let num_received_messages = Arc::clone(&num_received_messages);
 
-            move |message| {
+            move |message, ppid| {
                 num_received_messages.fetch_add(1, Ordering::SeqCst);
-
-                let payload = match message {
-                    DataMessage::String(payload) | DataMessage::Binary(payload) => payload,
-                    DataMessage::EmptyString | DataMessage::EmptyBinary => {
-                        panic!("Unexpected empty message")
-                    }
-                };
-
-                recv_message_bytes.fetch_add(payload.len(), Ordering::SeqCst);
+                recv_message_bytes.fetch_add(message.len(), Ordering::SeqCst);
 
                 let id: usize = message_to_string(message).parse().unwrap();
 
                 let result = if id == num_messages {
                     Some(Ok(()))
                 }
-                // WebRTC DataChannel string.
-                else if id < num_messages / 2 && !matches!(message, DataMessage::String(_)) {
-                    Some(Err(format!("message with id {id} should be a string")))
+                // PPID of WebRTC DataChannel string.
+                else if id < num_messages / 2 && ppid != 51 {
+                    Some(Err(format!(
+                        "ppid in message with id {id} should be 51 but it is {ppid}"
+                    )))
                 }
-                // WebRTC DataChannel binary.
-                else if id > num_messages / 2 && !matches!(message, DataMessage::Binary(_)) {
-                    Some(Err(format!("message with id {id} should be binary")))
+                // PPID of WebRTC DataChannel binary.
+                else if id > num_messages / 2 && ppid != 53 {
+                    Some(Err(format!(
+                        "ppid in message with id {id} should be 53 but it is {ppid}"
+                    )))
                 } else {
                     None
                 };
@@ -313,18 +303,16 @@ fn data_producer_send_succeeds() {
                     .expect("Failed to resume data consumer");
             }
 
-            let content = id.to_string().into_bytes();
+            let content = id.to_string();
             let message_size = content.len();
-            // Send string (WebRTC DataChannel string) or binary (WebRTC DataChannel binary).
-            let message = if id < num_messages / 2 {
-                DataMessage::String(Cow::from(content))
-            } else {
-                DataMessage::Binary(Cow::from(content))
-            };
 
-            direct_data_producer
-                .send(message, None, None, None)
-                .expect("Failed to send message");
+            // Send string (WebRTC DataChannel string) or binary (WebRTC DataChannel binary).
+            if id < num_messages / 2 {
+                direct_data_producer.send(content, None, None, None, None)
+            } else {
+                direct_data_producer.send(content.into_bytes(), None, None, None, None)
+            }
+            .expect("Failed to send message");
 
             sent_message_bytes += message_size;
 
@@ -441,7 +429,7 @@ fn data_producer_send_with_subchannels_succeeds() {
                 let received_messages2 = Arc::clone(&received_messages2);
                 let received_tx = Arc::clone(&received_tx);
 
-                move |message| {
+                move |message, _ppid| {
                     own_received_messages
                         .lock()
                         .push(message_to_string(message));
@@ -462,12 +450,7 @@ fn data_producer_send_with_subchannels_succeeds() {
                     subchannels: Option<Vec<u16>>,
                     required_subchannel: Option<u16>| {
             direct_data_producer
-                .send(
-                    DataMessage::String(Cow::Borrowed(message.as_bytes())),
-                    subchannels,
-                    required_subchannel,
-                    None,
-                )
+                .send(message, None, subchannels, required_subchannel, None)
                 .expect("Failed to send message");
         };
 
@@ -528,6 +511,51 @@ fn data_producer_send_with_subchannels_succeeds() {
             assert!(["both", "dc2"].contains(&message.as_str()));
             assert!(!["dc1"].contains(&message.as_str()));
         }
+    });
+}
+
+#[test]
+fn data_producer_send_with_non_webrtc_ppid_succeeds() {
+    init();
+
+    future::block_on(async move {
+        let (_worker, router) = create_worker_and_router().await;
+
+        let direct_transport = router
+            .create_direct_transport(DirectTransportOptions::default())
+            .await
+            .expect("Failed to create Direct transport");
+
+        let data_producer = direct_transport
+            .produce_data(DataProducerOptions::new_direct())
+            .await
+            .expect("Failed to produce data");
+
+        let data_consumer = direct_transport
+            .consume_data(DataConsumerOptions::new_direct(data_producer.id(), None))
+            .await
+            .expect("Failed to consume data");
+
+        let (received_tx, received_rx) = async_oneshot::oneshot::<(Vec<u8>, u32)>();
+
+        let _handler = data_consumer.on_message({
+            let received_tx = Mutex::new(Some(received_tx));
+
+            move |message, ppid| {
+                if let Some(mut received_tx) = received_tx.lock().take() {
+                    let _ = received_tx.send((message.to_vec(), ppid));
+                }
+            }
+        });
+
+        direct_data_producer(&data_producer)
+            .send(&b"hello"[..], Some(4242), None, None, None)
+            .expect("Failed to send message");
+
+        let (message, ppid) = received_rx.await.expect("Failed to receive message");
+
+        assert_eq!(message, b"hello");
+        assert_eq!(ppid, 4242);
     });
 }
 

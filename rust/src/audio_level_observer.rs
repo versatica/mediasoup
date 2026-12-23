@@ -189,7 +189,9 @@ impl RtpObserver for AudioLevelObserver {
         let producer = match self.inner.router.get_producer(&producer_id) {
             Some(producer) => producer,
             None => {
-                return Ok(());
+                return Err(RequestError::NotFound {
+                    reason: format!("Producer with id \"{producer_id}\" not found"),
+                });
             }
         };
         self.inner
@@ -210,7 +212,9 @@ impl RtpObserver for AudioLevelObserver {
         let producer = match self.inner.router.get_producer(&producer_id) {
             Some(producer) => producer,
             None => {
-                return Ok(());
+                return Err(RequestError::NotFound {
+                    reason: format!("Producer with id \"{producer_id}\" not found"),
+                });
             }
         };
         self.inner
@@ -299,9 +303,11 @@ impl AudioLevelObserver {
                                 }
                             }
 
-                            handlers.volumes.call(|callback| {
-                                callback(&volumes);
-                            });
+                            if !volumes.is_empty() {
+                                handlers.volumes.call(|callback| {
+                                    callback(&volumes);
+                                });
+                            }
                         }
                         fbs::channel::ChannelNotificationBodyRef::AudioLevelObserverSilence(_) => {
                             handlers.silence.call_simple();

@@ -17,6 +17,8 @@
   - **Breaking change:** Remove `rtcp_mux` from `PlainTransportOptions`. RTCP goes in its own port if and only if `rtcp_listen_info` is given.
   - **Breaking change:** `PipeTransport::consume()` now takes `PipeConsumerOptions` (only `producer_id` and `app_data`, without `RtpCapabilities`).
   - **Breaking change:** Rename `DataConsumer::producer_paused()` to `DataConsumer::data_producer_paused()`.
+  - **Breaking change:** `DirectDataProducer::send()` and `RegularDataConsumer::send()` now take a string or binary message and an optional PPID, which can be any PPID, not just WebRTC DataChannel ones (the WebRTC DataChannel one is used if not given).
+  - **Breaking change:** `DataConsumer::on_message()` handlers now receive the payload and the PPID as separate arguments, and any PPID is delivered, not just WebRTC DataChannel ones.
   - Fix: `AudioLevelObserver::resume()` and `ActiveSpeakerObserver::resume()` called the `on_resume` callbacks when the observer was not paused, and did not call them when it was.
   - Fix: The H264 `profile-level-id` selected when producing was discarded instead of being written into the Producer's RTP parameters, so neither the worker nor the Consumers got it.
   - Fix: `WebRtcServer` callbacks for new WebRTC transports were only called for the first transport.
@@ -33,6 +35,7 @@
   - Fix: Add missing `set_max_outgoing_bitrate()` and `set_min_outgoing_bitrate()` to `PlainTransport` and `PipeTransport`.
   - Fix: `Consumer::resume()` no longer calls `on_resume` handlers if the Producer is paused, so piping a Producer to another Router no longer resumes the pipe Producer while the original one is paused.
   - Fix: `DataConsumer::resume()` no longer calls `on_resume` handlers if the DataProducer is paused, and `DataConsumer` pause and resume handlers no longer deadlock if they call `DataConsumer::paused()` or `DataConsumer::data_producer_paused()`.
+  - Fix: Dropping the last reference to a Consumer, DataConsumer or any other object inside a handler called from a worker notification (such as `on_producer_pause()`) no longer deadlocks.
 
 ### 0.36.0
 

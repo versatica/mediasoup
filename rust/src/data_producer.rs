@@ -11,6 +11,7 @@ mod tests;
 use crate::channel::Channel;
 use crate::fbs_conversions;
 use crate::transport::TransportChildren;
+use crate::utils::data_message_ppid_and_payload;
 use async_executor::Executor;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
@@ -428,14 +429,18 @@ impl DataProducer {
 
 impl DirectDataProducer {
     /// Sends direct messages from the Rust to the worker.
-    pub fn send(
+    ///
+    /// If `ppid` is not given, the WebRTC DataChannel PPID for the message (string or binary,
+    /// empty or not) is used.
+    pub fn send<'a>(
         &self,
-        message: DataMessage<'_>,
+        message: impl DataMessage<'a>,
+        ppid: Option<u32>,
         subchannels: Option<Vec<u16>>,
         required_subchannel: Option<u16>,
         ignored_subchannel: Option<u16>,
     ) -> Result<(), NotificationError> {
-        let (ppid, payload) = message.into_ppid_and_payload();
+        let (ppid, payload) = data_message_ppid_and_payload(message, ppid);
 
         self.inner.channel.notify(
             fbs::rtc::DataProducerSendNotification::builder()

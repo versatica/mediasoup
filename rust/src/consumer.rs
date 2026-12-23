@@ -193,19 +193,7 @@ impl Consumer {
                                     debug!("close()");
 
                                     handlers.producer_close.call_simple();
-
-                                    inner
-                                        .executor
-                                        .clone()
-                                        .spawn(async move {
-                                            // The `close` handlers and a potential drop of
-                                            // `inner` must run out of this notification
-                                            // callback, since the Channel holds a lock while it
-                                            // runs and anything subscribed to it that they drop
-                                            // would deadlock.
-                                            inner.handlers.close.call_simple();
-                                        })
-                                        .detach();
+                                    inner.handlers.close.call_simple();
                                 }
                             }
                         }
@@ -521,7 +509,7 @@ impl Consumer {
     /// transport (obtained via transport-cc or REMB) is distributed among all video consumers, by
     /// prioritizing those with higher priority.
     pub async fn set_priority(&self, priority: u8) -> Result<(), RequestError> {
-        debug!("set_preferred_layers()");
+        debug!("set_priority() [priority:{}]", priority);
 
         let response = self
             .inner

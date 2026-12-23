@@ -192,7 +192,9 @@ impl RtpObserver for ActiveSpeakerObserver {
         let producer = match self.inner.router.get_producer(&producer_id) {
             Some(producer) => producer,
             None => {
-                return Ok(());
+                return Err(RequestError::NotFound {
+                    reason: format!("Producer with id \"{producer_id}\" not found"),
+                });
             }
         };
         self.inner
@@ -213,7 +215,9 @@ impl RtpObserver for ActiveSpeakerObserver {
         let producer = match self.inner.router.get_producer(&producer_id) {
             Some(producer) => producer,
             None => {
-                return Ok(());
+                return Err(RequestError::NotFound {
+                    reason: format!("Producer with id \"{producer_id}\" not found"),
+                });
             }
         };
         self.inner

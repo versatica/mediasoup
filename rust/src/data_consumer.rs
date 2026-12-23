@@ -13,6 +13,7 @@ use crate::channel::{Channel, SubscriptionHandler};
 use crate::data_producer::{DataProducer, WeakDataProducer};
 use crate::fbs_conversions;
 use crate::transport::TransportChildren;
+use crate::utils::data_message_ppid_and_payload;
 use async_executor::Executor;
 use event_listener_primitives::{Bag, BagOnce, HandlerId};
 use log::{debug, error};
@@ -22,7 +23,6 @@ use mediasoup_types::{
     DataProducerId, RequestError, SctpStreamParameters, Stats,
 };
 use parking_lot::Mutex;
-use std::borrow::Cow;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -30,7 +30,7 @@ use std::sync::{Arc, Weak};
 #[derive(Default)]
 #[allow(clippy::type_complexity)]
 struct Handlers {
-    message: Bag<Arc<dyn Fn(&DataMessage<'_>) + Send + Sync>>,
+    message: Bag<Arc<dyn Fn(&[u8], u32) + Send + Sync>>,
     sctp_send_buffer_full: Bag<Arc<dyn Fn() + Send + Sync>>,
     buffered_amount_low: Bag<Arc<dyn Fn(u32) + Send + Sync>>,
     data_producer_close: BagOnce<Box<dyn FnOnce() + Send>>,
@@ -264,19 +264,7 @@ impl DataConsumer {
                                     debug!("close()");
 
                                     handlers.data_producer_close.call_simple();
-
-                                    inner
-                                        .executor
-                                        .clone()
-                                        .spawn(async move {
-                                            // The `close` handlers and a potential drop of
-                                            // `inner` must run out of this notification
-                                            // callback, since the Channel holds a lock while it
-                                            // runs and anything subscribed to it that they drop
-                                            // would deadlock.
-                                            inner.handlers.close.call_simple();
-                                        })
-                                        .detach();
+                                    inner.handlers.close.call_simple();
                                 }
                             }
                         }
@@ -320,16 +308,12 @@ impl DataConsumer {
                             handlers.sctp_send_buffer_full.call_simple();
                         }
                         fbs::channel::ChannelNotificationBodyRef::DataConsumerMessage(body) => {
-                            match DataMessage::new(body.ppid()?, Cow::Borrowed(body.data()?)) {
-                                Ok(message) => {
-                                    handlers.message.call(|callback| {
-                                        callback(&message);
-                                    });
-                                }
-                                Err(ppid) => {
-                                    error!("Bad ppid {}", ppid);
-                                }
-                            }
+                            let message = body.data()?;
+                            let ppid = body.ppid()?;
+
+                            handlers.message.call(|callback| {
+                                callback(message, ppid);
+                            });
                         }
                         fbs::channel::ChannelNotificationBodyRef::DataConsumerBufferedAmountLow(
                             body,
@@ -615,15 +599,13 @@ impl DataConsumer {
         Ok(())
     }
 
-    /// Callback is called when a message has been received from the corresponding data producer.
+    /// Callback is called when a message has been received from the corresponding data producer,
+    /// with its payload and its SCTP PPID.
     ///
     /// # Notes on usage
     /// Just available in direct transports, this is, those created via
     /// [`Router::create_direct_transport`](crate::router::Router::create_direct_transport).
-    pub fn on_message<F: Fn(&DataMessage<'_>) + Send + Sync + 'static>(
-        &self,
-        callback: F,
-    ) -> HandlerId {
+    pub fn on_message<F: Fn(&[u8], u32) + Send + Sync + 'static>(&self, callback: F) -> HandlerId {
         self.inner().handlers.message.add(Arc::new(callback))
     }
 
@@ -749,9 +731,16 @@ impl RegularDataConsumer {
     /// [`DataConsumerType::Sctp`]), since the worker rejects this request for data consumers of
     /// type [`DataConsumerType::Direct`].
     ///
+    /// If `ppid` is not given, the WebRTC DataChannel PPID for the message (string or binary,
+    /// empty or not) is used.
+    ///
     /// Returns the current buffered amount size (in bytes) after sending/queuing the message.
-    pub async fn send(&self, message: DataMessage<'_>) -> Result<u32, RequestError> {
-        let (ppid, payload) = message.into_ppid_and_payload();
+    pub async fn send<'a>(
+        &self,
+        message: impl DataMessage<'a>,
+        ppid: Option<u32>,
+    ) -> Result<u32, RequestError> {
+        let (ppid, payload) = data_message_ppid_and_payload(message, ppid);
         let response = self
             .inner
             .channel

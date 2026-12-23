@@ -295,6 +295,10 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		}
 
 		/*
+		 * PPID values defined for WebRTC DataChannel messages (RFC 8831). The IANA
+		 * 'SCTP Payload Protocol Identifiers' registry defines other PPID values for
+		 * other SCTP usages.
+		 *
 		 * +-------------------------------+----------+
 		 * | Value                         | SCTP     |
 		 * |                               | PPID     |

@@ -2,7 +2,6 @@ use futures_lite::future;
 use mediasoup::prelude::*;
 use parking_lot::Mutex;
 use portpicker::pick_unused_port;
-use std::borrow::Cow;
 use std::env;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU32, NonZeroU8};
@@ -320,13 +319,8 @@ fn direct_data_producer(data_producer: &DataProducer) -> &DirectDataProducer {
     }
 }
 
-fn message_to_string(message: &DataMessage<'_>) -> String {
-    match message {
-        DataMessage::String(payload) | DataMessage::Binary(payload) => {
-            String::from_utf8(payload.to_vec()).unwrap()
-        }
-        DataMessage::EmptyString | DataMessage::EmptyBinary => String::new(),
-    }
+fn message_to_string(message: &[u8]) -> String {
+    String::from_utf8(message.to_vec()).unwrap()
 }
 
 #[test]
@@ -1621,7 +1615,7 @@ fn consume_data_for_a_pipe_data_producer_succeeds_with_subchannels() {
             let received_tx = Mutex::new(Some(received_tx));
             let received_messages = Mutex::new(Vec::<String>::new());
 
-            move |message| {
+            move |message, _ppid| {
                 let received_message = message_to_string(message);
                 let is_last_message = received_message == "bye";
 
@@ -1638,12 +1632,7 @@ fn consume_data_for_a_pipe_data_producer_succeeds_with_subchannels() {
         // The `pipe_data_consumer` is not subscribed to any subchannel, so it must allow the
         // message to pass through and reach the final `direct_data_consumer`.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello1")),
-                Some(vec![123, 124]),
-                Some(666),
-                None,
-            )
+            .send("hello1", None, Some(vec![123, 124]), Some(666), None)
             .expect("Failed to send message");
 
         // Subscribe `pipe_data_consumer` to subchannels 123, 124 and 666.
@@ -1655,64 +1644,39 @@ fn consume_data_for_a_pipe_data_producer_succeeds_with_subchannels() {
         // The `pipe_data_consumer` is subscribed to subchannels 123 and 666 so it must allow
         // the message to pass through and reach the final `direct_data_consumer`.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello2")),
-                Some(vec![123]),
-                Some(666),
-                None,
-            )
+            .send("hello2", None, Some(vec![123]), Some(666), None)
             .expect("Failed to send message");
 
         // The `pipe_data_consumer` is subscribed to subchannels 124 and 666 so it must allow
         // the message to pass through, however the final `direct_data_consumer` is not
         // subscribed to subchannel 124 so the message must not reach it.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello3")),
-                Some(vec![124]),
-                Some(666),
-                None,
-            )
+            .send("hello3", None, Some(vec![124]), Some(666), None)
             .expect("Failed to send message");
 
         // The `pipe_data_consumer` is not subscribed to subchannel 125 so it must not allow
         // the message to pass through.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello4")),
-                Some(vec![125]),
-                Some(666),
-                None,
-            )
+            .send("hello4", None, Some(vec![125]), Some(666), None)
             .expect("Failed to send message");
 
         // The final `direct_data_consumer` is subscribed to subchannel 666 so it must not
         // receive the message.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello5")),
-                Some(vec![123]),
-                None,
-                Some(666),
-            )
+            .send("hello5", None, Some(vec![123]), None, Some(666))
             .expect("Failed to send message");
 
         // The final `direct_data_consumer` is subscribed to subchannel 777 so it must not
         // receive the message.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello6")),
-                None,
-                Some(123),
-                Some(777),
-            )
+            .send("hello6", None, None, Some(123), Some(777))
             .expect("Failed to send message");
 
         // Send a message without subchannels so it's guaranteed that it will reach the final
         // `direct_data_consumer`. And wait for reception of this message so at this time we
         // know that previous ones already reached the final `direct_data_consumer`.
         direct_data_producer
-            .send(DataMessage::String(Cow::Borrowed(b"bye")), None, None, None)
+            .send("bye", None, None, None, None)
             .expect("Failed to send message");
 
         let received_messages = received_rx.await.expect("Failed to receive messages");
@@ -1770,7 +1734,7 @@ fn pipe_data_consumer_and_pipe_data_producer_stats_do_not_count_the_subchannels_
         let _handler = direct_data_consumer.on_message({
             let received_tx = Mutex::new(Some(received_tx));
 
-            move |message| {
+            move |message, _ppid| {
                 if message_to_string(message) == "bye" {
                     if let Some(mut received_tx) = received_tx.lock().take() {
                         let _ = received_tx.send(());
@@ -1780,15 +1744,10 @@ fn pipe_data_consumer_and_pipe_data_producer_stats_do_not_count_the_subchannels_
         });
 
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello")),
-                Some(vec![123, 456]),
-                Some(789),
-                None,
-            )
+            .send("hello", None, Some(vec![123, 456]), Some(789), None)
             .expect("Failed to send message");
         direct_data_producer
-            .send(DataMessage::String(Cow::Borrowed(b"bye")), None, None, None)
+            .send("bye", None, None, None, None)
             .expect("Failed to send message");
 
         // Wait for reception of the last message so at this time we know that the previous
@@ -1897,7 +1856,7 @@ fn consume_data_for_a_pipe_data_producer_succeeds_with_ignored_subchannel() {
                 let received_tx = Mutex::new(Some(received_tx));
                 let received_messages = Mutex::new(Vec::<String>::new());
 
-                move |message| {
+                move |message, _ppid| {
                     let received_message = message_to_string(message);
                     let is_last_message = received_message == "bye";
 
@@ -1920,19 +1879,14 @@ fn consume_data_for_a_pipe_data_producer_succeeds_with_ignored_subchannel() {
         // applied by the final DataConsumers, so `direct_data_consumer2` must still receive
         // it.
         direct_data_producer
-            .send(
-                DataMessage::String(Cow::Borrowed(b"hello1")),
-                None,
-                None,
-                Some(111),
-            )
+            .send("hello1", None, None, None, Some(111))
             .expect("Failed to send message");
 
         // Send a message without subchannels so it's guaranteed that it will reach both final
         // DataConsumers. And wait for reception of this message so at this time we know
         // whether the previous one reached them.
         direct_data_producer
-            .send(DataMessage::String(Cow::Borrowed(b"bye")), None, None, None)
+            .send("bye", None, None, None, None)
             .expect("Failed to send message");
 
         let mut received_messages = Vec::new();
@@ -2177,14 +2131,10 @@ fn piped_data_messages_of_exactly_max_send_message_size_are_delivered() {
             let received_tx = Mutex::new(Some(received_tx));
             let received_messages = Mutex::new(Vec::<Vec<u8>>::new());
 
-            move |message| {
-                let payload = match message {
-                    DataMessage::String(payload) | DataMessage::Binary(payload) => payload.to_vec(),
-                    DataMessage::EmptyString | DataMessage::EmptyBinary => Vec::new(),
-                };
-                let is_last_message = payload.as_slice() == b"bye";
+            move |message, _ppid| {
+                let is_last_message = message == b"bye";
 
-                received_messages.lock().push(payload);
+                received_messages.lock().push(message.to_vec());
 
                 if is_last_message {
                     if let Some(mut received_tx) = received_tx.lock().take() {
@@ -2200,7 +2150,8 @@ fn piped_data_messages_of_exactly_max_send_message_size_are_delivered() {
         // Must be rejected by the piped DataConsumer, which never sends it.
         direct_data_producer
             .send(
-                DataMessage::Binary(Cow::Borrowed(too_large_message.as_slice())),
+                too_large_message.as_slice(),
+                None,
                 Some(vec![subchannel]),
                 Some(subchannel),
                 None,
@@ -2211,7 +2162,8 @@ fn piped_data_messages_of_exactly_max_send_message_size_are_delivered() {
         // larger than `max_send_message_size` while in transit.
         direct_data_producer
             .send(
-                DataMessage::Binary(Cow::Borrowed(largest_allowed_message.as_slice())),
+                largest_allowed_message.as_slice(),
+                None,
                 Some(vec![subchannel]),
                 Some(subchannel),
                 None,
@@ -2222,7 +2174,7 @@ fn piped_data_messages_of_exactly_max_send_message_size_are_delivered() {
         // DataConsumer. And wait for reception of this message so at this time we know
         // whether the previous ones also arrived.
         direct_data_producer
-            .send(DataMessage::String(Cow::Borrowed(b"bye")), None, None, None)
+            .send("bye", None, None, None, None)
             .expect("Failed to send message");
 
         let received_messages = received_rx.await.expect("Failed to receive messages");
