@@ -7,7 +7,7 @@
 #include "RTC/RTP/Codecs/VP8.hpp"
 #include "RTC/RTP/Codecs/VP9.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -17,7 +17,7 @@
 SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR) };
 
 	// Creates a packet carrying the given descriptor in a Dependency Descriptor
 	// RTP header extension `reservedLen` bytes long, which is the room the
@@ -35,7 +35,7 @@ SCENARIO("Dependency Descriptor", "[rtp][codecs][dependency-descriptor]")
 		std::memcpy(value, data, len);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, reservedLen,
 			 value }
 		};

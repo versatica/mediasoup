@@ -3,11 +3,10 @@
 
 #include "common.hpp"
 #include "handles/TimerHandleInterface.hpp"
+#include "RTC/ICE/IceTypes.hpp"
 #include "RTC/ICE/StunPacket.hpp"
 #include "RTC/TransportTuple.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/webRtcTransport.h>
-#include <ankerl/unordered_dense.h>
 #include <list>
 #include <string>
 #include <string_view>
@@ -18,15 +17,6 @@ namespace RTC
 	{
 		class IceServer : public TimerHandleInterface::Listener
 		{
-		public:
-			enum class IceState : uint8_t
-			{
-				NEW = 1,
-				CONNECTED,
-				COMPLETED,
-				DISCONNECTED
-			};
-
 		public:
 			class Listener
 			{
@@ -66,14 +56,6 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& IceStateToString(IceState iceState);
-
-			static FBS::WebRtcTransport::IceState IceStateToFbs(IceState state);
-
-		private:
-			static const ankerl::unordered_dense::map<IceState, std::string> IceState2String;
-
-		public:
 			IceServer(
 			  Listener* listener,
 			  SharedInterface* shared,
@@ -98,9 +80,14 @@ namespace RTC
 				return this->password;
 			}
 
-			IceState GetState() const
+			Types::IceState GetState() const
 			{
 				return this->state;
+			}
+
+			Types::IceRole GetRole() const
+			{
+				return this->role;
 			}
 
 			const std::list<RTC::TransportTuple>& GetTuples() const
@@ -197,7 +184,11 @@ namespace RTC
 			int64_t consentTimeoutMs;
 			std::string oldUsernameFragment;
 			std::string oldPassword;
-			IceState state{ IceState::NEW };
+			Types::IceState state{ Types::IceState::NEW };
+			/**
+			 * Always controlled since this is an ICE-Lite agent.
+			 */
+			const Types::IceRole role{ Types::IceRole::CONTROLLED };
 			uint32_t remoteNomination{ 0 };
 			std::list<RTC::TransportTuple> tuples;
 			RTC::TransportTuple* selectedTuple{ nullptr };

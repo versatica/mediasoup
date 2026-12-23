@@ -5,12 +5,16 @@
 #include "handles/SendCallbacks.hpp"
 #include "RTC/RTCP/packet/CompoundPacket.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
-#include "RTC/SrtpSession.hpp"
+#include "RTC/SRTP/SrtpSession.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "RTC/Transport.hpp"
 #include "RTC/TransportTuple.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/plainTransport.h>
+#include <FBS/RTC/PlainTransport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <uv.h>
 #include <string>
 
@@ -23,16 +27,13 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::PlainTransport::PlainTransportOptions* options);
+		  const FBS::RTC::PlainTransportOptions* options);
 
 		~PlainTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::PlainTransport::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::PlainTransportDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
-
-		flatbuffers::Offset<FBS::PlainTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
 
 	public:
 		// Methods inherited from Channel::ChannelSocket::RequestHandler.
@@ -43,6 +44,14 @@ namespace RTC
 		// Methods inherited from Channel::ChannelSocket::NotificationHandler.
 
 		void HandleNotification(Channel::ChannelNotification* notification) override;
+
+	protected:
+		/**
+		 * Adds the stats objects common to every transport and the ones of this
+		 * transport.
+		 */
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) override;
 
 	private:
 		bool IsCongestionControlSupported() const override
@@ -58,6 +67,12 @@ namespace RTC
 		bool IsConnected() const override;
 
 		size_t GetPacketOverhead() const override;
+
+		size_t GetRecvRtpTrailerLength() const override;
+
+		size_t GetSendRtpTrailerLength() const override;
+
+		void FillPerTransportStats(PerTransportStats& perTransportStats) const override;
 
 		bool HasSrtp() const;
 
@@ -120,16 +135,15 @@ namespace RTC
 		std::unique_ptr<RTC::UdpSocket> rtcpUdpSocket;
 		std::unique_ptr<RTC::TransportTuple> tuple;
 		std::unique_ptr<RTC::TransportTuple> rtcpTuple;
-		std::unique_ptr<RTC::SrtpSession> srtpRecvSession;
-		std::unique_ptr<RTC::SrtpSession> srtpSendSession;
-		ListenInfo listenInfo;
-		ListenInfo rtcpListenInfo;
-		const bool rtcpMux;
+		std::unique_ptr<RTC::SRTP::SrtpSession> srtpRecvSession;
+		std::unique_ptr<RTC::SRTP::SrtpSession> srtpSendSession;
+		RTC::TransportTypes::ListenInfo listenInfo;
+		RTC::TransportTypes::ListenInfo rtcpListenInfo;
 		const bool comedia;
 		sockaddr_storage remoteAddrStorage{};
 		sockaddr_storage rtcpRemoteAddrStorage{};
-		RTC::SrtpSession::CryptoSuite srtpCryptoSuite{
-			RTC::SrtpSession::CryptoSuite::AES_CM_128_HMAC_SHA1_80
+		RTC::SRTP::Types::SrtpCryptoSuite srtpCryptoSuite{
+			RTC::SRTP::Types::SrtpCryptoSuite::AES_CM_128_HMAC_SHA1_80
 		};
 		std::string srtpKey;
 		size_t srtpMasterLength{ 0 };

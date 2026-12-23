@@ -4,12 +4,15 @@
 #include "common.hpp"
 #include "channel/ChannelRequest.hpp"
 #include "channel/ChannelSocket.hpp"
+#include "RTC/DataProducerTypes.hpp"
 #include "RTC/SCTP/public/Message.hpp"
 #include "RTC/SCTP/public/SctpTypes.hpp"
-#include "RTC/SCTP/sctpDictionaries.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/dataProducer.h>
-#include <FBS/transport.h>
+#include <FBS/RTC/DataProducer.h>
+#include <FBS/RTC/Transport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 #include <vector>
 
@@ -25,7 +28,7 @@ namespace RTC
 			virtual ~Listener() = default;
 
 		public:
-			virtual void OnDataProducerReceiveData(RTC::DataProducer* dataProducer, size_t len) = 0;
+			virtual void OnDataProducerPacketReceived(RTC::DataProducer* dataProducer, size_t len) = 0;
 
 			virtual void OnDataProducerMessageReceived(
 			  RTC::DataProducer* dataProducer,
@@ -49,38 +52,35 @@ namespace RTC
 		};
 
 	public:
-		enum class Type : uint8_t
-		{
-			SCTP = 0,
-			DIRECT
-		};
-
-	public:
 		DataProducer(
 		  SharedInterface* shared,
 		  const std::string& id,
 		  size_t maxMessageSize,
 		  RTC::DataProducer::Listener* listener,
-		  const FBS::Transport::ProduceDataRequest* data);
+		  const FBS::RTC::TransportProduceDataRequest* data);
 
 		~DataProducer() override;
 
 	public:
-		flatbuffers::Offset<FBS::DataProducer::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::DataProducerDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
-		flatbuffers::Offset<FBS::DataProducer::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder) const;
+		void FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const;
 
-		Type GetType() const
+		RTC::DataProducerTypes::Type GetType() const
 		{
 			return this->type;
 		}
 
-		const RTC::SCTP::SctpStreamParameters& GetSctpStreamParameters() const
-		{
-			return this->sctpStreamParameters;
-		}
+		/**
+		 * SCTP stream parameters of the DataProducer.
+		 *
+		 * @remarks
+		 * - Only valid in a DataProducer of type SCTP. Calling it in any other
+		 *   aborts.
+		 */
+		const RTC::SCTP::Types::SctpStreamParameters& GetSctpStreamParameters() const;
 
 		bool IsPaused() const
 		{
@@ -110,8 +110,8 @@ namespace RTC
 		SharedInterface* const shared;
 		const size_t maxMessageSize;
 		RTC::DataProducer::Listener* const listener;
-		Type type;
-		RTC::SCTP::SctpStreamParameters sctpStreamParameters;
+		const RTC::DataProducerTypes::Type type;
+		std::optional<RTC::SCTP::Types::SctpStreamParameters> sctpStreamParameters;
 		const std::string label;
 		const std::string protocol;
 		bool paused;

@@ -7,10 +7,11 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/SvcProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/RTC/RTP/rtpTypesHelpers.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cmath> // std::trunc()
@@ -191,19 +192,18 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		                         return nowUs;
 	                         });
 
-	const auto createManager = [&shared](
-	                             MockListener* listener,
-	                             RTC::ConsumerTypes::VideoLayers preferredLayers = { 2, 2 },
-	                             bool keyFrameSupported                          = true,
-	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
-	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
-	                               nullptr) -> std::unique_ptr<RTC::SvcProducerStreamManager>
+	const auto createManager =
+	  [&shared](
+	    MockListener* listener,
+	    RTC::ConsumerTypes::VideoLayers preferredLayers = { .spatial = 2, .temporal = 2 },
+	    bool keyFrameSupported                          = true,
+	    RTC::RTP::Types::MediaKind kind                 = RTC::RTP::Types::MediaKind::VIDEO,
+	    std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
+	      nullptr) -> std::unique_ptr<RTC::SvcProducerStreamManager>
 	{
-		RTC::RTP::RtpEncodingParameters encoding;
-
-		encoding.ssrc = MappedSsrc;
-
-		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings{ encoding };
+		const std::vector<RTC::RTP::Types::RtpEncodingParameters> consumableRtpEncodings{
+			rtpTypesHelpers::CreateRtpEncodingParameters(MappedSsrc)
+		};
 
 		if (!encodingContext)
 		{
@@ -231,14 +231,13 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	                                   uint8_t temporalLayers =
 	                                     3) -> std::unique_ptr<RTC::RTP::RtpStreamRecv>
 	{
-		RTC::RTP::RtpStream::Params params;
-
-		params.ssrc             = ssrc;
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP9;
-		params.clockRate        = 90000;
-		params.spatialLayers    = spatialLayers;
-		params.temporalLayers   = temporalLayers;
+		const RTC::RTP::RtpStream::Params params{ .ssrc     = ssrc,
+		                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+			                                          RTC::RTP::Types::MediaKind::VIDEO,
+			                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP9),
+		                                          .clockRate      = 90000,
+		                                          .spatialLayers  = spatialLayers,
+		                                          .temporalLayers = temporalLayers };
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
@@ -447,7 +446,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		// `keyFrameSupported` false has no effect in SVC, sync always needs a keyframe.
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -495,7 +494,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -535,9 +534,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -585,9 +584,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -628,7 +627,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -669,7 +668,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -877,7 +876,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -898,7 +897,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -1010,7 +1009,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		// Use preferred layer 0 so `RecalculateTargetLayers()` can find it with spatial
 		// layer 0 bitrate.
-		const auto manager = createManager(std::addressof(listener), /*preferredLayers*/ { 0, 0 });
+		const auto manager =
+		  createManager(std::addressof(listener), /*preferredLayers*/ { .spatial = 0, .temporal = 0 });
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
@@ -1047,7 +1047,7 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ false);
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -1188,9 +1188,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 0, 0 },
+		  /*preferredLayers*/ { .spatial = 0, .temporal = 0 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 
 		manager->SetBweManaged(false);
@@ -1222,9 +1222,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 0, 0 },
+		  /*preferredLayers*/ { .spatial = 0, .temporal = 0 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
@@ -1279,9 +1279,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 0, 0 },
+		  /*preferredLayers*/ { .spatial = 0, .temporal = 0 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 1, /*temporalLayers*/ 1);
 
@@ -1317,9 +1317,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 1, 1 },
+		  /*preferredLayers*/ { .spatial = 1, .temporal = 1 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
 
@@ -1344,7 +1344,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		MockListener listener;
 
-		const auto manager = createManager(std::addressof(listener), /*preferredLayers*/ { 2, 2 });
+		const auto manager =
+		  createManager(std::addressof(listener), /*preferredLayers*/ { .spatial = 2, .temporal = 2 });
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
@@ -1352,15 +1353,15 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		feedLayers(
 		  rtpStream.get(),
 		  {
-		    { 0, 0 },
-        { 0, 1 },
-        { 0, 2 },
-        { 1, 0 },
-        { 1, 1 },
-        { 1, 2 },
-        { 2, 0 },
-        { 2, 1 },
-        { 2, 2 }
+		    { .spatial = 0, .temporal = 0 },
+		    { .spatial = 0, .temporal = 1 },
+		    { .spatial = 0, .temporal = 2 },
+		    { .spatial = 1, .temporal = 0 },
+		    { .spatial = 1, .temporal = 1 },
+		    { .spatial = 1, .temporal = 2 },
+		    { .spatial = 2, .temporal = 0 },
+		    { .spatial = 2, .temporal = 1 },
+		    { .spatial = 2, .temporal = 2 }
     });
 
 		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
@@ -1368,11 +1369,11 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		// Beyond sending nothing, the temporal layers of the lowest spatial layer
 		// and then the preferred temporal layer of each spatial layer above it.
 		const std::vector<RTC::ConsumerTypes::VideoLayers> expectedLayers{
-			{ 0, 0 },
-      { 0, 1 },
-      { 0, 2 },
-      { 1, 2 },
-      { 2, 2 }
+			{ .spatial = 0, .temporal = 0 },
+			{ .spatial = 0, .temporal = 1 },
+			{ .spatial = 0, .temporal = 2 },
+			{ .spatial = 1, .temporal = 2 },
+			{ .spatial = 2, .temporal = 2 }
 		};
 
 		REQUIRE(bitrateOptions.options.size() == expectedLayers.size() + 1);
@@ -1391,7 +1392,8 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 	{
 		MockListener listener;
 
-		const auto manager = createManager(std::addressof(listener), /*preferredLayers*/ { 2, 2 });
+		const auto manager =
+		  createManager(std::addressof(listener), /*preferredLayers*/ { .spatial = 2, .temporal = 2 });
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, /*spatialLayers*/ 3, /*temporalLayers*/ 3);
 
 		manager->ProducerRtpStream(rtpStream.get(), MappedSsrc);
@@ -1401,23 +1403,23 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 		feedLayers(
 		  rtpStream.get(),
 		  {
-		    { 0, 0 },
-        { 0, 1 },
-        { 0, 2 },
-        { 1, 0 },
-        { 1, 1 },
-        { 2, 0 },
-        { 2, 1 },
-        { 2, 2 }
+		    { .spatial = 0, .temporal = 0 },
+		    { .spatial = 0, .temporal = 1 },
+		    { .spatial = 0, .temporal = 2 },
+		    { .spatial = 1, .temporal = 0 },
+		    { .spatial = 1, .temporal = 1 },
+		    { .spatial = 2, .temporal = 0 },
+		    { .spatial = 2, .temporal = 1 },
+		    { .spatial = 2, .temporal = 2 }
     });
 
 		const auto bitrateOptions = manager->GetBitrateOptions(shared.GetTimeMs());
 		const std::vector<RTC::ConsumerTypes::VideoLayers> expectedLayers{
-			{ 0, 0 },
-      { 0, 1 },
-      { 0, 2 },
-      { 1, 1 },
-      { 2, 2 }
+			{ .spatial = 0, .temporal = 0 },
+			{ .spatial = 0, .temporal = 1 },
+			{ .spatial = 0, .temporal = 2 },
+			{ .spatial = 1, .temporal = 1 },
+			{ .spatial = 2, .temporal = 2 }
 		};
 
 		REQUIRE(bitrateOptions.options.size() == expectedLayers.size() + 1);
@@ -1451,9 +1453,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, 3, 3);
 
@@ -1478,9 +1480,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc, 3, 3);
 
@@ -1540,9 +1542,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 
@@ -1570,9 +1572,9 @@ SCENARIO("SvcProducerStreamManager", "[rtp][producerstreammanager][svc]")
 
 		const auto manager = createManager(
 		  std::addressof(listener),
-		  /*preferredLayers*/ { 2, 2 },
+		  /*preferredLayers*/ { .spatial = 2, .temporal = 2 },
 		  /*keyFrameSupported*/ true,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv(MappedSsrc);
 

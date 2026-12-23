@@ -1,8 +1,7 @@
 #include "common.hpp"
 #include "RTC/BWE/RemoteBitrateEstimatorAbsSendTime.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/BWE/helpers/RemoteBitrateEstimatorAbsSendTimeTestHelper.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
@@ -55,17 +54,17 @@ SCENARIO("BWE RemoteBitrateEstimatorAbsSendTime", "[bwe][remotebitrateestimatora
 		packet->SetSsrc(Ssrc);
 
 		const auto absSendTimeId =
-		  static_cast<uint8_t>(RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME);
+		  static_cast<uint8_t>(RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME,
 			 absSendTimeId, /*len*/ 3,
 			 rtpCommon::DataBuffer }
 		};
 
 		REQUIRE(packet->SetExtensions(RTC::RTP::Packet::ExtensionsForm::OneByte, extensions) == true);
 
-		RTC::RTP::ExtensionMapping extensionMapping;
+		RTC::RTP::Types::ExtensionMapping extensionMapping;
 
 		extensionMapping.absSendTime = absSendTimeId;
 

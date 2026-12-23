@@ -11,10 +11,14 @@
 #include "RTC/RTCP/packet/extendedReports/DlrrExtendedReport.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PictureIdUnwrapper.hpp"
+#include "RTC/RTP/Packet.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtxStreamRecv.hpp"
-#include "RTC/RateCalculator.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "Utils.hpp"
+#include <flatbuffers/flatbuffer_builder.h>
+#include <string>
 #include <vector>
 
 namespace RTC
@@ -137,7 +141,7 @@ namespace RTC
 				uint64_t GetBytes() const;
 
 			private:
-				std::vector<std::vector<RTC::RtpDataCounter>> spatialLayerCounters;
+				std::vector<std::vector<RTC::RTP::RtpRateCalculator>> spatialLayerCounters;
 			};
 
 		private:
@@ -184,17 +188,36 @@ namespace RTC
 			~RtpStreamRecv() override;
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::Dump> FillBuffer(
-			  flatbuffers::FlatBufferBuilder& builder) const override;
-
-			flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
-			  flatbuffers::FlatBufferBuilder& builder) override;
+			/**
+			 * Adds the inbound-rtp stats object of this stream and, once a Sender
+			 * Report has been received, its remote-outbound-rtp stats object.
+			 *
+			 * @param timestamp - Time of the stats, in milliseconds since the Unix
+			 *   epoch.
+			 * @param transportStatsId - Id of the transport stats object of the
+			 *   Transport the stream is received on.
+			 * @param codecStatsId - Id of the codec stats object of the stream.
+			 * @param mid - MID of the Producer, empty if it has none.
+			 */
+			void FillBufferStats(
+			  flatbuffers::FlatBufferBuilder& builder,
+			  RTC::StatsCollector& statsCollector,
+			  int64_t timestamp,
+			  const std::string& transportStatsId,
+			  const std::string& codecStatsId,
+			  const std::string& mid);
 
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 
 			bool ReceivePacket(RTP::Packet* packet, int64_t receivedAtUs);
 
 			bool ReceiveRtxPacket(RTP::Packet* packet, int64_t receivedAtUs);
+
+			/**
+			 * Count a SRTP packet of this stream, or of its RTX stream, that failed to
+			 * be decrypted.
+			 */
+			void ReceivePacketFailedDecryption();
 
 			/**
 			 * Whether this stream has something to tell in a report block, which is
@@ -465,6 +488,14 @@ namespace RTC
 			 */
 			uint64_t receivedPriorScore{ 0 };
 			/**
+			 * Packets retransmitted at last interval for score calculation.
+			 */
+			uint64_t retransmittedPriorScore{ 0 };
+			/**
+			 * Packets repaired at last interval for score calculation.
+			 */
+			uint64_t repairedPriorScore{ 0 };
+			/**
 			 * Timing data of the most recent Sender Report received.
 			 */
 			std::optional<SenderReportTiming> lastSenderReportTiming;
@@ -527,7 +558,7 @@ namespace RTC
 			/**
 			 * Just valid media.
 			 */
-			RTC::RtpDataCounter mediaTransmissionCounter;
+			RTC::RTP::RtpRateCalculator mediaTransmissionCounter;
 			/**
 			 * Payload bytes, leaving out RTP headers and padding, of every media packet
 			 * whose sequence number is valid, whether it is forwarded or not.
@@ -540,6 +571,21 @@ namespace RTC
 			 * RTP header and padding bytes of the same packets as `payloadBytes`.
 			 */
 			uint64_t headerBytes{ 0 };
+			/**
+			 * SRTP packets of this stream, or of its RTX stream, that failed to be
+			 * decrypted. They are not counted anywhere else.
+			 */
+			uint64_t packetsFailedDecryption{ 0 };
+			/**
+			 * Retransmissions received that can be forwarded. With RTX, every RTX
+			 * packet whose original packet passes the checks. Without RTX, only the
+			 * packets the `NackGenerator` had requested.
+			 */
+			uint64_t packetsRetransmitted{ 0 };
+			/**
+			 * Retransmissions received that recovered a packet not received before.
+			 */
+			uint64_t packetsRepaired{ 0 };
 			/**
 			 * Template dependency structure for Dependency Descriptor.
 			 */

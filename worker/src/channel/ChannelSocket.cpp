@@ -6,8 +6,7 @@
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/log.h>
-#include <FBS/message.h>
+#include <FBS/channel/ChannelSocket.h>
 #include <cstring> // std::memcpy(), std::memmove()
 #include <exception>
 #if MS_LOG_DEV_LEVEL == 3
@@ -25,7 +24,8 @@ namespace Channel
 	static constexpr size_t PayloadMaxLen{ MessageMaxLen - 4 };
 
 #ifndef NDEBUG
-	// Aborts if the given message is not a valid FlatBuffers `FBS::Message::Message`.
+	// Aborts if the given message is not a valid FlatBuffers
+	// `FBS::Channel::ChannelSocketMessage`.
 	// Release builds trust the channel, since its messages are always built by
 	// the mediasoup Node and Rust libraries, and verifying every one of them
 	// would cost a whole pass over its buffer. Debug builds, which the Node and
@@ -46,7 +46,8 @@ namespace Channel
 		flatbuffers::Verifier verifier(msg, msgLen, options);
 
 		MS_ASSERT(
-		  FBS::Message::VerifyMessageBuffer(verifier), "invalid message received through the channel");
+		  FBS::Channel::VerifyChannelSocketMessageBuffer(verifier),
+		  "invalid message received through the channel");
 	}
 #endif
 
@@ -218,8 +219,9 @@ namespace Channel
 
 		auto& builder = this->bufferBuilder;
 
-		const auto log     = FBS::Log::CreateLogDirect(builder, data);
-		const auto message = FBS::Message::CreateMessage(builder, FBS::Message::Body::Log, log.Union());
+		const auto log     = FBS::Channel::CreateChannelSocketLogDirect(builder, data);
+		const auto message = FBS::Channel::CreateChannelSocketMessage(
+		  builder, FBS::Channel::ChannelSocketMessageBody::ChannelSocketLog, log.Union());
 
 		builder.FinishSizePrefixed(message);
 
@@ -262,22 +264,23 @@ namespace Channel
 			verifyMessage(msg, msgLen);
 #endif
 
-			const auto* message = FBS::Message::GetMessage(msg);
+			const auto* message = FBS::Channel::GetChannelSocketMessage(msg);
 
 #if MS_LOG_DEV_LEVEL == 3
 			const auto s = flatbuffers::FlatBufferToString(
-			  reinterpret_cast<uint8_t*>(msg), FBS::Message::MessageTypeTable());
+			  reinterpret_cast<uint8_t*>(msg), FBS::Channel::ChannelSocketMessageTypeTable());
 
 			MS_DUMP("%s", s.c_str());
 #endif
 
-			if (message->data_type() == FBS::Message::Body::Request)
+			if (message->data_type() == FBS::Channel::ChannelSocketMessageBody::ChannelRequest)
 			{
 				std::unique_ptr<ChannelRequest> request;
 
 				try
 				{
-					request = std::make_unique<ChannelRequest>(this, message->data_as<FBS::Request::Request>());
+					request =
+					  std::make_unique<ChannelRequest>(this, message->data_as<FBS::Channel::ChannelRequest>());
 
 					// Notify the listener.
 					this->listener->HandleRequest(request.get());
@@ -308,12 +311,12 @@ namespace Channel
 					MS_ABORT("request failed with unexpected error: %s", error.what());
 				}
 			}
-			else if (message->data_type() == FBS::Message::Body::Notification)
+			else if (message->data_type() == FBS::Channel::ChannelSocketMessageBody::ChannelNotification)
 			{
 				try
 				{
 					const auto notification = std::make_unique<ChannelNotification>(
-					  message->data_as<FBS::Notification::Notification>(), receivedAtUs);
+					  message->data_as<FBS::Channel::ChannelNotification>(), receivedAtUs);
 
 					// Notify the listener.
 					this->listener->HandleNotification(notification.get());
@@ -368,22 +371,23 @@ namespace Channel
 		verifyMessage(reinterpret_cast<const uint8_t*>(msg), msgLen);
 #endif
 
-		const auto* message = FBS::Message::GetMessage(msg);
+		const auto* message = FBS::Channel::GetChannelSocketMessage(msg);
 
 #if MS_LOG_DEV_LEVEL == 3
 		const auto s = flatbuffers::FlatBufferToString(
-		  reinterpret_cast<const uint8_t*>(msg), FBS::Message::MessageTypeTable());
+		  reinterpret_cast<const uint8_t*>(msg), FBS::Channel::ChannelSocketMessageTypeTable());
 
 		MS_DUMP("%s", s.c_str());
 #endif
 
-		if (message->data_type() == FBS::Message::Body::Request)
+		if (message->data_type() == FBS::Channel::ChannelSocketMessageBody::ChannelRequest)
 		{
 			std::unique_ptr<ChannelRequest> request;
 
 			try
 			{
-				request = std::make_unique<ChannelRequest>(this, message->data_as<FBS::Request::Request>());
+				request =
+				  std::make_unique<ChannelRequest>(this, message->data_as<FBS::Channel::ChannelRequest>());
 
 				// Notify the listener.
 				this->listener->HandleRequest(request.get());
@@ -414,12 +418,12 @@ namespace Channel
 				MS_ABORT("request failed with unexpected error: %s", error.what());
 			}
 		}
-		else if (message->data_type() == FBS::Message::Body::Notification)
+		else if (message->data_type() == FBS::Channel::ChannelSocketMessageBody::ChannelNotification)
 		{
 			try
 			{
 				const auto notification = std::make_unique<ChannelNotification>(
-				  message->data_as<FBS::Notification::Notification>(), receivedAtUs);
+				  message->data_as<FBS::Channel::ChannelNotification>(), receivedAtUs);
 
 				// Notify the listener.
 				this->listener->HandleNotification(notification.get());

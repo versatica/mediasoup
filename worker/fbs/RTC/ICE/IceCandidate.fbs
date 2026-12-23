@@ -1,0 +1,14 @@
+include "../TransportTypes.fbs";
+include "IceTypes.fbs";
+
+namespace FBS.RTC.ICE;
+
+table IceCandidate {
+    foundation: string (required);
+    priority: uint32;
+    address: string (required);
+    protocol: FBS.RTC.TransportTypes.Protocol = UDP;
+    port: uint16;
+    type: FBS.RTC.ICE.Types.IceCandidateType;
+    tcp_type: FBS.RTC.ICE.Types.IceCandidateTcpType = null;
+}

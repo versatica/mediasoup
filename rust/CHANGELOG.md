@@ -8,9 +8,34 @@
 - BWE: Include the SRTP auth tag in the per-packet overhead ([PR #2108](https://github.com/versatica/mediasoup/pull/2108)).
 - `WebRtcTransport`: Force the selected ICE tuple only on authenticated packets ([PR #2109](https://github.com/versatica/mediasoup/pull/2109)).
 - Worker: Changes and fixes for future new stats ([PR #2110](https://github.com/versatica/mediasoup/pull/2110)).
-- `ListenInfo`: Add `tcp_validation_timeout_ms` (default 10000): Time given to an accepted TCP connection to become an ICE tuple before it is closed, 0 disables it, ignored in UDP listen infos ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
+- `TransportListenInfo`: Add `tcp_validation_timeout_ms` (default 10000): Time given to an accepted TCP connection to become an ICE tuple before it is closed, 0 disables it, ignored in UDP listen infos ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
 - Fix MID extension usage when consuming with `pipe: true` ([PR #2115](https://github.com/versatica/mediasoup/pull/2115)).
 - Worker: Fix, consider subchannel overhead in pipe transports ([PR #2112](https://github.com/versatica/mediasoup/pull/2112)).
+- Huge types refactor ([PR #2120](https://github.com/versatica/mediasoup/pull/2120)).
+  - **Breaking change:** New W3C-like stats.
+  - **Breaking change:** Remove deprecated `WorkerSettings.rtc_port_range`. Use `port_range` in `TransportListenInfo` instead.
+  - **Breaking change:** Remove `rtcp_mux` from `PlainTransportOptions`. RTCP goes in its own port if and only if `rtcp_listen_info` is given.
+  - **Breaking change:** `PipeTransport::consume()` now takes `PipeConsumerOptions` (only `producer_id` and `app_data`, without `RtpCapabilities`).
+  - **Breaking change:** Rename `DataConsumer::producer_paused()` to `DataConsumer::data_producer_paused()`.
+  - **Breaking change:** `DirectDataProducer::send()` and `RegularDataConsumer::send()` now take a string or binary message and an optional PPID, which can be any PPID, not just WebRTC DataChannel ones (the WebRTC DataChannel one is used if not given).
+  - **Breaking change:** `DataConsumer::on_message()` handlers now receive the payload and the PPID as separate arguments, and any PPID is delivered, not just WebRTC DataChannel ones.
+  - Fix: `AudioLevelObserver::resume()` and `ActiveSpeakerObserver::resume()` called the `on_resume` callbacks when the observer was not paused, and did not call them when it was.
+  - Fix: The H264 `profile-level-id` selected when producing was discarded instead of being written into the Producer's RTP parameters, so neither the worker nor the Consumers got it.
+  - Fix: `WebRtcServer` callbacks for new WebRTC transports were only called for the first transport.
+  - Fix: Add missing `WebRtcServer::on_webrtc_transport_unhandled()`, called with the transport id when a WebRTC transport that uses the WebRTC server is closed.
+  - Fix: A channel request sent after dropping a Router, WebRtcServer, Transport, Producer, Consumer, DataProducer, DataConsumer or RTP observer could reach the worker before its close request (due to the `executor.spawn()` call used to send the close request).
+  - Fix: Pausing and resuming a pipe Consumer in quick succession could leave the pipe Producer in the other Router paused.
+  - Fix: Objects closed because their parent (Worker, Router, WebRtcServer, Transport, Producer, DataProducer) was closed now report `closed()` as `true` inside the parent close event handlers and right after them.
+  - Fix: Objects closed because their parent (Worker, Router, WebRtcServer, Transport) was closed now emit their close events before the parent's ones, as in Node.
+  - Fix: `Router::pipe_producer_to_router()` and `Router::pipe_data_producer_to_router()` no longer create two `PipeTransport` pairs when two Routers pipe to each other at the same time.
+  - Fix: Closing one `PipeTransport` of a pair created by `Router::pipe_*_to_router()` now closes the other one too.
+  - Fix: `Router::pipe_*_to_router()` now fails with `SameRouter` whenever the destination is the same Router, even without `keep_id`.
+  - Fix: `Router::pipe_producer_to_router()` now fails with `ProducerClosed` if the Producer is closed while being piped, and syncs the pause state of the pipe Producer if the Producer was paused or resumed meanwhile.
+  - Fix: `Router::pipe_data_producer_to_router()` now fails with `DataProducerClosed` if the DataProducer is closed while being piped.
+  - Fix: Add missing `set_max_outgoing_bitrate()` and `set_min_outgoing_bitrate()` to `PlainTransport` and `PipeTransport`.
+  - Fix: `Consumer::resume()` no longer calls `on_resume` handlers if the Producer is paused, so piping a Producer to another Router no longer resumes the pipe Producer while the original one is paused.
+  - Fix: `DataConsumer::resume()` no longer calls `on_resume` handlers if the DataProducer is paused, and `DataConsumer` pause and resume handlers no longer deadlock if they call `DataConsumer::paused()` or `DataConsumer::data_producer_paused()`.
+  - Fix: Dropping the last reference to a Consumer, DataConsumer or any other object inside a handler called from a worker notification (such as `on_producer_pause()`) no longer deadlocks.
 
 ### 0.36.0
 
@@ -147,7 +172,7 @@
 - Worker: Compute bitrate over the active window in `RateCalculator` ([PR #1944](https://github.com/versatica/mediasoup/pull/1944)).
   - Make `RateCalculator::GetRate()` and `RtpDataCounter::GetBitrate()` return no value while there is nothing to measure.
   - Widen the lifetime packet and byte counters of RTP streams to `uint64_t`.
-- Rust: Fix `ScalabilityMode::ksvc()` returning `false` for `L2T1_KEY`.
+- Fix `ScalabilityMode::ksvc()` returning `false` for `L2T1_KEY`.
 - SCTP: Treat `max_retransmits: 0` and `max_packet_life_time: 0` as given in SCTP stream parameters ([PR #1956](https://github.com/versatica/mediasoup/pull/1956)).
 - Worker: Fix `RTP::Packet::RtxEncode()` writing 2 bytes beyond the end of the packet ([PR #1955](https://github.com/versatica/mediasoup/pull/1955)).
 - Worker: Fix RTT computed from RTCP reports when the compact NTP timestamp wraps around ([PR #1958](https://github.com/versatica/mediasoup/pull/1958)).

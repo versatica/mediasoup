@@ -668,6 +668,15 @@ namespace Utils
 		}
 
 		/**
+		 * Convert a time since the NTP epoch into a time since the Unix epoch, both
+		 * in microseconds.
+		 */
+		static int64_t NtpToEpochUs(int64_t ntpUs)
+		{
+			return ntpUs - RTC::Consts::UnixNtpOffsetUs;
+		}
+
+		/**
 		 * Convert an NTP timestamp into its compact NTP representation (the middle
 		 * 32 bits of the NTP timestamp, so 1/65536 seconds units).
 		 */

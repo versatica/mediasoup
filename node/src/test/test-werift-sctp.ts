@@ -28,7 +28,7 @@ beforeEach(async () => {
 
 	ctx.plainTransport = await ctx.router.createPlainTransport({
 		// https://github.com/nodejs/node/issues/14900.
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 		// So we don't need to call plainTransport.connect().
 		comedia: true,
 		enableSctp: true,
@@ -209,25 +209,107 @@ test('ordered DataProducer delivers all SCTP messages to the DataConsumer', asyn
 	expect(numReceivedMessages).toBe(numMessages);
 	expect(recvMessageBytes).toBe(sentMessageBytes);
 
-	await expect(ctx.dataProducer!.getStats()).resolves.toMatchObject([
+	await expect(ctx.dataProducer!.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-producer',
+			timestamp: expect.any(Number),
 			label: ctx.dataProducer!.label,
 			protocol: ctx.dataProducer!.protocol,
+			sctpStreamId: ctx.dataProducer!.sctpStreamParameters!.streamId,
+			sctpState: 'connected',
 			messagesReceived: numMessages,
 			bytesReceived: sentMessageBytes,
 		},
 	]);
 
-	await expect(ctx.dataConsumer!.getStats()).resolves.toMatchObject([
+	await expect(ctx.dataConsumer!.getStats()).resolves.toStrictEqual([
 		{
+			id: expect.any(String),
 			type: 'data-consumer',
+			timestamp: expect.any(Number),
 			label: ctx.dataConsumer!.label,
 			protocol: ctx.dataConsumer!.protocol,
+			sctpStreamId: ctx.dataConsumer!.sctpStreamParameters!.streamId,
+			sctpState: 'connected',
 			messagesSent: numMessages,
 			bytesSent: recvMessageBytes,
+			bufferedAmount: 0,
 		},
 	]);
+
+	const stats = await ctx.plainTransport!.getStats();
+
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${ctx.plainTransport!.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: expect.any(Number),
+			packetsSent: expect.any(Number),
+			bytesReceived: expect.any(Number),
+			bytesSent: expect.any(Number),
+			recvBitrate: expect.any(Number),
+			sendBitrate: expect.any(Number),
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+			sctpState: 'connected',
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${ctx.plainTransport!.id}`,
+			localAddress: '127.0.0.1',
+			localPort: ctx.plainTransport!.tuple.localPort,
+			remoteIp: '127.0.0.1',
+			remotePort: expect.any(Number),
+			protocol: 'udp',
+		},
+		{
+			id: expect.any(String),
+			type: 'sctp-transport',
+			timestamp: expect.any(Number),
+			transportId: `transport-${ctx.plainTransport!.id}`,
+			state: 'connected',
+			smoothedRoundTripTime: expect.any(Number),
+			congestionWindow: expect.any(Number),
+			receiverWindow: expect.any(Number),
+			mtu: 1191,
+			unackData: expect.any(Number),
+			packetsSent: expect.any(Number),
+			packetsReceived: expect.any(Number),
+			messagesSent: expect.any(Number),
+			messagesReceived: expect.any(Number),
+			retransmittedPacketsSent: expect.any(Number),
+			retransmittedBytesSent: expect.any(Number),
+		},
+	]);
+
+	const transportStats = stats.find(
+		(stat): stat is mediasoup.types.TransportStats => stat.type === 'transport'
+	)!;
+	const sctpTransportStats = stats.find(
+		(stat): stat is mediasoup.types.SctpTransportStats =>
+			stat.type === 'sctp-transport'
+	)!;
+
+	// Without DTLS, every UDP datagram carries one SCTP packet.
+	expect(transportStats.packetsSent).toBe(sctpTransportStats.packetsSent);
+	expect(transportStats.packetsReceived).toBe(
+		sctpTransportStats.packetsReceived
+	);
+	// Bytes also include SCTP headers and control chunks.
+	expect(transportStats.bytesSent).toBeGreaterThan(recvMessageBytes);
+	expect(transportStats.bytesReceived).toBeGreaterThan(sentMessageBytes);
 
 	expect(await ctx.dataConsumer!.getBufferedAmount()).toBe(0);
 }, 10000);

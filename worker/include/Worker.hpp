@@ -8,10 +8,12 @@
 #include "RTC/Router.hpp"
 #include "RTC/WebRtcServer.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/worker.h>
+#include <FBS/Worker.h>
+#include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
+#include <string_view>
 
 class Worker : public Channel::ChannelSocket::Listener,
                public SignalHandle::Listener,
@@ -25,19 +27,19 @@ public:
 private:
 	void Close();
 
-	flatbuffers::Offset<FBS::Worker::DumpResponse> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+	flatbuffers::Offset<FBS::WorkerDump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
 
-	flatbuffers::Offset<FBS::Worker::ResourceUsageResponse> FillBufferResourceUsage(
+	flatbuffers::Offset<FBS::WorkerGetResourceUsageResponse> FillBufferResourceUsage(
 	  flatbuffers::FlatBufferBuilder& builder) const;
 
+	RTC::Router* AssertAndGetRouterById(const std::string& routerId, std::string_view method) const;
+
 	RTC::WebRtcServer* AssertAndGetWebRtcServerById(
-	  const std::string& webRtcServerId, const std::string& method) const;
+	  const std::string& webRtcServerId, std::string_view method) const;
 
-	RTC::Router* AssertAndGetRouterById(const std::string& routerId, const std::string& method) const;
+	void CheckNoRouter(const std::string& routerId, std::string_view method) const;
 
-	void CheckNoWebRtcServer(const std::string& webRtcServerId, const std::string& method) const;
-
-	void CheckNoRouter(const std::string& routerId, const std::string& method) const;
+	void CheckNoWebRtcServer(const std::string& webRtcServerId, std::string_view method) const;
 
 public:
 	// Methods inherited from Channel::ChannelSocket::RequestHandler.

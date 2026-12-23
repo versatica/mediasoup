@@ -3,12 +3,14 @@
 #[cfg(test)]
 mod tests;
 
-use crate::worker::{Worker, WorkerId, WorkerSettings};
+use crate::router::Router;
+use crate::worker::{WeakWorker, Worker};
 use async_executor::Executor;
 use async_oneshot::Sender;
 use event_listener_primitives::{Bag, HandlerId};
 use futures_lite::future;
 use log::debug;
+use mediasoup_types::{RouterId, WorkerId, WorkerSettings};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::ops::DerefMut;
@@ -27,6 +29,8 @@ struct Inner {
     handlers: Handlers,
     /// Mapping from worker ID to the close event receiver
     workers: Arc<Mutex<HashMap<WorkerId, mpsc::Receiver<()>>>>,
+    /// Weak references to the workers, just to look up routers by id in any of them
+    weak_workers: Arc<Mutex<HashMap<WorkerId, WeakWorker>>>,
     /// This field is only used in order to be dropped with the worker manager itself to stop the
     /// thread created with `WorkerManager::new()` call
     _stop_sender: Option<Sender<()>>,
@@ -46,8 +50,7 @@ impl Drop for Inner {
 /// # Examples
 /// ```no_run
 /// use futures_lite::future;
-/// use mediasoup::worker::WorkerSettings;
-/// use mediasoup::worker_manager::WorkerManager;
+/// use mediasoup::prelude::*;
 ///
 /// // Create a manager that will use specified binary for spawning new worker thread
 /// let worker_manager = WorkerManager::new();
@@ -101,6 +104,7 @@ impl WorkerManager {
             executor,
             handlers,
             workers: Arc::default(),
+            weak_workers: Arc::default(),
             _stop_sender: Some(stop_sender),
         });
 
@@ -115,6 +119,7 @@ impl WorkerManager {
             executor,
             handlers,
             workers: Arc::default(),
+            weak_workers: Arc::default(),
             _stop_sender: None,
         });
 
@@ -136,11 +141,13 @@ impl WorkerManager {
             {
                 let id = Arc::clone(&id);
                 let workers = Arc::clone(&self.inner.workers);
+                let weak_workers = Arc::clone(&self.inner.weak_workers);
 
                 move || {
                     let _ = exit_sender.send(());
                     if let Some(id) = id.lock().take() {
                         workers.lock().remove(&id);
+                        weak_workers.lock().remove(&id);
                     }
                 }
             },
@@ -152,6 +159,10 @@ impl WorkerManager {
         id.lock().replace(worker.id());
 
         self.inner.workers.lock().insert(worker.id(), exit_receiver);
+        self.inner
+            .weak_workers
+            .lock()
+            .insert(worker.id(), worker.downgrade());
 
         Ok(worker)
     }
@@ -159,5 +170,15 @@ impl WorkerManager {
     /// Callback is called when a new worker is created.
     pub fn on_new_worker<F: Fn(&Worker) + Send + Sync + 'static>(&self, callback: F) -> HandlerId {
         self.inner.handlers.new_worker.add(Arc::new(callback))
+    }
+
+    /// Get the router with the given id, in any worker of this manager, if it is still alive.
+    pub(crate) fn get_router(&self, router_id: RouterId) -> Option<Router> {
+        self.inner
+            .weak_workers
+            .lock()
+            .values()
+            .filter_map(WeakWorker::upgrade)
+            .find_map(|worker| worker.get_router(router_id))
     }
 }

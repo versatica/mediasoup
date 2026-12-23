@@ -2,8 +2,10 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/DataProducer.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include <flatbuffers/flatbuffers.h>
 
 namespace RTC
 {
@@ -14,49 +16,29 @@ namespace RTC
 	  const std::string& id,
 	  size_t maxMessageSize,
 	  RTC::DataProducer::Listener* listener,
-	  const FBS::Transport::ProduceDataRequest* data)
+	  const FBS::RTC::TransportProduceDataRequest* data)
 	  : id(id),
 	    shared(shared),
 	    maxMessageSize(maxMessageSize),
 	    listener(listener),
+	    // This may throw.
+	    type(FbsConversions::DataProducerTypeFromFbs(data->type())),
 	    label(flatbuffers::GetString(data->label())),
 	    protocol(flatbuffers::GetString(data->protocol())),
 	    paused(data->paused())
 	{
 		MS_TRACE();
 
-		switch (data->type())
-		{
-			case FBS::DataProducer::Type::SCTP:
-			{
-				this->type = DataProducer::Type::SCTP;
-
-				break;
-			}
-
-			case FBS::DataProducer::Type::DIRECT:
-			{
-				this->type = DataProducer::Type::DIRECT;
-
-				break;
-			}
-
-			default:
-			{
-				MS_THROW_TYPE_ERROR("invalid type");
-			}
-		}
-
-		if (this->type == DataProducer::Type::SCTP)
+		if (this->type == RTC::DataProducerTypes::Type::SCTP)
 		{
 			if (!flatbuffers::IsFieldPresent(
-			      data, FBS::Transport::ProduceDataRequest::VT_SCTPSTREAMPARAMETERS))
+			      data, FBS::RTC::TransportProduceDataRequest::VT_SCTPSTREAMPARAMETERS))
 			{
 				MS_THROW_TYPE_ERROR("missing sctpStreamParameters");
 			}
 
 			// This may throw.
-			this->sctpStreamParameters = RTC::SCTP::SctpStreamParameters(data->sctpStreamParameters());
+			this->sctpStreamParameters.emplace(data->sctpStreamParameters());
 		}
 
 		// NOTE: This may throw.
@@ -73,47 +55,78 @@ namespace RTC
 		this->shared->GetChannelMessageRegistrator()->UnregisterHandler(this->id);
 	}
 
-	flatbuffers::Offset<FBS::DataProducer::DumpResponse> DataProducer::FillBuffer(
+	flatbuffers::Offset<FBS::RTC::DataProducerDump> DataProducer::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder) const
 	{
 		MS_TRACE();
 
-		flatbuffers::Offset<FBS::SctpParameters::SctpStreamParameters> sctpStreamParametersOffset;
+		flatbuffers::Offset<FBS::RTC::SCTP::Types::SctpStreamParameters> sctpStreamParametersOffset;
 
 		// Add sctpStreamParameters.
-		if (this->type == DataProducer::Type::SCTP)
+		if (this->type == RTC::DataProducerTypes::Type::SCTP)
 		{
-			sctpStreamParametersOffset = this->sctpStreamParameters.FillBuffer(builder);
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			sctpStreamParametersOffset = this->sctpStreamParameters.value().FillBuffer(builder);
 		}
 
-		return FBS::DataProducer::CreateDumpResponseDirect(
+		return FBS::RTC::CreateDataProducerDumpDirect(
 		  builder,
 		  this->id.c_str(),
-		  this->type == DataProducer::Type::SCTP ? FBS::DataProducer::Type::SCTP
-			                                       : FBS::DataProducer::Type::DIRECT,
+		  FbsConversions::DataProducerTypeToFbs(this->type),
 		  sctpStreamParametersOffset,
 		  this->label.c_str(),
 		  this->protocol.c_str(),
 		  this->paused);
 	}
 
-	flatbuffers::Offset<FBS::DataProducer::GetStatsResponse> DataProducer::FillBufferStats(
-	  flatbuffers::FlatBufferBuilder& builder) const
+	void DataProducer::FillBufferStats(
+	  flatbuffers::FlatBufferBuilder& builder, RTC::StatsCollector& statsCollector) const
 	{
 		MS_TRACE();
 
-		return FBS::DataProducer::CreateGetStatsResponseDirect(
+		const std::string statsId = "data-producer-" + this->id;
+
+		flatbuffers::Optional<uint16_t> sctpStreamId{ flatbuffers::nullopt };
+		flatbuffers::Optional<FBS::RTC::SCTP::Types::SctpState> sctpState{ flatbuffers::nullopt };
+
+		if (this->type == RTC::DataProducerTypes::Type::SCTP)
+		{
+			// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+			sctpStreamId = this->sctpStreamParameters.value().streamId;
+			sctpState = FbsConversions::SctpStateToFbs(this->listener->OnDataProducerNeedSctpState(this));
+		}
+
+		const auto statsOffset = FBS::RTC::CreateDataProducerStatsDirect(
 		  builder,
-		  // timestamp.
-		  static_cast<uint64_t>(this->shared->GetTimeMs()),
-		  // label.
+		  /*id*/
+		  statsId.c_str(),
+		  /*timestamp*/
+		  this->shared->GetTimeEpochMs(),
+		  /*label*/
 		  this->label.c_str(),
-		  // protocol.
+		  /*protocol*/
 		  this->protocol.c_str(),
-		  // messagesReceived.
+		  /*sctpStreamId*/
+		  sctpStreamId,
+		  /*sctpState*/
+		  sctpState,
+		  /*messagesReceived*/
 		  this->messagesReceived,
-		  // bytesReceived.
+		  /*bytesReceived*/
 		  this->bytesReceived);
+
+		statsCollector.Add(
+		  builder, FBS::RTC::StatsCollectorStatsData::DataProducerStats, statsOffset.Union());
+	}
+
+	const RTC::SCTP::Types::SctpStreamParameters& DataProducer::GetSctpStreamParameters() const
+	{
+		MS_TRACE();
+
+		MS_ASSERT(this->type == RTC::DataProducerTypes::Type::SCTP, "DataProducer type is not SCTP");
+
+		// NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+		return this->sctpStreamParameters.value();
 	}
 
 	void DataProducer::HandleRequest(Channel::ChannelRequest* request)
@@ -122,25 +135,29 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::DATAPRODUCER_DUMP:
+			case Channel::ChannelRequest::Method::DataProducerDump:
 			{
 				const auto dumpOffset = FillBuffer(request->GetBufferBuilder());
 
-				request->Accept(FBS::Response::Body::DataProducer_DumpResponse, dumpOffset);
+				request->Accept(dumpOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::DATAPRODUCER_GET_STATS:
+			case Channel::ChannelRequest::Method::DataProducerGetStats:
 			{
-				const auto responseOffset = FillBufferStats(request->GetBufferBuilder());
+				RTC::StatsCollector statsCollector;
 
-				request->Accept(FBS::Response::Body::DataProducer_GetStatsResponse, responseOffset);
+				FillBufferStats(request->GetBufferBuilder(), statsCollector);
+
+				const auto responseOffset = statsCollector.Finish(request->GetBufferBuilder());
+
+				request->Accept(responseOffset);
 
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::DATAPRODUCER_PAUSE:
+			case Channel::ChannelRequest::Method::DataProducerPause:
 			{
 				if (this->paused)
 				{
@@ -160,7 +177,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::DATAPRODUCER_RESUME:
+			case Channel::ChannelRequest::Method::DataProducerResume:
 			{
 				if (!this->paused)
 				{
@@ -182,7 +199,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}
@@ -193,11 +213,12 @@ namespace RTC
 
 		// NOTE: We want a switch here, as in every other notification handler.
 		// NOLINTNEXTLINE(readability-trivial-switch)
-		switch (notification->data->event())
+		switch (notification->data->body_type())
 		{
-			case Channel::ChannelNotification::Event::DATAPRODUCER_SEND:
+			case Channel::ChannelNotification::Event::DataProducerSend:
 			{
-				const auto* const body = notification->data->body_as<FBS::DataProducer::SendNotification>();
+				const auto* const body =
+				  notification->data->body_as<FBS::RTC::DataProducerSendNotification>();
 				const uint8_t* const data = body->data()->Data();
 				const size_t len          = body->data()->size();
 
@@ -211,7 +232,7 @@ namespace RTC
 
 				std::vector<uint16_t> subchannels;
 
-				if (flatbuffers::IsFieldPresent(body, FBS::DataProducer::SendNotification::VT_SUBCHANNELS))
+				if (flatbuffers::IsFieldPresent(body, FBS::RTC::DataProducerSendNotification::VT_SUBCHANNELS))
 				{
 					if (body->subchannels()->size() > 0xFFFF)
 					{
@@ -229,8 +250,10 @@ namespace RTC
 
 				const std::optional<uint16_t> requiredSubchannel = body->requiredSubchannel();
 				const std::optional<uint16_t> ignoredSubchannel  = body->ignoredSubchannel();
-				const uint16_t streamId =
-				  this->type == DataProducer::Type::SCTP ? this->sctpStreamParameters.streamId : 0;
+				const uint16_t streamId = this->type == RTC::DataProducerTypes::Type::SCTP
+				                            // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+				                            ? this->sctpStreamParameters.value().streamId
+				                            : 0;
 
 				// NOTE: We are creating a copy of the data here, otherwise we cannot
 				// move the message and pass its ownership to the SCTP stack.
@@ -239,14 +262,17 @@ namespace RTC
 				ReceiveMessage(std::move(message), subchannels, requiredSubchannel, ignoredSubchannel);
 
 				// Increase receive transmission.
-				this->listener->OnDataProducerReceiveData(this, len);
+				this->listener->OnDataProducerPacketReceived(this, len);
 
 				break;
 			}
 
 			default:
 			{
-				MS_ERROR("unknown event '%s'", notification->eventCStr);
+				MS_ERROR(
+				  "unknown event '%.*s'",
+				  static_cast<int>(notification->eventStr.size()),
+				  notification->eventStr.data());
 			}
 		}
 	}

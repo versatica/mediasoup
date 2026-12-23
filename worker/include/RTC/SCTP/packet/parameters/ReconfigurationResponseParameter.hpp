@@ -4,8 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "Utils.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -71,7 +70,51 @@ namespace RTC
 			 */
 			static ReconfigurationResponseParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
-			static const std::string& ResultToString(Result result);
+			static constexpr std::string_view ResultToString(Result result)
+			{
+				switch (result)
+				{
+					case Result::SUCCESS_NOTHING_TO_DO:
+					{
+						return "SUCCESS_NOTHING_TO_DO";
+					}
+
+					case Result::SUCCESS_PERFORMED:
+					{
+						return "SUCCESS_PERFORMED";
+					}
+
+					case Result::DENIED:
+					{
+						return "DENIED";
+					}
+
+					case Result::ERROR_WRONG_SSN:
+					{
+						return "ERROR_WRONG_SSN";
+					}
+
+					case Result::ERROR_REQUEST_ALREADY_IN_PROGRESS:
+					{
+						return "ERROR_REQUEST_ALREADY_IN_PROGRESS";
+					}
+
+					case Result::ERROR_BAD_SEQUENCE_NUMBER:
+					{
+						return "ERROR_BAD_SEQUENCE_NUMBER";
+					}
+
+					case Result::IN_PROGRESS:
+					{
+						return "IN_PROGRESS";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		private:
 			/**
@@ -82,9 +125,6 @@ namespace RTC
 			 */
 			static ReconfigurationResponseParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
-
-		private:
-			static const ankerl::unordered_dense::map<Result, std::string> Result2String;
 
 		private:
 			/**

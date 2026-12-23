@@ -1,0 +1,40 @@
+namespace FBS.RTC.TransportTypes;
+
+enum Protocol: uint8 {
+    UDP = 1,
+    TCP
+}
+
+table PortRange {
+    min: uint16 = 0;
+    max: uint16 = 0;
+}
+
+table SocketFlags {
+    ipv6_only: bool = false;
+    udp_reuse_port: bool = false;
+}
+
+table ListenInfo {
+    protocol: Protocol = UDP;
+    ip: string (required);
+    announced_address: string;
+    expose_internal_ip: bool;
+    port: uint16 = 0;
+    port_range: PortRange (required);
+    flags: SocketFlags (required);
+    send_buffer_size: uint32 = 0;
+    recv_buffer_size: uint32 = 0;
+    tcp_validation_timeout_ms: uint32 = 10000;
+}
+
+enum TraceEventType: uint8 {
+    PROBATION = 0,
+    BWE
+}
+
+// NOTE (windows): IN|OUT are macros defined in windef.h.
+enum TraceDirection: uint8 {
+    DIRECTION_IN = 0,
+    DIRECTION_OUT
+}

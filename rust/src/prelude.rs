@@ -10,63 +10,38 @@
 //! # #[allow(unused_imports)]
 //! use mediasoup::prelude::*;
 //! ```
+
+pub use mediasoup_types::*;
+
 pub use crate::worker_manager::WorkerManager;
 
-pub use crate::worker::{Worker, WorkerSettings};
+pub use crate::worker::{WeakWorker, Worker};
 
 pub use crate::router::{
-    PipeDataProducerToRouterError, PipeDataProducerToRouterPair, PipeProducerToRouterError,
-    PipeProducerToRouterPair, PipeToRouterOptions, Router, RouterOptions,
+    PipeDataProducerToRouterPair, PipeProducerToRouterPair, Router, WeakRouter,
 };
 
-pub use crate::webrtc_server::{
-    WebRtcServer, WebRtcServerId, WebRtcServerListenInfos, WebRtcServerOptions,
-};
+pub use crate::webrtc_server::{WeakWebRtcServer, WebRtcServer};
 
-pub use crate::direct_transport::{DirectTransport, DirectTransportOptions, WeakDirectTransport};
-pub use crate::pipe_transport::{
-    PipeTransport, PipeTransportOptions, PipeTransportRemoteParameters, WeakPipeTransport,
-};
-pub use crate::plain_transport::{
-    PlainTransport, PlainTransportOptions, PlainTransportRemoteParameters, WeakPlainTransport,
-};
-pub use crate::transport::{
-    ConsumeDataError, ConsumeError, ProduceDataError, ProduceError, Transport, TransportGeneric,
-    TransportId,
-};
-pub use crate::webrtc_transport::{
-    WebRtcTransport, WebRtcTransportListenInfos, WebRtcTransportOptions,
-    WebRtcTransportRemoteParameters,
-};
+pub use crate::direct_transport::{DirectTransport, WeakDirectTransport};
+pub use crate::pipe_transport::{PipeTransport, WeakPipeTransport};
+pub use crate::plain_transport::{PlainTransport, WeakPlainTransport};
+pub use crate::transport::{Transport, TransportGeneric};
+pub use crate::webrtc_transport::{WeakWebRtcTransport, WebRtcTransport};
 
 pub use crate::active_speaker_observer::{
-    ActiveSpeakerObserver, ActiveSpeakerObserverDominantSpeaker, ActiveSpeakerObserverOptions,
-    WeakActiveSpeakerObserver,
+    ActiveSpeakerObserver, ActiveSpeakerObserverDominantSpeaker, WeakActiveSpeakerObserver,
 };
 pub use crate::audio_level_observer::{
-    AudioLevelObserver, AudioLevelObserverOptions, AudioLevelObserverVolume, WeakAudioLevelObserver,
+    AudioLevelObserver, AudioLevelObserverVolume, WeakAudioLevelObserver,
 };
-pub use crate::rtp_observer::{RtpObserver, RtpObserverAddProducerOptions, RtpObserverId};
+pub use crate::rtp_observer::RtpObserver;
 
-pub use crate::consumer::{Consumer, ConsumerId, ConsumerLayers, ConsumerOptions, WeakConsumer};
+pub use crate::consumer::{Consumer, WeakConsumer};
 pub use crate::data_consumer::{
-    DataConsumer, DataConsumerId, DataConsumerOptions, DirectDataConsumer, RegularDataConsumer,
-    WeakDataConsumer,
+    DataConsumer, DirectDataConsumer, RegularDataConsumer, WeakDataConsumer,
 };
 pub use crate::data_producer::{
-    DataProducer, DataProducerId, DataProducerOptions, DirectDataProducer, NonClosingDataProducer,
-    RegularDataProducer, WeakDataProducer,
+    DataProducer, DirectDataProducer, NonClosingDataProducer, RegularDataProducer, WeakDataProducer,
 };
-pub use crate::producer::{Producer, ProducerId, ProducerOptions, WeakProducer};
-
-pub use mediasoup_types::data_structures::{
-    AppData, DtlsParameters, IceCandidate, IceParameters, ListenInfo, Protocol, WebRtcMessage,
-};
-pub use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeTypeAudio, MimeTypeVideo, RtcpFeedback, RtcpParameters, RtpCapabilities,
-    RtpCapabilitiesFinalized, RtpCodecCapability, RtpCodecParameters, RtpCodecParametersParameters,
-    RtpEncodingParameters, RtpEncodingParametersRtx, RtpHeaderExtensionParameters,
-    RtpHeaderExtensionUri, RtpParameters,
-};
-pub use mediasoup_types::sctp_parameters::{SctpStreamParameters, SctpZeroChecksum};
-pub use mediasoup_types::srtp_parameters::SrtpCryptoSuite;
+pub use crate::producer::{DirectProducer, Producer, RegularProducer, WeakProducer};

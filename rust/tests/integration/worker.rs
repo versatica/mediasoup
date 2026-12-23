@@ -1,124 +1,125 @@
 use futures_lite::future;
-use mediasoup::worker::{
-    ChannelMessageHandlers, WorkerDtlsFiles, WorkerLogLevel, WorkerLogTag, WorkerSettings,
-    WorkerUpdateSettings,
-};
-use mediasoup::worker_manager::WorkerManager;
-use mediasoup_types::data_structures::AppData;
-use std::{env, io};
+use mediasoup::prelude::*;
+use parking_lot::Mutex;
+use std::env;
+use std::sync::Arc;
 
-async fn init() -> WorkerManager {
-    {
-        let mut builder = env_logger::builder();
-        if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
-            builder.filter_level(log::LevelFilter::Off);
-        }
-        let _ = builder.is_test(true).try_init();
+fn init() {
+    let mut builder = env_logger::builder();
+
+    if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
+        builder.filter_level(log::LevelFilter::Off);
     }
 
-    WorkerManager::new()
+    let _ = builder.is_test(true).try_init();
 }
 
 #[test]
 fn create_worker_succeeds() {
+    init();
+
     future::block_on(async move {
-        let worker_manager = init().await;
-
-        let worker = worker_manager
-            .create_worker(WorkerSettings::default())
-            .await
-            .expect("Failed to create worker with default settings");
-
-        drop(worker);
-
         #[derive(Debug, PartialEq)]
         struct CustomAppData {
-            bar: u16,
+            foo: u32,
         }
 
-        let worker = worker_manager
+        let worker_manager = WorkerManager::new();
+        let new_worker_ids = Arc::new(Mutex::new(Vec::<WorkerId>::new()));
+
+        let _handler = worker_manager.on_new_worker({
+            let new_worker_ids = Arc::clone(&new_worker_ids);
+
+            move |worker| {
+                new_worker_ids.lock().push(worker.id());
+            }
+        });
+
+        let worker1 = worker_manager
+            .create_worker(WorkerSettings::default())
+            .await
+            .expect("Failed to create worker");
+
+        assert_eq!(*new_worker_ids.lock(), vec![worker1.id()]);
+        assert!(!worker1.closed());
+
+        let worker2 = worker_manager
             .create_worker({
                 let mut settings = WorkerSettings::default();
 
                 settings.log_level = WorkerLogLevel::Debug;
                 settings.log_tags = vec![WorkerLogTag::Info];
-                settings.rtc_port_range = 1..=9999;
                 settings.dtls_files = Some(WorkerDtlsFiles {
                     certificate: "tests/integration/data/dtls-cert.pem".into(),
                     private_key: "tests/integration/data/dtls-key.pem".into(),
                 });
-                settings.app_data = AppData::new(CustomAppData { bar: 456 });
+                settings.app_data = AppData::new(CustomAppData { foo: 456 });
 
                 settings
             })
             .await
-            .expect("Failed to create worker with custom settings");
+            .expect("Failed to create worker");
 
-        assert!(!worker.closed());
+        assert!(!worker2.closed());
         assert_eq!(
-            worker.app_data().downcast_ref::<CustomAppData>(),
-            Some(&CustomAppData { bar: 456 }),
+            worker2.app_data().downcast_ref::<CustomAppData>(),
+            Some(&CustomAppData { foo: 456 }),
         );
-
-        drop(worker);
     });
 }
 
 #[test]
-fn create_worker_wrong_settings() {
+fn create_worker_with_wrong_settings_fails() {
+    init();
+
     future::block_on(async move {
-        let worker_manager = init().await;
+        let worker_manager = WorkerManager::new();
 
-        {
-            let worker_result = worker_manager
-                .create_worker({
-                    let mut settings = WorkerSettings::default();
+        assert!(worker_manager
+            .create_worker({
+                let mut settings = WorkerSettings::default();
 
-                    // Intentionally incorrect range
-                    #[allow(clippy::reversed_empty_ranges)]
-                    {
-                        settings.rtc_port_range = 1000..=999;
-                    }
+                settings.dtls_files = Some(WorkerDtlsFiles {
+                    certificate: "/notfound/cert.pem".into(),
+                    private_key: "tests/integration/data/dtls-key.pem".into(),
+                });
 
-                    settings
-                })
-                .await;
+                settings
+            })
+            .await
+            .is_err());
 
-            assert!(matches!(worker_result, Err(io::Error { .. })));
-        }
+        assert!(worker_manager
+            .create_worker({
+                let mut settings = WorkerSettings::default();
 
-        {
-            let worker_result = worker_manager
-                .create_worker({
-                    let mut settings = WorkerSettings::default();
+                settings.dtls_files = Some(WorkerDtlsFiles {
+                    certificate: "tests/integration/data/dtls-cert.pem".into(),
+                    private_key: "/notfound/priv.pem".into(),
+                });
 
-                    settings.dtls_files = Some(WorkerDtlsFiles {
-                        certificate: "/notfound/cert.pem".into(),
-                        private_key: "/notfound/priv.pem".into(),
-                    });
-
-                    settings
-                })
-                .await;
-
-            assert!(matches!(worker_result, Err(io::Error { .. })));
-        }
+                settings
+            })
+            .await
+            .is_err());
     });
 }
 
 #[test]
 fn update_settings_succeeds() {
+    init();
+
     future::block_on(async move {
-        let worker_manager = init().await;
+        let worker_manager = WorkerManager::new();
 
         let worker = worker_manager
             .create_worker(WorkerSettings::default())
             .await
-            .expect("Failed to create worker with default settings");
+            .expect("Failed to create worker");
 
         worker
             .update_settings({
-                let mut settings = WorkerUpdateSettings::default();
+                let mut settings = WorkerUpdateableSettings::default();
 
                 settings.log_level = Some(WorkerLogLevel::Debug);
                 settings.log_tags = Some(vec![WorkerLogTag::Ice]);
@@ -132,13 +133,15 @@ fn update_settings_succeeds() {
 
 #[test]
 fn dump_succeeds() {
+    init();
+
     future::block_on(async move {
-        let worker_manager = init().await;
+        let worker_manager = WorkerManager::new();
 
         let worker = worker_manager
             .create_worker(WorkerSettings::default())
             .await
-            .expect("Failed to create worker with default settings");
+            .expect("Failed to create worker");
 
         let dump = worker.dump().await.expect("Failed to dump worker");
 
@@ -146,30 +149,34 @@ fn dump_succeeds() {
         assert_eq!(dump.webrtc_server_ids, vec![]);
         assert_eq!(
             dump.channel_message_handlers,
-            ChannelMessageHandlers {
+            WorkerDumpChannelMessageHandlers {
                 channel_request_handlers: vec![],
-                channel_notification_handlers: vec![]
+                channel_notification_handlers: vec![],
             }
         );
     });
 }
 
 #[test]
-fn close_event() {
+fn drop_closes_worker() {
+    init();
+
     future::block_on(async move {
-        let worker_manager = init().await;
+        let worker_manager = WorkerManager::new();
 
         let worker = worker_manager
             .create_worker(WorkerSettings::default())
             .await
-            .expect("Failed to create worker with default settings");
+            .expect("Failed to create worker");
 
-        let (mut tx, rx) = async_oneshot::oneshot::<()>();
+        let (mut close_tx, close_rx) = async_oneshot::oneshot::<()>();
+
         let _handler = worker.on_close(move || {
-            let _ = tx.send(());
+            let _ = close_tx.send(());
         });
+
         drop(worker);
 
-        rx.await.expect("Failed to receive close event");
+        close_rx.await.expect("Failed to receive close event");
     });
 }

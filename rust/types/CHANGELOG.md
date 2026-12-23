@@ -4,6 +4,12 @@
 
 - `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
 - `ListenInfo`: Add `tcp_validation_timeout_ms` field ([PR #2113](https://github.com/versatica/mediasoup/pull/2113)).
+- **Breaking change:** Huge types refactor ([PR #2120](https://github.com/versatica/mediasoup/pull/2120)).
+  - Move every public type of the `mediasoup` crate to `mediasoup-types`, exported from its root as in Node `types.ts` and re-exported as `mediasoup::types`.
+  - Add W3C-like stats types returned by the `get_stats()` methods.
+  - Add every type taken or returned by the public mediasoup API (options, dumps, events, errors and protocol parameters).
+  - Remove `rtcp_mux` from `PlainTransportOptions`. RTCP goes in its own port if and only if `rtcp_listen_info` is given.
+  - SCTP/DataChannel: Replace the `WebRtcMessage` and `OwnedWebRtcMessage` enums with the `DataMessage` trait, implemented by `&str`, `String`, `&[u8]` and `Vec<u8>`.
 
 ### 0.10.0
 

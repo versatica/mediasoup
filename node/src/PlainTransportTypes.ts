@@ -1,30 +1,34 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
 import type {
-	Transport,
 	TransportListenInfo,
-	TransportListenIp,
 	TransportTuple,
-	SctpState,
-	SctpZeroChecksum,
-	BaseTransportDump,
-	BaseTransportStats,
+	TransportBaseDump,
 	TransportEvents,
 	TransportObserverEvents,
+	Transport,
 } from './TransportTypes';
-import type { SrtpParameters, SrtpCryptoSuite } from './srtpParametersTypes';
+import type { SrtpCryptoSuite, SrtpParameters } from './srtpTypes';
 import type {
+	SctpState,
+	SctpZeroChecksum,
 	SctpParameters,
 	SctpNegotiatedCapabilities,
-} from './sctpParametersTypes';
-import type { Either, AppData } from './types';
+} from './sctpTypes';
+import type { AppData } from './types';
 
 export type PlainTransportOptions<
 	PlainTransportAppData extends AppData = AppData,
 > = {
 	/**
-	 * Use RTCP-mux (RTP and RTCP in the same port). Default true.
+	 * Listening info.
 	 */
-	rtcpMux?: boolean;
+	listenInfo: TransportListenInfo;
+
+	/**
+	 * Listening info for RTCP. If given, RTCP uses its own socket. Otherwise
+	 * RTP and RTCP use the same socket (RTCP-mux).
+	 */
+	rtcpListenInfo?: TransportListenInfo;
 
 	/**
 	 * Whether remote IP:port should be auto-detected based on first RTP/RTCP
@@ -128,52 +132,14 @@ export type PlainTransportOptions<
 	 * Custom application data.
 	 */
 	appData?: PlainTransportAppData;
-} & PlainTransportListen;
-
-type PlainTransportListen = Either<
-	PlainTransportListenInfo,
-	PlainTransportListenIp
->;
-
-type PlainTransportListenInfo = {
-	/**
-	 * Listening info.
-	 */
-	listenInfo: TransportListenInfo;
-
-	/**
-	 * Optional listening info for RTCP.
-	 */
-	rtcpListenInfo?: TransportListenInfo;
 };
 
-type PlainTransportListenIp = {
-	/**
-	 * Listening IP address.
-	 */
-	listenIp: TransportListenIp | string;
-
-	/**
-	 * Fixed port to listen on instead of selecting automatically from Worker's
-	 * port range.
-	 */
-	port?: number;
-};
-
-export type PlainTransportDump = BaseTransportDump & {
+export type PlainTransportDump = TransportBaseDump & {
 	rtcpMux: boolean;
 	comedia: boolean;
 	tuple: TransportTuple;
 	rtcpTuple?: TransportTuple;
 	srtpParameters?: SrtpParameters;
-};
-
-export type PlainTransportStat = BaseTransportStats & {
-	type: string;
-	rtcpMux: boolean;
-	comedia: boolean;
-	tuple: TransportTuple;
-	rtcpTuple?: TransportTuple;
 };
 
 export type PlainTransportEvents = TransportEvents & {
@@ -251,13 +217,6 @@ export interface PlainTransport<
 	 * @override
 	 */
 	dump(): Promise<PlainTransportDump>;
-
-	/**
-	 * Get PlainTransport stats.
-	 *
-	 * @override
-	 */
-	getStats(): Promise<PlainTransportStat[]>;
 
 	/**
 	 * Provide the PlainTransport remote parameters.

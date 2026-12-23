@@ -11,11 +11,11 @@
 #include "RTC/RTCP/packet/SdesPacket.hpp"
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RetransmissionBuffer.hpp"
+#include "RTC/RTP/RtpRateCalculator.hpp"
 #include "RTC/RTP/RtpStream.hpp"
-#include "RTC/RateCalculator.hpp"
+#include "RTC/StatsCollector.hpp"
 #include "SharedInterface.hpp"
 #include "Utils.hpp"
-#include <FBS/rtpStream.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <deque>
@@ -155,6 +155,24 @@ namespace RTC
 			};
 
 		public:
+			/**
+			 * Packets of this stream, retransmissions included, that the socket did not
+			 * take when sending them.
+			 *
+			 * @remarks
+			 * - The send callback of a packet may run once the stream is gone, so it
+			 *   holds a weak reference to this.
+			 */
+			struct DiscardedOnSend
+			{
+				uint64_t packetsCount{ 0 };
+				/**
+				 * Payload bytes, leaving out RTP headers and padding.
+				 */
+				uint64_t payloadBytes{ 0 };
+			};
+
+		public:
 			class Listener : public RTP::RtpStream::Listener
 			{
 			public:
@@ -172,9 +190,6 @@ namespace RTC
 			~RtpStreamSend() override;
 
 		public:
-			flatbuffers::Offset<FBS::RtpStream::Stats> FillBufferStats(
-			  flatbuffers::FlatBufferBuilder& builder) override;
-
 			void SetRtx(uint8_t payloadType, uint32_t ssrc) override;
 
 			ReceivePacketResult ReceivePacket(const RTP::Packet* packet);
@@ -203,7 +218,7 @@ namespace RTC
 			 */
 			[[nodiscard]] bool HasRtcpSenderReport(int64_t nowUs) const
 			{
-				if (this->transmissionCounter.GetPacketCount() == 0)
+				if (this->mediaTransmissionCounter.GetPacketCount() == 0)
 				{
 					return false;
 				}
@@ -240,6 +255,28 @@ namespace RTC
 			 */
 			size_t GetRtcpSdesChunkLength() const;
 
+			/**
+			 * Adds the outbound-rtp stats object of this stream and, once a Receiver
+			 * Report has been received, its remote-inbound-rtp stats object.
+			 *
+			 * @param timestamp - Time of the stats, in milliseconds since the Unix
+			 *   epoch.
+			 * @param transportStatsId - Id of the transport stats object of the
+			 *   Transport the stream is sent on.
+			 * @param codecStatsId - Id of the codec stats object of the stream.
+			 * @param active - Whether the Consumer is sending the stream.
+			 * @param scalabilityMode - Scalability mode of the encoding of the stream,
+			 *   ignored in audio streams.
+			 */
+			void FillBufferStats(
+			  flatbuffers::FlatBufferBuilder& builder,
+			  RTC::StatsCollector& statsCollector,
+			  int64_t timestamp,
+			  const std::string& transportStatsId,
+			  const std::string& codecStatsId,
+			  bool active,
+			  const std::string& scalabilityMode);
+
 			void Pause() override;
 
 			void Resume() override;
@@ -249,7 +286,16 @@ namespace RTC
 			 */
 			int64_t GetBitrate(int64_t nowMs) override
 			{
-				return this->transmissionCounter.GetBitrate(nowMs).value_or(0);
+				return this->mediaTransmissionCounter.GetBitrate(nowMs).value_or(0);
+			}
+
+			/**
+			 * Counters of the packets the socket did not take, for the send callbacks
+			 * of the packets of this stream to hold a weak reference to.
+			 */
+			const std::shared_ptr<DiscardedOnSend>& GetDiscardedOnSend() const
+			{
+				return this->discardedOnSend;
 			}
 
 		private:
@@ -314,9 +360,17 @@ namespace RTC
 			 * the difference against it stays exact however long the stream runs.
 			 */
 			uint64_t sentPriorScore{ 0 };
+			/**
+			 * Packets retransmitted at last interval for score calculation.
+			 */
+			uint64_t retransmittedPriorScore{ 0 };
+			/**
+			 * Packets repaired at last interval for score calculation.
+			 */
+			uint64_t repairedPriorScore{ 0 };
 			const std::string mid;
 			uint16_t rtxSeq{ 0 };
-			RTC::RtpDataCounter transmissionCounter;
+			RTC::RTP::RtpRateCalculator mediaTransmissionCounter;
 			/**
 			 * Payload bytes of the packets sent, leaving out RTP headers, padding and
 			 * retransmissions.
@@ -327,6 +381,12 @@ namespace RTC
 			 */
 			uint64_t headerBytes{ 0 };
 			Retransmissions retransmissions;
+			/**
+			 * Packets retransmitted for the first time, since only the first
+			 * retransmission of a packet repairs it.
+			 */
+			uint64_t packetsRepaired{ 0 };
+			const std::shared_ptr<DiscardedOnSend> discardedOnSend{ std::make_shared<DiscardedOnSend>() };
 			/**
 			 * When the last packet was sent, whether a retransmission or not.
 			 */

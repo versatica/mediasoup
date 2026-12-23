@@ -1,8 +1,8 @@
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerImpl } from '../Worker';
+import { UnsupportedError, WorkerClosedError, NotFoundError } from '../errors';
 import type { WorkerEvents, RouterEvents } from '../types';
-import { WorkerClosedError, UnsupportedError, NotFoundError } from '../errors';
 import * as utils from '../utils';
 
 type TestContext = {
@@ -94,8 +94,8 @@ test('worker.createRouter() succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [],
 		routerIds: [router.id],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [router.id],
 			channelNotificationHandlers: [],
@@ -220,4 +220,30 @@ test('Router emits "workerclose" if Worker is closed', async () => {
 	expect(router.closed).toBe(true);
 
 	await expect(router.dump()).rejects.toThrow(WorkerClosedError);
+}, 2000);
+
+test('Router emits "workerclose" after its Transports are closed', async () => {
+	const router = await ctx.worker!.createRouter({
+		mediaCodecs: ctx.mediaCodecs,
+	});
+	const directTransport = await router.createDirectTransport();
+	const events: string[] = [];
+	let transportClosedInWorkerClose: boolean | undefined;
+
+	directTransport.on('routerclose', () => {
+		events.push('transport routerclose');
+	});
+
+	router.on('workerclose', () => {
+		events.push('router workerclose');
+		transportClosedInWorkerClose = directTransport.closed;
+	});
+
+	const promise = enhancedOnce<RouterEvents>(router, 'workerclose');
+
+	ctx.worker!.close();
+	await promise;
+
+	expect(events).toEqual(['transport routerclose', 'router workerclose']);
+	expect(transportClosedInWorkerClose).toBe(true);
 }, 2000);
