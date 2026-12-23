@@ -95,8 +95,6 @@ test('router.createPlainTransport() succeeds', async () => {
 	expect(plainTransport2.type).toBe('plain');
 	expect(plainTransport2.appData).toEqual({ foo: 'bar' });
 	expect(typeof plainTransport2.tuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(plainTransport2.tuple.localIp).toBe('9.9.9.1');
 	expect(plainTransport2.tuple.localAddress).toBe('9.9.9.1');
 	expect(typeof plainTransport2.tuple.localPort).toBe('number');
 	expect(plainTransport2.tuple.protocol).toBe('udp');
@@ -154,14 +152,10 @@ test('router.createPlainTransport() succeeds', async () => {
 	expect(transport2.closed).toBe(false);
 	expect(transport2.appData).toEqual({});
 	expect(typeof transport2.tuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(transport2.tuple.localIp).toBe('127.0.0.1');
 	expect(transport2.tuple.localAddress).toBe('127.0.0.1');
 	expect(transport2.tuple.localPort).toBe(rtpPort);
 	expect(transport2.tuple.protocol).toBe('udp');
 	expect(typeof transport2.rtcpTuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(transport2.rtcpTuple?.localIp).toBe('127.0.0.1');
 	expect(transport2.rtcpTuple?.localAddress).toBe('127.0.0.1');
 	expect(transport2.rtcpTuple?.localPort).toBe(rtcpPort);
 	expect(transport2.rtcpTuple?.protocol).toBe('udp');

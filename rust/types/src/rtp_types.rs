@@ -779,8 +779,9 @@ pub struct RtpEncodingParameters {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rtx: Option<RtpEncodingParametersRtx>,
     /// It indicates whether discontinuous RTP transmission will be used. Useful for audio (if the
-    /// codec supports it) and for video screen sharing (when static content is being transmitted,
-    /// this option disables the RTP inactivity checks in mediasoup). Default false.
+    /// codec supports it) and for video screen sharing (when static content is being transmitted).
+    /// If set, mediasoup waits longer (5 seconds instead of 1.5) without RTP traffic before
+    /// considering the stream as inactive. Default false.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dtx: Option<bool>,
     /// Number of spatial and temporal layers in the RTP stream (e.g. `L1T3`). See webrtc-svc.

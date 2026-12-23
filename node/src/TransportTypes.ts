@@ -114,8 +114,6 @@ export type TransportSocketFlags = {
 };
 
 export type TransportTuple = {
-	// @deprecated Use localAddress instead.
-	localIp: string;
 	localAddress: string;
 	localPort: number;
 	remoteIp?: string;

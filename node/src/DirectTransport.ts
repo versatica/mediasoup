@@ -187,7 +187,12 @@ export class DirectTransportImpl<
 
 						data!.body(notification);
 
-						this.safeEmit('rtcp', Buffer.from(notification.dataArray()!));
+						const packet = Buffer.from(notification.dataArray()!);
+
+						this.safeEmit('rtcp', packet);
+
+						// Emit observer event.
+						this.observer.safeEmit('rtcp', packet);
 
 						break;
 					}

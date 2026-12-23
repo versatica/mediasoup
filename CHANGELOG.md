@@ -15,6 +15,7 @@
   - **Breaking change:** New W3C-like stats: `getStats()` returns typed stats objects (`TransportStats`, `TupleStats`, `CertificateStats`, `SctpTransportStats`, `CodecStats`, `InboundRtpStats`, `OutboundRtpStats`, `RemoteInboundRtpStats`, `RemoteOutboundRtpStats`, `DataProducerStats`, `DataConsumerStats`) and the old `XxxStat` types are removed.
   - **Breaking change:** Remove `rtcpMux` option from `router.createPlainTransport()`. RTCP goes in its own port if and only if `rtcpListenInfo` is given.
   - **Breaking change:** Remove deprecated `listenIp`/`listenIps` and `port` from `router.createWebRtcTransport()`, `router.createPlainTransport()` and `router.createPipeTransport()`, `TransportListenIp` type and deprecated `announcedIp` from `TransportListenInfo`.
+  - **Breaking change:** Remove deprecated `localIp` from `TransportTuple`. Use `localAddress` instead.
 
 ### 3.34.1
 

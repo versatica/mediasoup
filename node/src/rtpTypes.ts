@@ -104,8 +104,9 @@ export type RtpEncodingParameters = {
 	/**
 	 * It indicates whether discontinuous RTP transmission will be used. Useful
 	 * for audio (if the codec supports it) and for video screen sharing (when
-	 * static content is being transmitted, this option disables the RTP
-	 * inactivity checks in mediasoup). Default false.
+	 * static content is being transmitted). If set, mediasoup waits longer (5
+	 * seconds instead of 1.5) without RTP traffic before considering the stream
+	 * as inactive. Default false.
 	 */
 	dtx?: boolean;
 

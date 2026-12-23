@@ -36,7 +36,7 @@ import { WorkerDump as FbsWorkerDump } from './fbs/worker-dump';
 import { WorkerDumpRequest as FbsWorkerDumpRequest } from './fbs/worker-dump-request';
 import { WorkerGetResourceUsageRequest as FbsWorkerGetResourceUsageRequest } from './fbs/worker-get-resource-usage-request';
 import { WorkerGetResourceUsageResponse as FbsWorkerGetResourceUsageResponse } from './fbs/worker-get-resource-usage-response';
-import { WorkerUpdateSettingsRequestT as FbsWorkerUpdateSettingsRequestT } from './fbs/worker-update-settings-request';
+import { WorkerUpdateSettingsRequest as FbsWorkerUpdateSettingsRequest } from './fbs/worker-update-settings-request';
 
 const logger = new Logger('Worker');
 const workerLogger = new Logger('Worker');
@@ -420,10 +420,32 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		logger.debug('updateSettings()');
 
 		/* Build Request. */
-		const requestOffset = new FbsWorkerUpdateSettingsRequestT(
-			logLevel,
-			logTags
-		).pack(this.#channel.bufferBuilder);
+		const builder = this.#channel.bufferBuilder;
+
+		// Only the given fields are added to the request, so the worker keeps the
+		// current value of the others.
+		const logLevelOffset =
+			logLevel !== undefined ? builder.createString(logLevel) : undefined;
+		const logTagsOffset =
+			logTags !== undefined
+				? FbsWorkerUpdateSettingsRequest.createLogTagsVector(
+						builder,
+						logTags.map((logTag): number => builder.createString(logTag))
+					)
+				: undefined;
+
+		FbsWorkerUpdateSettingsRequest.startWorkerUpdateSettingsRequest(builder);
+
+		if (logLevelOffset !== undefined) {
+			FbsWorkerUpdateSettingsRequest.addLogLevel(builder, logLevelOffset);
+		}
+
+		if (logTagsOffset !== undefined) {
+			FbsWorkerUpdateSettingsRequest.addLogTags(builder, logTagsOffset);
+		}
+
+		const requestOffset =
+			FbsWorkerUpdateSettingsRequest.endWorkerUpdateSettingsRequest(builder);
 
 		await this.#channel.request(
 			FbsChannelRequestBody.WorkerUpdateSettings,

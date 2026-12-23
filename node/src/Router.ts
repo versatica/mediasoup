@@ -183,6 +183,24 @@ export class RouterImpl<RouterAppData extends AppData = AppData>
 		return this.#transports;
 	}
 
+	/**
+	 * Just for testing purposes.
+	 *
+	 * @private
+	 */
+	get producersForTesting(): Map<string, Producer> {
+		return this.#producers;
+	}
+
+	/**
+	 * Just for testing purposes.
+	 *
+	 * @private
+	 */
+	get dataProducersForTesting(): Map<string, DataProducer> {
+		return this.#dataProducers;
+	}
+
 	close(): void {
 		if (this.#closed) {
 			return;

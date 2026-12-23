@@ -1357,8 +1357,6 @@ export function transportTupleFromFbs(
 	binary: FbsTransportTuple
 ): TransportTuple {
 	return {
-		// @deprecated Use localAddress instead.
-		localIp: binary.localAddress()!,
 		localAddress: binary.localAddress()!,
 		localPort: binary.localPort(),
 		remoteIp: binary.remoteIp() ?? undefined,

@@ -674,6 +674,109 @@ test('WebRtcTransport with webRtcServer emits "routerclose" if Worker is closed'
 	]);
 }, 2000);
 
+test('router.close() makes WebRtcServer emit observer "webrtctransportunhandled"', async () => {
+	const webRtcServer = await ctx.worker!.createWebRtcServer({
+		listenInfos: [
+			{
+				protocol: 'udp',
+				ip: '127.0.0.1',
+			},
+		],
+	});
+	const router = await ctx.worker!.createRouter();
+	const transport = await router.createWebRtcTransport({ webRtcServer });
+	const onObserverWebRtcTransportUnhandled = jest.fn();
+
+	webRtcServer.observer.on(
+		'webrtctransportunhandled',
+		onObserverWebRtcTransportUnhandled
+	);
+
+	router.close();
+
+	expect(transport.closed).toBe(true);
+	expect(onObserverWebRtcTransportUnhandled).toHaveBeenCalledTimes(1);
+	expect(onObserverWebRtcTransportUnhandled).toHaveBeenCalledWith(transport);
+	// API not exposed in the interface.
+	expect(
+		(webRtcServer as WebRtcServerImpl).webRtcTransportsForTesting.size
+	).toBe(0);
+
+	await expect(webRtcServer.dump()).resolves.toMatchObject({
+		id: webRtcServer.id,
+		webRtcTransportIds: [],
+	});
+
+	const onObserverWebRtcTransportUnhandled2 = jest.fn();
+
+	webRtcServer.observer.on(
+		'webrtctransportunhandled',
+		onObserverWebRtcTransportUnhandled2
+	);
+
+	// Closing the WebRtcServer later must not emit it again for the already
+	// closed transport.
+	webRtcServer.close();
+
+	expect(onObserverWebRtcTransportUnhandled2).not.toHaveBeenCalled();
+}, 2000);
+
+test('webRtcServer.close() removes the Producers and DataProducers of its WebRtcTransports from their Router', async () => {
+	const webRtcServer = await ctx.worker!.createWebRtcServer({
+		listenInfos: [
+			{
+				protocol: 'udp',
+				ip: '127.0.0.1',
+			},
+		],
+	});
+	const router = await ctx.worker!.createRouter({
+		mediaCodecs: [
+			{
+				kind: 'video',
+				mimeType: 'video/VP8',
+				clockRate: 90000,
+			},
+		],
+	});
+	const transport = await router.createWebRtcTransport({
+		webRtcServer,
+		enableSctp: true,
+	});
+	const producer = await transport.produce({
+		kind: 'video',
+		rtpParameters: {
+			mid: 'VIDEO',
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 112,
+					clockRate: 90000,
+				},
+			],
+			encodings: [{ ssrc: 11111111 }],
+		},
+	});
+	const dataProducer = await transport.produceData({
+		sctpStreamParameters: { streamId: 1 },
+	});
+
+	// API not exposed in the interface.
+	expect((router as RouterImpl).producersForTesting.size).toBe(1);
+	// API not exposed in the interface.
+	expect((router as RouterImpl).dataProducersForTesting.size).toBe(1);
+
+	webRtcServer.close();
+
+	expect(transport.closed).toBe(true);
+	expect(producer.closed).toBe(true);
+	expect(dataProducer.closed).toBe(true);
+	// API not exposed in the interface.
+	expect((router as RouterImpl).producersForTesting.size).toBe(0);
+	// API not exposed in the interface.
+	expect((router as RouterImpl).dataProducersForTesting.size).toBe(0);
+}, 2000);
+
 test('WebRtcServer closes TCP connections that do not become an ICE tuple', async () => {
 	const port = await pickPort({
 		type: 'tcp',

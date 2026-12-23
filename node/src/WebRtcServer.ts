@@ -110,12 +110,10 @@ export class WebRtcServerImpl<WebRtcServerAppData extends AppData = AppData>
 			.request(FbsChannelRequestBody.WorkerCloseWebRtcServer, requestOffset)
 			.catch(() => {});
 
-		// Close every WebRtcTransport.
+		// Close every WebRtcTransport. Each one emits observer
+		// 'webrtctransportunhandled' and is removed from the map once closed.
 		for (const webRtcTransport of this.#webRtcTransports.values()) {
 			webRtcTransport.listenServerClosed();
-
-			// Emit observer event.
-			this.#observer.safeEmit('webrtctransportunhandled', webRtcTransport);
 		}
 		this.#webRtcTransports.clear();
 
@@ -169,7 +167,9 @@ export class WebRtcServerImpl<WebRtcServerAppData extends AppData = AppData>
 		// Emit observer event.
 		this.#observer.safeEmit('webrtctransporthandled', webRtcTransport);
 
-		webRtcTransport.on('@close', () => {
+		// The observer 'close' event is emitted whatever closes the transport (the
+		// app, its Router or this WebRtcServer).
+		webRtcTransport.observer.on('close', () => {
 			this.#webRtcTransports.delete(webRtcTransport.id);
 
 			// Emit observer event.

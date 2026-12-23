@@ -342,8 +342,8 @@ export abstract class TransportImpl<
 		for (const producer of this.#producers.values()) {
 			producer.transportClosed();
 
-			// NOTE: No need to tell the Router since it already knows (it has
-			// been closed in fact).
+			// Must tell the Router.
+			this.emit('@producerclose', producer);
 		}
 		this.#producers.clear();
 
@@ -357,8 +357,8 @@ export abstract class TransportImpl<
 		for (const dataProducer of this.dataProducers.values()) {
 			dataProducer.transportClosed();
 
-			// NOTE: No need to tell the Router since it already knows (it has
-			// been closed in fact).
+			// Must tell the Router.
+			this.emit('@dataproducerclose', dataProducer);
 		}
 		this.dataProducers.clear();
 
