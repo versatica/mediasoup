@@ -502,8 +502,8 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.#channel.on(
 			this.#internal.dataConsumerId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.DataConsumerDataProducerClose: {
 						if (this.#closed) {
 							break;
@@ -564,12 +564,13 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.DataConsumerBufferedAmountLow: {
-						const notification =
+						const bufferedAmountLowNotification =
 							new FbsDataConsumerBufferedAmountLowNotification();
 
-						data!.body(notification);
+						notification.body(bufferedAmountLowNotification);
 
-						const bufferedAmount = notification.bufferedAmount();
+						const bufferedAmount =
+							bufferedAmountLowNotification.bufferedAmount();
 
 						this.safeEmit('bufferedamountlow', bufferedAmount);
 
@@ -581,21 +582,24 @@ export class DataConsumerImpl<DataConsumerAppData extends AppData = AppData>
 							break;
 						}
 
-						const notification = new FbsDataConsumerMessageNotification();
+						const messageNotification =
+							new FbsDataConsumerMessageNotification();
 
-						data!.body(notification);
+						notification.body(messageNotification);
 
 						this.safeEmit(
 							'message',
-							Buffer.from(notification.dataArray()!),
-							notification.ppid()
+							Buffer.from(messageNotification.dataArray()!),
+							messageNotification.ppid()
 						);
 
 						break;
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

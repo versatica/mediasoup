@@ -1691,21 +1691,9 @@ test('Consumer emits "score"', async () => {
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(
-		audioConsumer.id,
-		FbsChannelNotificationBody.ConsumerScore,
-		notification
-	);
-	channel.emit(
-		audioConsumer.id,
-		FbsChannelNotificationBody.ConsumerScore,
-		notification
-	);
-	channel.emit(
-		audioConsumer.id,
-		FbsChannelNotificationBody.ConsumerScore,
-		notification
-	);
+	channel.emit(audioConsumer.id, notification);
+	channel.emit(audioConsumer.id, notification);
+	channel.emit(audioConsumer.id, notification);
 
 	expect(onScore).toHaveBeenCalledTimes(3);
 	expect(audioConsumer.score).toEqual({

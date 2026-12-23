@@ -160,15 +160,15 @@ export class DirectTransportImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.TransportTrace: {
-						const notification = new FbsTransportTraceNotification();
+						const traceNotification = new FbsTransportTraceNotification();
 
-						data!.body(notification);
+						notification.body(traceNotification);
 
 						const trace =
-							fbsConversions.transportTraceEventDataFromFbs(notification);
+							fbsConversions.transportTraceEventDataFromFbs(traceNotification);
 
 						this.safeEmit('trace', trace);
 
@@ -183,11 +183,11 @@ export class DirectTransportImpl<
 							break;
 						}
 
-						const notification = new FbsDirectTransportRtcpNotification();
+						const rtcpNotification = new FbsDirectTransportRtcpNotification();
 
-						data!.body(notification);
+						notification.body(rtcpNotification);
 
-						const packet = Buffer.from(notification.dataArray()!);
+						const packet = Buffer.from(rtcpNotification.dataArray()!);
 
 						this.safeEmit('rtcp', packet);
 
@@ -198,7 +198,9 @@ export class DirectTransportImpl<
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

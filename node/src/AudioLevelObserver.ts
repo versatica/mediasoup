@@ -52,17 +52,18 @@ export class AudioLevelObserverImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.rtpObserverId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.AudioLevelObserverVolumes: {
-						const notification = new FbsAudioLevelObserverVolumesNotification();
+						const volumesNotification =
+							new FbsAudioLevelObserverVolumesNotification();
 
-						data!.body(notification);
+						notification.body(volumesNotification);
 
 						const volumes: AudioLevelObserverVolume[] = [];
 
-						for (let i = 0; i < notification.volumesLength(); ++i) {
-							const entry = notification.volumes(i)!;
+						for (let i = 0; i < volumesNotification.volumesLength(); ++i) {
+							const entry = volumesNotification.volumes(i)!;
 							const producer = this.getProducerById(entry.producerId()!);
 
 							// Ignore entries with no Producer (it may have been closed in the
@@ -92,7 +93,9 @@ export class AudioLevelObserverImpl<
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

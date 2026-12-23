@@ -465,8 +465,8 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.#channel.on(
 			this.#internal.consumerId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.ConsumerProducerClose: {
 						if (this.#closed) {
 							break;
@@ -521,12 +521,12 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.ConsumerScore: {
-						const notification = new FbsConsumerScoreNotification();
+						const scoreNotification = new FbsConsumerScoreNotification();
 
-						data!.body(notification);
+						notification.body(scoreNotification);
 
 						const score: ConsumerScore = fbsConversions.consumerScoreFromFbs(
-							notification.score()!
+							scoreNotification.score()!
 						);
 
 						this.#score = score;
@@ -540,13 +540,17 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.ConsumerLayersChange: {
-						const notification = new FbsConsumerLayersChangeNotification();
+						const layersChangeNotification =
+							new FbsConsumerLayersChangeNotification();
 
-						data!.body(notification);
+						notification.body(layersChangeNotification);
 
-						const layers: ConsumerLayers | undefined = notification.layers()
-							? fbsConversions.consumerLayersFromFbs(notification.layers()!)
-							: undefined;
+						const layers: ConsumerLayers | undefined =
+							layersChangeNotification.layers()
+								? fbsConversions.consumerLayersFromFbs(
+										layersChangeNotification.layers()!
+									)
+								: undefined;
 
 						this.#currentLayers = layers;
 
@@ -559,12 +563,12 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.ConsumerTrace: {
-						const notification = new FbsConsumerTraceNotification();
+						const traceNotification = new FbsConsumerTraceNotification();
 
-						data!.body(notification);
+						notification.body(traceNotification);
 
 						const trace: ConsumerTraceEventData =
-							fbsConversions.consumerTraceEventDataFromFbs(notification);
+							fbsConversions.consumerTraceEventDataFromFbs(traceNotification);
 
 						this.safeEmit('trace', trace);
 
@@ -579,17 +583,19 @@ export class ConsumerImpl<ConsumerAppData extends AppData = AppData>
 							break;
 						}
 
-						const notification = new FbsConsumerRtpNotification();
+						const rtpNotification = new FbsConsumerRtpNotification();
 
-						data!.body(notification);
+						notification.body(rtpNotification);
 
-						this.safeEmit('rtp', Buffer.from(notification.dataArray()!));
+						this.safeEmit('rtp', Buffer.from(rtpNotification.dataArray()!));
 
 						break;
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

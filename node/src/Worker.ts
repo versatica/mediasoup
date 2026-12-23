@@ -27,6 +27,7 @@ import type { AppData } from './types';
 import * as utils from './utils';
 import * as ortc from './ortc';
 import * as fbsConversions from './fbsConversions';
+import type { ChannelNotification as FbsChannelNotification } from './fbs/channel/channel-notification';
 import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
 import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
 import { WorkerCloseNotification as FbsWorkerCloseNotification } from './fbs/worker-close-notification';
@@ -179,8 +180,11 @@ export class WorkerImpl<WorkerAppData extends AppData = AppData>
 		// Listen for 'running' notification.
 		this.#channel.once(
 			String(this.#pid),
-			(event: FbsChannelNotificationBody) => {
-				if (!spawnDone && event === FbsChannelNotificationBody.WorkerRunning) {
+			(notification: FbsChannelNotification) => {
+				if (
+					!spawnDone &&
+					notification.bodyType() === FbsChannelNotificationBody.WorkerRunning
+				) {
 					spawnDone = true;
 
 					logger.debug(`worker process running [pid:${this.#pid}]`);

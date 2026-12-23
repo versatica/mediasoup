@@ -883,11 +883,7 @@ test('WebRtcTransport events succeed', async () => {
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(
-		webRtcTransport.id,
-		FbsChannelNotificationBody.WebRtcTransportIceStateChange,
-		notification
-	);
+	channel.emit(webRtcTransport.id, notification);
 
 	expect(onIceStateChange).toHaveBeenCalledTimes(1);
 	expect(onIceStateChange).toHaveBeenCalledWith('completed');
@@ -931,11 +927,7 @@ test('WebRtcTransport events succeed', async () => {
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(
-		webRtcTransport.id,
-		FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange,
-		notification
-	);
+	channel.emit(webRtcTransport.id, notification);
 
 	expect(onIceSelectedTuple).toHaveBeenCalledTimes(1);
 	expect(onIceSelectedTuple).toHaveBeenCalledWith(iceSelectedTuple);
@@ -964,11 +956,7 @@ test('WebRtcTransport events succeed', async () => {
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(
-		webRtcTransport.id,
-		FbsChannelNotificationBody.WebRtcTransportDtlsStateChange,
-		notification
-	);
+	channel.emit(webRtcTransport.id, notification);
 
 	expect(onDtlsStateChange).toHaveBeenCalledTimes(1);
 	expect(onDtlsStateChange).toHaveBeenCalledWith('connecting');

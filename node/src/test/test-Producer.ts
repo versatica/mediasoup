@@ -1147,21 +1147,9 @@ test('Producer emits "score"', async () => {
 		new flatbuffers.ByteBuffer(builder.asUint8Array())
 	);
 
-	channel.emit(
-		videoProducer.id,
-		FbsChannelNotificationBody.ProducerScore,
-		notification
-	);
-	channel.emit(
-		videoProducer.id,
-		FbsChannelNotificationBody.ProducerScore,
-		notification
-	);
-	channel.emit(
-		videoProducer.id,
-		FbsChannelNotificationBody.ProducerScore,
-		notification
-	);
+	channel.emit(videoProducer.id, notification);
+	channel.emit(videoProducer.id, notification);
+	channel.emit(videoProducer.id, notification);
 
 	expect(onScore).toHaveBeenCalledTimes(3);
 	expect(videoProducer.score).toEqual([

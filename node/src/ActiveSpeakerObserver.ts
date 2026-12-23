@@ -52,15 +52,17 @@ export class ActiveSpeakerObserverImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.rtpObserverId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.ActiveSpeakerObserverDominantSpeaker: {
-						const notification =
+						const dominantSpeakerNotification =
 							new FbsActiveSpeakerObserverDominantSpeakerNotification();
 
-						data!.body(notification);
+						notification.body(dominantSpeakerNotification);
 
-						const producer = this.getProducerById(notification.producerId()!);
+						const producer = this.getProducerById(
+							dominantSpeakerNotification.producerId()!
+						);
 
 						if (!producer) {
 							break;
@@ -77,7 +79,9 @@ export class ActiveSpeakerObserverImpl<
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

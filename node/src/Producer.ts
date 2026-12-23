@@ -356,15 +356,15 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.#channel.on(
 			this.#internal.producerId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.ProducerScore: {
-						const notification = new FbsProducerScoreNotification();
+						const scoreNotification = new FbsProducerScoreNotification();
 
-						data!.body(notification);
+						notification.body(scoreNotification);
 
 						const score: ProducerScore[] = fbsConversions.vectorFromFbs(
-							notification,
+							scoreNotification,
 							'scores',
 							fbsConversions.producerScoreFromFbs
 						);
@@ -380,13 +380,15 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.ProducerVideoOrientationChange: {
-						const notification =
+						const videoOrientationChangeNotification =
 							new FbsProducerVideoOrientationChangeNotification();
 
-						data!.body(notification);
+						notification.body(videoOrientationChangeNotification);
 
 						const videoOrientation: ProducerVideoOrientation =
-							fbsConversions.producerVideoOrientationFromFbs(notification);
+							fbsConversions.producerVideoOrientationFromFbs(
+								videoOrientationChangeNotification
+							);
 
 						this.safeEmit('videoorientationchange', videoOrientation);
 
@@ -397,12 +399,12 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.ProducerTrace: {
-						const notification = new FbsProducerTraceNotification();
+						const traceNotification = new FbsProducerTraceNotification();
 
-						data!.body(notification);
+						notification.body(traceNotification);
 
 						const trace: ProducerTraceEventData =
-							fbsConversions.producerTraceEventDataFromFbs(notification);
+							fbsConversions.producerTraceEventDataFromFbs(traceNotification);
 
 						this.safeEmit('trace', trace);
 
@@ -413,7 +415,9 @@ export class ProducerImpl<ProducerAppData extends AppData = AppData>
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

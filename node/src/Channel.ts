@@ -427,13 +427,7 @@ export class Channel extends EnhancedEventEmitter {
 		// the response, destroying the ordered delivery. So we must wait a bit
 		// here.
 		// See https://github.com/versatica/mediasoup/issues/510
-		setImmediate(() =>
-			this.emit(
-				notification.handlerId()!,
-				notification.bodyType(),
-				notification
-			)
-		);
+		setImmediate(() => this.emit(notification.handlerId()!, notification));
 	}
 
 	private processLog(pid: number, log: FbsChannelSocketLog): void {

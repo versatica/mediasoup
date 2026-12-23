@@ -288,16 +288,16 @@ export class WebRtcTransportImpl<
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.WebRtcTransportIceStateChange: {
-						const notification =
+						const iceStateChangeNotification =
 							new FbsWebRtcTransportIceStateChangeNotification();
 
-						data!.body(notification);
+						notification.body(iceStateChangeNotification);
 
 						const iceState = fbsConversions.iceStateFromFbs(
-							notification.iceState()
+							iceStateChangeNotification.iceState()
 						);
 
 						this.#data.iceState = iceState;
@@ -311,13 +311,13 @@ export class WebRtcTransportImpl<
 					}
 
 					case FbsChannelNotificationBody.WebRtcTransportIceSelectedTupleChange: {
-						const notification =
+						const iceSelectedTupleChangeNotification =
 							new FbsWebRtcTransportIceSelectedTupleChangeNotification();
 
-						data!.body(notification);
+						notification.body(iceSelectedTupleChangeNotification);
 
 						const iceSelectedTuple = fbsConversions.transportTupleFromFbs(
-							notification.tuple()!
+							iceSelectedTupleChangeNotification.tuple()!
 						);
 
 						this.#data.iceSelectedTuple = iceSelectedTuple;
@@ -331,19 +331,20 @@ export class WebRtcTransportImpl<
 					}
 
 					case FbsChannelNotificationBody.WebRtcTransportDtlsStateChange: {
-						const notification =
+						const dtlsStateChangeNotification =
 							new FbsWebRtcTransportDtlsStateChangeNotification();
 
-						data!.body(notification);
+						notification.body(dtlsStateChangeNotification);
 
 						const dtlsState = fbsConversions.dtlsStateFromFbs(
-							notification.dtlsState()
+							dtlsStateChangeNotification.dtlsState()
 						);
 
 						this.#data.dtlsState = dtlsState;
 
 						if (dtlsState === 'connected') {
-							this.#data.dtlsRemoteCert = notification.remoteCert()!;
+							this.#data.dtlsRemoteCert =
+								dtlsStateChangeNotification.remoteCert()!;
 						}
 
 						this.safeEmit('dtlsstatechange', dtlsState);
@@ -355,12 +356,13 @@ export class WebRtcTransportImpl<
 					}
 
 					case FbsChannelNotificationBody.TransportSctpStateChange: {
-						const notification = new FbsTransportSctpStateChangeNotification();
+						const sctpStateChangeNotification =
+							new FbsTransportSctpStateChangeNotification();
 
-						data!.body(notification);
+						notification.body(sctpStateChangeNotification);
 
 						const sctpState = fbsConversions.sctpStateFromFbs(
-							notification.sctpState()
+							sctpStateChangeNotification.sctpState()
 						);
 
 						this.#data.sctpState = sctpState;
@@ -374,18 +376,20 @@ export class WebRtcTransportImpl<
 					}
 
 					case FbsChannelNotificationBody.TransportSctpNegotiatedCapabilities: {
-						const notification =
+						const sctpNegotiatedCapabilitiesNotification =
 							new FbsTransportSctpNegotiatedCapabilitiesNotification();
 
-						data!.body(notification);
+						notification.body(sctpNegotiatedCapabilitiesNotification);
 
 						const sctpNegotiatedCapabilities: SctpNegotiatedCapabilities = {
-							negotiatedMaxOutboundStreams: notification
-								.negotiatedCapabilities()!
-								.negotiatedMaxOutboundStreams(),
-							negotiatedMaxInboundStreams: notification
-								.negotiatedCapabilities()!
-								.negotiatedMaxInboundStreams(),
+							negotiatedMaxOutboundStreams:
+								sctpNegotiatedCapabilitiesNotification
+									.negotiatedCapabilities()!
+									.negotiatedMaxOutboundStreams(),
+							negotiatedMaxInboundStreams:
+								sctpNegotiatedCapabilitiesNotification
+									.negotiatedCapabilities()!
+									.negotiatedMaxInboundStreams(),
 						};
 
 						this.#data.sctpNegotiatedCapabilities = sctpNegotiatedCapabilities;
@@ -396,12 +400,12 @@ export class WebRtcTransportImpl<
 					}
 
 					case FbsChannelNotificationBody.TransportTrace: {
-						const notification = new FbsTransportTraceNotification();
+						const traceNotification = new FbsTransportTraceNotification();
 
-						data!.body(notification);
+						notification.body(traceNotification);
 
 						const trace =
-							fbsConversions.transportTraceEventDataFromFbs(notification);
+							fbsConversions.transportTraceEventDataFromFbs(traceNotification);
 
 						this.safeEmit('trace', trace);
 
@@ -412,7 +416,9 @@ export class WebRtcTransportImpl<
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

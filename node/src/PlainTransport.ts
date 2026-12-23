@@ -244,15 +244,15 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.PlainTransportTuple: {
-						const notification = new FbsPlainTransportTupleNotification();
+						const tupleNotification = new FbsPlainTransportTupleNotification();
 
-						data!.body(notification);
+						notification.body(tupleNotification);
 
 						const tuple = fbsConversions.transportTupleFromFbs(
-							notification.tuple()!
+							tupleNotification.tuple()!
 						);
 
 						this.#data.tuple = tuple;
@@ -266,12 +266,13 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.PlainTransportRtcpTuple: {
-						const notification = new FbsPlainTransportRtcpTupleNotification();
+						const rtcpTupleNotification =
+							new FbsPlainTransportRtcpTupleNotification();
 
-						data!.body(notification);
+						notification.body(rtcpTupleNotification);
 
 						const rtcpTuple = fbsConversions.transportTupleFromFbs(
-							notification.tuple()!
+							rtcpTupleNotification.tuple()!
 						);
 
 						this.#data.rtcpTuple = rtcpTuple;
@@ -285,12 +286,13 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.TransportSctpStateChange: {
-						const notification = new FbsTransportSctpStateChangeNotification();
+						const sctpStateChangeNotification =
+							new FbsTransportSctpStateChangeNotification();
 
-						data!.body(notification);
+						notification.body(sctpStateChangeNotification);
 
 						const sctpState = fbsConversions.sctpStateFromFbs(
-							notification.sctpState()
+							sctpStateChangeNotification.sctpState()
 						);
 
 						this.#data.sctpState = sctpState;
@@ -304,18 +306,20 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.TransportSctpNegotiatedCapabilities: {
-						const notification =
+						const sctpNegotiatedCapabilitiesNotification =
 							new FbsTransportSctpNegotiatedCapabilitiesNotification();
 
-						data!.body(notification);
+						notification.body(sctpNegotiatedCapabilitiesNotification);
 
 						const sctpNegotiatedCapabilities: SctpNegotiatedCapabilities = {
-							negotiatedMaxOutboundStreams: notification
-								.negotiatedCapabilities()!
-								.negotiatedMaxOutboundStreams(),
-							negotiatedMaxInboundStreams: notification
-								.negotiatedCapabilities()!
-								.negotiatedMaxInboundStreams(),
+							negotiatedMaxOutboundStreams:
+								sctpNegotiatedCapabilitiesNotification
+									.negotiatedCapabilities()!
+									.negotiatedMaxOutboundStreams(),
+							negotiatedMaxInboundStreams:
+								sctpNegotiatedCapabilitiesNotification
+									.negotiatedCapabilities()!
+									.negotiatedMaxInboundStreams(),
 						};
 
 						this.#data.sctpNegotiatedCapabilities = sctpNegotiatedCapabilities;
@@ -326,12 +330,12 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.TransportTrace: {
-						const notification = new FbsTransportTraceNotification();
+						const traceNotification = new FbsTransportTraceNotification();
 
-						data!.body(notification);
+						notification.body(traceNotification);
 
 						const trace =
-							fbsConversions.transportTraceEventDataFromFbs(notification);
+							fbsConversions.transportTraceEventDataFromFbs(traceNotification);
 
 						this.safeEmit('trace', trace);
 
@@ -342,7 +346,9 @@ export class PlainTransportImpl<PlainTransportAppData extends AppData = AppData>
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}

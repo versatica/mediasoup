@@ -323,15 +323,16 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 	private handleWorkerNotifications(): void {
 		this.channel.on(
 			this.internal.transportId,
-			(event: FbsChannelNotificationBody, data?: FbsChannelNotification) => {
-				switch (event) {
+			(notification: FbsChannelNotification) => {
+				switch (notification.bodyType()) {
 					case FbsChannelNotificationBody.TransportSctpStateChange: {
-						const notification = new FbsTransportSctpStateChangeNotification();
+						const sctpStateChangeNotification =
+							new FbsTransportSctpStateChangeNotification();
 
-						data!.body(notification);
+						notification.body(sctpStateChangeNotification);
 
 						const sctpState = fbsConversions.sctpStateFromFbs(
-							notification.sctpState()
+							sctpStateChangeNotification.sctpState()
 						);
 
 						this.#data.sctpState = sctpState;
@@ -345,18 +346,20 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.TransportSctpNegotiatedCapabilities: {
-						const notification =
+						const sctpNegotiatedCapabilitiesNotification =
 							new FbsTransportSctpNegotiatedCapabilitiesNotification();
 
-						data!.body(notification);
+						notification.body(sctpNegotiatedCapabilitiesNotification);
 
 						const sctpNegotiatedCapabilities: SctpNegotiatedCapabilities = {
-							negotiatedMaxOutboundStreams: notification
-								.negotiatedCapabilities()!
-								.negotiatedMaxOutboundStreams(),
-							negotiatedMaxInboundStreams: notification
-								.negotiatedCapabilities()!
-								.negotiatedMaxInboundStreams(),
+							negotiatedMaxOutboundStreams:
+								sctpNegotiatedCapabilitiesNotification
+									.negotiatedCapabilities()!
+									.negotiatedMaxOutboundStreams(),
+							negotiatedMaxInboundStreams:
+								sctpNegotiatedCapabilitiesNotification
+									.negotiatedCapabilities()!
+									.negotiatedMaxInboundStreams(),
 						};
 
 						this.#data.sctpNegotiatedCapabilities = sctpNegotiatedCapabilities;
@@ -367,12 +370,12 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 					}
 
 					case FbsChannelNotificationBody.TransportTrace: {
-						const notification = new FbsTransportTraceNotification();
+						const traceNotification = new FbsTransportTraceNotification();
 
-						data!.body(notification);
+						notification.body(traceNotification);
 
 						const trace =
-							fbsConversions.transportTraceEventDataFromFbs(notification);
+							fbsConversions.transportTraceEventDataFromFbs(traceNotification);
 
 						this.safeEmit('trace', trace);
 
@@ -383,7 +386,9 @@ export class PipeTransportImpl<PipeTransportAppData extends AppData = AppData>
 					}
 
 					default: {
-						logger.error(`ignoring unknown event "${event}"`);
+						logger.error(
+							`ignoring unknown event "${FbsChannelNotificationBody[notification.bodyType()]}"`
+						);
 					}
 				}
 			}
