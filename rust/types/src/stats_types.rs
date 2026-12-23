@@ -134,11 +134,11 @@ pub struct TransportStats {
     pub dtls_cipher: Option<String>,
     /// Group used in the DTLS key exchange, IANA name. Only with DTLS, after the handshake.
     ///
-    /// W3C stats define it as the IANA value of the group (a number) and the W3C provisional
-    /// stats as its IANA name, as here.
+    /// As in the W3C provisional stats. W3C stats also define it, but as the IANA value of the
+    /// group (a number).
     ///
-    /// See <https://www.w3.org/TR/webrtc-stats/#dom-rtctransportstats-tlsgroup> and
-    /// <https://w3c.github.io/webrtc-provisional-stats/>.
+    /// See <https://w3c.github.io/webrtc-provisional-stats/> and
+    /// <https://www.w3.org/TR/webrtc-stats/#dom-rtctransportstats-tlsgroup>.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tls_group: Option<String>,
     /// Id of the local certificate stats object. Only with DTLS.
@@ -410,8 +410,8 @@ pub struct InboundRtpStats {
     pub recv_bitrate_by_layer: Option<BTreeMap<String, u64>>,
 }
 
-/// What the sender of an RTP stream received by a Producer reports in its Sender Reports. Not
-/// present until the first Sender Report is received.
+/// Stats of an RTP stream received by a Producer, as reported by its sender in RTCP Sender
+/// Reports. Not present until the first Sender Report is received.
 ///
 /// See <https://www.w3.org/TR/webrtc-stats/#remoteoutboundrtpstats-dict*>.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -540,8 +540,10 @@ pub struct OutboundRtpStats {
     pub send_bitrate: u64,
 }
 
-/// What the receiver of an RTP stream sent by a Consumer reports in its Receiver Reports. Not
-/// present until the first Receiver Report is received.
+/// Stats of an RTP stream sent by a Consumer, as reported by its receiver in RTCP Receiver
+/// Reports. The packets lost before reaching the Consumer are left out, so the losses are only
+/// those between the Consumer and the receiver. Not present until the first Receiver Report is
+/// received.
 ///
 /// See <https://www.w3.org/TR/webrtc-stats/#remoteinboundrtpstats-dict*>.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -703,11 +705,13 @@ pub enum Stats {
     Certificate(CertificateStats),
     /// Stats of an RTP stream received by a Producer.
     InboundRtp(InboundRtpStats),
-    /// What the sender of an RTP stream received by a Producer reports in its Sender Reports.
+    /// Stats of an RTP stream received by a Producer, as reported by its sender in RTCP Sender
+    /// Reports.
     RemoteOutboundRtp(RemoteOutboundRtpStats),
     /// Stats of an RTP stream sent by a Consumer.
     OutboundRtp(OutboundRtpStats),
-    /// What the receiver of an RTP stream sent by a Consumer reports in its Receiver Reports.
+    /// Stats of an RTP stream sent by a Consumer, as reported by its receiver in RTCP Receiver
+    /// Reports.
     RemoteInboundRtp(RemoteInboundRtpStats),
     /// Stats of a codec used by a Producer or a Consumer.
     Codec(CodecStats),

@@ -224,11 +224,11 @@ export type TransportStats = BaseStats & {
 	 * handshake.
 	 *
 	 * @remarks
-	 * - W3C stats define it as the IANA value of the group (a number) and the
-	 *   W3C provisional stats as its IANA name, as here.
+	 * - As in the W3C provisional stats. W3C stats also define it, but as the
+	 *   IANA value of the group (a number).
 	 *
-	 * @see https://www.w3.org/TR/webrtc-stats/#dom-rtctransportstats-tlsgroup
 	 * @see https://w3c.github.io/webrtc-provisional-stats/
+	 * @see https://www.w3.org/TR/webrtc-stats/#dom-rtctransportstats-tlsgroup
 	 */
 	tlsGroup?: string;
 	/**
@@ -586,8 +586,8 @@ export type InboundRtpStats = BaseStats & {
 };
 
 /**
- * What the sender of an RTP stream received by a Producer reports in its
- * Sender Reports. Not present until the first Sender Report is received.
+ * Stats of an RTP stream received by a Producer, as reported by its sender in
+ * RTCP Sender Reports. Not present until the first Sender Report is received.
  *
  * @see https://www.w3.org/TR/webrtc-stats/#remoteoutboundrtpstats-dict*
  */
@@ -785,8 +785,10 @@ export type OutboundRtpStats = BaseStats & {
 };
 
 /**
- * What the receiver of an RTP stream sent by a Consumer reports in its
- * Receiver Reports. Not present until the first Receiver Report is received.
+ * Stats of an RTP stream sent by a Consumer, as reported by its receiver in
+ * RTCP Receiver Reports. The packets lost before reaching the Consumer are left
+ * out, so the losses are only those between the Consumer and the receiver. Not
+ * present until the first Receiver Report is received.
  *
  * @see https://www.w3.org/TR/webrtc-stats/#remoteinboundrtpstats-dict*
  */
