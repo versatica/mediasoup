@@ -36,6 +36,7 @@
   - Fix: `Consumer::resume()` no longer calls `on_resume` handlers if the Producer is paused, so piping a Producer to another Router no longer resumes the pipe Producer while the original one is paused.
   - Fix: `DataConsumer::resume()` no longer calls `on_resume` handlers if the DataProducer is paused, and `DataConsumer` pause and resume handlers no longer deadlock if they call `DataConsumer::paused()` or `DataConsumer::data_producer_paused()`.
   - Fix: Dropping the last reference to a Consumer, DataConsumer or any other object inside a handler called from a worker notification (such as `on_producer_pause()`) no longer deadlocks.
+- Fix RTP stream score computation ([PR #2123](https://github.com/versatica/mediasoup/pull/2123)).
 
 ### 0.36.0
 

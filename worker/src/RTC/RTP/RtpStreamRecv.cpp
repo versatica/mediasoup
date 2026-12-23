@@ -1332,8 +1332,7 @@ namespace RTC
 				return;
 			}
 
-			// We expected packets but received none of them, so there is nothing to
-			// compute (and ratios below would divide by zero).
+			// We expected packets but received none of them.
 			if (receivedPackets == 0)
 			{
 				RTP::RtpStream::UpdateScore(0);
@@ -1341,21 +1340,23 @@ namespace RTC
 				return;
 			}
 
-			lostPackets = std::min(lostPackets, receivedPackets);
+			// Without RTX a repaired packet arrives in the SSRC of the stream, so it is
+			// counted as received and is no longer part of `expectedPackets -
+			// receivedPackets`. It is added back so that `lostPackets` counts every
+			// packet that did not arrive in time, repaired or not, as it does with RTX.
+			if (!HasRtx())
+			{
+				lostPackets += repairedPackets;
+			}
+
+			lostPackets = std::min<uint64_t>(lostPackets, expectedPackets);
 
 			if (repairedPackets > lostPackets)
 			{
-				if (HasRtx())
-				{
-					// NOTE: The excess has to be discounted before clamping, since once
-					// `repairedPackets` has been clamped there is no excess left to tell.
-					retransmittedPackets -= repairedPackets - lostPackets;
-					repairedPackets = lostPackets;
-				}
-				else
-				{
-					lostPackets = repairedPackets;
-				}
+				// NOTE: The excess has to be discounted before clamping, since once
+				// `repairedPackets` has been clamped there is no excess left to tell.
+				retransmittedPackets -= repairedPackets - lostPackets;
+				repairedPackets = lostPackets;
 			}
 
 #if MS_LOG_DEV_LEVEL == 3
@@ -1379,7 +1380,7 @@ namespace RTC
 #endif
 
 			const auto repairedRatio =
-			  static_cast<float>(repairedPackets) / static_cast<float>(receivedPackets);
+			  static_cast<float>(repairedPackets) / static_cast<float>(expectedPackets);
 
 			auto repairedWeight = std::pow(1 / (repairedRatio + 1), 4);
 
@@ -1395,7 +1396,7 @@ namespace RTC
 			lostPackets = static_cast<uint64_t>(lostPackets - (repairedPackets * repairedWeight));
 
 			const auto deliveredRatio =
-			  static_cast<float>(receivedPackets - lostPackets) / static_cast<float>(receivedPackets);
+			  static_cast<float>(expectedPackets - lostPackets) / static_cast<float>(expectedPackets);
 			const auto score = static_cast<uint8_t>(std::round(std::pow(deliveredRatio, 4) * 10));
 
 #if MS_LOG_DEV_LEVEL == 3
