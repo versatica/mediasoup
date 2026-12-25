@@ -224,15 +224,87 @@ namespace RTC
 			}
 		}
 
-		// Fill supported codec payload types.
-		for (const auto& codec : this->rtpParameters.codecs)
+		// Parse the optional per-Consumer egress rewrite mapping.
+		//
+		// When this mapping is present the packet on the wire will use the
+		// "consumer" PTs and extension ids declared by the caller, while the
+		// internal worker path continues to operate on the Producer-side
+		// consumable PTs / canonical extension ids. The send path applies
+		// `Packet::ApplyEgressRewrite` in `Consumer::SendRtpPacket`.
+		if (data->consumerRtpMapping() != nullptr)
 		{
-			if (codec.mimeType.IsMediaCodec())
+			const auto* mapping = data->consumerRtpMapping();
+
+			ankerl::unordered_dense::set<uint8_t> mappedConsumerExtIds;
+
+			for (const auto* entry : *mapping->codecs())
 			{
-				// NOTE: RTC::RTP::Types::RtpCodecParameters constructor validates that payloadType
-				// is <= 127.
-				// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-				this->supportedCodecPayloadTypes[codec.payloadType] = true;
+				const uint8_t producerPt = entry->producerPayloadType();
+				const uint8_t consumerPt = entry->consumerPayloadType();
+
+				if (producerPt >= 128)
+				{
+					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (producer payload type out of range)");
+				}
+
+				if (consumerPt >= 128)
+				{
+					MS_THROW_TYPE_ERROR("invalid consumerRtpMapping codec (consumer payload type out of range)");
+				}
+
+				// The packet still carries the producer payload type when checking codec support.
+				this->egressPayloadTypeMap.at(producerPt) = consumerPt;
+				this->supportedCodecPayloadTypes.set(producerPt);
+			}
+
+			for (const auto* entry : *mapping->headerExtensions())
+			{
+				const uint8_t producerExtId = entry->producerExtId();
+				const uint8_t consumerExtId = entry->consumerExtId();
+
+				if (producerExtId == 0 || producerExtId >= 15)
+				{
+					MS_THROW_TYPE_ERROR(
+					  "invalid consumerRtpMapping header extension (producer ext id out of range)");
+				}
+
+				if (consumerExtId == 0 || consumerExtId >= 15)
+				{
+					MS_THROW_TYPE_ERROR(
+					  "invalid consumerRtpMapping header extension (consumer ext id out of range)");
+				}
+
+				const bool consumerExtIdInserted = mappedConsumerExtIds.insert(consumerExtId).second;
+
+				if (!consumerExtIdInserted)
+				{
+					MS_THROW_TYPE_ERROR(
+					  "invalid consumerRtpMapping header extension (duplicated consumer ext id)");
+				}
+
+				this->egressHeaderExtensionIdMap.at(producerExtId) = consumerExtId;
+			}
+
+			// Pad unmapped extensions whose ids are claimed by another extension.
+			for (const auto id : mappedConsumerExtIds)
+			{
+				if (this->egressHeaderExtensionIdMap.at(id) == 0)
+				{
+					this->egressHeaderExtensionIdMap.at(id) = RTC::RTP::Packet::PadExtensionId;
+				}
+			}
+		}
+		else
+		{
+			for (const auto& codec : this->rtpParameters.codecs)
+			{
+				if (codec.mimeType.IsMediaCodec())
+				{
+					// NOTE: RTC::RTP::Types::RtpCodecParameters constructor validates that payloadType
+					// is <= 127.
+					// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+					this->supportedCodecPayloadTypes[codec.payloadType] = true;
+				}
 			}
 		}
 
@@ -1155,6 +1227,22 @@ namespace RTC
 		packet->logger.consumerId = this->id;
 #endif
 
+		// When the packet gets a per-Consumer egress PT / ext-id remap, do NOT
+		// write to the Router's fan-out sharedPacket (which is shared
+		// across all Consumers of the same Producer). A remap would otherwise
+		// leak our wire PT / ext-id into every other Consumer's retransmission
+		// buffer via the same underlying shared slot.
+		//
+		// Instead, use a per-call local shared packet: our RtpStreamSend
+		// retransmission buffer will hold the wire-state clone exclusively,
+		// while the Router's sharedPacket stays untouched (and the next
+		// non-remap Consumer will keep benefiting from fan-out sharing).
+		// Cost: one extra clone per rewritten packet.
+		const auto wirePayloadType = this->egressPayloadTypeMap.at(packet->GetPayloadType());
+		std::shared_ptr<RTC::RTP::Packet> localSharedPacket;
+		std::shared_ptr<RTC::RTP::Packet>& activeSharedPacket =
+		  wirePayloadType ? localSharedPacket : sharedPacket;
+
 		RTC::RTP::RtpStreamSend* rtpStream;
 
 		if (this->pipe)
@@ -1246,7 +1334,7 @@ namespace RTC
 			case ProducerStreamManager::RtpPacketProcessResult::Type::BUFFER:
 			{
 				Consumer::StorePacketInTargetLayerRetransmissionBuffer(
-				  *targetLayerRetransmissionBuffer, packet, sharedPacket);
+				  *targetLayerRetransmissionBuffer, packet, activeSharedPacket);
 
 				return;
 			}
@@ -1317,6 +1405,22 @@ namespace RTC
 		packet->SetTimestamp(timestamp);
 		packet->SetMarker(action.marker);
 
+		// Per-Consumer egress PT / ext-id rewrite (no-op unless this PT is
+		// mapped). Must happen before rtpStream->ReceivePacket so the RTX
+		// store observes the wire PT.
+		std::optional<RTC::RTP::Packet::EgressRewriteUndo> egressUndo;
+
+		if (wirePayloadType)
+		{
+			egressUndo.emplace();
+
+			packet->ApplyEgressRewrite(
+			  wirePayloadType.value(),
+			  this->egressHeaderExtensionIdMap,
+			  this->rtpExtensionMapping,
+			  egressUndo.value());
+		}
+
 #ifdef MS_RTC_LOGGER_RTP
 		packet->logger.sendRtpTimestamp = timestamp;
 		packet->logger.sendSeqNumber    = seq;
@@ -1386,11 +1490,16 @@ namespace RTC
 		// that the clone holds the original packet and not the one rewritten for
 		// this Consumer (the stream reapplies its own values and payload encoding on
 		// every retransmission).
+		//
+		// For rewritten packets `activeSharedPacket` is a per-call local clone, so
+		// the Router's fan-out sharedPacket is not polluted with our wire
+		// PT / ext-ids: the clone happens while the packet still carries the
+		// egress-remapped values (RevertEgressRewrite runs below).
 		if (result.retransmissionBufferItem)
 		{
-			if (!sharedPacket)
+			if (!activeSharedPacket)
 			{
-				sharedPacket = RTC::RTP::PacketUtils::ClonePacket(packet);
+				activeSharedPacket = RTC::RTP::PacketUtils::ClonePacket(packet);
 			}
 
 			MS_ASSERT(
@@ -1398,12 +1507,20 @@ namespace RTC
 			  "retransmission buffer item already holds a packet [seq:%" PRIu16 "]",
 			  result.retransmissionBufferItem->sequenceNumber);
 
-			result.retransmissionBufferItem->sharedPacket = sharedPacket;
+			result.retransmissionBufferItem->sharedPacket = activeSharedPacket;
 
 			// Along with the packet, the item is given how it was rewritten for this
 			// Consumer, so that the stream reapplies the very same rewriting on every
 			// retransmission.
 			result.retransmissionBufferItem->encoder = std::move(action.encoder);
+		}
+
+		// Revert the egress remap on the packet so the next Consumer in the
+		// Router fan-out (and any further logic in this Consumer that reads
+		// the packet) sees the pristine Router-canonical PT / ext-id view.
+		if (egressUndo.has_value())
+		{
+			packet->RevertEgressRewrite(egressUndo.value());
 		}
 
 		// If sent packet was the first packet of a key frame, let's send buffered

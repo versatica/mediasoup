@@ -30,6 +30,25 @@ export type RtpCodecsEncodingsMapping = {
 	}[];
 };
 
+/**
+ * Per-Consumer egress mapping between the Router's canonical (consumable) RTP
+ * space and the wire-level RTP space declared by the caller via
+ * `ConsumerOptions.rtpParameters`.
+ *
+ * The worker uses this mapping to rewrite outgoing RTP packet payload types
+ * and header-extension ids in place.
+ */
+export type ConsumerRtpMapping = {
+	codecs: {
+		producerPayloadType: number;
+		consumerPayloadType: number;
+	}[];
+	headerExtensions: {
+		producerExtId: number;
+		consumerExtId: number;
+	}[];
+};
+
 const DynamicPayloadTypes = [
 	100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114,
 	115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 96, 97, 98,
@@ -590,64 +609,181 @@ export function canConsume(
  */
 export function getConsumerRtpParameters({
 	consumableRtpParameters,
-	remoteRtpCapabilities,
+	source,
 	pipe,
 	enableMid,
 	enableRtx,
 	enableBwe,
 }: {
 	consumableRtpParameters: RtpParameters;
-	remoteRtpCapabilities: RtpCapabilities;
+	source: { capabilities: RtpCapabilities } | { parameters: RtpParameters };
 	pipe: boolean;
 	enableMid: boolean;
 	enableRtx: boolean;
 	enableBwe: boolean;
-}): RtpParameters {
-	const consumerParams: RtpParameters = {
-		codecs: [],
-		headerExtensions: [],
-		encodings: [],
-		rtcp: consumableRtpParameters.rtcp,
-		msid: consumableRtpParameters.msid,
-	};
+}): { rtpParameters: RtpParameters; consumerRtpMapping?: ConsumerRtpMapping } {
+	let consumerParams: RtpParameters;
+	let mapping: ConsumerRtpMapping | undefined;
+	const allowExtension = (ext: RtpHeaderExtensionParameters): boolean =>
+		(enableMid || ext.uri !== 'urn:ietf:params:rtp-hdrext:sdes:mid') &&
+		(enableBwe ||
+			(ext.uri !==
+				'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
+				ext.uri !==
+					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'));
 
-	for (const capCodec of remoteRtpCapabilities.codecs!) {
-		validateAndNormalizeRtpCodecCapability(capCodec);
+	if ('capabilities' in source) {
+		const caps = source.capabilities;
+
+		for (const capCodec of caps.codecs ?? []) {
+			validateAndNormalizeRtpCodecCapability(capCodec);
+		}
+
+		consumerParams = {
+			codecs: [],
+			headerExtensions: [],
+			encodings: [],
+			rtcp: consumableRtpParameters.rtcp,
+			msid: consumableRtpParameters.msid,
+		};
+		for (const codec of utils.clone(consumableRtpParameters.codecs)) {
+			if (!enableRtx && isRtxCodec(codec)) {
+				continue;
+			}
+			const matched = caps.codecs?.find(cap =>
+				matchCodecs(cap, codec, { strict: true })
+			);
+
+			if (!matched) {
+				continue;
+			}
+			codec.rtcpFeedback = matched.rtcpFeedback;
+			consumerParams.codecs.push(codec);
+		}
+
+		consumerParams.headerExtensions =
+			consumableRtpParameters.headerExtensions?.filter(
+				ext =>
+					allowExtension(ext) &&
+					caps.headerExtensions?.some(
+						cap => cap.preferredId === ext.id && cap.uri === ext.uri
+					)
+			) ?? [];
+	} else {
+		const override = utils.clone({
+			...source.parameters,
+			rtcp: source.parameters.rtcp ?? consumableRtpParameters.rtcp,
+		});
+
+		try {
+			validateAndNormalizeRtpParameters(override);
+		} catch (err) {
+			throw new TypeError(
+				`invalid consumer.rtpParameters: ${
+					err instanceof Error ? err.message : String(err)
+				}`,
+				{ cause: err }
+			);
+		}
+
+		consumerParams = {
+			mid: override.mid,
+			codecs: [],
+			headerExtensions: [],
+			encodings: [],
+			rtcp: override.rtcp,
+			msid: override.msid ?? consumableRtpParameters.msid,
+		};
+		mapping = { codecs: [], headerExtensions: [] };
+		const selected: Set<RtpCodecParameters> = new Set();
+		const usedProducerPts: Set<number> = new Set();
+
+		for (const media of override.codecs) {
+			if (isRtxCodec(media)) {
+				continue;
+			}
+			const producer = consumableRtpParameters.codecs.find(
+				codec =>
+					!usedProducerPts.has(codec.payloadType) &&
+					matchCodecs(codec, media, { strict: true })
+			);
+
+			if (!producer) {
+				continue;
+			}
+
+			usedProducerPts.add(producer.payloadType);
+			selected.add(media);
+			mapping.codecs.push({
+				producerPayloadType: producer.payloadType,
+				consumerPayloadType: media.payloadType,
+			});
+
+			if (!enableRtx) {
+				continue;
+			}
+			const wireRtx = override.codecs.find(
+				codec =>
+					isRtxCodec(codec) && codec.parameters?.['apt'] === media.payloadType
+			);
+			const producerRtx = consumableRtpParameters.codecs.find(
+				codec =>
+					isRtxCodec(codec) &&
+					codec.parameters?.['apt'] === producer.payloadType
+			);
+
+			if (
+				wireRtx &&
+				producerRtx &&
+				matchCodecs(producerRtx, wireRtx, { strict: true })
+			) {
+				selected.add(wireRtx);
+				mapping.codecs.push({
+					producerPayloadType: producerRtx.payloadType,
+					consumerPayloadType: wireRtx.payloadType,
+				});
+			}
+		}
+		consumerParams.codecs = override.codecs.filter(codec =>
+			selected.has(codec)
+		);
+		for (const ext of override.headerExtensions ?? []) {
+			if (!allowExtension(ext)) {
+				continue;
+			}
+			const producer = consumableRtpParameters.headerExtensions?.find(
+				candidate => candidate.uri === ext.uri
+			);
+
+			if (!producer) {
+				continue;
+			}
+			if (
+				mapping.headerExtensions.some(entry => entry.consumerExtId === ext.id)
+			) {
+				throw new TypeError('duplicated consumerExtId in RTP mapping');
+			}
+			consumerParams.headerExtensions!.push(ext);
+			mapping.headerExtensions.push({
+				producerExtId: producer.id,
+				consumerExtId: ext.id,
+			});
+		}
 	}
-
-	const consumableCodecs =
-		utils.clone<RtpCodecParameters[] | undefined>(
-			consumableRtpParameters.codecs
-		) ?? [];
+	for (const codec of consumerParams.codecs) {
+		codec.rtcpFeedback = (codec.rtcpFeedback ?? []).filter(
+			fb => enableRtx || fb.type !== 'nack' || fb.parameter
+		);
+	}
 
 	let rtxSupported = false;
 
-	for (const codec of consumableCodecs) {
-		if (!enableRtx && isRtxCodec(codec)) {
-			continue;
-		}
-
-		const matchedCapCodec = remoteRtpCapabilities.codecs!.find(capCodec =>
-			matchCodecs(capCodec, codec, { strict: true })
-		);
-
-		if (!matchedCapCodec) {
-			continue;
-		}
-
-		codec.rtcpFeedback = matchedCapCodec.rtcpFeedback!.filter(
-			fb => enableRtx || fb.type !== 'nack' || fb.parameter
-		);
-
-		consumerParams.codecs.push(codec);
-	}
-
-	// Must sanitize the list of matched codecs by removing useless RTX codecs.
+	// Sanitize the matched codec list by removing useless RTX codecs (whose
+	// `apt` does not point to any remaining media codec).
 	for (let idx = consumerParams.codecs.length - 1; idx >= 0; --idx) {
 		const codec = consumerParams.codecs[idx]!;
 
 		if (isRtxCodec(codec)) {
-			// Search for the associated media codec.
 			const associatedMediaCodec = consumerParams.codecs.find(
 				mediaCodec => mediaCodec.payloadType === codec.parameters!['apt']
 			);
@@ -660,7 +796,6 @@ export function getConsumerRtpParameters({
 		}
 	}
 
-	// Ensure there is at least one media codec.
 	if (
 		consumerParams.codecs.length === 0 ||
 		isRtxCodec(consumerParams.codecs[0]!)
@@ -668,36 +803,9 @@ export function getConsumerRtpParameters({
 		throw new UnsupportedError('no compatible media codecs');
 	}
 
-	consumerParams.headerExtensions =
-		consumableRtpParameters.headerExtensions!.filter(ext =>
-			remoteRtpCapabilities.headerExtensions!.some(
-				capExt => capExt.preferredId === ext.id && capExt.uri === ext.uri
-			)
-		);
-
-	// A Consumer without MID must not announce the MID header extension.
-	if (!enableMid) {
-		consumerParams.headerExtensions = consumerParams.headerExtensions.filter(
-			ext => ext.uri !== 'urn:ietf:params:rtp-hdrext:sdes:mid'
-		);
-	}
-
-	// A transport that doesn't run bandwidth estimation must not negotiate it.
-	// Dropping its header extensions is enough, since the RTCP feedback below is
-	// reduced out of them.
-	if (!enableBwe) {
-		consumerParams.headerExtensions = consumerParams.headerExtensions.filter(
-			ext =>
-				ext.uri !==
-					'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
-				ext.uri !==
-					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
-		);
-	}
-
 	// Reduce codecs' RTCP feedback. Use Transport-CC if available, REMB otherwise.
 	if (
-		consumerParams.headerExtensions.some(
+		consumerParams.headerExtensions!.some(
 			ext =>
 				ext.uri ===
 				'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'
@@ -709,7 +817,7 @@ export function getConsumerRtpParameters({
 			);
 		}
 	} else if (
-		consumerParams.headerExtensions.some(
+		consumerParams.headerExtensions!.some(
 			ext =>
 				ext.uri === 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time'
 		)
@@ -798,7 +906,7 @@ export function getConsumerRtpParameters({
 		}
 	}
 
-	return consumerParams;
+	return { rtpParameters: consumerParams, consumerRtpMapping: mapping };
 }
 
 /**

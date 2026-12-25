@@ -158,6 +158,7 @@ table TransportConsumeRequest {
     paused: bool = false;
     preferred_layers: ConsumerLayers;
     ignore_dtx: bool = false;
+    consumer_rtp_mapping: ConsumerRtpMapping;
 }
 
 table TransportConsumeResponse {

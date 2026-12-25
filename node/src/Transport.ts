@@ -634,6 +634,7 @@ export abstract class TransportImpl<
 		ignoreDtx = false,
 		enableRtx,
 		pipe = false,
+		rtpParameters: overrideRtpParameters,
 		appData,
 	}: ConsumerOptions<ConsumerAppData>): Promise<Consumer<ConsumerAppData>> {
 		logger.debug('consume()');
@@ -644,6 +645,10 @@ export abstract class TransportImpl<
 			throw new TypeError('if given, mid must be a string');
 		} else if (appData && typeof appData !== 'object') {
 			throw new TypeError('if given, appData must be an object');
+		} else if (overrideRtpParameters && pipe) {
+			throw new TypeError(
+				'rtpParameters override is not supported together with pipe=true'
+			);
 		}
 
 		// Clone given RTP capabilities to not modify input data.
@@ -665,20 +670,23 @@ export abstract class TransportImpl<
 
 		const enableMid = !pipe || Boolean(mid);
 
-		// This may throw.
-		const rtpParameters = ortc.getConsumerRtpParameters({
-			consumableRtpParameters: producer.consumableRtpParameters,
-			remoteRtpCapabilities: clonedRtpCapabilities,
-			pipe,
-			enableMid,
-			enableRtx,
-			enableBwe: this.enableBwe,
-		});
+		const { rtpParameters, consumerRtpMapping } = ortc.getConsumerRtpParameters(
+			{
+				consumableRtpParameters: producer.consumableRtpParameters,
+				source: overrideRtpParameters
+					? { parameters: overrideRtpParameters }
+					: { capabilities: clonedRtpCapabilities },
+				pipe,
+				enableMid,
+				enableRtx,
+				enableBwe: this.enableBwe,
+			}
+		);
 
-		// Set MID. A pipe Consumer only gets one if given.
-		if (mid) {
+		// Preserve an explicit override MID. A pipe Consumer only gets one if given.
+		if (!rtpParameters.mid && mid) {
 			rtpParameters.mid = mid;
-		} else if (enableMid) {
+		} else if (!rtpParameters.mid && enableMid) {
 			rtpParameters.mid = `${this.#nextMidForConsumers++}`;
 
 			// We use up to 8 bytes for MID (string).
@@ -710,6 +718,10 @@ export abstract class TransportImpl<
 			? fbsConversions.consumerLayersToFbs(builder, preferredLayers)
 			: undefined;
 
+		const mappingOffset = consumerRtpMapping
+			? fbsConversions.consumerRtpMappingToFbs(builder, consumerRtpMapping)
+			: undefined;
+
 		FbsTransportConsumeRequest.startTransportConsumeRequest(builder);
 		FbsTransportConsumeRequest.addConsumerId(builder, consumerIdOffset);
 		FbsTransportConsumeRequest.addProducerId(builder, producerIdOffset);
@@ -739,6 +751,9 @@ export abstract class TransportImpl<
 		}
 
 		FbsTransportConsumeRequest.addIgnoreDtx(builder, Boolean(ignoreDtx));
+		if (mappingOffset !== undefined) {
+			FbsTransportConsumeRequest.addConsumerRtpMapping(builder, mappingOffset);
+		}
 
 		const requestOffset =
 			FbsTransportConsumeRequest.endTransportConsumeRequest(builder);

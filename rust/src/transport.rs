@@ -435,9 +435,17 @@ pub(crate) trait TransportImpl: TransportGeneric + TransportChildren {
             enable_rtx,
             ignore_dtx,
             pipe,
+            rtp_parameters: override_rtp_parameters,
             app_data,
             ..
         } = consumer_options;
+
+        // Caller-provided wire-level rtpParameters are incompatible with pipe
+        // semantics (which already passes through all encodings verbatim).
+        if override_rtp_parameters.is_some() && (pipe || transport_type == TransportType::Pipe) {
+            return Err(ConsumeError::OverrideNotSupportedOnPipe);
+        }
+
         ortc::validate_rtp_capabilities(&rtp_capabilities)
             .map_err(ConsumeError::FailedRtpCapabilitiesValidation)?;
 
@@ -450,14 +458,22 @@ pub(crate) trait TransportImpl: TransportGeneric + TransportChildren {
 
         let enable_rtx = enable_rtx.unwrap_or(producer.kind() == MediaKind::Video);
 
-        let rtp_parameters = if transport_type == TransportType::Pipe {
-            ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx)
+        let (rtp_parameters, consumer_rtp_mapping) = if transport_type == TransportType::Pipe {
+            (
+                ortc::get_pipe_consumer_rtp_parameters(producer.consumable_rtp_parameters(), rtx),
+                None,
+            )
         } else {
             let mid = mid.filter(|mid| !mid.is_empty());
             let enable_mid = !pipe || mid.is_some();
-            let mut rtp_parameters = ortc::get_consumer_rtp_parameters(
+            let source = match &override_rtp_parameters {
+                Some(o) => ortc::RemoteRtpSource::Parameters(o),
+                None => ortc::RemoteRtpSource::Capabilities(&rtp_capabilities),
+            };
+
+            let (mut rtp_parameters, mapping) = ortc::get_consumer_rtp_parameters(
                 producer.consumable_rtp_parameters(),
-                &rtp_capabilities,
+                source,
                 pipe,
                 enable_mid,
                 enable_rtx,
@@ -465,21 +481,23 @@ pub(crate) trait TransportImpl: TransportGeneric + TransportChildren {
             )
             .map_err(ConsumeError::BadConsumerRtpParameters)?;
 
-            // Set MID. A pipe consumer only gets one if given.
-            rtp_parameters.mid = mid.or_else(|| {
-                if !enable_mid {
-                    return None;
-                }
+            if rtp_parameters.mid.is_none() {
+                // Set MID. A pipe consumer only gets one if given.
+                rtp_parameters.mid = mid.or_else(|| {
+                    if !enable_mid {
+                        return None;
+                    }
 
-                // We use up to 8 bytes for MID (string).
-                let next_mid_for_consumers = self
-                    .next_mid_for_consumers()
-                    .fetch_add(1, Ordering::Relaxed);
-                let mid = next_mid_for_consumers % 100_000_000;
-                Some(format!("{mid}"))
-            });
+                    // We use up to 8 bytes for MID (string).
+                    let next_mid_for_consumers = self
+                        .next_mid_for_consumers()
+                        .fetch_add(1, Ordering::Relaxed);
+                    let mid = next_mid_for_consumers % 100_000_000;
+                    Some(format!("{mid}"))
+                });
+            }
 
-            rtp_parameters
+            (rtp_parameters, mapping)
         };
 
         let consumer_id = ConsumerId::new();
@@ -510,7 +528,12 @@ pub(crate) trait TransportImpl: TransportGeneric + TransportChildren {
                     ))
                     .paused(paused)
                     .preferred_layers(preferred_layers.map(fbs_conversions::consumer_layers_to_fbs))
-                    .ignore_dtx(ignore_dtx),
+                    .ignore_dtx(ignore_dtx)
+                    .consumer_rtp_mapping(
+                        consumer_rtp_mapping
+                            .as_ref()
+                            .map(fbs_conversions::consumer_rtp_mapping_to_fbs),
+                    ),
                 self.id(),
             )
             .await

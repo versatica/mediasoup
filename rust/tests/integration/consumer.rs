@@ -813,6 +813,49 @@ fn consume_with_enable_rtx_succeeds() {
 }
 
 #[test]
+fn consume_with_rtp_override_preserves_wire_ids_and_mid() {
+    init();
+
+    future::block_on(async move {
+        let ctx = create_context().await;
+        let original = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |_| {})
+            .await
+            .expect("Failed to consume audio");
+        let mut parameters = original.rtp_parameters().clone();
+        let RtpCodecParameters::Audio { payload_type, .. } = &mut parameters.codecs[0] else {
+            panic!("Expected an audio codec");
+        };
+        *payload_type = 111;
+        parameters.mid = Some("wire".into());
+        parameters
+            .header_extensions
+            .iter_mut()
+            .find(|ext| ext.uri == RtpHeaderExtensionUri::Mid)
+            .expect("Missing MID extension")
+            .id = 9;
+
+        let consumer = consume(&ctx.webrtc_transport2, &ctx.audio_producer, |options| {
+            options.mid = Some("fallback".into());
+            options.rtp_parameters = Some(parameters);
+        })
+        .await
+        .expect("Failed to consume with RTP override");
+        let wire = consumer
+            .dump()
+            .await
+            .expect("Failed to dump consumer")
+            .rtp_parameters;
+
+        assert_eq!(wire.mid.as_deref(), Some("wire"));
+        assert_eq!(wire.codecs[0].payload_type(), 111);
+        assert!(wire
+            .header_extensions
+            .iter()
+            .any(|ext| ext.uri == RtpHeaderExtensionUri::Mid && ext.id == 9));
+    });
+}
+
+#[test]
 fn consume_can_be_created_with_user_provided_mid() {
     init();
 
