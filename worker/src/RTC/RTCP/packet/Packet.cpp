@@ -11,24 +11,6 @@ namespace RTC
 {
 	namespace RTCP
 	{
-		/* Static. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		static const std::string UnknownPacketType{ "UNKNOWN" };
-
-		/* Class variables. */
-
-		// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-		const ankerl::unordered_dense::map<Packet::PacketType, std::string> Packet::PacketType2String = {
-			{ Packet::PacketType::SR,    "SR"    },
-      { Packet::PacketType::RR,    "RR"    },
-			{ Packet::PacketType::SDES,  "SDES"  },
-      { Packet::PacketType::BYE,   "BYE"   },
-			{ Packet::PacketType::RTPFB, "RTPFB" },
-      { Packet::PacketType::PSFB,  "PSFB"  },
-			{ Packet::PacketType::XR,    "XR"    }
-		};
-
 		/* Class methods. */
 
 		bool Packet::IsRtcp(const uint8_t* buffer, size_t bufferLength)
@@ -45,22 +27,6 @@ namespace RTC
 			  // http://www.iana.org/assignments/rtp-parameters/rtp-parameters.xhtml#rtp-parameters-4
 			  // RFC 5761 (RTCP-mux) states this range for secure RTCP/RTP detection.
 			  (buffer[1] >= 192 && buffer[1] <= 223));
-		}
-
-		const std::string& Packet::PacketTypeToString(PacketType packetType)
-		{
-			MS_TRACE();
-
-			const auto it = Packet::PacketType2String.find(packetType);
-
-			if (it == Packet::PacketType2String.end())
-			{
-				return UnknownPacketType;
-			}
-
-			const std::string& packetTypeString = it->second;
-
-			return packetTypeString;
 		}
 
 		bool Packet::IsPacket(
@@ -82,12 +48,15 @@ namespace RTC
 
 			if (bufferLength < packetLength)
 			{
+				const auto packetTypeStringView = Packet::PacketTypeToString(packetType);
+
 				MS_WARN_TAG(
 				  rtcp,
 				  "no space for announced packet length [packetType:%" PRIu8
-				  " (%s), packetLength:%zu, bufferLength:%zu]",
+				  " (%.*s), packetLength:%zu, bufferLength:%zu]",
 				  static_cast<uint8_t>(packetType),
-				  Packet::PacketTypeToString(packetType).c_str(),
+				  static_cast<int>(packetTypeStringView.size()),
+				  packetTypeStringView.data(),
 				  packetLength,
 				  bufferLength);
 
@@ -108,22 +77,28 @@ namespace RTC
 
 			if (padding == 0)
 			{
+				const auto packetTypeStringView = Packet::PacketTypeToString(packetType);
+
 				MS_WARN_TAG(
 				  rtcp,
-				  "Padding bit set but padding length is 0 [packetType:%" PRIu8 " (%s)]",
+				  "Padding bit set but padding length is 0 [packetType:%" PRIu8 " (%.*s)]",
 				  static_cast<uint8_t>(packetType),
-				  Packet::PacketTypeToString(packetType).c_str());
+				  static_cast<int>(packetTypeStringView.size()),
+				  packetTypeStringView.data());
 
 				return false;
 			}
 			else if (padding > packetLength - Packet::CommonHeaderLength)
 			{
+				const auto packetTypeStringView = Packet::PacketTypeToString(packetType);
+
 				MS_WARN_TAG(
 				  rtcp,
 				  "padding length greater than available length [packetType:%" PRIu8
-				  " (%s), padding:%" PRIu8 ", packetLength:%zu]",
+				  " (%.*s), padding:%" PRIu8 ", packetLength:%zu]",
 				  static_cast<uint8_t>(packetType),
-				  Packet::PacketTypeToString(packetType).c_str(),
+				  static_cast<int>(packetTypeStringView.size()),
+				  packetTypeStringView.data(),
 				  padding,
 				  packetLength);
 
@@ -149,11 +124,14 @@ namespace RTC
 		{
 			MS_TRACE();
 
+			const auto typeStringView = Packet::PacketTypeToString(GetType());
+
 			MS_DUMP_CLEAN(
 			  indentation,
-			  "  type: %" PRIu8 " (%s) (unknown: %s)",
+			  "  type: %" PRIu8 " (%.*s) (unknown: %s)",
 			  static_cast<uint8_t>(GetType()),
-			  Packet::PacketTypeToString(GetType()).c_str(),
+			  static_cast<int>(typeStringView.size()),
+			  typeStringView.data(),
 			  HasUnknownType() ? "yes" : "no");
 			MS_DUMP_CLEAN(indentation, "  length: %zu (buffer length: %zu)", GetLength(), GetBufferLength());
 			MS_DUMP_CLEAN(indentation, "  count field: %" PRIu8, GetCount());

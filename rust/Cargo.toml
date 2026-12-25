@@ -1,6 +1,6 @@
 [package]
 name = "mediasoup"
-version = "0.36.0"
+version = "1.0.0"
 description = "Cutting Edge WebRTC Video Conferencing in Rust"
 categories = ["api-bindings", "multimedia", "network-programming"]
 authors = [
@@ -27,9 +27,11 @@ async-lock = "3.5.0"
 async-oneshot = "0.5.9"
 async-trait = "0.1.92"
 atomic-take = "1.1.0"
+base64 = "0.23.1"
 event-listener-primitives = "2.0.3"
 fastrand = "2.5.0"
 futures-lite = "2.7.0"
+getrandom = "0.4.4"
 h264-profile-level-id = "0.2.0"
 hash_hasher = "2.0.4"
 log = "0.4.35"
@@ -45,11 +47,11 @@ version = "0.19.2"
 
 [dependencies.mediasoup-sys]
 path = "../worker"
-version = "0.27.0"
+version = "1.0.0"
 
 [dependencies.mediasoup-types]
 path = "./types"
-version = "0.10.0"
+version = "1.0.0"
 
 [dependencies.parking_lot]
 version = "0.13.0"

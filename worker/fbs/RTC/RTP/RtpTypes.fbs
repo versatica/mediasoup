@@ -1,0 +1,124 @@
+namespace FBS.RTC.RTP.Types;
+
+enum MediaKind: uint8 {
+    AUDIO = 0,
+    VIDEO
+}
+
+table KeyValueParametersInteger {
+    value: int32;
+}
+
+table KeyValueParametersDouble {
+    value: double;
+}
+
+table KeyValueParametersString {
+    value: string (required);
+}
+
+union KeyValueParametersValue {
+    KeyValueParametersInteger,
+    KeyValueParametersDouble,
+    KeyValueParametersString,
+}
+
+table KeyValueParametersEntry {
+    key: string (required);
+    value: KeyValueParametersValue (required);
+}
+
+table RtcpFeedback {
+    type: string (required);
+    parameter: string;
+}
+
+table RtpCodecParameters {
+    mime_type: string (required);
+    payload_type: uint8;
+    clock_rate: uint32;
+    channels: uint8 = null;
+    parameters: [KeyValueParametersEntry];
+    rtcp_feedback: [RtcpFeedback];
+}
+
+table CodecStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    payload_type: uint8;
+    mime_type: string (required);
+    clock_rate: uint32;
+    channels: uint8 = null;
+    sdp_fmtp_line: string;
+}
+
+table RtpRtxParameters {
+    ssrc: uint32;
+}
+
+table RtpEncodingParameters {
+    ssrc: uint32 = null;
+    rid: string;
+    codec_payload_type: uint8 = null;
+    rtx: RtpRtxParameters;
+    dtx: bool = false;
+    scalability_mode: string;
+    max_bitrate: uint64 = null;
+}
+
+enum RtpHeaderExtensionUriType: uint8 {
+    MID = 0,
+    RTP_STREAM_ID,
+    REPAIRED_RTP_STREAM_ID,
+    ABS_SEND_TIME,
+    TRANSPORT_WIDE_CC_01,
+    SSRC_AUDIO_LEVEL,
+    DEPENDENCY_DESCRIPTOR,
+    VIDEO_ORIENTATION,
+    ABS_CAPTURE_TIME,
+    PLAYOUT_DELAY,
+    MEDIASOUP_PACKET_ID
+}
+
+table RtpHeaderExtensionParameters {
+    uri: RtpHeaderExtensionUriType;
+    id: uint8;
+    encrypt: bool = false;
+    parameters: [KeyValueParametersEntry];
+}
+
+table RtcpParameters {
+    cname: string;
+    reduced_size: bool = true;
+}
+
+enum RtpParametersType: uint8 {
+    SIMPLE = 0,
+    SIMULCAST,
+    SVC,
+    PIPE
+}
+
+table RtpParameters {
+    mid: string;
+    codecs: [RtpCodecParameters] (required);
+    header_extensions: [RtpHeaderExtensionParameters] (required);
+    encodings: [RtpEncodingParameters] (required);
+    rtcp: RtcpParameters (required);
+    msid: string;
+}
+
+table ExtensionMapping {
+    mid: uint8 = null;
+    rid: uint8 = null;
+    rrid: uint8 = null;
+    abs_send_time: uint8 = null;
+    transport_wide_cc01: uint8 = null;
+    ssrc_audio_level: uint8 = null;
+    dependency_descriptor: uint8 = null;
+    video_orientation: uint8 = null;
+    abs_capture_time: uint8 = null;
+    playout_delay: uint8 = null;
+    mediasoup_packet_id: uint8 = null;
+}

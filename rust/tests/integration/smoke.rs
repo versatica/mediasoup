@@ -1,37 +1,43 @@
 use futures_lite::future;
-use mediasoup::active_speaker_observer::ActiveSpeakerObserverOptions;
-use mediasoup::audio_level_observer::AudioLevelObserverOptions;
-use mediasoup::consumer::{ConsumerLayers, ConsumerOptions, ConsumerTraceEventType};
-use mediasoup::data_consumer::DataConsumerOptions;
-use mediasoup::data_producer::DataProducerOptions;
-use mediasoup::direct_transport::DirectTransportOptions;
-use mediasoup::plain_transport::PlainTransportOptions;
 use mediasoup::prelude::*;
-use mediasoup::producer::{ProducerOptions, ProducerTraceEventType};
-use mediasoup::router::{PipeToRouterOptions, RouterOptions};
-use mediasoup::rtp_observer::RtpObserverAddProducerOptions;
-use mediasoup::transport::TransportTraceEventType;
-use mediasoup::webrtc_transport::{WebRtcTransportListenInfos, WebRtcTransportOptions};
-use mediasoup::worker::{WorkerLogLevel, WorkerSettings, WorkerUpdateSettings};
-use mediasoup::worker_manager::WorkerManager;
-use mediasoup_types::data_structures::{ListenInfo, Protocol};
-use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeTypeAudio, RtpCapabilities, RtpCodecCapability, RtpCodecParameters,
-    RtpParameters,
-};
-use mediasoup_types::sctp_parameters::SctpStreamParameters;
+use std::env;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU32, NonZeroU8};
-use std::{env, thread};
 
 fn init() {
-    {
-        let mut builder = env_logger::builder();
-        if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
-            builder.filter_level(log::LevelFilter::Off);
-        }
-        let _ = builder.is_test(true).try_init();
+    let mut builder = env_logger::builder();
+
+    if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
+        builder.filter_level(log::LevelFilter::Off);
     }
+
+    let _ = builder.is_test(true).try_init();
+}
+
+fn udp_listen_info() -> TransportListenInfo {
+    TransportListenInfo {
+        protocol: TransportProtocol::Udp,
+        ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+        announced_address: None,
+        expose_internal_ip: None,
+        port: None,
+        port_range: None,
+        flags: None,
+        send_buffer_size: None,
+        recv_buffer_size: None,
+        tcp_validation_timeout_ms: None,
+    }
+}
+
+fn router_media_codecs() -> Vec<RouterRtpCodecCapability> {
+    vec![RouterRtpCodecCapability::Audio {
+        mime_type: MimeTypeAudio::Opus,
+        preferred_payload_type: None,
+        clock_rate: NonZeroU32::new(48000).unwrap(),
+        channels: NonZeroU8::new(2).unwrap(),
+        parameters: RtpCodecParametersParameters::default(),
+        rtcp_feedback: vec![],
+    }]
 }
 
 #[test]
@@ -51,7 +57,7 @@ fn smoke() {
             "Update settings: {:?}",
             worker
                 .update_settings({
-                    let mut settings = WorkerUpdateSettings::default();
+                    let mut settings = WorkerUpdateableSettings::default();
 
                     settings.log_level = Some(WorkerLogLevel::Debug);
                     settings.log_tags = Some(vec![]);
@@ -63,45 +69,25 @@ fn smoke() {
         );
 
         let router = worker
-            .create_router({
-                let mut router_options = RouterOptions::default();
-                router_options.media_codecs = vec![RtpCodecCapability::Audio {
-                    mime_type: MimeTypeAudio::Opus,
-                    preferred_payload_type: None,
-                    clock_rate: NonZeroU32::new(48000).unwrap(),
-                    channels: NonZeroU8::new(2).unwrap(),
-                    parameters: Default::default(),
-                    rtcp_feedback: vec![],
-                }];
-                router_options
-            })
+            .create_router(RouterOptions::new(router_media_codecs()))
             .await
             .unwrap();
+
         println!("Router created: {:?}", router.id());
         println!("Router dump: {:#?}", router.dump().await.unwrap());
 
         let webrtc_transport = router
             .create_webrtc_transport({
-                let mut options =
-                    WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(ListenInfo {
-                        protocol: Protocol::Udp,
-                        ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-                        announced_address: None,
-                        expose_internal_ip: false,
-                        port: None,
-                        port_range: None,
-                        flags: None,
-                        send_buffer_size: None,
-                        recv_buffer_size: None,
-                        tcp_validation_timeout_ms: None,
-                    }));
+                let mut webrtc_transport_options =
+                    WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(udp_listen_info()));
 
-                options.enable_sctp = true;
+                webrtc_transport_options.enable_sctp = true;
 
-                options
+                webrtc_transport_options
             })
             .await
             .unwrap();
+
         println!("WebRTC transport created: {:?}", webrtc_transport.id());
         println!(
             "WebRTC transport stats: {:#?}",
@@ -130,7 +116,7 @@ fn smoke() {
                         payload_type: 111,
                         clock_rate: NonZeroU32::new(48000).unwrap(),
                         channels: NonZeroU8::new(2).unwrap(),
-                        parameters: Default::default(),
+                        parameters: RtpCodecParametersParameters::default(),
                         rtcp_feedback: vec![],
                     }],
                     ..RtpParameters::default()
@@ -145,7 +131,6 @@ fn smoke() {
             webrtc_transport.dump().await.unwrap()
         );
         println!("Router dump: {:#?}", router.dump().await.unwrap());
-
         println!("Producer stats: {:#?}", producer.get_stats().await.unwrap());
         println!("Producer dump: {:#?}", producer.dump().await.unwrap());
         println!("Producer pause: {:#?}", producer.pause().await.unwrap());
@@ -164,10 +149,10 @@ fn smoke() {
                 RtpCapabilities {
                     codecs: vec![RtpCodecCapability::Audio {
                         mime_type: MimeTypeAudio::Opus,
-                        preferred_payload_type: None,
+                        preferred_payload_type: 100,
                         clock_rate: NonZeroU32::new(48000).unwrap(),
                         channels: NonZeroU8::new(2).unwrap(),
-                        parameters: Default::default(),
+                        parameters: RtpCodecParametersParameters::default(),
                         rtcp_feedback: vec![],
                     }],
                     header_extensions: vec![],
@@ -175,6 +160,7 @@ fn smoke() {
             ))
             .await
             .unwrap();
+
         println!("Consumer created: {:?}", consumer.id());
         println!(
             "WebRTC transport dump: {:#?}",
@@ -191,7 +177,7 @@ fn smoke() {
             consumer
                 .set_preferred_layers(ConsumerLayers {
                     spatial_layer: 1,
-                    temporal_layer: None
+                    temporal_layer: None,
                 })
                 .await
                 .unwrap()
@@ -219,13 +205,12 @@ fn smoke() {
             .await
             .unwrap();
 
-        println!("Data producer created: {:?}", producer.id());
+        println!("Data producer created: {:?}", data_producer.id());
         println!(
             "WebRTC transport dump: {:#?}",
             webrtc_transport.dump().await.unwrap()
         );
         println!("Router dump: {:#?}", router.dump().await.unwrap());
-
         println!(
             "Data producer stats: {:#?}",
             data_producer.get_stats().await.unwrap()
@@ -240,13 +225,12 @@ fn smoke() {
             .await
             .unwrap();
 
-        println!("Data consumer created: {:?}", consumer.id());
+        println!("Data consumer created: {:?}", data_consumer.id());
         println!(
             "WebRTC transport dump: {:#?}",
             webrtc_transport.dump().await.unwrap()
         );
         println!("Router dump: {:#?}", router.dump().await.unwrap());
-
         println!(
             "Data producer stats: {:#?}",
             data_producer.get_stats().await.unwrap()
@@ -259,13 +243,18 @@ fn smoke() {
             "Data consumer dump: {:#?}",
             data_consumer.dump().await.unwrap()
         );
+
+        let DataConsumer::Regular(regular_data_consumer) = &data_consumer else {
+            panic!("Expected regular data consumer");
+        };
+
         println!(
             "Data consumer get buffered amount: {:#?}",
-            data_consumer.get_buffered_amount().await.unwrap()
+            regular_data_consumer.get_buffered_amount().await.unwrap()
         );
         println!(
             "Data consumer set buffered amount low threshold: {:#?}",
-            data_consumer
+            regular_data_consumer
                 .set_buffered_amount_low_threshold(256)
                 .await
                 .unwrap()
@@ -273,25 +262,15 @@ fn smoke() {
 
         let plain_transport = router
             .create_plain_transport({
-                let mut options = PlainTransportOptions::new(ListenInfo {
-                    protocol: Protocol::Udp,
-                    ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-                    announced_address: None,
-                    expose_internal_ip: false,
-                    port: None,
-                    port_range: None,
-                    flags: None,
-                    send_buffer_size: None,
-                    recv_buffer_size: None,
-                    tcp_validation_timeout_ms: None,
-                });
+                let mut plain_transport_options = PlainTransportOptions::new(udp_listen_info());
 
-                options.enable_sctp = true;
+                plain_transport_options.enable_sctp = true;
 
-                options
+                plain_transport_options
             })
             .await
             .unwrap();
+
         println!("Plain transport created: {:?}", plain_transport.id());
         println!(
             "Plain transport stats: {:#?}",
@@ -314,6 +293,7 @@ fn smoke() {
             .create_direct_transport(DirectTransportOptions::default())
             .await
             .unwrap();
+
         println!("Direct transport created: {:?}", direct_transport.id());
         println!(
             "Direct transport stats: {:#?}",
@@ -362,7 +342,6 @@ fn smoke() {
                 .await
                 .unwrap()
         );
-
         println!("Router dump: {:#?}", router.dump().await.unwrap());
         println!(
             "Remove producer from audio level observer: {:#?}",
@@ -378,37 +357,29 @@ fn smoke() {
             .unwrap();
 
         let router2 = worker2
-            .create_router(RouterOptions::new(vec![RtpCodecCapability::Audio {
-                mime_type: MimeTypeAudio::Opus,
-                preferred_payload_type: None,
-                clock_rate: NonZeroU32::new(48000).unwrap(),
-                channels: NonZeroU8::new(2).unwrap(),
-                parameters: Default::default(),
-                rtcp_feedback: vec![],
-            }]))
+            .create_router(RouterOptions::new(router_media_codecs()))
             .await
             .unwrap();
-        println!("Second router created: {:?}", router.id());
+
+        println!("Second router created: {:?}", router2.id());
 
         router
-            .pipe_producer_to_router(producer.id(), PipeToRouterOptions::new(router2.clone()))
+            .pipe_producer_to_router(producer.id(), PipeToRouterOptions::new(router2.id()))
             .await
             .unwrap();
-        println!("Piped producer to other router",);
+
+        println!("Piped producer to other router");
 
         router
             .pipe_data_producer_to_router(
                 data_producer.id(),
-                PipeToRouterOptions::new(router2.clone()),
+                PipeToRouterOptions::new(router2.id()),
             )
             .await
             .unwrap();
-        println!("Piped data producer to other router",);
 
+        println!("Piped data producer to other router");
         println!("Router dump: {:#?}", router.dump().await.unwrap());
         println!("Router 2 dump: {:#?}", router2.dump().await.unwrap());
     });
-
-    // Just to give it time to finish everything
-    thread::sleep(std::time::Duration::from_millis(200));
 }

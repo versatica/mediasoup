@@ -3,8 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/TLV.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -102,7 +101,96 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& ParameterTypeToString(ParameterType parameterType);
+			static constexpr std::string_view ParameterTypeToString(ParameterType parameterType)
+			{
+				switch (parameterType)
+				{
+					case ParameterType::HEARTBEAT_INFO:
+					{
+						return "HEARTBEAT-INFO";
+					}
+
+					case ParameterType::IPV4_ADDRESS:
+					{
+						return "IPV4-ADDRESS";
+					}
+
+					case ParameterType::IPV6_ADDRESS:
+					{
+						return "IPV6-ADDRESS";
+					}
+
+					case ParameterType::STATE_COOKIE:
+					{
+						return "STATE-COOKIE";
+					}
+
+					case ParameterType::UNRECOGNIZED_PARAMETER:
+					{
+						return "UNRECOGNIZED-PARAMETER";
+					}
+
+					case ParameterType::COOKIE_PRESERVATIVE:
+					{
+						return "COOKIE-PRESERVATIVE";
+					}
+
+					case ParameterType::SUPPORTED_ADDRESS_TYPES:
+					{
+						return "SUPPORTED-ADDRESS-TYPES";
+					}
+
+					case ParameterType::FORWARD_TSN_SUPPORTED:
+					{
+						return "FORWARD-TSN-SUPPORTED";
+					}
+
+					case ParameterType::SUPPORTED_EXTENSIONS:
+					{
+						return "SUPPORTED-EXTENSIONS";
+					}
+
+					case ParameterType::OUTGOING_SSN_RESET_REQUEST:
+					{
+						return "OUTGOING-SSN-RESET-REQUEST";
+					}
+
+					case ParameterType::INCOMING_SSN_RESET_REQUEST:
+					{
+						return "INCOMING-SSN-RESET-REQUEST";
+					}
+
+					case ParameterType::SSN_TSN_RESET_REQUEST:
+					{
+						return "SSN-TSN-RESET-REQUEST";
+					}
+
+					case ParameterType::RECONFIGURATION_RESPONSE:
+					{
+						return "RECONFIGURATION-RESPONSE";
+					}
+
+					case ParameterType::ADD_OUTGOING_STREAMS_REQUEST:
+					{
+						return "ADD-OUTGOING-STREAMS-REQUEST";
+					}
+
+					case ParameterType::ADD_INCOMING_STREAMS_REQUEST:
+					{
+						return "ADD-INCOMING-STREAMS-REQUEST";
+					}
+
+					case ParameterType::ZERO_CHECKSUM_ACCEPTABLE:
+					{
+						return "ZERO-CHECKSUM-ACCEPTABLE";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		protected:
 			/**
@@ -125,9 +213,6 @@ namespace RTC
 			  ParameterType& parameterType,
 			  uint16_t& parameterLength,
 			  uint8_t& padding);
-
-		private:
-			static const ankerl::unordered_dense::map<ParameterType, std::string> ParameterType2String;
 
 		protected:
 			/**

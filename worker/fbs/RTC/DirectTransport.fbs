@@ -1,0 +1,17 @@
+include "Transport.fbs";
+
+namespace FBS.RTC;
+
+table DirectTransportOptions {
+    base: TransportOptions (required);
+}
+
+table DirectTransportDump {
+    base: TransportBaseDump (required);
+}
+
+// Notifications from Worker.
+
+table DirectTransportRtcpNotification {
+    data: [uint8] (required);
+}

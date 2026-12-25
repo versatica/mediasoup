@@ -1,0 +1,39 @@
+namespace FBS.RTC.SCTP.Types;
+
+enum SctpState: uint8 {
+    NEW = 0,
+    CONNECTING,
+    CONNECTED,
+    FAILED,
+    CLOSED
+}
+
+// Values match the SCTP Zero Checksum Alternate Error Detection Method
+// Identifiers (EDMID).
+enum SctpZeroChecksum: uint32 {
+    NONE = 0,
+    SCTP_OVER_DTLS = 1,
+    TRUSTED_NETWORK = 4294967294
+}
+
+table SctpParameters {
+    port: uint16;
+    max_send_message_size: uint32;
+    max_receive_message_size: uint32;
+    send_buffer_size: uint32;
+    per_stream_send_queue_limit: uint32;
+    max_receiver_window_buffer_size: uint32;
+    is_data_channel: bool;
+}
+
+table SctpNegotiatedCapabilities {
+    negotiated_max_outbound_streams: uint16;
+    negotiated_max_inbound_streams: uint16;
+}
+
+table SctpStreamParameters {
+    stream_id: uint16;
+    ordered: bool = null;
+    max_packet_life_time: uint16 = null;
+    max_retransmits: uint16 = null;
+}

@@ -1,6 +1,6 @@
 import * as mediasoup from '../';
-import * as ortc from '../ortc';
 import { UnsupportedError } from '../errors';
+import * as ortc from '../ortc';
 
 test('generateRouterRtpCapabilities() succeeds', () => {
 	const mediaCodecs: mediasoup.types.RouterRtpCodecCapability[] = [
@@ -391,6 +391,7 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 			consumableRtpParameters,
 			source: { capabilities: remoteRtpCapabilities },
 			pipe: false,
+			enableMid: true,
 			enableRtx: true,
 			enableBwe: true,
 		});
@@ -515,6 +516,68 @@ test('getProducerRtpParametersMapping(), getConsumableRtpParameters(), getConsum
 	expect(pipeConsumerRtpParameters.rtcp).toEqual({
 		cname: rtpParameters.rtcp?.cname,
 		reducedSize: true,
+	});
+});
+
+test('getProducerRtpParametersMapping() writes the selected H264 profile-level-id into the Producer codec', () => {
+	const mediaCodecs: mediasoup.types.RouterRtpCodecCapability[] = [
+		{
+			kind: 'video',
+			mimeType: 'video/H264',
+			clockRate: 90000,
+			parameters: {
+				'level-asymmetry-allowed': 1,
+				'packetization-mode': 1,
+				// Constrained Baseline, level 3.1.
+				'profile-level-id': '42e01f',
+			},
+		},
+	];
+
+	const routerRtpCapabilities = ortc.generateRouterRtpCapabilities(mediaCodecs);
+
+	const rtpParameters: mediasoup.types.RtpParameters = {
+		codecs: [
+			{
+				mimeType: 'video/H264',
+				payloadType: 111,
+				clockRate: 90000,
+				parameters: {
+					'packetization-mode': 1,
+					// Constrained Baseline, level 5.2.
+					'profile-level-id': '42e034',
+				},
+			},
+		],
+		headerExtensions: [],
+		encodings: [{ ssrc: 11111111 }],
+		rtcp: {
+			cname: 'qwerty1234',
+		},
+	};
+
+	const rtpMapping = ortc.getProducerRtpParametersMapping(
+		rtpParameters,
+		routerRtpCapabilities
+	);
+
+	// Level asymmetry is not allowed by both codecs, so the lower level is
+	// selected.
+	expect(rtpParameters.codecs[0]!.parameters).toEqual({
+		'packetization-mode': 1,
+		'profile-level-id': '42e01f',
+	});
+
+	const consumableRtpParameters = ortc.getConsumableRtpParameters(
+		'video',
+		rtpParameters,
+		routerRtpCapabilities,
+		rtpMapping
+	);
+
+	expect(consumableRtpParameters.codecs[0]!.parameters).toEqual({
+		'packetization-mode': 1,
+		'profile-level-id': '42e01f',
 	});
 });
 
@@ -693,6 +756,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 				consumableRtpParameters: consumable,
 				source: { parameters: override },
 				pipe: false,
+				enableMid: true,
 				enableRtx: true,
 				enableBwe: true,
 			});
@@ -755,6 +819,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: true,
 			enableBwe: false,
 		});
@@ -778,6 +843,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 				consumableRtpParameters: consumable,
 				source: { parameters: override },
 				pipe: false,
+				enableMid: true,
 				enableRtx: true,
 				enableBwe: false,
 			}
@@ -830,6 +896,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: true,
 			enableBwe: true,
 		});
@@ -863,6 +930,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: false,
 			enableBwe: true,
 		});
@@ -890,6 +958,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 				consumableRtpParameters: consumable,
 				source: { parameters: override },
 				pipe: false,
+				enableMid: true,
 				enableRtx: true,
 				enableBwe: true,
 			})
@@ -925,6 +994,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: true,
 			enableBwe: true,
 		});
@@ -968,6 +1038,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: false,
 			enableBwe: true,
 		});
@@ -1013,6 +1084,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: false,
 			enableBwe: true,
 		});
@@ -1049,6 +1121,7 @@ describe('getConsumerRtpParameters() with RtpParameters override', () => {
 			consumableRtpParameters: consumable,
 			source: { parameters: override },
 			pipe: false,
+			enableMid: true,
 			enableRtx: false,
 			enableBwe: true,
 		});

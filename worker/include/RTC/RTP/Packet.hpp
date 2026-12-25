@@ -4,11 +4,10 @@
 #include "common.hpp"
 #include "RTC/RTP/Codecs/DependencyDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
-#include "RTC/RTP/ExtensionMapping.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/Serializable.hpp"
 #include "Utils.hpp"
-#include <FBS/rtpPacket.h>
+#include <FBS/RTC/RTP/Packet.h>
 #ifdef MS_RTC_LOGGER_RTP
 #include "RTC/RtcLogger/RtpPacket.hpp"
 #endif
@@ -183,12 +182,12 @@ namespace RTC
 			struct Extension
 			{
 				Extension(
-				  RTC::RTP::RtpHeaderExtensionUri::Type type, uint8_t id, uint8_t len, const uint8_t* value)
+				  RTC::RTP::Types::RtpHeaderExtensionUriType type, uint8_t id, uint8_t len, const uint8_t* value)
 				  : type(type), id(id), len(len), value(value)
 				{
 				}
 
-				RTC::RTP::RtpHeaderExtensionUri::Type type;
+				RTC::RTP::Types::RtpHeaderExtensionUriType type;
 				uint8_t id;
 				uint8_t len;
 				const uint8_t* value;
@@ -252,7 +251,8 @@ namespace RTC
 
 			Packet* Clone(uint8_t* buffer, size_t bufferLength) const final;
 
-			flatbuffers::Offset<FBS::RtpPacket::Dump> FillBuffer(flatbuffers::FlatBufferBuilder& builder) const;
+			flatbuffers::Offset<FBS::RTC::RTP::PacketDump> FillBuffer(
+			  flatbuffers::FlatBufferBuilder& builder) const;
 
 			uint8_t GetVersion() const
 			{
@@ -523,7 +523,7 @@ namespace RTC
 			 *
 			 * @see RFC 8285.
 			 */
-			void SetExtensionMapping(const RTP::ExtensionMapping& extensionMapping);
+			void SetExtensionMapping(const Types::ExtensionMapping& extensionMapping);
 
 			/**
 			 * Undo token for `ApplyEgressRewrite`. Keeps the minimum state needed
@@ -538,7 +538,7 @@ namespace RTC
 				std::map<uint8_t, ssize_t> origTwoByteExtensions;
 				// Complete padded extensions in ascending original id order.
 				std::vector<uint8_t> paddedBytes;
-				RTP::ExtensionMapping origExtensionMapping;
+				RTP::Types::ExtensionMapping origExtensionMapping;
 			};
 
 			/**
@@ -558,7 +558,7 @@ namespace RTC
 			void ApplyEgressRewrite(
 			  uint8_t newPayloadType,
 			  const std::array<uint8_t, 15>& extIdRemap,
-			  const RTP::ExtensionMapping& newExtensionMapping,
+			  const RTP::Types::ExtensionMapping& newExtensionMapping,
 			  EgressRewriteUndo& undo);
 
 			/**
@@ -1126,7 +1126,7 @@ namespace RTC
 			/**
 			 * Extension ids.
 			 */
-			RTP::ExtensionMapping extensionMapping;
+			Types::ExtensionMapping extensionMapping;
 			std::shared_ptr<Codecs::PayloadDescriptorHandler> payloadDescriptorHandler;
 			/**
 			 * Kept apart from `payloadDescriptorHandler` because the packet is handed

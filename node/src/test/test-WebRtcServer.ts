@@ -3,10 +3,10 @@ import { pickPort } from 'pick-port';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
 import type { WorkerImpl } from '../Worker';
-import type { WorkerEvents, WebRtcServerEvents } from '../types';
 import type { WebRtcServerImpl } from '../WebRtcServer';
 import type { RouterImpl } from '../Router';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents, WebRtcServerEvents } from '../types';
 
 type TestContext = {
 	worker?: mediasoup.types.Worker;
@@ -67,8 +67,8 @@ test('worker.createWebRtcServer() succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -135,8 +135,8 @@ test('worker.createWebRtcServer() with portRange succeeds', async () => {
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -190,8 +190,8 @@ test('worker.createWebRtcServer() without specifying port/portRange succeeds', a
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [webRtcServer.id],
 		routerIds: [],
+		webRtcServerIds: [webRtcServer.id],
 		channelMessageHandlers: {
 			channelRequestHandlers: [webRtcServer.id],
 			channelNotificationHandlers: [],
@@ -438,13 +438,11 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and transport is
 	expect(iceCandidates.length).toBe(2);
 
 	expect(iceCandidates[0]!.address).toBe('media1.foo.org');
-	expect(iceCandidates[0]!.ip).toBe('media1.foo.org');
 	expect(iceCandidates[0]!.port).toBe(port2);
 	expect(iceCandidates[0]!.protocol).toBe('tcp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBe('passive');
 	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.port).toBe(port2);
 	expect(iceCandidates[1]!.protocol).toBe('tcp');
 	expect(iceCandidates[1]!.type).toBe('host');
@@ -545,12 +543,12 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 	const iceCandidates = transport.iceCandidates;
 
 	expect(iceCandidates.length).toBe(2);
-	expect(iceCandidates[0]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[0]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[0]!.port).toBe(port1);
 	expect(iceCandidates[0]!.protocol).toBe('udp');
 	expect(iceCandidates[0]!.type).toBe('host');
 	expect(iceCandidates[0]!.tcpType).toBeUndefined();
-	expect(iceCandidates[1]!.ip).toBe('127.0.0.1');
+	expect(iceCandidates[1]!.address).toBe('127.0.0.1');
 	expect(iceCandidates[1]!.port).toBe(port2);
 	expect(iceCandidates[1]!.protocol).toBe('tcp');
 	expect(iceCandidates[1]!.type).toBe('host');
@@ -620,8 +618,8 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 
 	await expect(ctx.worker!.dump()).resolves.toMatchObject({
 		pid: ctx.worker!.pid,
-		webRtcServerIds: [],
 		routerIds: [router.id],
+		webRtcServerIds: [],
 		channelMessageHandlers: {
 			channelRequestHandlers: [router.id],
 			channelNotificationHandlers: [],
@@ -632,6 +630,151 @@ test('router.createWebRtcTransport() with webRtcServer succeeds and webRtcServer
 		id: router.id,
 		transportIds: [],
 	});
+}, 2000);
+
+test('WebRtcTransport with webRtcServer emits "routerclose" if Worker is closed', async () => {
+	const webRtcServer = await ctx.worker!.createWebRtcServer({
+		listenInfos: [
+			{
+				protocol: 'udp',
+				ip: '127.0.0.1',
+			},
+		],
+	});
+	const router = await ctx.worker!.createRouter();
+	const transport = await router.createWebRtcTransport({ webRtcServer });
+	const events: string[] = [];
+
+	transport.on('routerclose', () => {
+		events.push('transport routerclose');
+	});
+
+	transport.on('listenserverclose', () => {
+		events.push('transport listenserverclose');
+	});
+
+	router.on('workerclose', () => {
+		events.push('router workerclose');
+	});
+
+	webRtcServer.on('workerclose', () => {
+		events.push('webRtcServer workerclose');
+	});
+
+	const promise = enhancedOnce<WebRtcServerEvents>(webRtcServer, 'workerclose');
+
+	ctx.worker!.close();
+	await promise;
+
+	expect(transport.closed).toBe(true);
+	expect(events).toEqual([
+		'transport routerclose',
+		'router workerclose',
+		'webRtcServer workerclose',
+	]);
+}, 2000);
+
+test('router.close() makes WebRtcServer emit observer "webrtctransportunhandled"', async () => {
+	const webRtcServer = await ctx.worker!.createWebRtcServer({
+		listenInfos: [
+			{
+				protocol: 'udp',
+				ip: '127.0.0.1',
+			},
+		],
+	});
+	const router = await ctx.worker!.createRouter();
+	const transport = await router.createWebRtcTransport({ webRtcServer });
+	const onObserverWebRtcTransportUnhandled = jest.fn();
+
+	webRtcServer.observer.on(
+		'webrtctransportunhandled',
+		onObserverWebRtcTransportUnhandled
+	);
+
+	router.close();
+
+	expect(transport.closed).toBe(true);
+	expect(onObserverWebRtcTransportUnhandled).toHaveBeenCalledTimes(1);
+	expect(onObserverWebRtcTransportUnhandled).toHaveBeenCalledWith(transport);
+	// API not exposed in the interface.
+	expect(
+		(webRtcServer as WebRtcServerImpl).webRtcTransportsForTesting.size
+	).toBe(0);
+
+	await expect(webRtcServer.dump()).resolves.toMatchObject({
+		id: webRtcServer.id,
+		webRtcTransportIds: [],
+	});
+
+	const onObserverWebRtcTransportUnhandled2 = jest.fn();
+
+	webRtcServer.observer.on(
+		'webrtctransportunhandled',
+		onObserverWebRtcTransportUnhandled2
+	);
+
+	// Closing the WebRtcServer later must not emit it again for the already
+	// closed transport.
+	webRtcServer.close();
+
+	expect(onObserverWebRtcTransportUnhandled2).not.toHaveBeenCalled();
+}, 2000);
+
+test('webRtcServer.close() removes the Producers and DataProducers of its WebRtcTransports from their Router', async () => {
+	const webRtcServer = await ctx.worker!.createWebRtcServer({
+		listenInfos: [
+			{
+				protocol: 'udp',
+				ip: '127.0.0.1',
+			},
+		],
+	});
+	const router = await ctx.worker!.createRouter({
+		mediaCodecs: [
+			{
+				kind: 'video',
+				mimeType: 'video/VP8',
+				clockRate: 90000,
+			},
+		],
+	});
+	const transport = await router.createWebRtcTransport({
+		webRtcServer,
+		enableSctp: true,
+	});
+	const producer = await transport.produce({
+		kind: 'video',
+		rtpParameters: {
+			mid: 'VIDEO',
+			codecs: [
+				{
+					mimeType: 'video/VP8',
+					payloadType: 112,
+					clockRate: 90000,
+				},
+			],
+			encodings: [{ ssrc: 11111111 }],
+		},
+	});
+	const dataProducer = await transport.produceData({
+		sctpStreamParameters: { streamId: 1 },
+	});
+
+	// API not exposed in the interface.
+	expect((router as RouterImpl).producersForTesting.size).toBe(1);
+	// API not exposed in the interface.
+	expect((router as RouterImpl).dataProducersForTesting.size).toBe(1);
+
+	webRtcServer.close();
+
+	expect(transport.closed).toBe(true);
+	expect(producer.closed).toBe(true);
+	expect(dataProducer.closed).toBe(true);
+	// API not exposed in the interface.
+	expect((router as RouterImpl).producersForTesting.size).toBe(0);
+	// API not exposed in the interface.
+	expect((router as RouterImpl).dataProducersForTesting.size).toBe(0);
 }, 2000);
 
 test('WebRtcServer closes TCP connections that do not become an ICE tuple', async () => {

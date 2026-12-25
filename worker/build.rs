@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
@@ -13,25 +14,12 @@ fn main() {
     let out_dir = env::var("OUT_DIR").unwrap();
 
     // Compile Rust flatbuffers
-    let flatbuffers_declarations = planus_translation::translate_files(
-        &fs::read_dir("fbs")
-            .expect("Failed to read `fbs` directory")
-            .filter_map(|maybe_entry| {
-                maybe_entry
-                    .map(|entry| {
-                        let path = entry.path();
-                        if path.extension() == Some("fbs".as_ref()) {
-                            Some(path)
-                        } else {
-                            None
-                        }
-                    })
-                    .transpose()
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .expect("Failed to collect flatbuffers files"),
-    )
-    .expect("Failed to translate flatbuffers files");
+    let mut flatbuffers_files = Vec::new();
+
+    collect_flatbuffers_files(Path::new("fbs"), &mut flatbuffers_files);
+
+    let flatbuffers_declarations = planus_translation::translate_files(&flatbuffers_files)
+        .expect("Failed to translate flatbuffers files");
 
     fs::write(
         format!("{out_dir}/fbs.rs"),
@@ -245,4 +233,19 @@ fn main() {
 
     println!("cargo:rustc-link-lib=static=mediasoup-worker");
     println!("cargo:rustc-link-search=native={out_dir}");
+}
+
+/// Collects the flatbuffers schemas in `dir` and its subdirectories.
+fn collect_flatbuffers_files(dir: &Path, files: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).expect("Failed to read flatbuffers directory") {
+        let path = entry
+            .expect("Failed to read flatbuffers directory entry")
+            .path();
+
+        if path.is_dir() {
+            collect_flatbuffers_files(&path, files);
+        } else if path.extension() == Some("fbs".as_ref()) {
+            files.push(path);
+        }
+    }
 }

@@ -1,26 +1,23 @@
 use futures_lite::future;
 use mediasoup::prelude::*;
-use mediasoup::producer::ProducerOptions;
-use mediasoup::router::{Router, RouterOptions};
-use mediasoup::webrtc_transport::{
-    WebRtcTransport, WebRtcTransportListenInfos, WebRtcTransportOptions,
-};
-use mediasoup::worker::WorkerSettings;
-use mediasoup::worker_manager::WorkerManager;
-use mediasoup_types::data_structures::{ListenInfo, Protocol};
-use mediasoup_types::rtp_parameters::{
-    MediaKind, MimeTypeAudio, RtpCodecCapability, RtpCodecParameters, RtpCodecParametersParameters,
-    RtpHeaderExtension, RtpHeaderExtensionDirection, RtpHeaderExtensionParameters,
-    RtpHeaderExtensionUri, RtpParameters,
-};
 use std::env;
 use std::net::{IpAddr, Ipv4Addr};
 use std::num::{NonZeroU32, NonZeroU8};
 
-fn media_codecs() -> Vec<RtpCodecCapability> {
-    vec![RtpCodecCapability::Audio {
+fn init() {
+    let mut builder = env_logger::builder();
+
+    if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
+        builder.filter_level(log::LevelFilter::Off);
+    }
+
+    let _ = builder.is_test(true).try_init();
+}
+
+fn media_codecs() -> Vec<RouterRtpCodecCapability> {
+    vec![RouterRtpCodecCapability::Audio {
         mime_type: MimeTypeAudio::MultiChannelOpus,
-        preferred_payload_type: None,
+        preferred_payload_type: Some(100),
         clock_rate: NonZeroU32::new(48000).unwrap(),
         channels: NonZeroU8::new(6).unwrap(),
         parameters: RtpCodecParametersParameters::from([
@@ -55,12 +52,14 @@ fn audio_producer_options() -> ProducerOptions {
                 RtpHeaderExtensionParameters {
                     uri: RtpHeaderExtensionUri::Mid,
                     id: 10,
-                    encrypt: false,
+                    encrypt: None,
+                    parameters: RtpCodecParametersParameters::default(),
                 },
                 RtpHeaderExtensionParameters {
                     uri: RtpHeaderExtensionUri::SsrcAudioLevel,
                     id: 12,
-                    encrypt: false,
+                    encrypt: None,
+                    parameters: RtpCodecParametersParameters::default(),
                 },
             ],
             ..RtpParameters::default()
@@ -72,7 +71,7 @@ fn consumer_device_capabilities() -> RtpCapabilities {
     RtpCapabilities {
         codecs: vec![RtpCodecCapability::Audio {
             mime_type: MimeTypeAudio::MultiChannelOpus,
-            preferred_payload_type: Some(100),
+            preferred_payload_type: 100,
             clock_rate: NonZeroU32::new(48000).unwrap(),
             channels: NonZeroU8::new(6).unwrap(),
             parameters: RtpCodecParametersParameters::from([
@@ -108,15 +107,7 @@ fn consumer_device_capabilities() -> RtpCapabilities {
     }
 }
 
-async fn init() -> (Router, WebRtcTransport) {
-    {
-        let mut builder = env_logger::builder();
-        if env::var(env_logger::DEFAULT_FILTER_ENV).is_err() {
-            builder.filter_level(log::LevelFilter::Off);
-        }
-        let _ = builder.is_test(true).try_init();
-    }
-
+async fn create_context() -> (Worker, Router, WebRtcTransport) {
     let worker_manager = WorkerManager::new();
 
     let worker = worker_manager
@@ -129,34 +120,60 @@ async fn init() -> (Router, WebRtcTransport) {
         .await
         .expect("Failed to create router");
 
-    let transport_options =
-        WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(ListenInfo {
-            protocol: Protocol::Udp,
-            ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
-            announced_address: None,
-            expose_internal_ip: false,
-            port: None,
-            port_range: None,
-            flags: None,
-            send_buffer_size: None,
-            recv_buffer_size: None,
-            tcp_validation_timeout_ms: None,
-        }));
-
-    let transport = router
-        .create_webrtc_transport(transport_options.clone())
+    let webrtc_transport = router
+        .create_webrtc_transport(WebRtcTransportOptions::new(
+            WebRtcTransportListenInfos::new(TransportListenInfo {
+                protocol: TransportProtocol::Udp,
+                ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+                announced_address: None,
+                expose_internal_ip: None,
+                port: None,
+                port_range: None,
+                flags: None,
+                send_buffer_size: None,
+                recv_buffer_size: None,
+                tcp_validation_timeout_ms: None,
+            }),
+        ))
         .await
-        .expect("Failed to create transport");
+        .expect("Failed to create WebRTC transport");
 
-    (router, transport)
+    (worker, router, webrtc_transport)
+}
+
+fn audio_producer_options_with_multiopus_parameters(
+    num_streams: u32,
+    coupled_streams: u32,
+) -> ProducerOptions {
+    ProducerOptions::new(
+        MediaKind::Audio,
+        RtpParameters {
+            mid: Some("AUDIO".to_string()),
+            codecs: vec![RtpCodecParameters::Audio {
+                mime_type: MimeTypeAudio::MultiChannelOpus,
+                payload_type: 0,
+                clock_rate: NonZeroU32::new(48000).unwrap(),
+                channels: NonZeroU8::new(6).unwrap(),
+                parameters: RtpCodecParametersParameters::from([
+                    ("channel_mapping", "0,4,1,2,3,5".into()),
+                    ("num_streams", num_streams.into()),
+                    ("coupled_streams", coupled_streams.into()),
+                ]),
+                rtcp_feedback: vec![],
+            }],
+            ..RtpParameters::default()
+        },
+    )
 }
 
 #[test]
-fn produce_and_consume_succeeds() {
-    future::block_on(async move {
-        let (router, transport) = init().await;
+fn produce_and_consume_succeed() {
+    init();
 
-        let audio_producer = transport
+    future::block_on(async move {
+        let (_worker, router, webrtc_transport) = create_context().await;
+
+        let audio_producer = webrtc_transport
             .produce(audio_producer_options())
             .await
             .expect("Failed to produce audio");
@@ -178,14 +195,12 @@ fn produce_and_consume_succeeds() {
             }]
         );
 
-        let consumer_device_capabilities = consumer_device_capabilities();
+        assert!(router.can_consume(&audio_producer.id(), &consumer_device_capabilities()));
 
-        assert!(router.can_consume(&audio_producer.id(), &consumer_device_capabilities));
-
-        let audio_consumer = transport
+        let audio_consumer = webrtc_transport
             .consume(ConsumerOptions::new(
                 audio_producer.id(),
-                consumer_device_capabilities.clone(),
+                consumer_device_capabilities(),
             ))
             .await
             .expect("Failed to consume audio");
@@ -210,89 +225,68 @@ fn produce_and_consume_succeeds() {
 }
 
 #[test]
-fn fails_to_consume_wrong_parameters() {
+fn fails_to_produce_wrong_parameters() {
+    init();
+
     future::block_on(async move {
-        let (_router, transport) = init().await;
+        let (_worker, _router, webrtc_transport) = create_context().await;
 
-        assert!(transport
-            .produce(ProducerOptions::new(
-                MediaKind::Audio,
-                RtpParameters {
-                    mid: Some("AUDIO".to_string()),
-                    codecs: vec![RtpCodecParameters::Audio {
-                        mime_type: MimeTypeAudio::MultiChannelOpus,
-                        payload_type: 0,
-                        clock_rate: NonZeroU32::new(48000).unwrap(),
-                        channels: NonZeroU8::new(6).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([
-                            ("channel_mapping", "0,4,1,2,3,5".into()),
-                            ("num_streams", 2_u32.into()),
-                            ("coupled_streams", 2_u32.into()),
-                        ]),
-                        rtcp_feedback: vec![],
-                    }],
-                    ..RtpParameters::default()
-                },
+        assert!(matches!(
+            webrtc_transport
+                .produce(audio_producer_options_with_multiopus_parameters(2, 2))
+                .await,
+            Err(ProduceError::FailedRtpParametersMapping(
+                RtpParametersMappingError::UnsupportedCodec { .. }
             ))
-            .await
-            .is_err());
+        ));
 
-        assert!(transport
-            .produce(ProducerOptions::new(
-                MediaKind::Audio,
-                RtpParameters {
-                    mid: Some("AUDIO".to_string()),
-                    codecs: vec![RtpCodecParameters::Audio {
-                        mime_type: MimeTypeAudio::MultiChannelOpus,
-                        payload_type: 0,
-                        clock_rate: NonZeroU32::new(48000).unwrap(),
-                        channels: NonZeroU8::new(6).unwrap(),
-                        parameters: RtpCodecParametersParameters::from([
-                            ("channel_mapping", "0,4,1,2,3,5".into()),
-                            ("num_streams", 4_u32.into()),
-                            ("coupled_streams", 1_u32.into()),
-                        ]),
-                        rtcp_feedback: vec![],
-                    }],
-                    ..RtpParameters::default()
-                },
+        assert!(matches!(
+            webrtc_transport
+                .produce(audio_producer_options_with_multiopus_parameters(4, 1))
+                .await,
+            Err(ProduceError::FailedRtpParametersMapping(
+                RtpParametersMappingError::UnsupportedCodec { .. }
             ))
-            .await
-            .is_err());
+        ));
     });
 }
 
 #[test]
 fn fails_to_consume_wrong_channels() {
-    future::block_on(async move {
-        let (router, transport) = init().await;
+    init();
 
-        let audio_producer = transport
+    future::block_on(async move {
+        let (_worker, router, webrtc_transport) = create_context().await;
+
+        let audio_producer = webrtc_transport
             .produce(audio_producer_options())
             .await
             .expect("Failed to produce audio");
 
-        let consumer_device_capabilities = RtpCapabilities {
+        let local_consumer_device_capabilities = RtpCapabilities {
             codecs: vec![RtpCodecCapability::Audio {
                 mime_type: MimeTypeAudio::MultiChannelOpus,
-                preferred_payload_type: Some(100),
+                preferred_payload_type: 100,
                 clock_rate: NonZeroU32::new(48000).unwrap(),
                 channels: NonZeroU8::new(8).unwrap(),
-                parameters: RtpCodecParametersParameters::default(),
+                parameters: RtpCodecParametersParameters::from([
+                    ("channel_mapping", "0,4,1,2,3,5".into()),
+                    ("num_streams", 4_u32.into()),
+                    ("coupled_streams", 2_u32.into()),
+                ]),
                 rtcp_feedback: vec![],
             }],
-            header_extensions: Vec::new(),
+            header_extensions: vec![],
         };
 
-        assert!(!router.can_consume(&audio_producer.id(), &consumer_device_capabilities));
+        assert!(!router.can_consume(&audio_producer.id(), &local_consumer_device_capabilities));
 
-        let audio_consumer_result = transport
+        assert!(webrtc_transport
             .consume(ConsumerOptions::new(
                 audio_producer.id(),
-                consumer_device_capabilities.clone(),
+                local_consumer_device_capabilities,
             ))
-            .await;
-
-        assert!(audio_consumer_result.is_err());
+            .await
+            .is_err());
     });
 }

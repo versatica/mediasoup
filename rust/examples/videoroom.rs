@@ -11,7 +11,6 @@ mod room {
     use crate::participant::ParticipantId;
     use event_listener_primitives::{Bag, BagOnce, HandlerId};
     use mediasoup::prelude::*;
-    use mediasoup::worker::{WorkerLogLevel, WorkerLogTag};
     use parking_lot::Mutex;
     use serde::{Deserialize, Serialize};
     use std::collections::HashMap;
@@ -359,7 +358,7 @@ mod participant {
                 room_id: RoomId,
                 consumer_transport_options: TransportOptions,
                 producer_transport_options: TransportOptions,
-                router_rtp_capabilities: RtpCapabilitiesFinalized,
+                router_rtp_capabilities: RtpCapabilities,
             },
             /// Notification that new producer was added to the room
             #[serde(rename_all = "camelCase")]
@@ -479,11 +478,11 @@ mod participant {
             // right away. This may not be the case for real-world applications or you may create
             // this at a different time and/or in different order.
             let transport_options =
-                WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(ListenInfo {
-                    protocol: Protocol::Udp,
+                WebRtcTransportOptions::new(WebRtcTransportListenInfos::new(TransportListenInfo {
+                    protocol: TransportProtocol::Udp,
                     ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
                     announced_address: None,
-                    expose_internal_ip: false,
+                    expose_internal_ip: None,
                     port: None,
                     port_range: None,
                     flags: None,
@@ -622,13 +621,13 @@ mod participant {
                     id: self.transports.consumer.id(),
                     dtls_parameters: self.transports.consumer.dtls_parameters(),
                     ice_candidates: self.transports.consumer.ice_candidates().clone(),
-                    ice_parameters: self.transports.consumer.ice_parameters().clone(),
+                    ice_parameters: self.transports.consumer.ice_parameters(),
                 },
                 producer_transport_options: TransportOptions {
                     id: self.transports.producer.id(),
                     dtls_parameters: self.transports.producer.dtls_parameters(),
                     ice_candidates: self.transports.producer.ice_candidates().clone(),
-                    ice_parameters: self.transports.producer.ice_parameters().clone(),
+                    ice_parameters: self.transports.producer.ice_parameters(),
                 },
                 router_rtp_capabilities: self.room.router().rtp_capabilities().clone(),
             };
@@ -874,9 +873,9 @@ mod participant {
 }
 
 /// List of codecs that SFU will accept from clients
-fn media_codecs() -> Vec<RtpCodecCapability> {
+fn media_codecs() -> Vec<RouterRtpCodecCapability> {
     vec![
-        RtpCodecCapability::Audio {
+        RouterRtpCodecCapability::Audio {
             mime_type: MimeTypeAudio::Opus,
             preferred_payload_type: None,
             clock_rate: NonZeroU32::new(48000).unwrap(),
@@ -884,7 +883,7 @@ fn media_codecs() -> Vec<RtpCodecCapability> {
             parameters: RtpCodecParametersParameters::from([("useinbandfec", 1_u32.into())]),
             rtcp_feedback: vec![RtcpFeedback::TransportCc],
         },
-        RtpCodecCapability::Video {
+        RouterRtpCodecCapability::Video {
             mime_type: MimeTypeVideo::Vp8,
             preferred_payload_type: None,
             clock_rate: NonZeroU32::new(90000).unwrap(),

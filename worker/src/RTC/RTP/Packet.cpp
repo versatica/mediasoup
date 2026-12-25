@@ -454,7 +454,7 @@ namespace RTC
 			return clonedPacket;
 		}
 
-		flatbuffers::Offset<FBS::RtpPacket::Dump> Packet::FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RTP::PacketDump> Packet::FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const
 		{
 			MS_TRACE();
@@ -482,22 +482,33 @@ namespace RTC
 				wideSequenceNumber = value;
 			}
 
-			return FBS::RtpPacket::CreateDumpDirect(
+			// Add spatialLayer and temporalLayer, only known if the packet has a
+			// payload descriptor.
+			std::optional<uint8_t> spatialLayer;
+			std::optional<uint8_t> temporalLayer;
+
+			if (GetPayloadDescriptorHandler(true))
+			{
+				spatialLayer  = GetSpatialLayer();
+				temporalLayer = GetTemporalLayer();
+			}
+
+			return FBS::RTC::RTP::CreatePacketDumpDirect(
 			  builder,
 			  GetPayloadType(),
 			  GetSequenceNumber(),
 			  GetTimestamp(),
 			  HasMarker(),
 			  GetSsrc(),
-			  IsKeyFrame(),
 			  static_cast<uint32_t>(GetLength()),
 			  static_cast<uint32_t>(GetPayloadLength()),
-			  GetSpatialLayer(),
-			  GetTemporalLayer(),
 			  mid.empty() ? nullptr : mid.c_str(),
 			  rid.empty() ? nullptr : rid.c_str(),
 			  rrid.empty() ? nullptr : rrid.c_str(),
-			  wideSequenceNumber);
+			  wideSequenceNumber,
+			  IsKeyFrame(),
+			  spatialLayer,
+			  temporalLayer);
 		}
 
 		void Packet::SetPayloadType(uint8_t payloadType)
@@ -805,77 +816,77 @@ namespace RTC
 			{
 				switch (extension.type)
 				{
-					case RTC::RTP::RtpHeaderExtensionUri::Type::MID:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::MID:
 					{
 						this->extensionMapping.mid = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::RTP_STREAM_ID:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::RTP_STREAM_ID:
 					{
 						this->extensionMapping.rid = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::REPAIRED_RTP_STREAM_ID:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::REPAIRED_RTP_STREAM_ID:
 					{
 						this->extensionMapping.rrid = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::ABS_SEND_TIME:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_SEND_TIME:
 					{
 						this->extensionMapping.absSendTime = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::TRANSPORT_WIDE_CC_01:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::TRANSPORT_WIDE_CC_01:
 					{
 						this->extensionMapping.transportWideCc01 = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::SSRC_AUDIO_LEVEL:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::SSRC_AUDIO_LEVEL:
 					{
 						this->extensionMapping.ssrcAudioLevel = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR:
 					{
 						this->extensionMapping.dependencyDescriptor = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::VIDEO_ORIENTATION:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::VIDEO_ORIENTATION:
 					{
 						this->extensionMapping.videoOrientation = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::ABS_CAPTURE_TIME:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::ABS_CAPTURE_TIME:
 					{
 						this->extensionMapping.absCaptureTime = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::PLAYOUT_DELAY:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::PLAYOUT_DELAY:
 					{
 						this->extensionMapping.playoutDelay = extension.id;
 
 						break;
 					}
 
-					case RTC::RTP::RtpHeaderExtensionUri::Type::MEDIASOUP_PACKET_ID:
+					case RTC::RTP::Types::RtpHeaderExtensionUriType::MEDIASOUP_PACKET_ID:
 					{
 						this->extensionMapping.mediasoupPacketId = extension.id;
 
@@ -887,7 +898,7 @@ namespace RTC
 			return true;
 		}
 
-		void Packet::SetExtensionMapping(const RTP::ExtensionMapping& extensionMapping)
+		void Packet::SetExtensionMapping(const Types::ExtensionMapping& extensionMapping)
 		{
 			MS_TRACE();
 
@@ -908,7 +919,7 @@ namespace RTC
 		void Packet::ApplyEgressRewrite(
 		  uint8_t newPayloadType,
 		  const std::array<uint8_t, 15>& extIdRemap,
-		  const RTP::ExtensionMapping& newExtensionMapping,
+		  const RTP::Types::ExtensionMapping& newExtensionMapping,
 		  EgressRewriteUndo& undo)
 		{
 			MS_TRACE();

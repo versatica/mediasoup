@@ -5,8 +5,7 @@
 #include "RTC/SCTP/packet/ErrorCause.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "RTC/SCTP/packet/TLV.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 #include <typeinfo> // typeid
 #include <vector>
 
@@ -147,7 +146,101 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& ChunkTypeToString(ChunkType chunkType);
+			static constexpr std::string_view ChunkTypeToString(ChunkType chunkType)
+			{
+				switch (chunkType)
+				{
+					case ChunkType::DATA:
+					{
+						return "DATA";
+					}
+
+					case ChunkType::INIT:
+					{
+						return "INIT";
+					}
+
+					case ChunkType::INIT_ACK:
+					{
+						return "INIT-ACK";
+					}
+
+					case ChunkType::SACK:
+					{
+						return "SACK";
+					}
+
+					case ChunkType::HEARTBEAT_REQUEST:
+					{
+						return "HEARTBEAT-REQUEST";
+					}
+
+					case ChunkType::HEARTBEAT_ACK:
+					{
+						return "HEARTBEAT-ACK";
+					}
+
+					case ChunkType::ABORT:
+					{
+						return "ABORT";
+					}
+
+					case ChunkType::SHUTDOWN:
+					{
+						return "SHUTDOWN";
+					}
+
+					case ChunkType::SHUTDOWN_ACK:
+					{
+						return "SHUTDOWN-ACK";
+					}
+
+					case ChunkType::OPERATION_ERROR:
+					{
+						return "OPERATION-ERROR";
+					}
+
+					case ChunkType::COOKIE_ECHO:
+					{
+						return "COOKIE-ECHO";
+					}
+
+					case ChunkType::COOKIE_ACK:
+					{
+						return "COOKIE-ACK";
+					}
+
+					case ChunkType::SHUTDOWN_COMPLETE:
+					{
+						return "SHUTDOWN-COMPLETE";
+					}
+
+					case ChunkType::FORWARD_TSN:
+					{
+						return "FORWARD-TSN";
+					}
+
+					case ChunkType::RE_CONFIG:
+					{
+						return "RE-CONFIG";
+					}
+
+					case ChunkType::I_DATA:
+					{
+						return "I-DATA";
+					}
+
+					case ChunkType::I_FORWARD_TSN:
+					{
+						return "I-FORWARD-TSN";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		protected:
 			/**
@@ -169,9 +262,6 @@ namespace RTC
 			  ChunkType& chunkType,
 			  uint16_t& chunkLength,
 			  uint8_t& padding);
-
-		private:
-			static const ankerl::unordered_dense::map<ChunkType, std::string> ChunkType2String;
 
 		protected:
 			/**

@@ -3,9 +3,7 @@
 
 #include "common.hpp"
 #include "RTC/RTCP/packet/Packet.hpp"
-#include <ankerl/unordered_dense.h>
 #include <initializer_list>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -85,7 +83,7 @@ namespace RTC
 				LOC   = 5,
 				TOOL  = 6,
 				NOTE  = 7,
-				PRIV  = 8,
+				PRIV  = 8
 			};
 
 			/**
@@ -108,7 +106,56 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& ItemTypeToString(ItemType itemType);
+			static constexpr std::string_view ItemTypeToString(ItemType itemType)
+			{
+				switch (itemType)
+				{
+					case ItemType::CNAME:
+					{
+						return "CNAME";
+					}
+
+					case ItemType::NAME:
+					{
+						return "NAME";
+					}
+
+					case ItemType::EMAIL:
+					{
+						return "EMAIL";
+					}
+
+					case ItemType::PHONE:
+					{
+						return "PHONE";
+					}
+
+					case ItemType::LOC:
+					{
+						return "LOC";
+					}
+
+					case ItemType::TOOL:
+					{
+						return "TOOL";
+					}
+
+					case ItemType::NOTE:
+					{
+						return "NOTE";
+					}
+
+					case ItemType::PRIV:
+					{
+						return "PRIV";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 			/**
 			 * Parse a SdesPacket.
@@ -149,9 +196,6 @@ namespace RTC
 			 */
 			static SdesPacket* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, size_t packetLength, uint8_t padding);
-
-		private:
-			static const ankerl::unordered_dense::map<ItemType, std::string> ItemType2String;
 
 		private:
 			/**

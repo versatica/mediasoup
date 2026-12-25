@@ -4,8 +4,7 @@
 #include "common.hpp"
 #include "RTC/SCTP/packet/Parameter.hpp"
 #include "Utils.hpp"
-#include <ankerl/unordered_dense.h>
-#include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -70,8 +69,32 @@ namespace RTC
 			 */
 			static ZeroChecksumAcceptableParameter* Factory(uint8_t* buffer, size_t bufferLength);
 
-			static const std::string& AlternateErrorDetectionMethodToString(
-			  AlternateErrorDetectionMethod alternateErrorDetectionMethod);
+			static constexpr std::string_view AlternateErrorDetectionMethodToString(
+			  AlternateErrorDetectionMethod alternateErrorDetectionMethod)
+			{
+				switch (alternateErrorDetectionMethod)
+				{
+					case AlternateErrorDetectionMethod::NONE:
+					{
+						return "NONE";
+					}
+
+					case AlternateErrorDetectionMethod::SCTP_OVER_DTLS:
+					{
+						return "SCTP_OVER_DTLS";
+					}
+
+					case AlternateErrorDetectionMethod::TRUSTED_NETWORK:
+					{
+						return "TRUSTED_NETWORK";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		private:
 			/**
@@ -82,10 +105,6 @@ namespace RTC
 			 */
 			static ZeroChecksumAcceptableParameter* ParseStrict(
 			  const uint8_t* buffer, size_t bufferLength, uint16_t parameterLength, uint8_t padding);
-
-		private:
-			static const ankerl::unordered_dense::map<AlternateErrorDetectionMethod, std::string>
-			  AlternateErrorDetectionMethod2String;
 
 		private:
 			/**

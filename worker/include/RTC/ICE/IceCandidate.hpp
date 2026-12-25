@@ -2,10 +2,11 @@
 #define MS_RTC_ICE_ICE_CANDIDATE_HPP
 
 #include "common.hpp"
+#include "RTC/ICE/IceTypes.hpp"
 #include "RTC/TcpServer.hpp"
-#include "RTC/TransportTuple.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
-#include <FBS/webRtcTransport.h>
+#include <FBS/RTC/ICE/IceCandidate.h>
 #include <flatbuffers/flatbuffers.h>
 #include <string>
 
@@ -15,30 +16,6 @@ namespace RTC
 	{
 		class IceCandidate
 		{
-		private:
-			using Protocol = TransportTuple::Protocol;
-
-		public:
-			enum class CandidateType : uint8_t
-			{
-				HOST = 1
-			};
-
-		public:
-			enum class TcpCandidateType : uint8_t
-			{
-				PASSIVE = 1
-			};
-
-		public:
-			static CandidateType CandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateType type);
-
-			static FBS::WebRtcTransport::IceCandidateType CandidateTypeToFbs(CandidateType type);
-
-			static TcpCandidateType TcpCandidateTypeFromFbs(FBS::WebRtcTransport::IceCandidateTcpType type);
-
-			static FBS::WebRtcTransport::IceCandidateTcpType TcpCandidateTypeToFbs(TcpCandidateType type);
-
 		public:
 			IceCandidate(const RTC::UdpSocket* udpSocket, uint32_t priority);
 
@@ -50,17 +27,17 @@ namespace RTC
 			IceCandidate(
 			  const RTC::TcpServer* tcpServer, uint32_t priority, const std::string& announcedAddress);
 
-			flatbuffers::Offset<FBS::WebRtcTransport::IceCandidate> FillBuffer(
+			flatbuffers::Offset<FBS::RTC::ICE::IceCandidate> FillBuffer(
 			  flatbuffers::FlatBufferBuilder& builder) const;
 
 		private:
 			const std::string foundation;
 			const uint32_t priority;
 			const std::string address;
-			const Protocol protocol;
+			const RTC::TransportTypes::Protocol protocol;
 			const uint16_t port;
-			const CandidateType type{ CandidateType::HOST };
-			const TcpCandidateType tcpType{ TcpCandidateType::PASSIVE };
+			const Types::IceCandidateType type{ Types::IceCandidateType::HOST };
+			const Types::IceCandidateTcpType tcpType{ Types::IceCandidateTcpType::PASSIVE };
 		};
 	} // namespace ICE
 } // namespace RTC

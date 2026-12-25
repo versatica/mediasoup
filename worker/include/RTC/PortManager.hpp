@@ -2,7 +2,7 @@
 #define MS_RTC_PORT_MANAGER_HPP
 
 #include "common.hpp"
-#include "RTC/Transport.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "Utils.hpp"
 #include <uv.h>
 #include <ankerl/unordered_dense.h>
@@ -105,7 +105,7 @@ namespace RTC
 	public:
 		static void Dump(int indentation = 0);
 
-		static uv_udp_t* BindUdp(std::string& ip, uint16_t port, const RTC::Transport::SocketFlags& flags)
+		static uv_udp_t* BindUdp(std::string& ip, uint16_t port, const RTC::TransportTypes::SocketFlags& flags)
 		{
 			return reinterpret_cast<uv_udp_t*>(Bind(Protocol::UDP, ip, port, flags));
 		}
@@ -114,13 +114,13 @@ namespace RTC
 		  std::string& ip,
 		  uint16_t minPort,
 		  uint16_t maxPort,
-		  const RTC::Transport::SocketFlags& flags,
+		  const RTC::TransportTypes::SocketFlags& flags,
 		  PortRangeKey& key)
 		{
 			return reinterpret_cast<uv_udp_t*>(Bind(Protocol::UDP, ip, minPort, maxPort, flags, key));
 		}
 
-		static uv_tcp_t* BindTcp(std::string& ip, uint16_t port, const RTC::Transport::SocketFlags& flags)
+		static uv_tcp_t* BindTcp(std::string& ip, uint16_t port, const RTC::TransportTypes::SocketFlags& flags)
 		{
 			return reinterpret_cast<uv_tcp_t*>(Bind(Protocol::TCP, ip, port, flags));
 		}
@@ -129,7 +129,7 @@ namespace RTC
 		  std::string& ip,
 		  uint16_t minPort,
 		  uint16_t maxPort,
-		  const RTC::Transport::SocketFlags& flags,
+		  const RTC::TransportTypes::SocketFlags& flags,
 		  PortRangeKey& key)
 		{
 			return reinterpret_cast<uv_tcp_t*>(Bind(Protocol::TCP, ip, minPort, maxPort, flags, key));
@@ -139,20 +139,20 @@ namespace RTC
 
 	private:
 		static uv_handle_t* Bind(
-		  Protocol protocol, std::string& ip, uint16_t port, const RTC::Transport::SocketFlags& flags);
+		  Protocol protocol, std::string& ip, uint16_t port, const RTC::TransportTypes::SocketFlags& flags);
 
 		static uv_handle_t* Bind(
 		  Protocol protocol,
 		  std::string& ip,
 		  uint16_t minPort,
 		  uint16_t maxPort,
-		  const RTC::Transport::SocketFlags& flags,
+		  const RTC::TransportTypes::SocketFlags& flags,
 		  PortRangeKey& key);
 
 		static PortRange& GetOrCreatePortRange(const PortRangeKey& key, uint16_t minPort, uint16_t maxPort);
 
 		static uint8_t ConvertSocketFlags(
-		  const RTC::Transport::SocketFlags& flags, Protocol protocol, int family);
+		  const RTC::TransportTypes::SocketFlags& flags, Protocol protocol, int family);
 
 	private:
 		static thread_local ankerl::unordered_dense::map<PortRangeKey, PortRange, PortRangeKeyHash> mapPortRanges;

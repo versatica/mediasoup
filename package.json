@@ -1,6 +1,6 @@
 {
 	"name": "mediasoup",
-	"version": "3.34.1",
+	"version": "3.40.0",
 	"description": "Cutting Edge WebRTC Video Conferencing",
 	"contributors": [
 		"Iñaki Baz Castillo <ibc@aliax.net> (https://inakibaz.me)",
@@ -17,6 +17,12 @@
 		"type": "opencollective",
 		"url": "https://opencollective.com/mediasoup"
 	},
+	"keywords": [
+		"webrtc",
+		"ortc",
+		"sfu",
+		"nodejs"
+	],
 	"main": "node/lib/index.js",
 	"types": "node/lib/index.d.ts",
 	"exports": {
@@ -56,14 +62,8 @@
 		"worker/tasks.py"
 	],
 	"engines": {
-		"node": ">=22"
+		"node": ">=22.12"
 	},
-	"keywords": [
-		"webrtc",
-		"ortc",
-		"sfu",
-		"nodejs"
-	],
 	"scripts": {
 		"prepare": "node npm-scripts.mjs prepare",
 		"postinstall": "node npm-scripts.mjs postinstall",
@@ -103,7 +103,7 @@
 		"h264-profile-level-id": "^2.3.3",
 		"node-fetch": "^3.3.2",
 		"supports-color": "^11.0.0",
-		"tar": "^8.1.7"
+		"tar": "^8.2.0"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -111,21 +111,21 @@
 		"@types/ini": "^4.1.1",
 		"@types/jest": "^30.0.0",
 		"@types/node": "^26.6.12",
-		"eslint": "^10.16.0",
+		"eslint": "^10.17.0",
 		"eslint-config-prettier": "^10.2.0",
-		"eslint-plugin-jest": "^29.17.5",
+		"eslint-plugin-jest": "^29.18.3",
 		"eslint-plugin-prettier": "^5.5.7",
-		"globals": "^17.15.0",
+		"globals": "^17.15.1",
 		"ini": "^7.0.0",
 		"jest": "^30.5.2",
-		"knip": "^6.55.0",
-		"marked": "^18.4.1",
+		"knip": "^6.58.0",
+		"marked": "^18.4.4",
 		"open-cli": "^9.0.0",
 		"pick-port": "^2.2.1",
-		"prettier": "^3.10.2",
+		"prettier": "^3.10.3",
 		"ts-jest": "^29.4.15",
 		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.75.0",
+		"typescript-eslint": "^8.77.0",
 		"werift-sctp": "^0.0.11"
 	},
 	"allowScripts": {

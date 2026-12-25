@@ -4,7 +4,9 @@
 #include "common.hpp"
 #include "RTC/Producer.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include <FBS/transport.h>
+#include <FBS/RTC/RtpListener.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
 #include <string>
 
@@ -13,7 +15,7 @@ namespace RTC
 	class RtpListener
 	{
 	public:
-		flatbuffers::Offset<FBS::Transport::RtpListener> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::RtpListenerDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
 
 		void AddProducer(RTC::Producer* producer);

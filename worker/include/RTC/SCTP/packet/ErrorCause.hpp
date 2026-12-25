@@ -3,8 +3,8 @@
 
 #include "common.hpp"
 #include "RTC/SCTP/packet/TLV.hpp"
-#include <ankerl/unordered_dense.h>
 #include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -90,7 +90,81 @@ namespace RTC
 			};
 
 		public:
-			static const std::string& ErrorCauseCodeToString(ErrorCauseCode causeCode);
+			static constexpr std::string_view ErrorCauseCodeToString(ErrorCauseCode causeCode)
+			{
+				switch (causeCode)
+				{
+					case ErrorCauseCode::INVALID_STREAM_IDENTIFIER:
+					{
+						return "INVALID-STREAM-IDENTIFIER";
+					}
+
+					case ErrorCauseCode::MISSING_MANDATORY_PARAMETER:
+					{
+						return "MISSING-MANDATORY-PARAMETER";
+					}
+
+					case ErrorCauseCode::STALE_COOKIE:
+					{
+						return "STALE-COOKIE";
+					}
+
+					case ErrorCauseCode::OUT_OF_RESOURCE:
+					{
+						return "OUT-OF-RESOURCE";
+					}
+
+					case ErrorCauseCode::UNRESOLVABLE_ADDRESS:
+					{
+						return "UNRESOLVABLE-ADDRESS";
+					}
+
+					case ErrorCauseCode::UNRECOGNIZED_CHUNK_TYPE:
+					{
+						return "UNRECOGNIZED-CHUNK-TYPE";
+					}
+
+					case ErrorCauseCode::INVALID_MANDATORY_PARAMETER:
+					{
+						return "INVALID-MANDATORY-PARAMETER";
+					}
+
+					case ErrorCauseCode::UNRECOGNIZED_PARAMETERS:
+					{
+						return "UNRECOGNIZED-PARAMETERS";
+					}
+
+					case ErrorCauseCode::NO_USER_DATA:
+					{
+						return "NO-USER-DATA";
+					}
+
+					case ErrorCauseCode::COOKIE_RECEIVED_WHILE_SHUTTING_DOWN:
+					{
+						return "COOKIE-RECEIVED-WHILE-SHUTTING-DOWN";
+					}
+
+					case ErrorCauseCode::RESTART_OF_AN_ASSOCIATION_WITH_NEW_ADDRESSES:
+					{
+						return "RESTART-OF-AN-ASSOCIATION-WITH-NEW-ADDRESSES";
+					}
+
+					case ErrorCauseCode::USER_INITIATED_ABORT:
+					{
+						return "USER-INITIATED-ABORT";
+					}
+
+					case ErrorCauseCode::PROTOCOL_VIOLATION:
+					{
+						return "PROTOCOL-VIOLATION";
+					}
+
+					default:
+					{
+						return "UNKNOWN";
+					}
+				}
+			}
 
 		protected:
 			/**
@@ -112,9 +186,6 @@ namespace RTC
 			  ErrorCauseCode& causeCode,
 			  uint16_t& causeLength,
 			  uint8_t& padding);
-
-		private:
-			static const ankerl::unordered_dense::map<ErrorCauseCode, std::string> ErrorCauseCode2String;
 
 		protected:
 			/**
@@ -158,12 +229,12 @@ namespace RTC
 
 				if (!contentToString.empty())
 				{
-					return ErrorCause::ErrorCauseCodeToString(GetCode()) + " (" +
+					return std::string(ErrorCause::ErrorCauseCodeToString(GetCode())) + " (" +
 					       std::to_string(static_cast<uint16_t>(GetCode())) + ") " + contentToString;
 				}
 				else
 				{
-					return ErrorCause::ErrorCauseCodeToString(GetCode()) + " (" +
+					return std::string(ErrorCause::ErrorCauseCodeToString(GetCode())) + " (" +
 					       std::to_string(static_cast<uint16_t>(GetCode())) + ")";
 				}
 			}

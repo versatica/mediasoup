@@ -9,10 +9,10 @@ namespace RTC
 	/* Instance methods. */
 
 	SimpleProducerStreamManager::SimpleProducerStreamManager(
-	  const std::vector<RTC::RTP::RtpEncodingParameters>& consumableRtpEncodings,
+	  const std::vector<RTC::RTP::Types::RtpEncodingParameters>& consumableRtpEncodings,
 	  const RTC::ConsumerTypes::VideoLayers& preferredLayers,
 	  std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext,
-	  RTC::RTP::Media::Kind kind,
+	  RTC::RTP::Types::MediaKind kind,
 	  bool keyFrameSupported,
 	  Listener* listener,
 	  SharedInterface* shared)
@@ -248,13 +248,13 @@ namespace RTC
 	{
 		MS_TRACE();
 
-		if (this->kind != RTC::RTP::Media::Kind::VIDEO)
+		if (this->kind != RTC::RTP::Types::MediaKind::VIDEO)
 		{
 			return;
 		}
 
-		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-		const auto mappedSsrc = this->consumableRtpEncodings[0].ssrc;
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access, bugprone-unchecked-optional-access)
+		const auto mappedSsrc = this->consumableRtpEncodings[0].ssrc.value();
 
 		this->listener->OnProducerStreamManagerKeyFrameRequested(mappedSsrc);
 	}

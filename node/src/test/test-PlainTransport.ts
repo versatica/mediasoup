@@ -2,8 +2,8 @@ import * as os from 'node:os';
 import { pickPort } from 'pick-port';
 import * as mediasoup from '../';
 import { enhancedOnce } from '../enhancedEvents';
-import type { WorkerEvents, PlainTransportEvents } from '../types';
 import { WorkerClosedError, NotFoundError } from '../errors';
+import type { WorkerEvents, PlainTransportEvents } from '../types';
 import * as utils from '../utils';
 
 const IS_WINDOWS = os.platform() === 'win32';
@@ -95,8 +95,6 @@ test('router.createPlainTransport() succeeds', async () => {
 	expect(plainTransport2.type).toBe('plain');
 	expect(plainTransport2.appData).toEqual({ foo: 'bar' });
 	expect(typeof plainTransport2.tuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(plainTransport2.tuple.localIp).toBe('9.9.9.1');
 	expect(plainTransport2.tuple.localAddress).toBe('9.9.9.1');
 	expect(typeof plainTransport2.tuple.localPort).toBe('number');
 	expect(plainTransport2.tuple.protocol).toBe('udp');
@@ -123,14 +121,14 @@ test('router.createPlainTransport() succeeds', async () => {
 	expect(dump1.rtcpTuple).toEqual(plainTransport2.rtcpTuple);
 	expect(dump1.sctpParameters).toEqual(plainTransport2.sctpParameters);
 	expect(dump1.sctpState).toBe('new');
-	expect(dump1.recvRtpHeaderExtensions).toBeDefined();
+	expect(dump1.recvRtpExtensionMapping).toBeDefined();
 	expect(typeof dump1.rtpListener).toBe('object');
 
 	plainTransport2.close();
 	expect(plainTransport2.closed).toBe(true);
 
 	const anotherTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
 
 	expect(typeof anotherTransport).toBe('object');
@@ -154,14 +152,10 @@ test('router.createPlainTransport() succeeds', async () => {
 	expect(transport2.closed).toBe(false);
 	expect(transport2.appData).toEqual({});
 	expect(typeof transport2.tuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(transport2.tuple.localIp).toBe('127.0.0.1');
 	expect(transport2.tuple.localAddress).toBe('127.0.0.1');
 	expect(transport2.tuple.localPort).toBe(rtpPort);
 	expect(transport2.tuple.protocol).toBe('udp');
 	expect(typeof transport2.rtcpTuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(transport2.rtcpTuple?.localIp).toBe('127.0.0.1');
 	expect(transport2.rtcpTuple?.localAddress).toBe('127.0.0.1');
 	expect(transport2.rtcpTuple?.localPort).toBe(rtcpPort);
 	expect(transport2.rtcpTuple?.protocol).toBe('udp');
@@ -192,12 +186,9 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 	).rejects.toThrow(TypeError);
 
 	await expect(
-		ctx.router!.createPlainTransport({ listenIp: '123' })
-	).rejects.toThrow(TypeError);
-
-	await expect(
-		// @ts-expect-error --- Testing purposes.
-		ctx.router!.createPlainTransport({ listenIp: ['127.0.0.1'] })
+		ctx.router!.createPlainTransport({
+			listenInfo: { protocol: 'udp', ip: '123' },
+		})
 	).rejects.toThrow(TypeError);
 
 	await expect(
@@ -253,10 +244,35 @@ test('router.createPlainTransport() with wrong arguments rejects with TypeError'
 	).rejects.toThrow(TypeError);
 }, 2000);
 
+test('router.createPlainTransport() raises sctpMaxReceiverWindowBufferSize if too low', async () => {
+	const maxReceiveMessageSize = 131072;
+
+	// A message larger than the receiver window buffer could never be reassembled,
+	// so the given sctpMaxReceiverWindowBufferSize must be raised.
+	const plainTransport = await ctx.router!.createPlainTransport({
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+		enableSctp: true,
+		maxReceiveMessageSize,
+		sctpMaxReceiverWindowBufferSize: 65536,
+	});
+
+	expect(plainTransport.sctpParameters?.maxReceiveMessageSize).toBe(
+		maxReceiveMessageSize
+	);
+	// Raised above the largest message that can be received.
+	// The exact value is asserted in the worker SCTP association tests.
+	expect(
+		plainTransport.sctpParameters?.maxReceiverWindowBufferSize
+	).toBeGreaterThan(maxReceiveMessageSize);
+	expect(
+		plainTransport.sctpParameters?.maxReceiverWindowBufferSize
+	).toBeLessThan(maxReceiveMessageSize * 1.5);
+}, 2000);
+
 test('router.createPlainTransport() with enableSrtp succeeds', async () => {
 	// Use default cryptoSuite: 'AES_CM_128_HMAC_SHA1_80'.
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 		enableSrtp: true,
 	});
 
@@ -408,7 +424,9 @@ test('plainTransport.connect() with srtpParameters and comedia enabled succeeds'
 
 test('router.createPlainTransport() with non bindable IP rejects with Error', async () => {
 	await expect(
-		ctx.router!.createPlainTransport({ listenIp: '8.8.8.8' })
+		ctx.router!.createPlainTransport({
+			listenInfo: { protocol: 'udp', ip: '8.8.8.8' },
+		})
 	).rejects.toThrow(Error);
 }, 2000);
 
@@ -479,43 +497,67 @@ if (!IS_WINDOWS) {
 
 test('plainTransport.getStats() succeeds', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+		rtcpListenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
+
+	await plainTransport.connect({ ip: '1.2.3.4', port: 1234, rtcpPort: 1235 });
 
 	const stats = await plainTransport.getStats();
 
-	expect(Array.isArray(stats)).toBe(true);
-	expect(stats.length).toBe(1);
-	expect(stats[0]!.type).toBe('plain-rtp-transport');
-	expect(stats[0]!.transportId).toBe(plainTransport.id);
-	expect(typeof stats[0]!.timestamp).toBe('number');
-	expect(stats[0]!.bytesReceived).toBe(0);
-	expect(stats[0]!.recvBitrate).toBe(0);
-	expect(stats[0]!.bytesSent).toBe(0);
-	expect(stats[0]!.sendBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesReceived).toBe(0);
-	expect(stats[0]!.rtpRecvBitrate).toBe(0);
-	expect(stats[0]!.rtpBytesSent).toBe(0);
-	expect(stats[0]!.rtpSendBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesReceived).toBe(0);
-	expect(stats[0]!.rtxRecvBitrate).toBe(0);
-	expect(stats[0]!.rtxBytesSent).toBe(0);
-	expect(stats[0]!.rtxSendBitrate).toBe(0);
-	expect(stats[0]!.probationBytesSent).toBe(0);
-	expect(stats[0]!.probationSendBitrate).toBe(0);
-	expect(typeof stats[0]!.tuple).toBe('object');
-	// @deprecated Use tuple.localAddress instead.
-	expect(stats[0]!.tuple.localIp).toBe('127.0.0.1');
-	expect(stats[0]!.tuple.localAddress).toBe('127.0.0.1');
-	expect(typeof stats[0]!.tuple.localPort).toBe('number');
-	expect(stats[0]!.tuple.protocol).toBe('udp');
-	expect(stats[0]!.rtcpTuple).toBeUndefined();
+	expect(stats).toStrictEqual([
+		{
+			id: `transport-${plainTransport.id}`,
+			type: 'transport',
+			timestamp: expect.any(Number),
+			packetsReceived: 0,
+			packetsSent: 0,
+			bytesReceived: 0,
+			bytesSent: 0,
+			recvBitrate: 0,
+			sendBitrate: 0,
+			rtpBytesReceived: 0,
+			rtpBytesSent: 0,
+			recvRtpBitrate: 0,
+			sendRtpBitrate: 0,
+			retransmittedRtpBytesReceived: 0,
+			retransmittedRtpBytesSent: 0,
+			recvRetransmittedRtpBitrate: 0,
+			sendRetransmittedRtpBitrate: 0,
+			probationRtpBytesSent: 0,
+			sendProbationRtpBitrate: 0,
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${plainTransport.id}`,
+			localAddress: '127.0.0.1',
+			localPort: plainTransport.tuple.localPort,
+			remoteIp: '1.2.3.4',
+			remotePort: 1234,
+			protocol: 'udp',
+			rtcp: false,
+		},
+		{
+			id: expect.stringMatching(/^tuple-rtcp-/),
+			type: 'tuple',
+			timestamp: expect.any(Number),
+			transportId: `transport-${plainTransport.id}`,
+			localAddress: '127.0.0.1',
+			localPort: plainTransport.rtcpTuple!.localPort,
+			remoteIp: '1.2.3.4',
+			remotePort: 1235,
+			protocol: 'udp',
+			rtcp: true,
+		},
+	]);
 }, 2000);
 
 test('plainTransport.connect() succeeds', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
-		rtcpMux: false,
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+		rtcpListenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
 
 	await expect(
@@ -537,8 +579,8 @@ test('plainTransport.connect() succeeds', async () => {
 
 test('plainTransport.connect() with wrong arguments rejects with TypeError', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
-		rtcpMux: false,
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
+		rtcpListenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
 
 	// No SRTP enabled so passing srtpParameters must fail.
@@ -560,7 +602,7 @@ test('plainTransport.connect() with wrong arguments rejects with TypeError', asy
 		TypeError
 	);
 
-	// Must fail because transport has rtcpMux: false so rtcpPort must be given
+	// Must fail because transport has rtcpListenInfo so rtcpPort must be given
 	// in connect().
 	await expect(
 		plainTransport.connect({
@@ -672,7 +714,7 @@ test('plainTransport with enableBwe false removes BWE stuff from RTP parameters'
 
 test('PlainTransport methods reject if closed', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
 
 	const onObserverClose = jest.fn();
@@ -705,7 +747,7 @@ test('router.createPlainTransport() with fixed port succeeds', async () => {
 
 test('PlainTransport emits "routerclose" if Router is closed', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
 
 	const onObserverClose = jest.fn();
@@ -728,7 +770,7 @@ test('PlainTransport emits "routerclose" if Router is closed', async () => {
 
 test('PlainTransport emits "routerclose" if Worker is closed', async () => {
 	const plainTransport = await ctx.router!.createPlainTransport({
-		listenIp: '127.0.0.1',
+		listenInfo: { protocol: 'udp', ip: '127.0.0.1' },
 	});
 
 	const onObserverClose = jest.fn();

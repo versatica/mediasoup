@@ -4,6 +4,7 @@
 #include "channel/ChannelMessageRegistrator.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
+#include <flatbuffers/string.h>
 #include <vector>
 
 namespace Channel
@@ -18,7 +19,7 @@ namespace Channel
 		MS_TRACE();
 	}
 
-	flatbuffers::Offset<FBS::Worker::ChannelMessageHandlers> ChannelMessageRegistrator::FillBuffer(
+	flatbuffers::Offset<FBS::Channel::ChannelMessageRegistratorDump> ChannelMessageRegistrator::FillBuffer(
 	  flatbuffers::FlatBufferBuilder& builder)
 	{
 		MS_TRACE();
@@ -43,7 +44,7 @@ namespace Channel
 			channelNotificationHandlerIds.push_back(builder.CreateString(handlerId));
 		}
 
-		return FBS::Worker::CreateChannelMessageHandlersDirect(
+		return FBS::Channel::CreateChannelMessageRegistratorDumpDirect(
 		  builder,
 		  std::addressof(channelRequestHandlerIds),
 		  std::addressof(channelNotificationHandlerIds));

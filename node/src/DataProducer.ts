@@ -1,24 +1,30 @@
 import { Logger } from './Logger';
 import { EnhancedEventEmitter } from './enhancedEvents';
+import { Channel } from './Channel';
 import type {
-	DataProducer,
 	DataProducerType,
 	DataProducerDump,
-	DataProducerStat,
 	DataProducerEvents,
 	DataProducerObserver,
 	DataProducerObserverEvents,
+	DataProducer,
 } from './DataProducerTypes';
-import { Channel } from './Channel';
 import type { TransportInternal } from './Transport';
-import type { SctpStreamParameters } from './sctpParametersTypes';
-import { parseSctpStreamParameters } from './sctpParametersFbsUtils';
+import type { SctpStreamParameters } from './sctpTypes';
+import type { DataProducerStats } from './statsTypes';
 import type { AppData } from './types';
 import * as utils from './utils';
-import * as FbsTransport from './fbs/transport';
-import * as FbsNotification from './fbs/notification';
-import * as FbsRequest from './fbs/request';
-import * as FbsDataProducer from './fbs/data-producer';
+import * as fbsConversions from './fbsConversions';
+import { ChannelNotificationBody as FbsChannelNotificationBody } from './fbs/channel/channel-notification-body';
+import { ChannelRequestBody as FbsChannelRequestBody } from './fbs/channel/channel-request-body';
+import { DataProducerDump as FbsDataProducerDump } from './fbs/rtc/data-producer-dump';
+import { DataProducerDumpRequest as FbsDataProducerDumpRequest } from './fbs/rtc/data-producer-dump-request';
+import { DataProducerGetStatsRequest as FbsDataProducerGetStatsRequest } from './fbs/rtc/data-producer-get-stats-request';
+import { DataProducerPauseRequest as FbsDataProducerPauseRequest } from './fbs/rtc/data-producer-pause-request';
+import { DataProducerResumeRequest as FbsDataProducerResumeRequest } from './fbs/rtc/data-producer-resume-request';
+import { DataProducerSendNotification as FbsDataProducerSendNotification } from './fbs/rtc/data-producer-send-notification';
+import { StatsCollectorGetStatsResponse as FbsStatsCollectorGetStatsResponse } from './fbs/rtc/stats-collector-get-stats-response';
+import { TransportCloseDataProducerRequestT as FbsTransportCloseDataProducerRequestT } from './fbs/rtc/transport-close-data-producer-request';
 
 type DataProducerInternal = TransportInternal & {
 	dataProducerId: string;
@@ -139,14 +145,13 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		this.#channel.removeAllListeners(this.#internal.dataProducerId);
 
 		/* Build Request. */
-		const requestOffset = new FbsTransport.CloseDataProducerRequestT(
+		const requestOffset = new FbsTransportCloseDataProducerRequestT(
 			this.#internal.dataProducerId
 		).pack(this.#channel.bufferBuilder);
 
 		this.#channel
 			.request(
-				FbsRequest.Method.TRANSPORT_CLOSE_DATAPRODUCER,
-				FbsRequest.Body.Transport_CloseDataProducerRequest,
+				FbsChannelRequestBody.TransportCloseDataProducer,
 				requestOffset,
 				this.#internal.transportId
 			)
@@ -180,45 +185,48 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		logger.debug('dump()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_DUMP,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerDump,
+			FbsDataProducerDumpRequest.createDataProducerDumpRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
 		/* Decode Response. */
-		const produceResponse = new FbsDataProducer.DumpResponse();
+		const produceResponse = new FbsDataProducerDump();
 
 		response.body(produceResponse);
 
-		return parseDataProducerDumpResponse(produceResponse);
+		return fbsConversions.dataProducerDumpFromFbs(produceResponse);
 	}
 
-	async getStats(): Promise<DataProducerStat[]> {
+	async getStats(): Promise<DataProducerStats[]> {
 		logger.debug('getStats()');
 
 		const response = await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_GET_STATS,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerGetStats,
+			FbsDataProducerGetStatsRequest.createDataProducerGetStatsRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
 		/* Decode Response. */
-		const data = new FbsDataProducer.GetStatsResponse();
+		const data = new FbsStatsCollectorGetStatsResponse();
 
 		response.body(data);
 
-		return [parseDataProducerStats(data)];
+		return fbsConversions.statsFromFbs<DataProducerStats>(data);
 	}
 
 	async pause(): Promise<void> {
 		logger.debug('pause()');
 
 		await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_PAUSE,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerPause,
+			FbsDataProducerPauseRequest.createDataProducerPauseRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
@@ -236,9 +244,10 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		logger.debug('resume()');
 
 		await this.#channel.request(
-			FbsRequest.Method.DATAPRODUCER_RESUME,
-			undefined,
-			undefined,
+			FbsChannelRequestBody.DataProducerResume,
+			FbsDataProducerResumeRequest.createDataProducerResumeRequest(
+				this.#channel.bufferBuilder
+			),
 			this.#internal.dataProducerId
 		);
 
@@ -261,9 +270,35 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 	): void {
 		if (typeof message !== 'string' && !Buffer.isBuffer(message)) {
 			throw new TypeError('message must be a string or a Buffer');
+		} else if (
+			subchannels !== undefined &&
+			(!Array.isArray(subchannels) ||
+				!subchannels.every(subchannel => utils.isSafeUint16(subchannel)))
+		) {
+			throw new TypeError(
+				'if given, subchannels must be an array of integers between 0 and 65535'
+			);
+		} else if (
+			requiredSubchannel !== undefined &&
+			!utils.isSafeUint16(requiredSubchannel)
+		) {
+			throw new TypeError(
+				'if given, requiredSubchannel must be an integer between 0 and 65535'
+			);
+		} else if (
+			ignoredSubchannel !== undefined &&
+			!utils.isSafeUint16(ignoredSubchannel)
+		) {
+			throw new TypeError(
+				'if given, ignoredSubchannel must be an integer between 0 and 65535'
+			);
 		}
 
 		/*
+		 * PPID values defined for WebRTC DataChannel messages (RFC 8831). The IANA
+		 * 'SCTP Payload Protocol Identifiers' registry defines other PPID values for
+		 * other SCTP usages.
+		 *
 		 * +-------------------------------+----------+
 		 * | Value                         | SCTP     |
 		 * |                               | PPID     |
@@ -300,7 +335,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 		const builder = this.#channel.bufferBuilder;
 
 		const subchannelsOffset =
-			FbsDataProducer.SendNotification.createSubchannelsVector(
+			FbsDataProducerSendNotification.createSubchannelsVector(
 				builder,
 				subchannels ?? []
 			);
@@ -309,13 +344,13 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 			message = Buffer.from(message);
 		}
 
-		const dataOffset = FbsDataProducer.SendNotification.createDataVector(
+		const dataOffset = FbsDataProducerSendNotification.createDataVector(
 			builder,
 			message
 		);
 
 		const notificationOffset =
-			FbsDataProducer.SendNotification.createSendNotification(
+			FbsDataProducerSendNotification.createDataProducerSendNotification(
 				builder,
 				ppid,
 				dataOffset,
@@ -325,8 +360,7 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 			);
 
 		this.#channel.notify(
-			FbsNotification.Event.DATAPRODUCER_SEND,
-			FbsNotification.Body.DataProducer_SendNotification,
+			FbsChannelNotificationBody.DataProducerSend,
 			notificationOffset,
 			this.#internal.dataProducerId
 		);
@@ -344,63 +378,4 @@ export class DataProducerImpl<DataProducerAppData extends AppData = AppData>
 			);
 		});
 	}
-}
-
-export function dataProducerTypeToFbs(
-	type: DataProducerType
-): FbsDataProducer.Type {
-	switch (type) {
-		case 'sctp': {
-			return FbsDataProducer.Type.SCTP;
-		}
-
-		case 'direct': {
-			return FbsDataProducer.Type.DIRECT;
-		}
-
-		default: {
-			throw new TypeError('invalid DataConsumerType: ${type}');
-		}
-	}
-}
-
-function dataProducerTypeFromFbs(type: FbsDataProducer.Type): DataProducerType {
-	switch (type) {
-		case FbsDataProducer.Type.SCTP: {
-			return 'sctp';
-		}
-
-		case FbsDataProducer.Type.DIRECT: {
-			return 'direct';
-		}
-	}
-}
-
-export function parseDataProducerDumpResponse(
-	data: FbsDataProducer.DumpResponse
-): DataProducerDump {
-	return {
-		id: data.id()!,
-		type: dataProducerTypeFromFbs(data.type()),
-		sctpStreamParameters:
-			data.sctpStreamParameters() !== null
-				? parseSctpStreamParameters(data.sctpStreamParameters()!)
-				: undefined,
-		label: data.label()!,
-		protocol: data.protocol()!,
-		paused: data.paused(),
-	};
-}
-
-function parseDataProducerStats(
-	binary: FbsDataProducer.GetStatsResponse
-): DataProducerStat {
-	return {
-		type: 'data-producer',
-		timestamp: Number(binary.timestamp()),
-		label: binary.label()!,
-		protocol: binary.protocol()!,
-		messagesReceived: Number(binary.messagesReceived()),
-		bytesReceived: Number(binary.bytesReceived()),
-	};
 }

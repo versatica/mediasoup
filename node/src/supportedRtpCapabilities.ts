@@ -1,4 +1,4 @@
-import type { RouterRtpCapabilities } from './rtpParametersTypes';
+import type { RouterRtpCapabilities } from './rtpTypes';
 
 const supportedRtpCapabilities: RouterRtpCapabilities = {
 	codecs: [

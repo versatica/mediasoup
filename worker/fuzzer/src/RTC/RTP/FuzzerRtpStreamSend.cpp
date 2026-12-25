@@ -26,13 +26,12 @@ void FuzzerRtcRtpStreamSend::Fuzz(const uint8_t* data, size_t len)
 	const std::unique_ptr<RTC::RTP::Packet> packet{ RTC::RTP::Packet::Parse(buffer, 12) };
 
 	// Create RtpStreamSend instance.
-	RTC::RTP::RtpCodecMimeType mimeType;
-
-	mimeType.type = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-
-	const RTC::RTP::RtpStream::Params params{
-		.ssrc = 1111, .mimeType = mimeType, .clockRate = 90000, .useNack = true
-	};
+	const RTC::RTP::RtpStream::Params params{ .ssrc     = 1111,
+	                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+		                                          RTC::RTP::Types::MediaKind::VIDEO,
+		                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+	                                          .clockRate = 90000,
+	                                          .useNack   = true };
 	const std::string mid;
 
 	TestRtpStreamListener testRtpStreamListener;

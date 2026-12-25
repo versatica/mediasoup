@@ -4,7 +4,7 @@
 #include "RTC/RTP/Codecs/DependencyDescriptorPayloadDescriptor.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cstring> // std::memcpy()
@@ -40,7 +40,7 @@
 SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-descriptor]")
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR) };
 
 	// Key frame, carrying the template dependency structure of an L3T3 stream:
 	// 9 decode targets and 15 templates. These are the ones used below, with
@@ -213,7 +213,7 @@ SCENARIO("Dependency Descriptor payload descriptor", "[rtp][codecs][dependency-d
 		std::memcpy(value, data, len);
 
 		const std::vector<RTC::RTP::Packet::Extension> extensions{
-			{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+			{ RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR,
 			 DependencyDescriptorId, reservedLen,
 			 value }
 		};

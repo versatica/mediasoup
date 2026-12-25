@@ -9,6 +9,11 @@ namespace RTC
 	namespace Consts
 	{
 		/**
+		 * Microseconds from Jan 1, 1900 (NTP epoch) to Jan 1, 1970 (Unix epoch).
+		 */
+		constexpr int64_t UnixNtpOffsetUs{ 2208988800000000 };
+
+		/**
 		 * Bytes an IPv4 header takes, without options.
 		 */
 		constexpr size_t Ipv4HeaderSize{ 20 };

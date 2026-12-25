@@ -8,6 +8,7 @@
 #include <bitset>
 #include <cstring> // std::memset()
 #include <limits>  // std::numeric_limits
+#include <string>
 
 namespace RTC
 {
@@ -22,17 +23,6 @@ namespace RTC
 			static constexpr uint32_t TemplateDependencyStructureOffset{ 29 };
 			// Where a rewritten descriptor is built before being written into the packet.
 			static thread_local uint8_t RewriteBuffer[Consts::TwoByteRtpExtensionMaxLength];
-
-			/* Class variables. */
-
-			const ankerl::unordered_dense::map<DependencyDescriptor::DecodeTargetIndication, std::string>
-			  // NOLINTNEXTLINE(bugprone-throwing-static-initialization)
-			  DependencyDescriptor::Dti2String = {
-				  { DependencyDescriptor::DecodeTargetIndication::NOT_PRESENT, "-" },
-				  { DependencyDescriptor::DecodeTargetIndication::DISCARDABLE, "D" },
-				  { DependencyDescriptor::DecodeTargetIndication::SWITCH,      "S" },
-				  { DependencyDescriptor::DecodeTargetIndication::REQUIRED,    "R" }
-			};
 
 			/* Class methods. */
 
@@ -175,7 +165,7 @@ namespace RTC
 
 						for (const auto& dti : layer.decodeTargetIndications)
 						{
-							dtis += DependencyDescriptor::Dti2String.at(dti);
+							dtis += DependencyDescriptor::DecodeTargetIndicationToString(dti);
 						}
 
 						MS_DUMP_CLEAN(indentation + 3, "  decodeTargetIndications: %s", dtis.c_str());

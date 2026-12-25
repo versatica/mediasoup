@@ -618,19 +618,19 @@ namespace RTC
 					case ReconfigurationResponseParameter::Result::ERROR_WRONG_SSN:
 					case ReconfigurationResponseParameter::Result::ERROR_BAD_SEQUENCE_NUMBER:
 					{
+						const auto resultStringView = ReconfigurationResponseParameter::ResultToString(
+						  receivedReconfigurationResponseParameter->GetResult());
+
 						MS_WARN_TAG(
 						  sctp,
-						  "reset stream error [reqSeqNbr:%" PRIu32 ", result:%" PRIu32 " (%s)]",
+						  "reset stream error [reqSeqNbr:%" PRIu32 ", result:%" PRIu32 " (%.*s)]",
 						  currentRequestValue.GetReqSeqNbr(),
 						  static_cast<uint32_t>(receivedReconfigurationResponseParameter->GetResult()),
-						  ReconfigurationResponseParameter::ResultToString(
-						    receivedReconfigurationResponseParameter->GetResult())
-						    .c_str());
+						  static_cast<int>(resultStringView.size()),
+						  resultStringView.data());
 
 						this->associationListenerDeferrer.OnAssociationStreamsResetFailed(
-						  currentRequestValue.GetStreamIds(),
-						  ReconfigurationResponseParameter::ResultToString(
-						    receivedReconfigurationResponseParameter->GetResult()));
+						  currentRequestValue.GetStreamIds(), resultStringView);
 
 						this->currentRequest = std::nullopt;
 

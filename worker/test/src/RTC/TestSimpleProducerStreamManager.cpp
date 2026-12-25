@@ -7,10 +7,11 @@
 #include "RTC/RTP/Packet.hpp"
 #include "RTC/RTP/RtpStream.hpp"
 #include "RTC/RTP/RtpStreamRecv.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "RTC/SimpleProducerStreamManager.hpp"
 #include "Utils.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
+#include "test/include/RTC/RTP/rtpTypesHelpers.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <cmath> // std::trunc()
@@ -168,16 +169,14 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 
 	const auto createManager = [&shared](
 	                             MockListener* listener,
-	                             bool keyFrameSupported     = true,
-	                             RTC::RTP::Media::Kind kind = RTC::RTP::Media::Kind::VIDEO,
+	                             bool keyFrameSupported          = true,
+	                             RTC::RTP::Types::MediaKind kind = RTC::RTP::Types::MediaKind::VIDEO,
 	                             std::unique_ptr<RTC::RTP::Codecs::EncodingContext> encodingContext =
 	                               nullptr) -> std::unique_ptr<RTC::SimpleProducerStreamManager>
 	{
-		RTC::RTP::RtpEncodingParameters encoding;
-
-		encoding.ssrc = MappedSsrc;
-
-		const std::vector<RTC::RTP::RtpEncodingParameters> consumableRtpEncodings{ encoding };
+		const std::vector<RTC::RTP::Types::RtpEncodingParameters> consumableRtpEncodings{
+			rtpTypesHelpers::CreateRtpEncodingParameters(MappedSsrc)
+		};
 		const RTC::ConsumerTypes::VideoLayers preferredLayers;
 
 		return std::make_unique<RTC::SimpleProducerStreamManager>(
@@ -193,12 +192,11 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 	const auto createRtpStreamRecv = [&streamRecvListener,
 	                                  &shared]() -> std::unique_ptr<RTC::RTP::RtpStreamRecv>
 	{
-		RTC::RTP::RtpStream::Params params;
-
-		params.ssrc             = MappedSsrc;
-		params.mimeType.type    = RTC::RTP::RtpCodecMimeType::Type::VIDEO;
-		params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::VP8;
-		params.clockRate        = 90000;
+		const RTC::RTP::RtpStream::Params params{ .ssrc     = MappedSsrc,
+		                                          .mimeType = RTC::RTP::Types::RtpCodecMimeType(
+			                                          RTC::RTP::Types::MediaKind::VIDEO,
+			                                          RTC::RTP::Types::RtpCodecMimeSubtype::VP8),
+		                                          .clockRate = 90000 };
 
 		return std::make_unique<RTC::RTP::RtpStreamRecv>(
 		  std::addressof(streamRecvListener), std::addressof(shared), params, 0, false);
@@ -322,7 +320,7 @@ SCENARIO("SimpleProducerStreamManager", "[rtp][producerstreammanager][simple]")
 		const auto manager = createManager(
 		  std::addressof(listener),
 		  /*keyFrameSupported*/ false,
-		  RTC::RTP::Media::Kind::VIDEO,
+		  RTC::RTP::Types::MediaKind::VIDEO,
 		  std::move(encodingContext));
 		const auto rtpStream = createRtpStreamRecv();
 

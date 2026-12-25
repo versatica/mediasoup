@@ -2,8 +2,8 @@
 #define MS_RTC_RTC_LOGGER_RTP_PACKET_HPP
 
 #include "common.hpp"
-#include <ankerl/unordered_dense.h>
 #include <string>
+#include <string_view>
 
 namespace RTC
 {
@@ -29,11 +29,97 @@ namespace RTC
 				DROPPED_BY_CODEC,
 				TOO_HIGH_TIMESTAMP_EXTRA_NEEDED,
 				ALREADY_DROPPED_SEQ_NUMBER,
-				SEND_RTP_STREAM_DISCARDED,
+				SEND_RTP_STREAM_DISCARDED
 			};
 
-		private:
-			static const ankerl::unordered_dense::map<DiscardReason, std::string> DiscardReason2String;
+		public:
+			static constexpr std::string_view DiscardReasonToString(DiscardReason discardReason)
+			{
+				switch (discardReason)
+				{
+					case DiscardReason::NONE:
+					{
+						return "None";
+					}
+
+					case DiscardReason::PRODUCER_NOT_FOUND:
+					{
+						return "ProducerNotFound";
+					}
+
+					case DiscardReason::RECV_RTP_STREAM_NOT_FOUND:
+					{
+						return "RecvRtpStreamNotFound";
+					}
+
+					case DiscardReason::RECV_RTP_STREAM_DISCARDED:
+					{
+						return "RecvRtpStreamDiscarded";
+					}
+
+					case DiscardReason::RECV_RTP_RTX_STREAM_DISCARDED:
+					{
+						return "RecvRtpRtxStreamDiscarded";
+					}
+
+					case DiscardReason::CONSUMER_INACTIVE:
+					{
+						return "ConsumerInactive";
+					}
+
+					case DiscardReason::INVALID_TARGET_LAYER:
+					{
+						return "InvalidTargetLayer";
+					}
+
+					case DiscardReason::UNSUPPORTED_PAYLOAD_TYPE:
+					{
+						return "UnsupportedPayloadType";
+					}
+
+					case DiscardReason::NOT_A_KEYFRAME:
+					{
+						return "NotAKeyframe";
+					}
+
+					case DiscardReason::EMPTY_PAYLOAD:
+					{
+						return "EmptyPayload";
+					}
+
+					case DiscardReason::SPATIAL_LAYER_MISMATCH:
+					{
+						return "SpatialLayerMismatch";
+					}
+
+					case DiscardReason::PACKET_PREVIOUS_TO_SPATIAL_LAYER_SWITCH:
+					{
+						return "PacketPreviousToSpatialLayerSwitch";
+					}
+
+					case DiscardReason::DROPPED_BY_CODEC:
+					{
+						return "DroppedByCodec";
+					}
+
+					case DiscardReason::TOO_HIGH_TIMESTAMP_EXTRA_NEEDED:
+					{
+						return "TooHighTimestampExtraNeeded";
+					}
+
+					case DiscardReason::ALREADY_DROPPED_SEQ_NUMBER:
+					{
+						return "AlreadyDroppedSeqNumber";
+					}
+
+					case DiscardReason::SEND_RTP_STREAM_DISCARDED:
+					{
+						return "SendRtpStreamDiscarded";
+					}
+
+						NO_DEFAULT();
+				}
+			}
 
 		public:
 			RtpPacket() = default;

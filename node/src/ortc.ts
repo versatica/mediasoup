@@ -1,25 +1,22 @@
 import * as h264 from 'h264-profile-level-id';
-import { supportedRtpCapabilities } from './supportedRtpCapabilities';
-import { parseScalabilityMode } from './scalabilityModesUtils';
 import type {
-	RtpCapabilities,
-	RouterRtpCapabilities,
 	MediaKind,
-	RtpCodecCapability,
-	RouterRtpCodecCapability,
-	RtpHeaderExtension,
-	RtpParameters,
-	RtpCodecParameters,
 	RtcpFeedback,
+	RtpCodecParameters,
 	RtpEncodingParameters,
 	RtpHeaderExtensionParameters,
 	RtcpParameters,
-} from './rtpParametersTypes';
-import type { SctpStreamParameters } from './sctpParametersTypes';
-import * as utils from './utils';
+	RtpParameters,
+	RtpCodecCapability,
+	RouterRtpCodecCapability,
+	RtpHeaderExtension,
+	RtpCapabilities,
+	RouterRtpCapabilities,
+} from './rtpTypes';
+import { supportedRtpCapabilities } from './supportedRtpCapabilities';
+import type { SctpStreamParameters } from './sctpTypes';
 import { UnsupportedError } from './errors';
-import type * as flatbuffers from 'flatbuffers';
-import * as FbsRtpParameters from './fbs/rtp-parameters';
+import * as utils from './utils';
 
 export type RtpCodecsEncodingsMapping = {
 	codecs: {
@@ -420,7 +417,7 @@ export function getProducerRtpParametersMapping(
 	}
 
 	// Generate encodings mapping.
-	let mappedSsrc = utils.generateRandomNumber();
+	let mappedSsrc = utils.generateSsrc();
 
 	for (const encoding of params.encodings!) {
 		const mappedEncoding = {
@@ -606,30 +603,34 @@ export function canConsume(
 /**
  * Generate RTP parameters for a specific Consumer.
  *
- * It reduces encodings to just one and takes into account given RTP
- * capabilities to reduce codecs, codecs' RTCP feedback and header extensions,
- * and also enables or disables RTX.
+ * It reduces encodings to just one unless `pipe` is set, takes into account
+ * given RTP capabilities to reduce codecs, codecs' RTCP feedback and header
+ * extensions, and also enables or disables MID, RTX and BWE.
  */
 export function getConsumerRtpParameters({
 	consumableRtpParameters,
 	source,
 	pipe,
+	enableMid,
 	enableRtx,
 	enableBwe,
 }: {
 	consumableRtpParameters: RtpParameters;
 	source: { capabilities: RtpCapabilities } | { parameters: RtpParameters };
 	pipe: boolean;
+	enableMid: boolean;
 	enableRtx: boolean;
 	enableBwe: boolean;
 }): { rtpParameters: RtpParameters; consumerRtpMapping?: ConsumerRtpMapping } {
 	let consumerParams: RtpParameters;
 	let mapping: ConsumerRtpMapping | undefined;
 	const allowExtension = (ext: RtpHeaderExtensionParameters): boolean =>
-		enableBwe ||
-		(ext.uri !== 'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
-			ext.uri !==
-				'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01');
+		(enableMid || ext.uri !== 'urn:ietf:params:rtp-hdrext:sdes:mid') &&
+		(enableBwe ||
+			(ext.uri !==
+				'http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time' &&
+				ext.uri !==
+					'http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01'));
 
 	if ('capabilities' in source) {
 		const caps = source.capabilities;
@@ -834,13 +835,61 @@ export function getConsumerRtpParameters({
 		}
 	}
 
-	if (pipe) {
+	if (!pipe) {
+		const consumerEncoding: RtpEncodingParameters = {
+			ssrc: utils.generateSsrc(),
+		};
+
+		if (rtxSupported) {
+			consumerEncoding.rtx = { ssrc: consumerEncoding.ssrc! + 1 };
+		}
+
+		// If any of the consumableRtpParameters.encodings has scalabilityMode,
+		// process it (assume all encodings have the same value).
+		const encodingWithScalabilityMode = consumableRtpParameters.encodings!.find(
+			encoding => encoding.scalabilityMode
+		);
+
+		let scalabilityMode = encodingWithScalabilityMode
+			? encodingWithScalabilityMode.scalabilityMode
+			: undefined;
+
+		// If there is simulast, mangle spatial layers in scalabilityMode.
+		if (consumableRtpParameters.encodings!.length > 1) {
+			const { temporalLayers } = utils.parseScalabilityMode(scalabilityMode);
+
+			scalabilityMode = `L${
+				consumableRtpParameters.encodings!.length
+			}T${temporalLayers}`;
+		}
+
+		if (scalabilityMode) {
+			consumerEncoding.scalabilityMode = scalabilityMode;
+		}
+
+		// Use the maximum maxBitrate in any encoding and honor it in the Consumer's
+		// encoding.
+		const maxEncodingMaxBitrate = consumableRtpParameters.encodings!.reduce(
+			(maxBitrate, encoding) =>
+				encoding.maxBitrate && encoding.maxBitrate > maxBitrate
+					? encoding.maxBitrate
+					: maxBitrate,
+			0
+		);
+
+		if (maxEncodingMaxBitrate) {
+			consumerEncoding.maxBitrate = maxEncodingMaxBitrate;
+		}
+
+		// Set a single encoding for the Consumer.
+		consumerParams.encodings!.push(consumerEncoding);
+	} else {
 		const consumableEncodings =
 			utils.clone<RtpEncodingParameters[] | undefined>(
 				consumableRtpParameters.encodings
 			) ?? [];
-		const baseSsrc = utils.generateRandomNumber();
-		const baseRtxSsrc = utils.generateRandomNumber();
+		const baseSsrc = utils.generateSsrc();
+		const baseRtxSsrc = utils.generateSsrc();
 
 		for (let i = 0; i < consumableEncodings.length; ++i) {
 			const encoding = consumableEncodings[i]!;
@@ -855,50 +904,6 @@ export function getConsumerRtpParameters({
 
 			consumerParams.encodings!.push(encoding);
 		}
-	} else {
-		const consumerEncoding: RtpEncodingParameters = {
-			ssrc: utils.generateRandomNumber(),
-		};
-
-		if (rtxSupported) {
-			consumerEncoding.rtx = { ssrc: consumerEncoding.ssrc! + 1 };
-		}
-
-		const encodingWithScalabilityMode = (
-			consumableRtpParameters.encodings ?? []
-		).find(encoding => encoding.scalabilityMode);
-
-		let scalabilityMode = encodingWithScalabilityMode
-			? encodingWithScalabilityMode.scalabilityMode
-			: undefined;
-
-		if ((consumableRtpParameters.encodings ?? []).length > 1) {
-			const { temporalLayers } = parseScalabilityMode(scalabilityMode);
-
-			scalabilityMode = `L${
-				consumableRtpParameters.encodings!.length
-			}T${temporalLayers}`;
-		}
-
-		if (scalabilityMode) {
-			consumerEncoding.scalabilityMode = scalabilityMode;
-		}
-
-		const maxEncodingMaxBitrate = (
-			consumableRtpParameters.encodings ?? []
-		).reduce(
-			(maxBitrate, encoding) =>
-				encoding.maxBitrate && encoding.maxBitrate > maxBitrate
-					? encoding.maxBitrate
-					: maxBitrate,
-			0
-		);
-
-		if (maxEncodingMaxBitrate) {
-			consumerEncoding.maxBitrate = maxEncodingMaxBitrate;
-		}
-
-		consumerParams.encodings!.push(consumerEncoding);
 	}
 
 	return { rtpParameters: consumerParams, consumerRtpMapping: mapping };
@@ -962,8 +967,8 @@ export function getPipeConsumerRtpParameters({
 		utils.clone<RtpEncodingParameters[] | undefined>(
 			consumableRtpParameters.encodings
 		) ?? [];
-	const baseSsrc = utils.generateRandomNumber();
-	const baseRtxSsrc = utils.generateRandomNumber();
+	const baseSsrc = utils.generateSsrc();
+	const baseRtxSsrc = utils.generateSsrc();
 
 	for (let i = 0; i < consumableEncodings.length; ++i) {
 		const encoding = consumableEncodings[i]!;
@@ -1003,52 +1008,6 @@ export function disableBweInRtpParameters(rtpParameters: RtpParameters): void {
 			fb => fb.type !== 'transport-cc' && fb.type !== 'goog-remb'
 		);
 	}
-}
-
-export function serializeConsumerRtpMapping(
-	builder: flatbuffers.Builder,
-	consumerRtpMapping: ConsumerRtpMapping
-): number {
-	const codecs: number[] = [];
-
-	for (const m of consumerRtpMapping.codecs) {
-		codecs.push(
-			FbsRtpParameters.ConsumerCodecMapping.createConsumerCodecMapping(
-				builder,
-				m.producerPayloadType,
-				m.consumerPayloadType
-			)
-		);
-	}
-
-	const codecsOffset = FbsRtpParameters.ConsumerRtpMapping.createCodecsVector(
-		builder,
-		codecs
-	);
-
-	const headerExtensions: number[] = [];
-
-	for (const m of consumerRtpMapping.headerExtensions) {
-		headerExtensions.push(
-			FbsRtpParameters.ConsumerHeaderExtensionMapping.createConsumerHeaderExtensionMapping(
-				builder,
-				m.producerExtId,
-				m.consumerExtId
-			)
-		);
-	}
-
-	const headerExtensionsOffset =
-		FbsRtpParameters.ConsumerRtpMapping.createHeaderExtensionsVector(
-			builder,
-			headerExtensions
-		);
-
-	return FbsRtpParameters.ConsumerRtpMapping.createConsumerRtpMapping(
-		builder,
-		codecsOffset,
-		headerExtensionsOffset
-	);
 }
 
 function isRtxCodec(codec: RtpCodecCapability | RtpCodecParameters): boolean {

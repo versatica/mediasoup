@@ -1544,7 +1544,7 @@ checksum = "d4e2a1b977b42ee8b53a2a4adbd1183431c493f1d1960b7ccd893e2f0b9407ba"
 
 [[package]]
 name = "mediasoup"
-version = "0.36.0"
+version = "1.0.0"
 dependencies = [
  "actix-web",
  "actix-ws",
@@ -1555,11 +1555,13 @@ dependencies = [
  "async-oneshot",
  "async-trait",
  "atomic-take",
+ "base64",
  "criterion",
  "env_logger",
  "event-listener-primitives",
  "fastrand",
  "futures-lite",
+ "getrandom 0.4.4",
  "h264-profile-level-id",
  "hash_hasher",
  "log",
@@ -1581,7 +1583,7 @@ dependencies = [
 
 [[package]]
 name = "mediasoup-sys"
-version = "0.27.0"
+version = "1.0.0"
 dependencies = [
  "planus",
  "planus-codegen",
@@ -1591,13 +1593,15 @@ dependencies = [
 
 [[package]]
 name = "mediasoup-types"
-version = "0.10.0"
+version = "1.0.0"
 dependencies = [
- "once_cell",
- "regex",
+ "hash_hasher",
+ "nohash-hasher",
  "serde",
  "serde_json",
+ "serde_repr",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

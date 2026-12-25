@@ -1,12 +1,16 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { ProducerStat } from './ProducerTypes';
 import type {
 	MediaKind,
-	RtpCapabilities,
 	RtpEncodingParameters,
 	RtpParameters,
-} from './rtpParametersTypes';
-import type { RtpStreamSendStats } from './rtpStreamStatsTypes';
+	RtpCapabilities,
+	RtpStreamDump,
+} from './rtpTypes';
+import type {
+	OutboundRtpStats,
+	RemoteInboundRtpStats,
+	CodecStats,
+} from './statsTypes';
 import type { AppData } from './types';
 
 export type ConsumerOptions<ConsumerAppData extends AppData = AppData> = {
@@ -37,8 +41,9 @@ export type ConsumerOptions<ConsumerAppData extends AppData = AppData> = {
 	paused?: boolean;
 
 	/**
-	 * The MID for the Consumer. If not specified, a sequentially growing
-	 * number will be assigned.
+	 * The MID for the Consumer. If not specified or empty, a sequentially
+	 * growing number will be assigned, unless `pipe` is set, in which case the
+	 * Consumer has no MID and does not announce the MID header extension.
 	 */
 	mid?: string;
 
@@ -125,20 +130,19 @@ export type ConsumerLayers = {
 	temporalLayer?: number;
 };
 
-export type ConsumerDump =
-	| SimpleConsumerDump
-	| SimulcastConsumerDump
-	| SvcConsumerDump
-	| PipeConsumerDump;
-
-export type SimpleConsumerDump = BaseConsumerDump & {
-	type: string;
-	rtpStream: RtpStreamDump;
-};
-
-export type SimulcastConsumerDump = BaseConsumerDump & {
-	type: string;
-	rtpStream: RtpStreamDump;
+export type ConsumerDump = {
+	id: string;
+	type: ConsumerType;
+	producerId: string;
+	kind: MediaKind;
+	rtpParameters: RtpParameters;
+	consumableRtpEncodings: RtpEncodingParameters[];
+	supportedCodecPayloadTypes: number[];
+	traceEventTypes: ConsumerTraceEventType[];
+	paused: boolean;
+	producerPaused: boolean;
+	priority: number;
+	rtpStreams: RtpStreamDump[];
 	preferredSpatialLayer: number;
 	targetSpatialLayer: number;
 	currentSpatialLayer: number;
@@ -146,66 +150,6 @@ export type SimulcastConsumerDump = BaseConsumerDump & {
 	targetTemporalLayer: number;
 	currentTemporalLayer: number;
 };
-
-export type SvcConsumerDump = SimulcastConsumerDump;
-
-export type PipeConsumerDump = BaseConsumerDump & {
-	type: string;
-	rtpStreams: RtpStreamDump[];
-};
-
-export type BaseConsumerDump = {
-	id: string;
-	producerId: string;
-	kind: MediaKind;
-	rtpParameters: RtpParameters;
-	consumableRtpEncodings?: RtpEncodingParameters[];
-	supportedCodecPayloadTypes: number[];
-	traceEventTypes: string[];
-	paused: boolean;
-	producerPaused: boolean;
-	priority: number;
-};
-
-export type RtpStreamDump = {
-	params: RtpStreamParametersDump;
-	score: number;
-	rtxStream?: RtxStreamDump;
-};
-
-export type RtpStreamParametersDump = {
-	encodingIdx: number;
-	ssrc: number;
-	payloadType: number;
-	mimeType: string;
-	clockRate: number;
-	rid?: string;
-	cname: string;
-	rtxSsrc?: number;
-	rtxPayloadType?: number;
-	useNack: boolean;
-	usePli: boolean;
-	useFir: boolean;
-	useInBandFec: boolean;
-	useDtx: boolean;
-	spatialLayers: number;
-	temporalLayers: number;
-};
-
-export type RtxStreamDump = {
-	params: RtxStreamParameters;
-};
-
-export type RtxStreamParameters = {
-	ssrc: number;
-	payloadType: number;
-	mimeType: string;
-	clockRate: number;
-	rrid?: string;
-	cname: string;
-};
-
-export type ConsumerStat = RtpStreamSendStats;
 
 /**
  * Valid types for 'trace' event.
@@ -223,7 +167,7 @@ export type ConsumerTraceEventData = {
 	type: ConsumerTraceEventType;
 
 	/**
-	 * Event timestamp.
+	 * Event timestamp (ms since the Unix epoch).
 	 */
 	timestamp: number;
 
@@ -235,7 +179,7 @@ export type ConsumerTraceEventData = {
 	/**
 	 * Per type information.
 	 */
-	info: Record<string, unknown>;
+	info?: Record<string, unknown>;
 };
 
 export type ConsumerEvents = {
@@ -361,7 +305,9 @@ export interface Consumer<
 	/**
 	 * Get Consumer stats.
 	 */
-	getStats(): Promise<(ConsumerStat | ProducerStat)[]>;
+	getStats(): Promise<
+		(OutboundRtpStats | RemoteInboundRtpStats | CodecStats)[]
+	>;
 
 	/**
 	 * Pause the Consumer.

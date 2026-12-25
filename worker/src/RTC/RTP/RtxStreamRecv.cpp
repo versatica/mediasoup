@@ -19,24 +19,13 @@ namespace RTC
 			MS_TRACE();
 
 			MS_ASSERT(
-			  params.mimeType.subtype == RTC::RTP::RtpCodecMimeType::Subtype::RTX,
-			  "mimeType.subtype is not RTX");
+			  params.mimeType.GetSubtype() == RTC::RTP::Types::RtpCodecMimeSubtype::RTX,
+			  "mimeType subtype is not RTX");
 		}
 
 		RtxStreamRecv::~RtxStreamRecv()
 		{
 			MS_TRACE();
-		}
-
-		flatbuffers::Offset<FBS::RtxStream::RtxDump> RtxStreamRecv::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
-		{
-			MS_TRACE();
-
-			// Add params.
-			const auto params = this->params.FillBuffer(builder);
-
-			return FBS::RtxStream::CreateRtxDump(builder, params);
 		}
 
 		bool RtxStreamRecv::ReceivePacket(const RTP::Packet* packet, int64_t receivedAtUs)
@@ -302,21 +291,6 @@ namespace RTC
 			// So seq == badSeq is false.
 			this->badSeq = RTP::RtpStream::RtpSeqMod + 1;
 			this->cycles = 0;
-		}
-
-		flatbuffers::Offset<FBS::RtxStream::Params> RtxStreamRecv::Params::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
-		{
-			MS_TRACE();
-
-			return FBS::RtxStream::CreateParamsDirect(
-			  builder,
-			  this->ssrc,
-			  this->payloadType,
-			  this->mimeType.ToString().c_str(),
-			  this->clockRate,
-			  this->rrid.c_str(),
-			  this->cname.c_str());
 		}
 	} // namespace RTP
 } // namespace RTC

@@ -4,7 +4,7 @@
 #include "RTC/RtpObserver.hpp"
 #include "Logger.hpp"
 #include "MediaSoupErrors.hpp"
-#include <FBS/rtpObserver.h>
+#include <FBS/RTC/RtpObserver.h>
 
 namespace RTC
 {
@@ -56,7 +56,7 @@ namespace RTC
 
 		switch (request->method)
 		{
-			case Channel::ChannelRequest::Method::RTPOBSERVER_PAUSE:
+			case Channel::ChannelRequest::Method::RtpObserverPause:
 			{
 				Pause();
 
@@ -65,7 +65,7 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::RTPOBSERVER_RESUME:
+			case Channel::ChannelRequest::Method::RtpObserverResume:
 			{
 				Resume();
 
@@ -74,9 +74,9 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::RTPOBSERVER_ADD_PRODUCER:
+			case Channel::ChannelRequest::Method::RtpObserverAddProducer:
 			{
-				const auto* const body = request->data->body_as<FBS::RtpObserver::AddProducerRequest>();
+				const auto* const body = request->data->body_as<FBS::RTC::RtpObserverAddProducerRequest>();
 				const auto producerId  = body->producerId()->str();
 
 				RTC::Producer* const producer = this->listener->RtpObserverGetProducer(this, producerId);
@@ -90,10 +90,10 @@ namespace RTC
 				break;
 			}
 
-			case Channel::ChannelRequest::Method::RTPOBSERVER_REMOVE_PRODUCER:
+			case Channel::ChannelRequest::Method::RtpObserverRemoveProducer:
 			{
-				const auto* const body = request->data->body_as<FBS::RtpObserver::RemoveProducerRequest>();
-				const auto producerId  = body->producerId()->str();
+				const auto* const body = request->data->body_as<FBS::RTC::RtpObserverRemoveProducerRequest>();
+				const auto producerId = body->producerId()->str();
 
 				RTC::Producer* const producer = this->listener->RtpObserverGetProducer(this, producerId);
 
@@ -109,7 +109,10 @@ namespace RTC
 
 			default:
 			{
-				MS_THROW_ERROR("unknown method '%s'", request->methodCStr);
+				MS_THROW_ERROR(
+				  "unknown method '%.*s'",
+				  static_cast<int>(request->methodStr.size()),
+				  request->methodStr.data());
 			}
 		}
 	}

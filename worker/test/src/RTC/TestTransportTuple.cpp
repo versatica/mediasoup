@@ -1,7 +1,7 @@
 #include "common.hpp"
 #include "RTC/PortManager.hpp"
-#include "RTC/Transport.hpp"
 #include "RTC/TransportTuple.hpp"
+#include "RTC/TransportTypes.hpp"
 #include "RTC/UdpSocket.hpp"
 #include "mocks/include/MockShared.hpp"
 #include <uv.h>
@@ -37,7 +37,7 @@ SCENARIO("TransportTuple", "[transporttuple]")
 	  [&listener,
 		 &shared](std::string ip, uint16_t minPort, uint16_t maxPort) -> std::unique_ptr<RTC::UdpSocket>
 	{
-		const auto flags = RTC::Transport::SocketFlags{ .ipv6Only = false, .udpReusePort = false };
+		const auto flags = RTC::TransportTypes::SocketFlags{ .ipv6Only = false, .udpReusePort = false };
 
 		RTC::PortManager::PortRangeKey portRangeKey;
 

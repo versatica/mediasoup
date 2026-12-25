@@ -1,0 +1,73 @@
+include "Transport.fbs";
+include "TransportTuple.fbs";
+include "TransportTypes.fbs";
+include "ICE/IceCandidate.fbs";
+include "ICE/IceTypes.fbs";
+include "DTLS/DtlsTypes.fbs";
+
+namespace FBS.RTC;
+
+table WebRtcTransportListenIndividual {
+    listen_infos: [FBS.RTC.TransportTypes.ListenInfo] (required);
+}
+
+table WebRtcTransportListenServer {
+    web_rtc_server_id: string (required);
+}
+
+union WebRtcTransportListen {
+    WebRtcTransportListenIndividual,
+    WebRtcTransportListenServer,
+}
+
+table WebRtcTransportOptions {
+    base: TransportOptions (required);
+    listen: WebRtcTransportListen (required);
+    enable_udp: bool = true;
+    enable_tcp: bool = true;
+    prefer_udp: bool = false;
+    prefer_tcp: bool = false;
+    ice_consent_timeout: uint8 = 30;
+}
+
+table WebRtcTransportDump {
+    base: TransportBaseDump (required);
+    ice_role: FBS.RTC.ICE.Types.IceRole;
+    ice_parameters: FBS.RTC.ICE.Types.IceParameters (required);
+    ice_candidates: [FBS.RTC.ICE.IceCandidate] (required);
+    ice_state: FBS.RTC.ICE.Types.IceState;
+    ice_selected_tuple: TransportTuple;
+    dtls_parameters: FBS.RTC.DTLS.Types.DtlsParameters (required);
+    dtls_state: FBS.RTC.DTLS.Types.DtlsState;
+}
+
+// Requests to Worker.
+
+table WebRtcTransportConnectRequest {
+    dtls_parameters: FBS.RTC.DTLS.Types.DtlsParameters (required);
+}
+
+table WebRtcTransportConnectResponse {
+    dtls_local_role: FBS.RTC.DTLS.Types.DtlsRole;
+}
+
+table WebRtcTransportRestartIceRequest {}
+
+table WebRtcTransportRestartIceResponse {
+    ice_parameters: FBS.RTC.ICE.Types.IceParameters (required);
+}
+
+// Notifications from Worker.
+
+table WebRtcTransportIceSelectedTupleChangeNotification {
+    tuple: TransportTuple (required);
+}
+
+table WebRtcTransportIceStateChangeNotification {
+    ice_state: FBS.RTC.ICE.Types.IceState;
+}
+
+table WebRtcTransportDtlsStateChangeNotification {
+    dtls_state: FBS.RTC.DTLS.Types.DtlsState;
+    remote_cert: string;
+}

@@ -4,7 +4,7 @@
 #include "RTC/RTP/Codecs/H264.hpp"
 #include "RTC/RTP/Codecs/PayloadDescriptorHandler.hpp"
 #include "RTC/RTP/Packet.hpp"
-#include "RTC/RTP/rtpDictionaries.hpp"
+#include "RTC/RTP/RtpTypes.hpp"
 #include "test/include/RTC/RTP/rtpCommon.hpp"
 #include "test/include/testHelpers.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -14,7 +14,7 @@
 SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 {
 	constexpr uint8_t DependencyDescriptorId{ static_cast<uint8_t>(
-		RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR) };
+		RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR) };
 
 	// Single NAL unit packet holding an SPS.
 	// clang-format off
@@ -56,7 +56,7 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 			std::memcpy(value, dependencyDescriptor, len);
 
 			const std::vector<RTC::RTP::Packet::Extension> extensions{
-				{ RTC::RTP::RtpHeaderExtensionUri::Type::DEPENDENCY_DESCRIPTOR,
+				{ RTC::RTP::Types::RtpHeaderExtensionUriType::DEPENDENCY_DESCRIPTOR,
 				 DependencyDescriptorId, reservedLen,
 				 value }
 			};
@@ -120,7 +120,7 @@ SCENARIO("H264 payload descriptor", "[rtp][codecs][h264]")
 		// Mandatory fields only: start and end of frame, template id and frame
 		// number.
 		const uint8_t descriptor[] = { static_cast<uint8_t>(
-		                                (endOfFrame ? uint32_t{ 0x40 } : uint32_t{ 0x00 }) | templateId),
+			                               (endOfFrame ? 0x40U : 0x00U) | uint32_t{ templateId }),
 		                               static_cast<uint8_t>(uint32_t{ frameNumber } >> 8),
 		                               static_cast<uint8_t>(uint32_t{ frameNumber } & 0xFF) };
 

@@ -2,8 +2,6 @@
 #define MS_RTC_RATE_CALCULATOR_HPP
 
 #include "common.hpp"
-#include "RTC/RTP/Packet.hpp"
-#include "SharedInterface.hpp"
 #include <vector>
 
 namespace RTC
@@ -193,54 +191,6 @@ namespace RTC
 		 * Total samples at the latest `GetRate()` call.
 		 */
 		uint64_t lastTotalSamples{ 0 };
-	};
-
-	class RtpDataCounter
-	{
-	public:
-		RtpDataCounter(SharedInterface* shared, bool ignorePaddingOnlyPackets, int64_t windowSizeMs = 2500)
-		  : shared(shared), ignorePaddingOnlyPackets(ignorePaddingOnlyPackets), rate(windowSizeMs)
-		{
-		}
-
-	public:
-		void Update(const RTC::RTP::Packet* packet);
-
-		/**
-		 * Bitrate (bps) of the RTP traffic within the window ending at `nowMs`,
-		 * measured over the period that traffic actually spans.
-		 *
-		 * @returns No value while there is nothing to measure, which is any of: no
-		 *   packet within the window, a period of a single millisecond, and a single
-		 *   packet while the window has not filled.
-		 */
-		std::optional<int64_t> GetBitrate(int64_t nowMs)
-		{
-			return this->rate.GetRate(nowMs);
-		}
-
-		uint64_t GetPacketCount() const
-		{
-			return this->packets;
-		}
-
-		uint64_t GetBytes() const
-		{
-			return this->rate.GetBytes();
-		}
-
-	private:
-		SharedInterface* shared;
-		/**
-		 * Whether the size of padding only RTP packets should not be taken into
-		 * account.
-		 */
-		bool ignorePaddingOnlyPackets;
-		RateCalculator rate;
-		/**
-		 * Total packets accounted for, which nothing bounds either.
-		 */
-		uint64_t packets{ 0 };
 	};
 } // namespace RTC
 

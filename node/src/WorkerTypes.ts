@@ -1,6 +1,6 @@
 import type { EnhancedEventEmitter } from './enhancedEvents';
-import type { WebRtcServer, WebRtcServerOptions } from './WebRtcServerTypes';
-import type { Router, RouterOptions } from './RouterTypes';
+import type { RouterOptions, Router } from './RouterTypes';
+import type { WebRtcServerOptions, WebRtcServer } from './WebRtcServerTypes';
 import type { AppData } from './types';
 
 export type WorkerLogLevel = 'debug' | 'warn' | 'error' | 'none';
@@ -169,8 +169,8 @@ export type WorkerResourceUsage = {
 
 export type WorkerDump = {
 	pid: number;
-	webRtcServerIds: string[];
 	routerIds: string[];
+	webRtcServerIds: string[];
 	channelMessageHandlers: {
 		channelRequestHandlers: string[];
 		channelNotificationHandlers: string[];
@@ -189,8 +189,8 @@ export type WorkerObserver = EnhancedEventEmitter<WorkerObserverEvents>;
 
 export type WorkerObserverEvents = {
 	close: [];
-	newwebrtcserver: [WebRtcServer];
 	newrouter: [Router];
+	newwebrtcserver: [WebRtcServer];
 };
 
 export interface Worker<
@@ -254,16 +254,16 @@ export interface Worker<
 	): Promise<void>;
 
 	/**
-	 * Create a WebRtcServer.
-	 */
-	createWebRtcServer<WebRtcServerAppData extends AppData = AppData>(
-		options: WebRtcServerOptions<WebRtcServerAppData>
-	): Promise<WebRtcServer<WebRtcServerAppData>>;
-
-	/**
 	 * Create a Router.
 	 */
 	createRouter<RouterAppData extends AppData = AppData>(
 		options?: RouterOptions<RouterAppData>
 	): Promise<Router<RouterAppData>>;
+
+	/**
+	 * Create a WebRtcServer.
+	 */
+	createWebRtcServer<WebRtcServerAppData extends AppData = AppData>(
+		options: WebRtcServerOptions<WebRtcServerAppData>
+	): Promise<WebRtcServer<WebRtcServerAppData>>;
 }

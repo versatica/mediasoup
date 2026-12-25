@@ -1,0 +1,57 @@
+include "RtpTypes.fbs";
+
+namespace FBS.RTC.RTP;
+
+table BitrateByLayer {
+    layer: string (required);
+    bitrate: uint64;
+}
+
+table InboundRtpStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    codec_id: string (required);
+    ssrc: uint32;
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    remote_id: string;
+    mid: string;
+    rid: string;
+    rtx_ssrc: uint32 = null;
+    packets_received: uint64;
+    bytes_received: uint64;
+    header_bytes_received: uint64;
+    packets_lost: int64;
+    fraction_lost: double;
+    jitter: double;
+    packets_discarded: uint64;
+    packets_failed_decryption: uint64;
+    retransmitted_packets_received: uint64 = null;
+    retransmitted_bytes_received: uint64 = null;
+    packets_repaired: uint64;
+    nack_count: uint64;
+    pli_count: uint64;
+    fir_count: uint64;
+    last_packet_received_timestamp: int64 = null;
+    voice_activity_flag: bool = null;
+    score: uint8;
+    recv_bitrate: uint64;
+    recv_bitrate_by_layer: [BitrateByLayer];
+}
+
+table RemoteOutboundRtpStats {
+    id: string (required);
+    timestamp: int64;
+    transport_id: string (required);
+    codec_id: string (required);
+    ssrc: uint32;
+    kind: FBS.RTC.RTP.Types.MediaKind;
+    local_id: string (required);
+    packets_sent: uint64;
+    bytes_sent: uint64;
+    remote_timestamp: int64 = null;
+    reports_sent: uint64;
+    round_trip_time: double = null;
+    total_round_trip_time: double = null;
+    round_trip_time_measurements: uint64 = null;
+}

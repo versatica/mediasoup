@@ -7,7 +7,9 @@
 #include "RTC/RTCP/packet/Packet.hpp"
 #include "RTC/Transport.hpp"
 #include "SharedInterface.hpp"
-#include <FBS/directTransport.h>
+#include <FBS/RTC/DirectTransport.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/flatbuffer_builder.h>
 #include <string>
 
 namespace RTC
@@ -19,16 +21,13 @@ namespace RTC
 		  SharedInterface* shared,
 		  const std::string& id,
 		  RTC::Transport::Listener* listener,
-		  const FBS::DirectTransport::DirectTransportOptions* options);
+		  const FBS::RTC::DirectTransportOptions* options);
 
 		~DirectTransport() override;
 
 	public:
-		flatbuffers::Offset<FBS::DirectTransport::DumpResponse> FillBuffer(
+		flatbuffers::Offset<FBS::RTC::DirectTransportDump> FillBuffer(
 		  flatbuffers::FlatBufferBuilder& builder) const;
-
-		flatbuffers::Offset<FBS::DirectTransport::GetStatsResponse> FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder);
 
 	private:
 		bool IsCongestionControlSupported() const override
@@ -44,6 +43,12 @@ namespace RTC
 		bool IsConnected() const override;
 
 		size_t GetPacketOverhead() const override;
+
+		size_t GetRecvRtpTrailerLength() const override;
+
+		size_t GetSendRtpTrailerLength() const override;
+
+		void FillPerTransportStats(PerTransportStats& perTransportStats) const override;
 
 		void SendRtpPacket(RTC::Consumer* consumer, RTC::RTP::Packet* packet, onSendCallback cb = {}) override;
 

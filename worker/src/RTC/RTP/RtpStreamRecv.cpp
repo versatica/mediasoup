@@ -2,12 +2,16 @@
 // #define MS_LOG_DEV_LEVEL 3
 
 #include "RTC/RTP/RtpStreamRecv.hpp"
+#include "FbsConversions.hpp"
 #include "Logger.hpp"
 #include "RTC/RTCP/packet/AnyReportPacket.hpp"
 #include "RTC/RTCP/packet/FirPacket.hpp"
 #include "RTC/RTCP/packet/NackPacket.hpp"
 #include "RTC/RTCP/packet/PliPacket.hpp"
 #include "RTC/RTP/Codecs/Tools.hpp"
+#include <FBS/RTC/RTP/RtpStreamRecv.h>
+#include <flatbuffers/buffer.h>
+#include <flatbuffers/stl_emulation.h>
 #include <cmath>  // std::pow(), std::round()
 #include <limits> // std::numeric_limits
 
@@ -44,7 +48,8 @@ namespace RTC
 			MS_TRACE();
 
 			// Reserve vectors capacity.
-			this->spatialLayerCounters = std::vector<std::vector<RTC::RtpDataCounter>>(spatialLayers);
+			this->spatialLayerCounters =
+			  std::vector<std::vector<RTC::RTP::RtpRateCalculator>>(spatialLayers);
 
 			for (auto& spatialLayerCounter : this->spatialLayerCounters)
 			{
@@ -74,7 +79,7 @@ namespace RTC
 			// NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
 			auto& temporalLayerCounter = this->spatialLayerCounters[spatialLayer][temporalLayer];
 
-			temporalLayerCounter.Update(packet);
+			temporalLayerCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 		}
 
 		int64_t RtpStreamRecv::TransmissionCounter::GetBitrate(int64_t nowMs)
@@ -274,35 +279,49 @@ namespace RTC
 			MS_TRACE();
 		}
 
-		flatbuffers::Offset<FBS::RtpStream::Dump> RtpStreamRecv::FillBuffer(
-		  flatbuffers::FlatBufferBuilder& builder) const
+		void RtpStreamRecv::FillBufferStats(
+		  flatbuffers::FlatBufferBuilder& builder,
+		  RTC::StatsCollector& statsCollector,
+		  int64_t timestamp,
+		  const std::string& transportStatsId,
+		  const std::string& codecStatsId,
+		  const std::string& mid)
 		{
 			MS_TRACE();
 
-			// Add params.
-			const auto params = this->params.FillBuffer(builder, this->rtx);
+			const int64_t nowUs              = this->shared->GetTimeUs();
+			const int64_t nowMs              = Utils::Time::TimeUsToMs(nowUs);
+			const auto kind                  = FbsConversions::MediaKindToFbs(GetMimeType().GetType());
+			const std::string inboundStatsId = "inbound-rtp-" + std::to_string(GetSsrc());
+			const std::string remoteOutboundStatsId = "remote-outbound-rtp-" + std::to_string(GetSsrc());
+			// The remote-outbound-rtp stats object exists since the first Sender Report.
+			const bool hasRemoteOutbound = this->senderReportsCount > 0;
 
-			// Add rtxStream.
-			flatbuffers::Offset<FBS::RtxStream::RtxDump> rtxStream;
+			uint64_t packetsReceived     = this->mediaTransmissionCounter.GetPacketCount();
+			uint64_t bytesReceived       = this->payloadBytes;
+			uint64_t headerBytesReceived = this->headerBytes;
+			uint64_t packetsDiscarded    = this->packetsDiscarded;
+			flatbuffers::Optional<uint64_t> retransmittedPacketsReceived{ flatbuffers::nullopt };
+			flatbuffers::Optional<uint64_t> retransmittedBytesReceived{ flatbuffers::nullopt };
+			flatbuffers::Optional<int64_t> lastPacketReceivedTimestamp{ flatbuffers::nullopt };
+			std::vector<flatbuffers::Offset<FBS::RTC::RTP::BitrateByLayer>> recvBitrateByLayer;
 
-			if (this->rtxStream)
+			// Retransmissions received over RTX count in the stream too.
+			if (HasRtx())
 			{
-				rtxStream = this->rtxStream->FillBuffer(builder);
+				packetsReceived += this->rtxStream->GetPacketsCount();
+				bytesReceived += this->rtxStream->GetPayloadBytes();
+				headerBytesReceived += this->rtxStream->GetHeaderBytes();
+				packetsDiscarded += this->rtxStream->GetPacketsDiscarded();
+				retransmittedPacketsReceived = this->rtxStream->GetPacketsCount();
+				retransmittedBytesReceived   = this->rtxStream->GetPayloadBytes();
 			}
 
-			return FBS::RtpStream::CreateDump(builder, params, GetScore(), rtxStream);
-		}
-
-		flatbuffers::Offset<FBS::RtpStream::Stats> RtpStreamRecv::FillBufferStats(
-		  flatbuffers::FlatBufferBuilder& builder)
-		{
-			MS_TRACE();
-
-			const int64_t nowMs = this->shared->GetTimeMs();
-
-			const auto baseStats = RTP::RtpStream::FillBufferStats(builder);
-
-			std::vector<flatbuffers::Offset<FBS::RtpStream::BitrateByLayer>> bitrateByLayer;
+			if (this->lastPacketAtUs.has_value())
+			{
+				lastPacketReceivedTimestamp =
+				  timestamp - Utils::Time::TimeUsToMs(nowUs - this->lastPacketAtUs.value());
+			}
 
 			if (GetSpatialLayers() > 1 || GetTemporalLayers() > 1)
 			{
@@ -318,22 +337,128 @@ namespace RTC
 						const int64_t bitrate = IsKSvc() ? GetCumulativeTemporalLayerBitrate(nowMs, sIdx, tIdx)
 						                                 : GetCumulativeBitrate(nowMs, sIdx, tIdx);
 
-						bitrateByLayer.emplace_back(
-						  FBS::RtpStream::CreateBitrateByLayerDirect(
-						    builder, layer.c_str(), static_cast<uint64_t>(bitrate)));
+						recvBitrateByLayer.emplace_back(
+						  FBS::RTC::RTP::CreateBitrateByLayerDirect(
+						    builder,
+						    /*layer*/
+						    layer.c_str(),
+						    /*bitrate*/
+						    static_cast<uint64_t>(bitrate)));
 					}
 				}
 			}
 
-			const auto stats = FBS::RtpStream::CreateRecvStatsDirect(
+			const auto inboundOffset = FBS::RTC::RTP::CreateInboundRtpStatsDirect(
 			  builder,
-			  baseStats,
-			  this->transmissionCounter.GetPacketCount(),
-			  this->transmissionCounter.GetBytes(),
+			  /*id*/
+			  inboundStatsId.c_str(),
+			  /*timestamp*/
+			  timestamp,
+			  /*transportId*/
+			  transportStatsId.c_str(),
+			  /*codecId*/
+			  codecStatsId.c_str(),
+			  /*ssrc*/
+			  GetSsrc(),
+			  /*kind*/
+			  kind,
+			  /*remoteId*/
+			  hasRemoteOutbound ? remoteOutboundStatsId.c_str() : nullptr,
+			  /*mid*/
+			  !mid.empty() ? mid.c_str() : nullptr,
+			  /*rid*/
+			  !GetRid().empty() ? GetRid().c_str() : nullptr,
+			  /*rtxSsrc*/
+			  HasRtx() ? flatbuffers::Optional<uint32_t>(this->rtxStream->GetSsrc()) : flatbuffers::nullopt,
+			  /*packetsReceived*/
+			  packetsReceived,
+			  /*bytesReceived*/
+			  bytesReceived,
+			  /*headerBytesReceived*/
+			  headerBytesReceived,
+			  /*packetsLost*/
+			  this->packetsLost,
+			  /*fractionLost*/
+			  static_cast<double>(this->fractionLost) / 256.0,
+			  /*jitter*/
+			  static_cast<double>(this->jitter) / static_cast<double>(GetClockRate()),
+			  /*packetsDiscarded*/
+			  packetsDiscarded,
+			  /*packetsFailedDecryption*/
+			  this->packetsFailedDecryption,
+			  /*retransmittedPacketsReceived*/
+			  retransmittedPacketsReceived,
+			  /*retransmittedBytesReceived*/
+			  retransmittedBytesReceived,
+			  /*packetsRepaired*/
+			  this->packetsRepaired,
+			  /*nackCount*/
+			  this->nackCount,
+			  /*pliCount*/
+			  this->pliCount,
+			  /*firCount*/
+			  this->firCount,
+			  /*lastPacketReceivedTimestamp*/
+			  lastPacketReceivedTimestamp,
+			  /*voiceActivityFlag*/
+			  this->lastVoiceActivityFlag,
+			  /*score*/
+			  GetScore(),
+			  /*recvBitrate*/
 			  static_cast<uint64_t>(this->transmissionCounter.GetBitrate(nowMs)),
-			  std::addressof(bitrateByLayer));
+			  /*recvBitrateByLayer*/
+			  !recvBitrateByLayer.empty() ? std::addressof(recvBitrateByLayer) : nullptr);
 
-			return FBS::RtpStream::CreateStats(builder, FBS::RtpStream::StatsData::RecvStats, stats.Union());
+			statsCollector.Add(
+			  builder, FBS::RTC::StatsCollectorStatsData::InboundRtpStats, inboundOffset.Union());
+
+			if (!hasRemoteOutbound)
+			{
+				return;
+			}
+
+			const auto remoteOutboundOffset = FBS::RTC::RTP::CreateRemoteOutboundRtpStatsDirect(
+			  builder,
+			  /*id*/
+			  remoteOutboundStatsId.c_str(),
+			  /*timestamp*/
+			  timestamp,
+			  /*transportId*/
+			  transportStatsId.c_str(),
+			  /*codecId*/
+			  codecStatsId.c_str(),
+			  /*ssrc*/
+			  GetSsrc(),
+			  /*kind*/
+			  kind,
+			  /*localId*/
+			  inboundStatsId.c_str(),
+			  /*packetsSent*/
+			  this->lastSenderReportPacketCount,
+			  /*bytesSent*/
+			  this->lastSenderReportOctetCount,
+			  /*remoteTimestamp*/
+			  this->lastSenderReportMapping.has_value()
+			    ? flatbuffers::Optional<int64_t>(Utils::Time::TimeUsToMs(
+			        Utils::Time::NtpToEpochUs(this->lastSenderReportMapping.value().ntpUs)))
+			    : flatbuffers::nullopt,
+			  /*reportsSent*/
+			  this->senderReportsCount,
+			  /*roundTripTime*/
+			  this->rttMs.has_value()
+			    ? flatbuffers::Optional<double>(static_cast<double>(this->rttMs.value()) / 1000.0)
+			    : flatbuffers::nullopt,
+			  /*totalRoundTripTime*/
+			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<double>(this->totalRttMs / 1000.0)
+				                               : flatbuffers::nullopt,
+			  /*roundTripTimeMeasurements*/
+			  this->rttMeasurementsCount > 0 ? flatbuffers::Optional<uint64_t>(this->rttMeasurementsCount)
+				                               : flatbuffers::nullopt);
+
+			statsCollector.Add(
+			  builder,
+			  FBS::RTC::StatsCollectorStatsData::RemoteOutboundRtpStats,
+			  remoteOutboundOffset.Union());
 		}
 
 		void RtpStreamRecv::SetRtx(uint8_t payloadType, uint32_t ssrc)
@@ -343,18 +468,14 @@ namespace RTC
 			RTP::RtpStream::SetRtx(payloadType, ssrc);
 
 			// Set RTX stream params.
-			RTP::RtxStreamRecv::Params params;
-
-			params.ssrc             = ssrc;
-			params.payloadType      = payloadType;
-			params.mimeType.type    = GetMimeType().type;
-			params.mimeType.subtype = RTC::RTP::RtpCodecMimeType::Subtype::RTX;
-			params.clockRate        = GetClockRate();
-			params.rrid             = GetRid();
-			params.cname            = GetCname();
-
-			// Tell the `RtpCodecMimeType` to update its string based on current type and subtype.
-			params.mimeType.UpdateMimeType();
+			const RTP::RtxStreamRecv::Params params{ .ssrc        = ssrc,
+			                                         .payloadType = payloadType,
+			                                         .mimeType    = RTC::RTP::Types::RtpCodecMimeType(
+				                                         GetMimeType().GetType(),
+				                                         RTC::RTP::Types::RtpCodecMimeSubtype::RTX),
+			                                         .clockRate = GetClockRate(),
+			                                         .rrid      = GetRid(),
+			                                         .cname     = GetCname() };
 
 			this->rtxStream = std::make_unique<RTP::RtxStreamRecv>(this->shared, params);
 		}
@@ -395,7 +516,7 @@ namespace RTC
 				}
 
 				// It did arrive, so it is not reported as lost.
-				this->mediaTransmissionCounter.Update(packet);
+				this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 
 				if (!isDuplicate)
 				{
@@ -426,7 +547,7 @@ namespace RTC
 					}
 
 					// It did arrive, so it is not reported as lost.
-					this->mediaTransmissionCounter.Update(packet);
+					this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 
 					return false;
 				}
@@ -454,8 +575,8 @@ namespace RTC
 				else if (this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ false))
 				{
 					// Mark the packet as retransmitted and repaired.
-					RTP::RtpStream::PacketRetransmitted(packet);
-					RTP::RtpStream::PacketRepaired(packet);
+					this->packetsRetransmitted++;
+					this->packetsRepaired++;
 				}
 			}
 
@@ -506,7 +627,7 @@ namespace RTC
 			this->transmissionCounter.Update(packet);
 
 			// Increase media transmission counter.
-			this->mediaTransmissionCounter.Update(packet);
+			this->mediaTransmissionCounter.Update(packet->GetLength(), packet->GetPayloadLength());
 
 			// Padding only packet, do not consider it for stream activation.
 			if (packet->GetPayloadLength() == 0)
@@ -643,7 +764,7 @@ namespace RTC
 			}
 
 			// Mark the packet as retransmitted.
-			RTP::RtpStream::PacketRetransmitted(packet);
+			this->packetsRetransmitted++;
 
 			// Pass the packet to the `NackGenerator` and return true just if this was a
 			// NACKed packet or a RTX packet containing a non yet seen original RTP
@@ -651,7 +772,7 @@ namespace RTC
 			if (this->nackGenerator->ReceivePacket(packet, /*isRecovered*/ true))
 			{
 				// Mark the packet as repaired.
-				RTP::RtpStream::PacketRepaired(packet);
+				this->packetsRepaired++;
 
 				// Increase transmission counter.
 				this->transmissionCounter.Update(packet);
@@ -680,6 +801,13 @@ namespace RTC
 			}
 
 			return false;
+		}
+
+		void RtpStreamRecv::ReceivePacketFailedDecryption()
+		{
+			MS_TRACE();
+
+			this->packetsFailedDecryption++;
 		}
 
 		bool RtpStreamRecv::AddRtcpReportBlock(
@@ -1204,8 +1332,7 @@ namespace RTC
 				return;
 			}
 
-			// We expected packets but received none of them, so there is nothing to
-			// compute (and ratios below would divide by zero).
+			// We expected packets but received none of them.
 			if (receivedPackets == 0)
 			{
 				RTP::RtpStream::UpdateScore(0);
@@ -1213,21 +1340,23 @@ namespace RTC
 				return;
 			}
 
-			lostPackets = std::min(lostPackets, receivedPackets);
+			// Without RTX a repaired packet arrives in the SSRC of the stream, so it is
+			// counted as received and is no longer part of `expectedPackets -
+			// receivedPackets`. It is added back so that `lostPackets` counts every
+			// packet that did not arrive in time, repaired or not, as it does with RTX.
+			if (!HasRtx())
+			{
+				lostPackets += repairedPackets;
+			}
+
+			lostPackets = std::min<uint64_t>(lostPackets, expectedPackets);
 
 			if (repairedPackets > lostPackets)
 			{
-				if (HasRtx())
-				{
-					// NOTE: The excess has to be discounted before clamping, since once
-					// `repairedPackets` has been clamped there is no excess left to tell.
-					retransmittedPackets -= repairedPackets - lostPackets;
-					repairedPackets = lostPackets;
-				}
-				else
-				{
-					lostPackets = repairedPackets;
-				}
+				// NOTE: The excess has to be discounted before clamping, since once
+				// `repairedPackets` has been clamped there is no excess left to tell.
+				retransmittedPackets -= repairedPackets - lostPackets;
+				repairedPackets = lostPackets;
 			}
 
 #if MS_LOG_DEV_LEVEL == 3
@@ -1251,7 +1380,7 @@ namespace RTC
 #endif
 
 			const auto repairedRatio =
-			  static_cast<float>(repairedPackets) / static_cast<float>(receivedPackets);
+			  static_cast<float>(repairedPackets) / static_cast<float>(expectedPackets);
 
 			auto repairedWeight = std::pow(1 / (repairedRatio + 1), 4);
 
@@ -1267,7 +1396,7 @@ namespace RTC
 			lostPackets = static_cast<uint64_t>(lostPackets - (repairedPackets * repairedWeight));
 
 			const auto deliveredRatio =
-			  static_cast<float>(receivedPackets - lostPackets) / static_cast<float>(receivedPackets);
+			  static_cast<float>(expectedPackets - lostPackets) / static_cast<float>(expectedPackets);
 			const auto score = static_cast<uint8_t>(std::round(std::pow(deliveredRatio, 4) * 10));
 
 #if MS_LOG_DEV_LEVEL == 3
@@ -1382,13 +1511,10 @@ namespace RTC
 			nackPacket->SetSenderSsrc(this->params.rtcpSenderSsrc);
 			nackPacket->SetMediaSsrc(GetSsrc());
 
-			size_t numPacketsRequested{ 0 };
-
 			// Sends the NACK packet built so far.
-			const auto sendPacket = [this, &nackPacket, &numPacketsRequested]() -> void
+			const auto sendPacket = [this, &nackPacket]() -> void
 			{
 				this->nackCount++;
-				this->nackPacketCount += numPacketsRequested;
 
 				// Notify the listener.
 				static_cast<RTP::RtpStreamRecv::Listener*>(this->listener)
@@ -1428,15 +1554,9 @@ namespace RTC
 
 					nackPacket->SetSenderSsrc(this->params.rtcpSenderSsrc);
 					nackPacket->SetMediaSsrc(GetSsrc());
-
-					numPacketsRequested = 0;
 				}
 
 				nackPacket->AddItem(seq, bitmask);
-
-				// The item requests the packet with its sequence number plus one for
-				// every bit set in its bitmask.
-				numPacketsRequested += Utils::Bits::CountSetBits(bitmask) + 1;
 			}
 
 			sendPacket();

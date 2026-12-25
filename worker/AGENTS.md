@@ -167,19 +167,12 @@ Every rule states a criterion. The cases, names and snippets that come with a ru
   ```
 - Write `Utils::Foo`, never `::Utils::Foo`.
 - Access `std::optional` with `.value()`, not `*opt`.
-- In production code, before touching a `.value()`, read upwards until finding what guarantees the value. If anything earlier in the code path guarantees it (an `if`, an `else`, an early `return`, an earlier assignment or anything else), it is left exactly as it is: no `NOLINT`, no local variable pulled out, no restructuring of the `if`, and no mention of it. Only accesses that are really unguarded are acted upon. The `NOLINT` rule for optionals is a test rule (see "Tests (Catch2)").
+- In production code, as in tests, an access to a `std::optional` that `bugprone-unchecked-optional-access` flags gets `// NOLINTNEXTLINE(bugprone-unchecked-optional-access)` right above it, but only once it has been proven that the optional always has a value there. Read every path that reaches the access until finding what guarantees it: a `has_value()` check, an earlier assignment, a constructor that throws when the value is missing, another member whose value implies this one (a `type` that is only SCTP when `sctpStreamParameters` is set), an `MS_ASSERT`, the caller. The checker only sees a `has_value()` check in the same function, so most of those guarantees are invisible to it and the access is flagged anyway. If nothing guarantees the value, the access is a bug: it is fixed, never silenced (ask first). A proven access gets the `NOLINT` and nothing else: no local variable pulled out, no restructuring of the code around it.
 
   ```cpp
-  if (!this->avgRttUs.has_value())
-  {
-  	avgRttUs = windowRttUs;
-  }
-  else
-  {
-  	// The condition already guarantees a value here. No NOLINT, no local
-  	// variable, no restructuring.
-  	avgRttUs = this->avgRttUs.value() * 0.7 + windowRttUs * 0.3;
-  }
+  // The constructor throws if any encoding lacks `ssrc`.
+  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+  this->mediaSsrcs.push_back(encoding.ssrc.value());
   ```
 
 - A function whose result the caller must check (e.g. a `bool` telling whether it did its job) is declared `[[nodiscard]]`, so that ignoring it fails at compile time instead of relying on the caller to remember.
