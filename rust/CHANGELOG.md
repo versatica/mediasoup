@@ -3,7 +3,8 @@
 ### NEXT
 
 - Reuse the FlatBuffers builder of each thread when sending messages to the worker, to avoid needless allocations and copies ([PR #XXXX](https://github.com/versatica/mediasoup/pull/XXXX)).
-- `DirectProducer::send()` and `DirectTransport::send_rtcp()`: Accept borrowed packets ([PR #XXXX](https://github.com/versatica/mediasoup/pull/XXXX)).
+- Reuse the FlatBuffers builder of each thread when sending messages to the worker, to avoid needless allocations and copies ([PR #2124](https://github.com/versatica/mediasoup/pull/2124)).
+- `DirectProducer::send()` and `DirectTransport::send_rtcp()`: Accept borrowed packets ([PR #2124](https://github.com/versatica/mediasoup/pull/2124)).
 
 ### 1.0.0
 
