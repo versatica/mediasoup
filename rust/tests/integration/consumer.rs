@@ -1351,25 +1351,31 @@ fn get_stats_succeeds() {
             }
         });
 
+        let rtp_packet = create_rtp_packet(5, 1, 8, 4, Some(&[0; 10]));
+
+        // Borrowed packet, `DirectProducer::send()` doesn't need to own it.
         direct_producer(&direct_audio_producer)
-            .send(create_rtp_packet(5, 1, 8, 4, Some(&[0; 10])))
+            .send(rtp_packet.as_slice())
             .expect("Failed to send RTP packet");
 
         let sent_rtp_packet = rtp_rx.await.expect("Failed to receive RTP packet");
 
         // The remote-inbound-rtp stats object only exists once the Consumer has received a
         // Receiver Report.
+        let rtcp_packet = create_rtcp_receiver_report_packet(
+            1234,
+            consumer_ssrc,
+            0,
+            0,
+            u32::from(u16::from_be_bytes([sent_rtp_packet[2], sent_rtp_packet[3]])),
+            10,
+            0,
+            0,
+        );
+
+        // Borrowed packet, `DirectTransport::send_rtcp()` doesn't need to own it.
         direct_transport
-            .send_rtcp(create_rtcp_receiver_report_packet(
-                1234,
-                consumer_ssrc,
-                0,
-                0,
-                u32::from(u16::from_be_bytes([sent_rtp_packet[2], sent_rtp_packet[3]])),
-                10,
-                0,
-                0,
-            ))
+            .send_rtcp(rtcp_packet.as_slice())
             .expect("Failed to send RTCP packet");
 
         let stats = direct_audio_consumer

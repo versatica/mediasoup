@@ -1,6 +1,8 @@
 //! Channel between Rust and the worker.
 
 mod ffi;
+#[cfg(test)]
+mod tests;
 
 use async_executor::Executor;
 use atomic_take::AtomicTake;
@@ -14,7 +16,8 @@ use mediasoup_sys::UvAsyncT;
 use mediasoup_types::{NotificationError, RequestError, WorkerId};
 use nohash_hasher::IntMap;
 use parking_lot::Mutex;
-use planus::{Builder, ReadAsRoot, UnionOffset, WriteAsOffset};
+use planus::{Builder, Offset, ReadAsRoot, UnionOffset, WriteAsOffset};
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fmt::Display;
@@ -23,6 +26,32 @@ use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 use uuid::Uuid;
+
+thread_local! {
+    /// Builder reused by all the messages sent from a thread, so it doesn't have to grow (which
+    /// copies what was already written) with each message.
+    static MESSAGE_BUILDER: RefCell<Builder> = RefCell::new(Builder::new());
+}
+
+/// Serialize a message for the worker with the builder of the current thread.
+fn serialize_message(
+    write_message: impl Fn(&mut Builder) -> Offset<fbs::channel::ChannelSocketMessage>,
+) -> Vec<u8> {
+    let serialize = |builder: &mut Builder| {
+        // Always start with a clean builder, no matter how the previous message ended.
+        builder.clear();
+
+        let message = write_message(builder);
+
+        builder.finish(message, None).to_vec()
+    };
+
+    MESSAGE_BUILDER
+        .try_with(|builder| serialize(&mut builder.borrow_mut()))
+        // Entities send their close request when dropped, which may happen while the thread is
+        // being terminated and its builder is already gone.
+        .unwrap_or_else(|_| serialize(&mut Builder::new()))
+}
 
 /// A request to the worker, implemented on its FBS request table.
 pub(crate) trait ChannelRequest: Sized {
@@ -520,16 +549,17 @@ impl Channel {
     {
         debug!("notify() [event:{}]", N::EVENT);
 
-        let mut builder = Builder::new();
-        let body = N::write_body(&mut builder, &notification);
-        let channel_notification =
-            fbs::channel::ChannelNotification::create(&mut builder, handler_id.to_string(), body);
-        let message_body = fbs::channel::ChannelSocketMessageBody::create_channel_notification(
-            &mut builder,
-            channel_notification,
-        );
-        let message = fbs::channel::ChannelSocketMessage::create(&mut builder, message_body);
-        let buffer = Arc::new(AtomicTake::new(builder.finish(message, None).to_vec()));
+        let buffer = Arc::new(AtomicTake::new(serialize_message(|builder| {
+            let body = N::write_body(builder, &notification);
+            let channel_notification =
+                fbs::channel::ChannelNotification::create(builder, handler_id.to_string(), body);
+            let message_body = fbs::channel::ChannelSocketMessageBody::create_channel_notification(
+                builder,
+                channel_notification,
+            );
+
+            fbs::channel::ChannelSocketMessage::create(builder, message_body)
+        })));
 
         let mut outgoing_message_buffer = self.inner.outgoing_message_buffer.lock();
 
@@ -609,16 +639,17 @@ impl Channel {
 
         drop(sents);
 
-        let mut builder = Builder::new();
-        let body = R::write_body(&mut builder, &request);
-        let channel_request =
-            fbs::channel::ChannelRequest::create(&mut builder, id, handler_id.to_string(), body);
-        let message_body = fbs::channel::ChannelSocketMessageBody::create_channel_request(
-            &mut builder,
-            channel_request,
-        );
-        let message = fbs::channel::ChannelSocketMessage::create(&mut builder, message_body);
-        let buffer = Arc::new(AtomicTake::new(builder.finish(message, None).to_vec()));
+        let buffer = Arc::new(AtomicTake::new(serialize_message(|builder| {
+            let body = R::write_body(builder, &request);
+            let channel_request =
+                fbs::channel::ChannelRequest::create(builder, id, handler_id.to_string(), body);
+            let message_body = fbs::channel::ChannelSocketMessageBody::create_channel_request(
+                builder,
+                channel_request,
+            );
+
+            fbs::channel::ChannelSocketMessage::create(builder, message_body)
+        })));
         // Removes the request from `Sents` and from the outgoing messages if this function fails or
         // the response is not awaited until it arrives.
         let drop_guard = RequestDropGuard {
