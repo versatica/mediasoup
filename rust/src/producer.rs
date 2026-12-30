@@ -566,9 +566,9 @@ impl Producer {
 
 impl DirectProducer {
     /// Sends a RTP packet from the Rust process.
-    pub fn send(&self, rtp_packet: Vec<u8>) -> Result<(), NotificationError> {
+    pub fn send(&self, rtp_packet: impl AsRef<[u8]>) -> Result<(), NotificationError> {
         self.inner.channel.notify(
-            fbs::rtc::ProducerSendNotification::builder().data(rtp_packet.as_slice()),
+            fbs::rtc::ProducerSendNotification::builder().data(rtp_packet.as_ref()),
             self.inner.id,
         )
     }

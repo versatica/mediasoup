@@ -502,9 +502,9 @@ impl DirectTransport {
     /// Send a RTCP packet from the Rust process.
     ///
     /// * `rtcp_packet` - Bytes containing a valid RTCP packet (can be a compound packet).
-    pub fn send_rtcp(&self, rtcp_packet: Vec<u8>) -> Result<(), NotificationError> {
+    pub fn send_rtcp(&self, rtcp_packet: impl AsRef<[u8]>) -> Result<(), NotificationError> {
         self.inner.channel.notify(
-            fbs::rtc::TransportSendRtcpNotification::builder().data(rtcp_packet.as_slice()),
+            fbs::rtc::TransportSendRtcpNotification::builder().data(rtcp_packet.as_ref()),
             self.id(),
         )
     }

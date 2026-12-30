@@ -2,6 +2,9 @@
 
 ### NEXT
 
+- Reuse the FlatBuffers builder of each thread when sending messages to the worker, to avoid needless allocations and copies ([PR #2124](https://github.com/versatica/mediasoup/pull/2124)).
+- `DirectProducer::send()` and `DirectTransport::send_rtcp()`: Accept borrowed packets ([PR #2124](https://github.com/versatica/mediasoup/pull/2124)).
+
 ### 1.0.0
 
 - `SctpParameters`: Remove deprecated `os`, `mis` and `max_message_size` fields ([PR #2102](https://github.com/versatica/mediasoup/pull/2102)).
