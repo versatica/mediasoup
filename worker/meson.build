@@ -538,6 +538,7 @@ test_sources = [
   'test/src/RTC/DTLS/TestDtlsTransport.cpp',
   'test/src/RTC/RTP/rtpCommon.cpp',
   'test/src/RTC/RTP/rtpTypesHelpers.cpp',
+  'test/src/RTC/RTP/TestEgressRewrite.cpp',
   'test/src/RTC/RTP/TestPacket.cpp',
   'test/src/RTC/RTP/TestRetransmissionBuffer.cpp',
   'test/src/RTC/RTP/TestRtpStreamSend.cpp',

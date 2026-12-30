@@ -2115,3 +2115,26 @@ where
 {
     ids.iter().map(|id| Ok(T::from_str(id?)?)).collect()
 }
+
+pub(crate) fn consumer_rtp_mapping_to_fbs(
+    mapping: &crate::ortc::ConsumerRtpMapping,
+) -> fbs::rtc::ConsumerRtpMapping {
+    fbs::rtc::ConsumerRtpMapping {
+        codecs: mapping
+            .codecs
+            .iter()
+            .map(|m| fbs::rtc::ConsumerCodecMapping {
+                producer_payload_type: m.producer_payload_type,
+                consumer_payload_type: m.consumer_payload_type,
+            })
+            .collect(),
+        header_extensions: mapping
+            .header_extensions
+            .iter()
+            .map(|m| fbs::rtc::ConsumerHeaderExtensionMapping {
+                producer_ext_id: m.producer_ext_id,
+                consumer_ext_id: m.consumer_ext_id,
+            })
+            .collect(),
+    }
+}

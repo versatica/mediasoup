@@ -906,6 +906,185 @@ namespace RTC
 			this->extensionMapping = extensionMapping;
 		}
 
+		size_t Packet::GetExtensionSize(const uint8_t* header) const
+		{
+			if (HasOneByteExtensions())
+			{
+				return sizeof(OneByteExtension) + reinterpret_cast<const OneByteExtension*>(header)->len + 1;
+			}
+
+			return sizeof(TwoByteExtension) + reinterpret_cast<const TwoByteExtension*>(header)->len;
+		}
+
+		void Packet::ApplyEgressRewrite(
+		  uint8_t newPayloadType,
+		  const std::array<uint8_t, 15>& extIdRemap,
+		  const RTP::Types::ExtensionMapping& newExtensionMapping,
+		  EgressRewriteUndo& undo)
+		{
+			MS_TRACE();
+
+			undo.paddedBytes.clear();
+			undo.origPayloadType      = GetFixedHeaderPointer()->payloadType;
+			undo.origExtensionMapping = this->extensionMapping;
+
+			GetFixedHeaderPointer()->payloadType = newPayloadType;
+			this->extensionMapping               = newExtensionMapping;
+
+			auto* const extensionsStart = GetHeaderExtensionValue();
+
+			if (!extensionsStart)
+			{
+				return;
+			}
+
+			const auto rewrite = [this, &extIdRemap, &undo, extensionsStart](
+			                       uint8_t id, ssize_t offset) -> uint8_t
+			{
+				// Two-byte extensions may have ids outside the remap table.
+				if (id >= extIdRemap.size())
+				{
+					return id;
+				}
+
+				const auto newId = extIdRemap.at(id);
+
+				if (newId == 0 || newId == id)
+				{
+					return id;
+				}
+
+				auto* const header = extensionsStart + offset;
+
+				if (newId == PadExtensionId)
+				{
+					const auto size = GetExtensionSize(header);
+
+					undo.paddedBytes.insert(undo.paddedBytes.end(), header, header + size);
+					std::ranges::fill_n(header, size, uint8_t{ 0 });
+
+					return 0;
+				}
+
+				if (HasOneByteExtensions())
+				{
+					reinterpret_cast<OneByteExtension*>(header)->id = newId;
+				}
+				else
+				{
+					*header = newId;
+				}
+
+				return newId;
+			};
+
+			if (HasOneByteExtensions())
+			{
+				// Read from the snapshot so swapped or chained ids keep their original offsets.
+				undo.origOneByteExtensions = this->oneByteExtensions;
+
+				std::ranges::fill(this->oneByteExtensions, -1);
+
+				for (uint8_t oldId = 1; oldId <= 14; ++oldId)
+				{
+					const auto off = undo.origOneByteExtensions.at(oldId - 1);
+
+					if (off == -1)
+					{
+						continue;
+					}
+
+					const auto newId = rewrite(oldId, off);
+
+					if (newId != 0)
+					{
+						this->oneByteExtensions.at(newId - 1) = off;
+					}
+				}
+			}
+			else
+			{
+				undo.origTwoByteExtensions.clear();
+				undo.origTwoByteExtensions.swap(this->twoByteExtensions);
+
+				for (const auto& [oldId, off] : undo.origTwoByteExtensions)
+				{
+					const auto newId = rewrite(oldId, off);
+
+					if (newId != 0)
+					{
+						this->twoByteExtensions[newId] = off;
+					}
+				}
+			}
+		}
+
+		void Packet::RevertEgressRewrite(EgressRewriteUndo& undo)
+		{
+			MS_TRACE();
+
+			GetFixedHeaderPointer()->payloadType = undo.origPayloadType;
+			this->extensionMapping               = undo.origExtensionMapping;
+
+			auto* const extensionsStart = GetHeaderExtensionValue();
+
+			if (!extensionsStart)
+			{
+				return;
+			}
+
+			const auto oneByte = HasOneByteExtensions();
+			const auto* saved  = undo.paddedBytes.data();
+
+			// Both layouts are visited in the same id order as in `ApplyEgressRewrite()`.
+			// Only padded entries lost their length and value. For all others restore
+			// just the id, preserving any length changes made by `RestorePayload()`.
+			const auto restore = [extensionsStart, oneByte, &saved, this](uint8_t id, ssize_t offset)
+			{
+				auto* const header = extensionsStart + offset;
+
+				if (*header == 0)
+				{
+					const auto size = GetExtensionSize(saved);
+
+					std::ranges::copy_n(saved, size, header);
+					saved += size;
+				}
+				else if (oneByte)
+				{
+					reinterpret_cast<OneByteExtension*>(header)->id = id;
+				}
+				else
+				{
+					*header = id;
+				}
+			};
+
+			if (oneByte)
+			{
+				this->oneByteExtensions = undo.origOneByteExtensions;
+
+				for (uint8_t id{ 1 }; id <= 14; ++id)
+				{
+					const auto offset = this->oneByteExtensions.at(id - 1);
+
+					if (offset != -1)
+					{
+						restore(id, offset);
+					}
+				}
+			}
+			else
+			{
+				this->twoByteExtensions = std::move(undo.origTwoByteExtensions);
+
+				for (const auto& [id, offset] : this->twoByteExtensions)
+				{
+					restore(id, offset);
+				}
+			}
+		}
+
 		bool Packet::ReadMid(std::string& mid) const
 		{
 			MS_TRACE();

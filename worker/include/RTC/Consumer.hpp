@@ -23,6 +23,7 @@
 #include <flatbuffers/buffer.h>
 #include <flatbuffers/flatbuffer_builder.h>
 #include <ankerl/unordered_dense.h>
+#include <array>
 #include <bitset>
 #include <map>
 #include <string>
@@ -365,6 +366,17 @@ namespace RTC
 		bool bweManaged{ false };
 		uint8_t priority{ 1 };
 		RTC::ConsumerTypes::TraceEventTypes traceEventTypes;
+
+		// Per-Consumer egress rewrite state. Populated when the TransportConsumeRequest
+		// carries a ConsumerRtpMapping, otherwise remains empty and the send
+		// path behaves exactly as before (no rewrite).
+		// egressPayloadTypeMap[producerPt] = wirePt, empty means no mapping.
+		std::array<std::optional<uint8_t>, 128> egressPayloadTypeMap{};
+		// Zero keeps the original id. `Packet::PadExtensionId` selects padding.
+		// Index 0 is unused, indices 1..14 are meaningful for RFC 8285
+		// one-byte extension ids.
+		std::array<uint8_t, 15> egressHeaderExtensionIdMap{};
+
 		const bool pipe;
 		std::vector<std::unique_ptr<RTC::RTP::RtpStreamSend>> rtpStreams;
 		ankerl::unordered_dense::map<uint32_t, uint32_t> mapMappedSsrcSsrc;

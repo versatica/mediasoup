@@ -87,7 +87,7 @@ import type {
 	DataConsumerStats,
 	Stats,
 } from './statsTypes';
-import type { RtpCodecsEncodingsMapping } from './ortc';
+import type { ConsumerRtpMapping, RtpCodecsEncodingsMapping } from './ortc';
 import { DtlsCertificateStats as FbsDtlsCertificateStats } from './fbs/rtc/dtls/types/dtls-certificate-stats';
 import type { ConsumerDump as FbsConsumerDump } from './fbs/rtc/consumer-dump';
 import { ConsumerFirTraceInfo as FbsConsumerFirTraceInfo } from './fbs/rtc/consumer-fir-trace-info';
@@ -126,6 +126,9 @@ import { ProducerKeyFrameTraceInfo as FbsProducerKeyFrameTraceInfo } from './fbs
 import { ProducerPliTraceInfo as FbsProducerPliTraceInfo } from './fbs/rtc/producer-pli-trace-info';
 import { ProducerRtpCodecMapping as FbsProducerRtpCodecMapping } from './fbs/rtc/producer-rtp-codec-mapping';
 import { ProducerRtpEncodingMapping as FbsProducerRtpEncodingMapping } from './fbs/rtc/producer-rtp-encoding-mapping';
+import { ConsumerCodecMapping as FbsConsumerCodecMapping } from './fbs/rtc/consumer-codec-mapping';
+import { ConsumerHeaderExtensionMapping as FbsConsumerHeaderExtensionMapping } from './fbs/rtc/consumer-header-extension-mapping';
+import { ConsumerRtpMapping as FbsConsumerRtpMapping } from './fbs/rtc/consumer-rtp-mapping';
 import { ProducerRtpMapping as FbsProducerRtpMapping } from './fbs/rtc/producer-rtp-mapping';
 import { ProducerRtpTraceInfo as FbsProducerRtpTraceInfo } from './fbs/rtc/producer-rtp-trace-info';
 import { ProducerScore as FbsProducerScore } from './fbs/rtc/producer-score';
@@ -2815,4 +2818,50 @@ function removeNullishKeys(object: object): void {
  */
 function toOptionalNumber(value: bigint | number | null): number | undefined {
 	return value != null ? Number(value) : undefined;
+}
+
+export function consumerRtpMappingToFbs(
+	builder: flatbuffers.Builder,
+	consumerRtpMapping: ConsumerRtpMapping
+): number {
+	const codecs: number[] = [];
+
+	for (const m of consumerRtpMapping.codecs) {
+		codecs.push(
+			FbsConsumerCodecMapping.createConsumerCodecMapping(
+				builder,
+				m.producerPayloadType,
+				m.consumerPayloadType
+			)
+		);
+	}
+
+	const codecsOffset = FbsConsumerRtpMapping.createCodecsVector(
+		builder,
+		codecs
+	);
+
+	const headerExtensions: number[] = [];
+
+	for (const m of consumerRtpMapping.headerExtensions) {
+		headerExtensions.push(
+			FbsConsumerHeaderExtensionMapping.createConsumerHeaderExtensionMapping(
+				builder,
+				m.producerExtId,
+				m.consumerExtId
+			)
+		);
+	}
+
+	const headerExtensionsOffset =
+		FbsConsumerRtpMapping.createHeaderExtensionsVector(
+			builder,
+			headerExtensions
+		);
+
+	return FbsConsumerRtpMapping.createConsumerRtpMapping(
+		builder,
+		codecsOffset,
+		headerExtensionsOffset
+	);
 }

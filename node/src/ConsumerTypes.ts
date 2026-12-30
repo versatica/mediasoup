@@ -76,6 +76,20 @@ export type ConsumerOptions<ConsumerAppData extends AppData = AppData> = {
 	pipe?: boolean;
 
 	/**
+	 * Selects wire payload types and header-extension IDs for compatible codecs
+	 * and extensions. mediasoup filters these against the Producer and derives
+	 * the Consumer encodings and SSRCs. A supplied MID takes precedence over
+	 * the separate MID option.
+	 *
+	 * Intended for advanced scenarios (e.g. WHEP) where the answer SDP
+	 * dictates wire-level PT / ext-id values that differ from the Router's
+	 * canonical ones.
+	 *
+	 * Not supported together with pipe=true.
+	 */
+	rtpParameters?: RtpParameters;
+
+	/**
 	 * Custom application data.
 	 */
 	appData?: ConsumerAppData;

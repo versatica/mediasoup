@@ -221,6 +221,9 @@ pub enum ConsumeError {
     /// Bad consumer RTP parameters.
     #[error("Bad consumer RTP parameters: {0}")]
     BadConsumerRtpParameters(ConsumerRtpParametersError),
+    /// RTP parameter overrides are unsupported for pipe consumers.
+    #[error("ConsumerOptions.rtp_parameters override is not supported for pipe consumers")]
+    OverrideNotSupportedOnPipe,
     /// Request to worker failed.
     #[error("Request to worker failed: {0}")]
     Request(RequestError),
